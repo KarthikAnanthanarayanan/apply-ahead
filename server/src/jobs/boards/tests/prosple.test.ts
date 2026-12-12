@@ -145,9 +145,9 @@ describe("prosple toJob", () => {
     assert.equal(job.updatedAt, "2026-11-18T00:00:00.000Z");
   });
 
-  it("names the employer without its legal form", () => {
+  it("names the employer as Prosple gives it", () => {
     const job = toJob({ ...graduate, parentEmployer: { title: "Acme Bank Pty Ltd" } }, ORIGIN, NOW)!;
-    assert.equal(job.companyName, "Acme Bank");
+    assert.equal(job.companyName, "Acme Bank Pty Ltd");
   });
 
   it("keeps two employers' roles with the same title and place apart", () => {

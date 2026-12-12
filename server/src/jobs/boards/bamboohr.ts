@@ -11,7 +11,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { findCompanyName, nameOnPage, pageName, wantsCompanyName } from "./shared/names.js";
+import { wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
@@ -42,17 +42,12 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       raw,
     });
   }
-  // BambooHR's job pages have no JSON-LD. The careers company info ({ result: { name: "Hapana" } }), then the careers
-  // page's og:site_name.
+  // The careers company info names the company: { result: { name: "Hapana" } }.
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("bamboohr", [
-    async () => {
-      const info = await request(`${base}/company-info`, { once: true });
-      return info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
-    },
-    nameOnPage(base, pageName),
-  ]);
-  return { ok: true, jobs, companyName, logoUrl };
+  await waitForBoardSlot("bamboohr");
+  const info = await request(`${base}/company-info`, { once: true });
+  const companyName = info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
+  return { ok: true, jobs, companyName };
 }
 
 // The list has no descriptions; each job's is in its detail.

@@ -1,6 +1,5 @@
 import { validJob, type AtsJob, type FetchDescriptionResult, type FetchJobsResult } from "./shared/http.js";
 import { elements } from "./shared/html.js";
-import { cleanName, pageTitle } from "./shared/names.js";
 import { withMetadata } from "../metadata.js";
 import { placeJob, saysElsewhere } from "../location/normalise.js";
 import { htmlToText } from "../ingest/jobDescription.js";
@@ -20,15 +19,11 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   const base = `${HOST}/${board[1]}/${board[2]}/en`;
   const jobs: AtsJob[] = [];
   const seen = new Set<string>();
-  let companyName: string | undefined;
   for (let page = 1; ; page++) {
     // A page that doesn't load fails the fetch: a job on it must not be closed for it.
     const res = await politeGet(`${base}/listing/?page=${page}&page-items=${PAGE_SIZE}`, { accept: "text/html" });
     if (!res.ok) return { ok: false, reason: res.reason, status: res.status };
-    if (page === 1) {
-      if (!/id="search-results-content"/.test(res.text)) return { ok: false, reason: "not a PageUp job listing" };
-      companyName = cleanName(pageTitle(res.text)?.match(/\bjobs at (.+)$/i)?.[1]) ?? undefined;
-    }
+    if (page === 1 && !/id="search-results-content"/.test(res.text)) return { ok: false, reason: "not a PageUp job listing" };
     for (const listed of readListing(res.text, companyBoardId)) {
       if (seen.has(listed.id)) continue;
       seen.add(listed.id);
@@ -63,7 +58,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       Object.assign(job, place.country ? place : { city: null, state: null, country: "Australia" });
     }
   }
-  return companyName ? { ok: true, jobs, companyName } : { ok: true, jobs };
+  return { ok: true, jobs };
 }
 
 interface ListedJob {

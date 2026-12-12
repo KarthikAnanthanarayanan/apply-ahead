@@ -1,6 +1,5 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
 import { isoDateOrNull, isRecord, records, stringOrNull, validJob, type AtsJob, type FetchJobsResult } from "./shared/http.js";
-import { normaliseCompanyName } from "../companyNames.js";
 import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { politeGet } from "./shared/politeFetch.js";
@@ -162,7 +161,7 @@ export function toJob(opportunity: Record<string, unknown>, origin: string, now:
     // A remote role open to people in Australia is Australia's, with no city.
     ...placeJob({ locations: [...raw.locations, ...remoteCountries].map((text) => ({ text })) }),
     ...withMetadata("prosple", raw, valid.title),
-    companyName: employer && normaliseCompanyName(employer),
+    companyName: employer,
     applyUrl: path && URL.canParse(path, origin) ? new URL(path, origin).href : null,
     // Applications may open later than the role is listed: until they do, it's dated when Prosple added it.
     updatedAt: raw.applications_open && Date.parse(raw.applications_open) <= now ? raw.applications_open : raw.created,

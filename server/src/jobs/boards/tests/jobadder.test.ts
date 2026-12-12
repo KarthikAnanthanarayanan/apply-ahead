@@ -80,7 +80,6 @@ describe("jobadder fetchJobs", () => {
       ],
     );
     assert.equal(res.jobs[0]!.applyUrl, "https://clientapps.jobadder.com/10107/team-rehab-solutions/1");
-    assert.equal(res.companyName, "Team Rehab Solutions");
   });
 
   it("says a client that doesn't exist isn't found, though the page answers 200", async () => {

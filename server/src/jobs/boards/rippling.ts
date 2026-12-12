@@ -13,7 +13,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { findCompanyName, wantsCompanyName } from "./shared/names.js";
+import { wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 1_000;
@@ -77,15 +77,10 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   }));
   // The list has no company name; a job's detail does.
   const australian = jobs.find((job) => job.country !== null);
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("rippling", [
-    australian &&
-      (async () => {
-        const detail = await fetchDetail(companyBoardId, australian.boardJobId);
-        return detail.ok ? stringOrNull(detail.job.companyName) : null;
-      }),
-  ]);
-  return { ok: true, jobs, companyName, logoUrl };
+  if (!australian || !wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  await waitForBoardSlot("rippling");
+  const detail = await fetchDetail(companyBoardId, australian.boardJobId);
+  return { ok: true, jobs, companyName: detail.ok ? stringOrNull(detail.job.companyName) : null };
 }
 
 // The ad itself; the company's own blurb is left out.

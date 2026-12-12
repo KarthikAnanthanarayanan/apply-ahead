@@ -11,7 +11,6 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { postedDaysAgo, withMetadata } from "../metadata.js";
-import { nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { explicitlyAustralian, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
@@ -90,9 +89,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     ];
   });
 
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("workday", [nameOnPage(`${origin}/${site}`, pageName)]);
-  return { ok: true, jobs, companyName, logoUrl };
+  return { ok: true, jobs };
 }
 
 // DFS destructuring

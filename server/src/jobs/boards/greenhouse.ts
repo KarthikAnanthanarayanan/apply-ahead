@@ -1,3 +1,4 @@
+import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
   isRecord,
   jobDate,
@@ -10,7 +11,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { cleanName, nameOnPage, pageName, spelledName, findCompanyName, wantsCompanyName, wordKey } from "./shared/names.js";
+import { wantsCompanyName } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -44,31 +45,12 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  // Greenhouse's job pages have no JSON-LD. Each job gives the board's company_name; the board's info has it too
-  // ({ name: "Bellroy" }), and its hosted page is titled "Jobs at Bellroy".
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("greenhouse", [
-    records(res.body.jobs)
-      .map((job) => stringOrNull(job.company_name))
-      .find(Boolean),
-    async () => {
-      const info = await request(boardUrl, { once: true });
-      return info.ok && isRecord(info.body) ? stringOrNull(info.body.name) : null;
-    },
-    nameOnPage(`https://job-boards.greenhouse.io/${encodeURIComponent(companyBoardId)}`, pageName),
-    // A board named for its use ("Teneo external feed for LinkedIn", "Third-Party Job Posts") still says the company
-    // in its own text: the words of its name or a job's introduction that spell the start of its id. The introduction is
-    // the first 500 characters of the job's content (entity-encoded HTML) as text, where a company says who it is.
-    spelledName(
-      records(res.body.jobs)
-        .slice(0, 3)
-        .flatMap((job) => [
-          stringOrNull(job.company_name),
-          cleanName(cleanName(job.content)?.replace(/<[^>]*>/g, " "))?.slice(0, 500) ?? null,
-        ]),
-      wordKey(companyBoardId),
-      true,
-    ),
-  ]);
-  return { ok: true, jobs, companyName, logoUrl };
+  // Each job gives the board's company_name; the board's info has it too: { name: "Bellroy" }.
+  const listed = records(res.body.jobs)
+    .map((job) => stringOrNull(job.company_name))
+    .find(Boolean);
+  if (listed || !wantsCompanyName(jobs, knownIds)) return { ok: true, jobs, companyName: listed };
+  await waitForBoardSlot("greenhouse");
+  const info = await request(boardUrl, { once: true });
+  return { ok: true, jobs, companyName: info.ok && isRecord(info.body) ? stringOrNull(info.body.name) : null };
 }

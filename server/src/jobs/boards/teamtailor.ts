@@ -11,12 +11,11 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const MAX_PAGES = 100; // 100 jobs a page, so 10,000 jobs; stops a feed whose next_url never ends.
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // A JSON Feed of 100 jobs a page; next_url is there until the last page.
   const items: Record<string, unknown>[] = [];
   let feedTitle: unknown = null; // the feed's title is the company's name: { title: "Bluprintx", items: [...] }
@@ -63,18 +62,11 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  // Each item's JobPosting names its hiring organisation, the feed's title is the company, and so is the careers
-  // site's og:site_name.
+  // Each item's JobPosting names its hiring organisation, and the feed's title is the company.
   const hiring = items
     .map((item) =>
       isRecord(item._jobposting) && isRecord(item._jobposting.hiringOrganization) ? item._jobposting.hiringOrganization.name : null,
     )
     .find((name) => stringOrNull(name));
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("teamtailor", [
-    stringOrNull(hiring),
-    stringOrNull(feedTitle),
-    nameOnPage(origin!, pageName),
-  ]);
-  return { ok: true, jobs, companyName, logoUrl };
+  return { ok: true, jobs, companyName: stringOrNull(hiring) ?? stringOrNull(feedTitle) };
 }

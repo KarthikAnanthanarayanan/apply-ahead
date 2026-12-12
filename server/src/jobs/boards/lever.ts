@@ -11,14 +11,13 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { hiringOrganization, jobPageOn, nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 // A page of postings: the whole list of a big board (Jobgether's is 55MB) took longer than the request timeout.
 const PAGE_SIZE = 100;
 const MAX_PAGES = 100; // 10,000 postings
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // A board on Lever's EU instance is stored as "eu/{slug}": its API and pages are on their own hosts, which don't know
   // the global instance's boards, nor it theirs.
   const eu = companyBoardId.startsWith("eu/");
@@ -62,13 +61,5 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  // The postings API has no company name. A job's page names its hiring organisation in its JSON-LD, and the board's
-  // page is titled with it: <title>Megaport</title>.
-  const jobPage = jobPageOn(jobs, jobsHost);
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("lever", [
-    jobPage && nameOnPage(jobPage, hiringOrganization),
-    nameOnPage(`https://${jobsHost}/${encodeURIComponent(slug)}`, pageName),
-  ]);
-  return { ok: true, jobs, companyName, logoUrl };
+  return { ok: true, jobs };
 }

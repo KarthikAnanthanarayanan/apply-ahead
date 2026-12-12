@@ -70,7 +70,6 @@ describe("pageup fetchJobs", () => {
       "https://careers.pageuppeople.com/513/cw/en/listing/?page=1&page-items=100",
       "https://careers.pageuppeople.com/513/cw/en/listing/?page=2&page-items=100",
     ]);
-    assert.equal(res.companyName, "Monash");
     assert.deepEqual(
       res.jobs.map((job) => [job.boardJobId, job.city, job.state, job.country]),
       [

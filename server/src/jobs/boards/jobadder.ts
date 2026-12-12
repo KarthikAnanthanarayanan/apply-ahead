@@ -1,6 +1,5 @@
 import { jobDate, request, validJob, type AtsJob, type FetchDescriptionResult, type FetchJobsResult } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { pageName, pageTitle, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 import { htmlToText } from "../ingest/jobDescription.js";
 import { statedDay } from "../../shared/time.js";
@@ -9,11 +8,11 @@ const HOST = "https://clientapps.jobadder.com";
 
 // A careers page lists every job on one page: { id }/{ name } is the client's numeric id and its page's name. A client
 // that doesn't exist, or a wrong name, still answers 200, with a page titled "clientapps.jobadder.com" and no jobs.
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`${HOST}/${companyBoardId}`, { text: true });
   if (!res.ok) return res;
   const html = String(res.body);
-  if (pageTitle(html)?.trim() === "clientapps.jobadder.com") return { ok: false, reason: "board not found (no careers page)" };
+  if (/<title>\s*clientapps\.jobadder\.com\s*<\/title>/i.test(html)) return { ok: false, reason: "board not found (no careers page)" };
 
   const jobs = readJobList(html, companyBoardId).map(({ id, title, date, details }): AtsJob => {
     // details: category, sometimes a sub-category, then the location, then the work type.
@@ -28,9 +27,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       raw: { id, title, date, details },
     };
   });
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  const { companyName, logoUrl } = await findCompanyName("jobadder", [pageName(html)]);
-  return { ok: true, jobs, companyName, logoUrl };
+  return { ok: true, jobs };
 }
 
 interface ListedJob {

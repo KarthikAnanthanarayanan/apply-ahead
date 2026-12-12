@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { elements } from "../shared/html.js";
-import { hiringOrganization } from "../shared/names.js";
 
 // Pages are other sites' to write: reading one must take time in proportion to its length, whatever its markup.
 function fast(what: string, run: () => unknown): void {
@@ -34,12 +33,6 @@ describe("reading hostile pages", () => {
     fast("unclosed <a>", () => inner(`<a href="/x">`.repeat(MB / 12), "a"));
     fast("unended <a", () => inner(`<a href="/x" `.repeat(MB / 12), "a"));
     fast("nested <a>", () => inner(`<a href="/x">`.repeat(MB / 12) + "</a>", "a"));
-    fast("json-ld", () => hiringOrganization(`<script type="application/ld+json">`.repeat(MB / 35)));
-  });
-
-  it("reads ordinary pages as before", () => {
-    const posting = { "@type": "JobPosting", title: "Analyst", hiringOrganization: { name: "Acme" } };
-    assert.equal(hiringOrganization(`<script type="application/ld+json">${JSON.stringify({ "@graph": [posting] })}</script>`), "Acme");
   });
 });
 

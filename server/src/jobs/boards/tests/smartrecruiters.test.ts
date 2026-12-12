@@ -65,7 +65,7 @@ describe("smartrecruiters fetchJobs", () => {
 
   it("finds no jobs for a company that isn't a customer", async () => {
     globalThis.fetch = (async () => json({ offset: 0, limit: 100, totalFound: 0, content: [] })) as typeof fetch;
-    assert.deepEqual(await fetchJobs("nobody"), { ok: true, jobs: [] });
+    assert.deepEqual(await fetchJobs("nobody"), { ok: true, jobs: [], companyName: null });
   });
 });
 
