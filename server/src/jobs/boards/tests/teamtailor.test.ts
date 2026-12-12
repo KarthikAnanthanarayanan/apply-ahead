@@ -39,14 +39,14 @@ describe("teamtailor fetchJobs", () => {
   });
 });
 
-describe("teamtailor page cap", () => {
-  it("fails a feed whose next_url never ends, rather than closing the jobs past the cap", async () => {
+describe("teamtailor next_url", () => {
+  it("fails a feed whose next_url loops back, rather than reading it forever", async () => {
     let requests = 0;
     globalThis.fetch = (async () => {
       requests++;
-      return json({ items: [item(String(requests))], next_url: `https://acme.teamtailor.com/jobs.json?page=${requests + 1}` });
+      return json({ items: [item(String(requests))], next_url: `https://acme.teamtailor.com/jobs.json?page=${(requests % 3) + 1}` });
     }) as typeof fetch;
-    assert.deepEqual(await fetchJobs("acme"), { ok: false, reason: "more than 100 pages" });
-    assert.equal(requests, 100);
+    assert.deepEqual(await fetchJobs("acme"), { ok: false, reason: "the feed's next_url loops" });
+    assert.equal(requests, 4); // jobs.json, then pages 2, 3 and 1; page 2 again is caught
   });
 });
