@@ -66,12 +66,9 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // page is titled with it: <title>Megaport</title>.
   const jobPage = jobPageOn(jobs, jobsHost);
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return {
-    ok: true,
-    jobs,
-    ...(await findCompanyName("lever", [
-      jobPage && nameOnPage(jobPage, hiringOrganization),
-      nameOnPage(`https://${jobsHost}/${encodeURIComponent(slug)}`, pageName),
-    ])),
-  };
+  const { companyName, logoUrl } = await findCompanyName("lever", [
+    jobPage && nameOnPage(jobPage, hiringOrganization),
+    nameOnPage(`https://${jobsHost}/${encodeURIComponent(slug)}`, pageName),
+  ]);
+  return { ok: true, jobs, companyName, logoUrl };
 }

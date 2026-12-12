@@ -48,25 +48,22 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // board's GraphQL API names the organisation, and the board's page is titled "Lorikeet Jobs".
   const jobPage = jobPageOn(jobs, "jobs.ashbyhq.com");
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return {
-    ok: true,
-    jobs,
-    ...(await findCompanyName("ashby", [
-      jobPage && nameOnPage(jobPage, hiringOrganization),
-      async () => {
-        const res = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
-          once: true,
-          post: {
-            operationName: "ApiOrganizationFromHostedJobsPageName",
-            variables: { organizationHostedJobsPageName: companyBoardId, searchContext: "JobBoard" },
-            query:
-              "query ApiOrganizationFromHostedJobsPageName($organizationHostedJobsPageName: String!, $searchContext: OrganizationSearchContext) { organization: organizationFromHostedJobsPageName(organizationHostedJobsPageName: $organizationHostedJobsPageName, searchContext: $searchContext) { name } }",
-          },
-        });
-        if (!res.ok || !isRecord(res.body) || !isRecord(res.body.data)) return null;
-        return isRecord(res.body.data.organization) ? stringOrNull(res.body.data.organization.name) : null;
-      },
-      nameOnPage(`https://jobs.ashbyhq.com/${encodeURIComponent(companyBoardId)}`, pageName),
-    ])),
-  };
+  const { companyName, logoUrl } = await findCompanyName("ashby", [
+    jobPage && nameOnPage(jobPage, hiringOrganization),
+    async () => {
+      const res = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
+        once: true,
+        post: {
+          operationName: "ApiOrganizationFromHostedJobsPageName",
+          variables: { organizationHostedJobsPageName: companyBoardId, searchContext: "JobBoard" },
+          query:
+            "query ApiOrganizationFromHostedJobsPageName($organizationHostedJobsPageName: String!, $searchContext: OrganizationSearchContext) { organization: organizationFromHostedJobsPageName(organizationHostedJobsPageName: $organizationHostedJobsPageName, searchContext: $searchContext) { name } }",
+        },
+      });
+      if (!res.ok || !isRecord(res.body) || !isRecord(res.body.data)) return null;
+      return isRecord(res.body.data.organization) ? stringOrNull(res.body.data.organization.name) : null;
+    },
+    nameOnPage(`https://jobs.ashbyhq.com/${encodeURIComponent(companyBoardId)}`, pageName),
+  ]);
+  return { ok: true, jobs, companyName, logoUrl };
 }

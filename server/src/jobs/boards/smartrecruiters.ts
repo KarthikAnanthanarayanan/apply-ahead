@@ -57,7 +57,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     ];
   });
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return { ok: true, jobs, ...(await findCompanyName("smartrecruiters", [boardName])) };
+  const { companyName, logoUrl } = await findCompanyName("smartrecruiters", [boardName]);
+  return { ok: true, jobs, companyName, logoUrl };
 }
 
 // The list has no descriptions; a posting's detail has the ad in sections. The company's own blurb is left out.

@@ -91,7 +91,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   });
 
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return { ok: true, jobs, ...(await findCompanyName("workday", [nameOnPage(`${origin}/${site}`, pageName)])) };
+  const { companyName, logoUrl } = await findCompanyName("workday", [nameOnPage(`${origin}/${site}`, pageName)]);
+  return { ok: true, jobs, companyName, logoUrl };
 }
 
 // DFS destructuring

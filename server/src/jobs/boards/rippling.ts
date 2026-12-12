@@ -78,17 +78,14 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // The list has no company name; a job's detail does.
   const australian = jobs.find((job) => job.country !== null);
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return {
-    ok: true,
-    jobs,
-    ...(await findCompanyName("rippling", [
-      australian &&
-        (async () => {
-          const detail = await fetchDetail(companyBoardId, australian.boardJobId);
-          return detail.ok ? stringOrNull(detail.job.companyName) : null;
-        }),
-    ])),
-  };
+  const { companyName, logoUrl } = await findCompanyName("rippling", [
+    australian &&
+      (async () => {
+        const detail = await fetchDetail(companyBoardId, australian.boardJobId);
+        return detail.ok ? stringOrNull(detail.job.companyName) : null;
+      }),
+  ]);
+  return { ok: true, jobs, companyName, logoUrl };
 }
 
 // The ad itself; the company's own blurb is left out.

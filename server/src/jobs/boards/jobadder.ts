@@ -29,7 +29,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     };
   });
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return { ok: true, jobs, ...(await findCompanyName("jobadder", [pageName(html)])) };
+  const { companyName, logoUrl } = await findCompanyName("jobadder", [pageName(html)]);
+  return { ok: true, jobs, companyName, logoUrl };
 }
 
 interface ListedJob {

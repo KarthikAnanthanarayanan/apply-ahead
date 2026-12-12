@@ -71,9 +71,10 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     )
     .find((name) => stringOrNull(name));
   if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
-  return {
-    ok: true,
-    jobs,
-    ...(await findCompanyName("teamtailor", [stringOrNull(hiring), stringOrNull(feedTitle), nameOnPage(origin!, pageName)])),
-  };
+  const { companyName, logoUrl } = await findCompanyName("teamtailor", [
+    stringOrNull(hiring),
+    stringOrNull(feedTitle),
+    nameOnPage(origin!, pageName),
+  ]);
+  return { ok: true, jobs, companyName, logoUrl };
 }
