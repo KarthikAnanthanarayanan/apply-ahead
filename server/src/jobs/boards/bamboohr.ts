@@ -26,24 +26,15 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   for (const job of records(res.body.result)) {
     const valid = validJob(job.id, job.jobOpeningName);
     if (!valid) continue;
-    const ats = isRecord(job.atsLocation) ? job.atsLocation : {};
-    const location = isRecord(job.location) ? job.location : {};
-    let address = joinAddress(ats.city, stringOrNull(ats.state) ?? ats.province, ats.country);
-    let raw = job;
-    // A town with no state or country ("St. James") could be anywhere: the job's detail has its full address.
-    if (!stringOrNull(ats.country) && !stringOrNull(location.state) && stringOrNull(location.city)) {
-      await waitForBoardSlot("bamboohr");
-      const detail = await fetchOpening(companyBoardId, valid.id);
-      if (detail.ok) {
-        const place = isRecord(detail.opening.location) ? detail.opening.location : {};
-        address = joinAddress(place.city, place.state, place.postalCode, place.addressCountry);
-        if (stringOrNull(detail.opening.description)) raw = { ...job, description: detail.opening.description };
-      }
-    }
+    await waitForBoardSlot("bamboohr");
+    const detail = await fetchOpening(companyBoardId, valid.id);
+    if (!detail.ok) return detail;
+    const place = isRecord(detail.opening.location) ? detail.opening.location : {};
+    const raw = { ...job, description: detail.opening.description };
     jobs.push({
       boardJobId: valid.id,
       title: valid.title,
-      ...placeJob({ locations: [{ address, text: joinAddress(location.city, location.state) }] }),
+      ...placeJob({ locations: [{ address: joinAddress(place.city, place.state, place.postalCode, place.addressCountry) }] }),
       ...withMetadata("bamboohr", raw, valid.title),
       applyUrl: `${base}/${encodeURIComponent(valid.id)}`,
       // BambooHR's list gives no dates.

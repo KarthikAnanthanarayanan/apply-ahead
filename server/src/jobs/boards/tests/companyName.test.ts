@@ -220,8 +220,6 @@ const bamboohrList = () =>
       {
         id: "109",
         jobOpeningName: "Coach",
-        location: { city: "Sydney", state: "New South Wales" },
-        atsLocation: { country: "Australia" },
       },
     ],
   });
@@ -230,6 +228,7 @@ describe("bamboohr company name", () => {
   it("is the careers company info, then the careers page's og:site_name", async () => {
     serve([
       [/careers\/list$/, bamboohrList],
+      [/careers\/109\/detail$/, () => json({ result: { jobOpening: { location: { city: "Sydney", addressCountry: "Australia" } } } })],
       [/careers\/company-info$/, () => json({ meta: [], result: { name: "Hapana", id: "618965" } })],
     ]);
     let res = await fetchJobs("bamboohr", "hapana");
@@ -238,6 +237,7 @@ describe("bamboohr company name", () => {
 
     serve([
       [/careers\/list$/, bamboohrList],
+      [/careers\/109\/detail$/, () => json({ result: { jobOpening: { location: { city: "Sydney", addressCountry: "Australia" } } } })],
       [
         /hapana\.bamboohr\.com\/careers$/,
         () => html('<meta property="og:title" content="Current Openings"><meta property="og:site_name" content="Hapana">'),
