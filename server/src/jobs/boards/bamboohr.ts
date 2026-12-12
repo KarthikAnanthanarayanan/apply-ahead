@@ -26,31 +26,24 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   for (const job of records(res.body.result)) {
     const valid = validJob(job.id, job.jobOpeningName);
     if (!valid) continue;
-    // The structured ATS location (with country), and the shorter display location of the same place.
     const ats = isRecord(job.atsLocation) ? job.atsLocation : {};
     const location = isRecord(job.location) ? job.location : {};
+    let address = joinAddress(ats.city, stringOrNull(ats.state) ?? ats.province, ats.country);
     let raw = job;
-    let detailAddress: string | null = null;
+    // A town with no state or country ("St. James") could be anywhere: the job's detail has its full address.
     if (!stringOrNull(ats.country) && !stringOrNull(location.state) && stringOrNull(location.city)) {
       await waitForBoardSlot("bamboohr");
       const detail = await fetchOpening(companyBoardId, valid.id);
       if (detail.ok) {
         const place = isRecord(detail.opening.location) ? detail.opening.location : {};
-        detailAddress = joinAddress(place.city, place.state, place.postalCode, place.addressCountry);
+        address = joinAddress(place.city, place.state, place.postalCode, place.addressCountry);
         if (stringOrNull(detail.opening.description)) raw = { ...job, description: detail.opening.description };
       }
     }
     jobs.push({
       boardJobId: valid.id,
       title: valid.title,
-      ...placeJob({
-        locations: [
-          {
-            address: detailAddress ?? joinAddress(ats.city, stringOrNull(ats.state) ?? ats.province, ats.country),
-            text: detailAddress ? null : joinAddress(location.city, location.state),
-          },
-        ],
-      }),
+      ...placeJob({ locations: [{ address, text: joinAddress(location.city, location.state) }] }),
       ...withMetadata("bamboohr", raw, valid.title),
       applyUrl: `${base}/${encodeURIComponent(valid.id)}`,
       // BambooHR's list gives no dates.
@@ -86,7 +79,7 @@ async function fetchOpening(
   id: string,
 ): Promise<{ ok: true; opening: Record<string, unknown> } | { ok: false; reason: string; status?: number }> {
   const res = await request(`${careersUrl(companyBoardId)}/${encodeURIComponent(id)}/detail`);
-  if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
+  if (!res.ok) return res;
   const opening = isRecord(res.body) && isRecord(res.body.result) ? res.body.result.jobOpening : null;
   if (!isRecord(opening)) return unexpectedShape("{ result: { jobOpening: {...} } }");
   return { ok: true, opening };
