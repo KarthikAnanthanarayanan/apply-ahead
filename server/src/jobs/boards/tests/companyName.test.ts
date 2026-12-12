@@ -41,30 +41,8 @@ describe("greenhouse company name", () => {
     assert.equal(requested.length, 1);
   });
 
-  it("isn't read by the nightly sync, which keeps the name discovery gave: no more requests", async () => {
-    const requested = serve([
-      [/\/jobs\?content=true$/, () => json({ jobs: [sydneyGreenhouseJob()] })],
-      [/\/v1\/boards\/acme$/, () => json({ name: "Acme Robotics", content: "" })],
-    ]);
-    const res = await fetchJobs("greenhouse", "acme", new Set());
-    assert.ok(res.ok);
-    assert.equal(res.companyName, undefined);
-    assert.equal(requested.length, 1);
-  });
-
-  it("is the board's info name when its jobs give none, as the API gives it", async () => {
-    const requested = serve([
-      [/\/jobs\?content=true$/, () => json({ jobs: [sydneyGreenhouseJob()] })],
-      [/\/v1\/boards\/acme$/, () => json({ name: "Acme Robotics", content: "" })],
-    ]);
-    const res = await fetchJobs("greenhouse", "acme");
-    assert.ok(res.ok);
-    assert.equal(res.companyName, "Acme Robotics");
-    assert.equal(requested.length, 2);
-  });
-
-  it("doesn't ask for the name of a board with no Australian job", async () => {
-    const requested = serve([[/\/jobs\?content=true$/, () => json({ jobs: [sydneyGreenhouseJob({ location: { name: "London, UK" } })] })]]);
+  it("is none when its jobs give none, with no more requests", async () => {
+    const requested = serve([[/\/jobs\?content=true$/, () => json({ jobs: [sydneyGreenhouseJob()] })]]);
     const res = await fetchJobs("greenhouse", "acme");
     assert.ok(res.ok);
     assert.equal(res.companyName, undefined);

@@ -1,4 +1,3 @@
-import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
   isRecord,
   jobDate,
@@ -13,9 +12,8 @@ import {
 import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
-  const boardUrl = `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(companyBoardId)}`;
-  const res = await request(`${boardUrl}/jobs?content=true`);
+export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
+  const res = await request(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(companyBoardId)}/jobs?content=true`);
   if (!res.ok) return res;
   if (!isRecord(res.body) || !Array.isArray(res.body.jobs)) return unexpectedShape("{ jobs: [...] }");
 
@@ -44,13 +42,9 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  // Each job gives the board's company_name; the board's info has it too: { name: "Bellroy" }.
-  const listed = records(res.body.jobs)
+  // Each job gives the board's company name: { company_name: "Bellroy" }.
+  const companyName = records(res.body.jobs)
     .map((job) => stringOrNull(job.company_name))
     .find(Boolean);
-  // Only discovery asks the board for its name, and only of a board with an Australian job.
-  if (listed || knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs, companyName: listed };
-  await waitForBoardSlot("greenhouse");
-  const info = await request(boardUrl, { once: true });
-  return { ok: true, jobs, companyName: info.ok && isRecord(info.body) ? stringOrNull(info.body.name) : null };
+  return { ok: true, jobs, companyName };
 }
