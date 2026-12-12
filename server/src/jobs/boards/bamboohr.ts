@@ -11,7 +11,6 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
@@ -51,7 +50,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     });
   }
   // The careers company info names the company: { result: { name: "Hapana" } }.
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
   await waitForBoardSlot("bamboohr");
   const info = await request(`${base}/company-info`, { once: true });
   const companyName = info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;

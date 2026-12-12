@@ -11,7 +11,6 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -46,7 +45,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     ];
   });
   // The posting API has no organisation name; the hosted board's GraphQL API names it.
-  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
   await waitForBoardSlot("ashby");
   const org = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
     once: true,

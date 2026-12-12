@@ -11,7 +11,6 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { wantsCompanyName } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -49,7 +48,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   const listed = records(res.body.jobs)
     .map((job) => stringOrNull(job.company_name))
     .find(Boolean);
-  if (listed || !wantsCompanyName(jobs, knownIds)) return { ok: true, jobs, companyName: listed };
+  // Only discovery asks the board for its name, and only of a board with an Australian job.
+  if (listed || knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs, companyName: listed };
   await waitForBoardSlot("greenhouse");
   const info = await request(boardUrl, { once: true });
   return { ok: true, jobs, companyName: info.ok && isRecord(info.body) ? stringOrNull(info.body.name) : null };
