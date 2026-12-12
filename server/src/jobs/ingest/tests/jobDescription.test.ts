@@ -63,23 +63,18 @@ describe("htmlToText", () => {
 });
 
 describe("htmlToText on hostile HTML", () => {
-  it("strips a long run of unclosed tags quickly", () => {
-    for (const html of [
-      "<".repeat(100_000),
-      "<li".repeat(33_000),
-      "<br".repeat(33_000),
-      "<script>".repeat(100_000),
-      "<style x>".repeat(100_000),
-    ]) {
+  it("reads a 10 MB malformed description quickly, from its first 200 KB", () => {
+    for (const unit of ["<", "<li", "<script>", "<style x>", "<div>", "<ul><li>", "<p>", "<b>", "<table><tr><td>"]) {
       const started = performance.now();
-      htmlToText(html);
-      assert.ok(performance.now() - started < 500, `took ${performance.now() - started}ms for ${html.slice(0, 6)}...`);
+      htmlToText(unit.repeat(10_000_000 / unit.length));
+      assert.ok(performance.now() - started < 2_000, `took ${performance.now() - started}ms for ${unit}...`);
     }
+    assert.equal(htmlToText(`${"x ".repeat(150_000)}end`).endsWith("end"), false);
   });
 
-  it("drops whole scripts and styles, and keeps the text around an unclosed one", () => {
+  it("drops scripts and styles, and an unclosed one runs to the end, as in a browser", () => {
     assert.equal(htmlToText("A<script>x()</script>B<STYLE>p{}</style>C"), "A B C");
-    assert.equal(htmlToText("<script>x</script>A<script>B"), "A B");
+    assert.equal(htmlToText("<script>x</script>A<script>B"), "A");
   });
 
   it("still strips tags and keeps entity names that aren't entities", () => {

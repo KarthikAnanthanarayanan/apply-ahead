@@ -15,6 +15,7 @@
     "@google/genai": "^3.6.1",
     "@hono/node-server": "^2.1.11",
     "all-the-cities": "^3.1.0",
+    "cheerio": "1.2.0",
     "chrono-node": "2.10.3",
     "entities": "9.0.0",
     "hono": "^4.13.23",

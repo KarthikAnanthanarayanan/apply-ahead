@@ -1,3 +1,4 @@
+import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, stringOrNull } from "../boards/shared/http.js";
 
@@ -25,35 +26,37 @@ export function jobDescription(raw: unknown, maxChars = Infinity): string {
   return `${lastSpace > maxChars * 0.8 ? cut.slice(0, lastSpace) : cut}…`;
 }
 
-// A tag ends at its ">" or, unclosed, before the next "<". Matching up to any later ">" scanned the rest of the text from
-// every "<", taking seconds on a long description with unclosed ones ("<<<<...").
+// Read up to 200 KB of a description: htmlparser2 slows quadratically on deeply nested unclosed tags, so a huge one would
+// stall ingest.
+const MAX_HTML_CHARS = 200_000;
+const LINE_ENDS = new Set(["br", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol"]);
+
+// The text, read in one walk over the parsed page: cheerio's text() recurses once per level (a few thousand nested tags
+// overflow the stack), and editing the tree first (.after on every <p>) takes time quadratic in the number of tags.
 export function htmlToText(html: string): string {
-  // Each <script> or <style> element goes first. An opening tag with no closing one is left for the tag stripping.
-  // Searching for a missing closing tag from every opening tag ("<script><script>...") was quadratic: a few MB took
-  // minutes.
-  const open = /<(script|style)[^<>]*>/gi;
-  const unclosed = new Set<string>(); // no closing tag after the last search, so none after any later opening tag
-  let withoutScripts = "";
-  let kept = 0;
-  for (let match; (match = open.exec(html)); ) {
-    const tag = match[1]!.toLowerCase();
-    if (unclosed.has(tag)) continue;
-    const close = new RegExp(`</${tag}>`, "gi");
-    close.lastIndex = open.lastIndex;
-    const end = close.exec(html);
-    if (!end) {
-      unclosed.add(tag);
+  let text = "";
+  let node = load(html.slice(0, MAX_HTML_CHARS)).root()[0]!.firstChild;
+  while (node) {
+    if (node.type === "text") text += node.data;
+    if (node.type === "script" || node.type === "style") text += " ";
+    else if ("name" in node && node.name === "li") text += "\n- ";
+    if (node.type === "tag" && node.firstChild) {
+      node = node.firstChild;
       continue;
     }
-    withoutScripts += `${html.slice(kept, match.index)} `;
-    kept = open.lastIndex = end.index + end[0].length;
+    // Leave this node, and every parent it's the last child of.
+    for (;;) {
+      if ("name" in node && LINE_ENDS.has(node.name)) text += "\n";
+      if (node.next) {
+        node = node.next;
+        break;
+      }
+      node = node.parent as typeof node;
+      if (!node) break;
+    }
   }
-  const text = (withoutScripts + html.slice(kept))
-    .replace(/<li[^<>]*>/gi, "\n- ")
-    .replace(/<(br|\/p|\/div|\/h\d|\/li|\/ul|\/ol)[^<>]*>/gi, "\n")
-    .replace(/<[^<>]+>/g, " ");
-  return decodeHTMLStrict(text)
-    .replace(/[ \t ]+/g, " ")
+  return text
+    .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ *\n[ \n]*/g, "\n")
     .trim();
 }

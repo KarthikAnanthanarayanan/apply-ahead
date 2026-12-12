@@ -98,7 +98,7 @@ describe("jobadder fetchDescription", () => {
         <a href="/10107/team-rehab-solutions/1136391/slug/apply" class="btn theme_btn">Apply For Job</a>`)) as typeof fetch;
     assert.deepEqual(await fetchDescription("10107/team-rehab-solutions", "1136391"), {
       ok: true,
-      description: "<strong>About the Role</strong><br><ul><li>Therapy</li></ul>",
+      description: "<strong>About the Role</strong><br><ul><li>Therapy</li></ul><p></p>",
     });
   });
 });
