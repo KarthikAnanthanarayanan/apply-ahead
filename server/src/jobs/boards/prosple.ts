@@ -1,15 +1,13 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
-import { isoDateOrNull, isRecord, records, stringOrNull, validJob, type AtsJob, type FetchJobsResult } from "./shared/http.js";
+import { isoDateOrNull, isRecord, records, request, stringOrNull, validJob, type AtsJob, type FetchJobsResult } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
-import { politeGet } from "./shared/politeFetch.js";
 import { settings } from "../../shared/env.js";
 
 // Prosple's GraphQL API: the open graduate jobs and internships in Australia one of its sites lists, newest first,
 // PAGE_SIZE at a time, each page after the cursor the last one gave. Unfiltered, a site lists every country's roles,
 // expired ones too, and stops at 10,000, so most Australian roles were never reached. The board id is the site's id
-// ("6", Prosple Australia). Every request carries the client id and secret Prosple issued us and goes through the
-// robots-obeying client.
+// ("6", Prosple Australia). Every request carries the client id and secret Prosple issued us.
 export const ENDPOINT = "https://gateway.prosple.com/graphql";
 // Each site's own pages, which an opportunity's detailPageURL path is on.
 const SITE_ORIGINS: Record<string, string> = { "6": "https://au.prosple.com" };
@@ -66,22 +64,12 @@ export async function fetchJobs(siteId: string): Promise<FetchJobsResult> {
       sortBy: { criteria: "NEWEST_OPPORTUNITIES", direction: "DESC" },
     };
     // A page that doesn't load fails the fetch: a role on it must not be closed for it.
-    const res = await politeGet(ENDPOINT, {
-      accept: "application/json",
-      json: { query: QUERY, variables: { parameters } },
+    const res = await request(ENDPOINT, {
+      post: { query: QUERY, variables: { parameters } },
       headers: { "x-prosple-client-id": settings.prospleClientId, "x-prosple-client-secret": settings.prospleClientSecret },
     });
-    if (!res.ok) {
-      // Prosple answers a missing or wrong id and secret with UNAUTHENTICATED ("Invalid Client Credentials."), as an HTTP 500.
-      const refused = res.status === 401 || res.status === 403 || /UNAUTHENTICATED|Invalid Client Credentials/i.test(res.errorBody ?? "");
-      return { ok: false, reason: refused ? `Prosple refused our credentials (HTTP ${res.status})` : res.reason, status: res.status };
-    }
-    let body: unknown;
-    try {
-      body = JSON.parse(res.text);
-    } catch {
-      return { ok: false, reason: "Prosple's answer wasn't JSON" };
-    }
+    if (!res.ok) return res;
+    const body = res.body;
     if (!isRecord(body)) return { ok: false, reason: "Prosple's answer has changed shape" };
     const errors = records(body.errors);
     if (errors.length > 0) return { ok: false, reason: `Prosple: ${errors.map((e) => stringOrNull(e.message) ?? "error").join("; ")}` };

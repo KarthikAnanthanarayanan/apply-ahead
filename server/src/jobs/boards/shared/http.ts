@@ -54,14 +54,24 @@ export const NETWORK_ERROR = "network error";
 // or as text when text is set.
 export async function request(
   url: string,
-  { post, text, once, timeoutMs = settings.boardRequestTimeoutMs }: { post?: unknown; text?: true; once?: true; timeoutMs?: number } = {},
+  {
+    post,
+    text,
+    once,
+    headers,
+    timeoutMs = settings.boardRequestTimeoutMs,
+  }: { post?: unknown; text?: true; once?: true; headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<{ ok: true; body: unknown } | { ok: false; reason: string; status?: number }> {
   let res: Response;
   for (let attempt = 0; ; attempt++) {
     try {
       res = await fetch(url, {
         method: post === undefined ? "GET" : "POST",
-        headers: { ...(!text && { Accept: "application/json" }), ...(post !== undefined && { "Content-Type": "application/json" }) },
+        headers: {
+          ...(!text && { Accept: "application/json" }),
+          ...(post !== undefined && { "Content-Type": "application/json" }),
+          ...headers,
+        },
         body: post === undefined ? undefined : JSON.stringify(post),
         signal: AbortSignal.timeout(timeoutMs),
       });

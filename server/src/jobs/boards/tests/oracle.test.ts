@@ -1,17 +1,24 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
+import { after, afterEach, before, describe, it } from "node:test";
 import { fetchDescription, fetchJobs, toJob } from "../oracle.js";
+import { settings } from "../../../shared/env.js";
 
 const realFetch = globalThis.fetch;
+const realInterval = settings.syncStartIntervalMs;
+before(() => {
+  settings.syncStartIntervalMs = 0;
+});
+after(() => {
+  settings.syncStartIntervalMs = realInterval;
+});
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-// Each URL answers with the response its handler gives, robots.txt with none (no rules); every other URL is recorded.
+// Each URL answers with the response its handler gives, and is recorded.
 function serve(handler: (url: string) => Response): string[] {
   const asked: string[] = [];
   globalThis.fetch = (async (input: string) => {
-    if (String(input).endsWith("/robots.txt")) return new Response("", { status: 404 });
     asked.push(String(input));
     return handler(String(input));
   }) as typeof fetch;
@@ -60,20 +67,10 @@ describe("oracle fetchJobs", () => {
   it("fails, closing nothing, when a page doesn't load or the API changes shape", async () => {
     const first = Array.from({ length: 100 }, (_, i) => requisition(1000 + i, `Analyst ${i}`));
     serve((url) => (url.includes("offset=0,") ? answer(150, first) : new Response("", { status: 404 })));
-    assert.deepEqual(await fetchJobs("ebuu.fa.ap1/CX"), { ok: false, reason: "HTTP 404", status: 404 });
+    assert.deepEqual(await fetchJobs("ebuu.fa.ap1/CX"), { ok: false, reason: "board not found (404)", status: 404 });
     serve(() => Response.json({ items: [{ jobs: [] }] }));
     assert.equal((await fetchJobs("ebuu.fa.ap1/CX")).ok, false);
     assert.equal((await fetchJobs("westpac")).ok, false, "not a board id");
-  });
-
-  it("asks for nothing robots.txt disallows", async () => {
-    const sent: string[] = [];
-    globalThis.fetch = (async (input: string) => {
-      sent.push(String(input));
-      return String(input).endsWith("/robots.txt") ? new Response("User-agent: *\nDisallow: /hcmRestApi/\n") : new Response("{}");
-    }) as typeof fetch;
-    assert.equal((await fetchJobs("hdpc.fa.us2/CX")).ok, false);
-    assert.deepEqual(sent, ["https://hdpc.fa.us2.oraclecloud.com/robots.txt"]);
   });
 });
 

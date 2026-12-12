@@ -6,7 +6,7 @@ import { filterJobs } from "../../ingest/ingestJobs.js";
 import { settings } from "../../../shared/env.js";
 
 // Shaped as Prosple's docs describe opportunitiesSearch's answer (their example blocks weren't readable).
-const fixture = (name: string) => readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8");
+const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8"));
 const NOW = Date.parse("2026-12-04T00:00:00.000Z");
 const ORIGIN = "https://au.prosple.com";
 
@@ -24,12 +24,10 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-// Prosple's API answers each request with the response its handler gives, robots.txt with none (no rules); every
-// request to it is recorded.
+// Prosple's API answers each request with the response its handler gives; every request to it is recorded.
 function serve(handler: (body: { variables: { parameters: Record<string, unknown> } }) => Response) {
   const asked: { url: string; headers: Headers; body: { variables: { parameters: Record<string, unknown> } } }[] = [];
   globalThis.fetch = (async (input: string, init?: RequestInit) => {
-    if (String(input).endsWith("/robots.txt")) return new Response("", { status: 404 });
     const body = JSON.parse(String(init?.body));
     asked.push({ url: String(input), headers: new Headers(init?.headers), body });
     return handler(body);
@@ -39,7 +37,7 @@ function serve(handler: (body: { variables: { parameters: Record<string, unknown
 
 describe("prosple fetchJobs", () => {
   it("pages through Australia's graduate jobs and internships by cursor, with our credentials", async () => {
-    const asked = serve(() => new Response(fixture(asked.length === 1 ? "page1" : "page2")));
+    const asked = serve(() => Response.json(fixture(asked.length === 1 ? "page1" : "page2")));
     const res = await fetchJobs("6");
     assert.ok(res.ok);
     // The London role is read, then left out by ingest (no Australian place); the other two are Australia's.
@@ -69,17 +67,13 @@ describe("prosple fetchJobs", () => {
   it("fails, closing nothing, when a page doesn't load, Prosple refuses us, errors or changes shape, or stops early", async () => {
     serve((body) =>
       (body.variables.parameters.range as { offset?: number }).offset === 0
-        ? new Response(fixture("page1"))
+        ? Response.json(fixture("page1"))
         : new Response("", { status: 404 }),
     );
-    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "HTTP 404", status: 404 });
+    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "board not found (404)", status: 404 });
 
-    serve(() => new Response("", { status: 401 }));
-    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "Prosple refused our credentials (HTTP 401)", status: 401 });
-
-    const invalid = { errors: [{ message: "Invalid Client Credentials.", extensions: { code: "UNAUTHENTICATED" } }] };
-    serve(() => Response.json(invalid, { status: 400 }));
-    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "Prosple refused our credentials (HTTP 400)", status: 400 });
+    serve(() => new Response("", { status: 401, statusText: "Unauthorized" }));
+    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "HTTP 401 Unauthorized", status: 401 });
 
     serve(() => Response.json({ errors: [{ message: "Field limit exceeded" }], data: null }));
     assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "Prosple: Field limit exceeded" });
@@ -87,7 +81,7 @@ describe("prosple fetchJobs", () => {
     serve(() => Response.json({ data: { opportunitiesSearch: { results: [] } } }));
     assert.equal((await fetchJobs("6")).ok, false);
 
-    const page = JSON.parse(fixture("page2"));
+    const page = fixture("page2");
     page.data.opportunitiesSearch.resultCount = 40;
     serve(() => Response.json(page));
     assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "read 1 of the 40 roles Prosple lists" });
@@ -96,7 +90,7 @@ describe("prosple fetchJobs", () => {
   });
 });
 
-const [graduate, internship] = JSON.parse(fixture("page1")).data.opportunitiesSearch.opportunities;
+const [graduate, internship] = fixture("page1").data.opportunitiesSearch.opportunities;
 
 function salaried(salary: object, more: object = {}) {
   return toJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, ORIGIN, NOW)!.raw.description;

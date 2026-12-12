@@ -1,6 +1,7 @@
 import {
   isRecord,
   records,
+  request,
   stringOrNull,
   validJob,
   type AtsJob,
@@ -9,11 +10,11 @@ import {
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
-import { politeGet } from "./shared/politeFetch.js";
+import { waitForBoardSlot } from "./shared/boardTurn.js";
 
 // Oracle Recruiting Cloud career sites ({pod}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/{site}): a JavaScript
 // page that reads the site's jobs from Oracle's public REST API, 100 at a time. The board id is "{pod}/{site}"
-// ("ebuu.fa.ap1/CX", Westpac's). Every request goes through the robots-obeying client.
+// ("ebuu.fa.ap1/CX", Westpac's).
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50; // 5,000 jobs
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;
@@ -32,10 +33,11 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` };
     const finder = `findReqs;siteNumber=${site},limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`;
     const url = `${api(pod)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=${finder}`;
+    if (page > 0) await waitForBoardSlot("oracle");
     // A page that doesn't load fails the fetch: a job on it must not be closed for it.
-    const res = await read(url);
+    const res = await request(url);
     if (!res.ok) return res;
-    const search = isRecord(res.data) ? records(res.data.items)[0] : undefined;
+    const search = isRecord(res.body) ? records(res.body.items)[0] : undefined;
     const total = search?.TotalJobsCount;
     const listed = search && Array.isArray(search.requisitionList) ? records(search.requisitionList) : null;
     if (typeof total !== "number" || !listed) return { ok: false, reason: "Oracle's job list has changed shape" };
@@ -49,16 +51,6 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= total) break;
   }
   return { ok: true, jobs };
-}
-
-async function read(url: string): Promise<{ ok: true; data: unknown } | { ok: false; reason: string; status?: number }> {
-  const res = await politeGet(url, { accept: "application/json" });
-  if (!res.ok) return { ok: false, reason: res.reason, status: res.status };
-  try {
-    return { ok: true, data: JSON.parse(res.text) };
-  } catch {
-    return { ok: false, reason: "Oracle's answer wasn't JSON" };
-  }
 }
 
 export function toJob(requisition: Record<string, unknown>, pod: string, site: string): AtsJob | null {
@@ -92,9 +84,9 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
   const board = BOARD_ID.exec(companyBoardId);
   if (!board || !/^\d+$/.test(id)) return { ok: false, reason: "not an Oracle Recruiting job" };
   const url = `${api(board[1]!)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${id}%22,siteNumber=${board[2]}`;
-  const res = await read(url);
+  const res = await request(url);
   if (!res.ok) return res;
-  const detail = isRecord(res.data) ? records(res.data.items)[0] : undefined;
+  const detail = isRecord(res.body) ? records(res.body.items)[0] : undefined;
   if (!detail) return { ok: false, reason: "job not found", status: 404 };
   const parts = (
     [
