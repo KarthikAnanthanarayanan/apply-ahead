@@ -1,3 +1,4 @@
+import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, stringOrNull } from "../boards/shared/http.js";
 
 // The board fields jobDescription reads an ad's text from.
@@ -10,7 +11,7 @@ export function jobDescription(raw: unknown, maxChars = Infinity): string {
   const plain = stringOrNull(raw.descriptionPlain); // Lever, Ashby
   // Greenhouse's content is HTML escaped once more ("&lt;p&gt;"), so entities are decoded before tags are removed.
   const html = stringOrNull(raw.content) ?? stringOrNull(raw.description) ?? stringOrNull(raw.content_html); // description: also Workday, BambooHR
-  const text = plain ?? (html ? htmlToText(decodeEntities(html)) : "");
+  const text = plain ?? (html ? htmlToText(decodeHTMLStrict(html)) : "");
   // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }], and its
   // closing section (often requirements or benefits) in additionalPlain.
   const lists = (Array.isArray(raw.lists) ? raw.lists : []).filter(isRecord).map((list) => {
@@ -51,46 +52,8 @@ export function htmlToText(html: string): string {
     .replace(/<li[^<>]*>/gi, "\n- ")
     .replace(/<(br|\/p|\/div|\/h\d|\/li|\/ul|\/ol)[^<>]*>/gi, "\n")
     .replace(/<[^<>]+>/g, " ");
-  return decodeEntities(text)
+  return decodeHTMLStrict(text)
     .replace(/[ \t ]+/g, " ")
     .replace(/ *\n[ \n]*/g, "\n")
     .trim();
-}
-
-const NAMED_ENTITIES: Record<string, string> = {
-  amp: "&",
-  lt: "<",
-  gt: ">",
-  quot: '"',
-  apos: "'",
-  nbsp: " ",
-  lsquo: "\u2018",
-  rsquo: "\u2019",
-  ldquo: "\u201c",
-  rdquo: "\u201d",
-  ndash: "\u2013",
-  mdash: "\u2014",
-  hellip: "\u2026",
-  bull: "\u2022",
-  middot: "\u00b7",
-  copy: "\u00a9",
-  reg: "\u00ae",
-  trade: "\u2122",
-  deg: "\u00b0",
-  times: "\u00d7",
-  euro: "\u20ac",
-  pound: "\u00a3",
-};
-
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (entity, code: string) => {
-    if (code[0] === "#") {
-      const point = code[1]?.toLowerCase() === "x" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      if (!Number.isFinite(point) || point > 0x10ffff) return entity;
-      // As browsers read them: NUL and a lone surrogate, which Postgres can't store, are the replacement character.
-      return point === 0 || (point >= 0xd800 && point <= 0xdfff) ? "\ufffd" : String.fromCodePoint(point);
-    }
-    const name = code.toLowerCase();
-    return Object.hasOwn(NAMED_ENTITIES, name) ? NAMED_ENTITIES[name]! : entity; // not "&constructor;"
-  });
 }

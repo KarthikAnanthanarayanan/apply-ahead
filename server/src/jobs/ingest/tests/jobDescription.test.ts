@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { decodeEntities, htmlToText, jobDescription } from "../jobDescription.js";
+import { htmlToText, jobDescription } from "../jobDescription.js";
 
 describe("jobDescription", () => {
   it("prefers the plain text description", () => {
@@ -88,9 +88,8 @@ describe("htmlToText on hostile HTML", () => {
   });
 });
 
-describe("decodeEntities", () => {
-  it("reads NUL and lone surrogates as the replacement character, which Postgres can store, and others as themselves", () => {
-    assert.equal(decodeEntities("a&#0;b&#xD800;c&#56320;d&#x1F600;e&#38;"), "a\ufffdb\ufffdc\ufffdd\u{1f600}e&");
-    assert.equal(decodeEntities("&#x110000; &#99999999999;"), "&#x110000; &#99999999999;");
+describe("entities", () => {
+  it("reads NUL and lone surrogates as the replacement character, which Postgres can store", () => {
+    assert.equal(htmlToText("a&#0;b&#xD800;c&#56320;d&#x1F600;e&#38;"), "a\ufffdb\ufffdc\ufffdd\u{1f600}e&");
   });
 });

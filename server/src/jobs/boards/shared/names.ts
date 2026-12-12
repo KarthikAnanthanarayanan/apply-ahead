@@ -1,5 +1,5 @@
 import { elements } from "./html.js";
-import { decodeEntities } from "../../ingest/jobDescription.js";
+import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, request, stringOrNull, type AtsJob, type JobBoard } from "./http.js";
 import { waitForBoardSlot } from "./boardTurn.js";
 
@@ -146,7 +146,7 @@ const LEGAL_SUFFIX =
 export function cleanName(value: unknown): string | null {
   const text = stringOrNull(value);
   if (!text) return null;
-  const name = decodeEntities(decodeEntities(text))
+  const name = decodeHTMLStrict(decodeHTMLStrict(text))
     .replace(/\p{Cf}/gu, "")
     .replace(/_/g, " ")
     .replace(/\s+/g, " ")
