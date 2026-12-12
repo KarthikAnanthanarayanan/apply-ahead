@@ -1,6 +1,6 @@
 import { elements } from "./html.js";
 import { decodeEntities } from "../../ingest/jobDescription.js";
-import { isRecord, request, stringOrNull, type AtsJob, type FetchJobsResult, type JobBoard } from "./http.js";
+import { isRecord, request, stringOrNull, type AtsJob, type JobBoard } from "./http.js";
 import { waitForBoardSlot } from "./boardTurn.js";
 
 // A request for the name read from url's page (pageName for a careers page, hiringOrganization for a job's) and the
@@ -14,23 +14,25 @@ export function nameOnPage(url: string, read: (html: string) => string | null): 
 
 type Found = string | null | undefined | { name: string | null; logo: string | null };
 
-// The jobs with the first acceptable name from sources, tried in order: a name the board already gave, or a request for
-// one. A request waits for the board's next slot (waitForBoardSlot), and is only sent while no earlier source gave a
-// name. Only for discovery, and a board with an Australian job: the nightly sync keeps the name discovery gave.
-export async function withCompanyName(
+// Whether a fetch looks for its company's name: only discovery (no knownIds) of a board with an Australian job. The
+// nightly sync keeps the name discovery gave.
+export function wantsCompanyName(jobs: AtsJob[], knownIds?: Set<string>): boolean {
+  return !knownIds && jobs.some((job) => job.country !== null);
+}
+
+// The first acceptable name from sources, tried in order: a name the board already gave, or a request for one. A
+// request waits for the board's next slot (waitForBoardSlot), and is only sent while no earlier source gave a name.
+export async function findCompanyName(
   board: JobBoard,
-  jobs: AtsJob[],
   sources: (Found | (() => Promise<Found>))[],
-  knownIds?: Set<string>,
-): Promise<FetchJobsResult> {
-  if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs };
+): Promise<{ companyName?: string; logoUrl?: string }> {
   for (const source of sources) {
     if (typeof source === "function") await waitForBoardSlot(board);
     const found = typeof source === "function" ? await source().catch(() => null) : source;
     const companyName = acceptName(isRecord(found) ? found.name : found);
-    if (companyName) return { ok: true, jobs, companyName, logoUrl: (isRecord(found) && found.logo) || undefined };
+    if (companyName) return { companyName, logoUrl: (isRecord(found) && found.logo) || undefined };
   }
-  return { ok: true, jobs };
+  return {};
 }
 
 // The first Australian job's link, when it's on host: the job page whose JSON-LD names the hiring organisation.

@@ -10,7 +10,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { cleanName, nameOnPage, pageName, spelledName, withCompanyName, wordKey } from "./shared/names.js";
+import { cleanName, nameOnPage, pageName, spelledName, findCompanyName, wantsCompanyName, wordKey } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -46,10 +46,11 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   });
   // Greenhouse's job pages have no JSON-LD. Each job gives the board's company_name; the board's info has it too
   // ({ name: "Bellroy" }), and its hosted page is titled "Jobs at Bellroy".
-  return withCompanyName(
-    "greenhouse",
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return {
+    ok: true,
     jobs,
-    [
+    ...(await findCompanyName("greenhouse", [
       records(res.body.jobs)
         .map((job) => stringOrNull(job.company_name))
         .find(Boolean),
@@ -71,7 +72,6 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         wordKey(companyBoardId),
         true,
       ),
-    ],
-    knownIds,
-  );
+    ])),
+  };
 }

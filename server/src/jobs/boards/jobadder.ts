@@ -1,6 +1,6 @@
 import { jobDate, request, validJob, type AtsJob, type FetchDescriptionResult, type FetchJobsResult } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { pageName, pageTitle, withCompanyName } from "./shared/names.js";
+import { pageName, pageTitle, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 import { htmlToText } from "../ingest/jobDescription.js";
 
@@ -28,7 +28,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       raw: { id, title, date, details },
     };
   });
-  return withCompanyName("jobadder", jobs, [pageName(html)], knownIds);
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return { ok: true, jobs, ...(await findCompanyName("jobadder", [pageName(html)])) };
 }
 
 interface ListedJob {

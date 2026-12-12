@@ -11,7 +11,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { hiringOrganization, jobPageOn, nameOnPage, pageName, withCompanyName } from "./shared/names.js";
+import { hiringOrganization, jobPageOn, nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 // A page of postings: the whole list of a big board (Jobgether's is 55MB) took longer than the request timeout.
@@ -65,10 +65,13 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // The postings API has no company name. A job's page names its hiring organisation in its JSON-LD, and the board's
   // page is titled with it: <title>Megaport</title>.
   const jobPage = jobPageOn(jobs, jobsHost);
-  return withCompanyName(
-    "lever",
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return {
+    ok: true,
     jobs,
-    [jobPage && nameOnPage(jobPage, hiringOrganization), nameOnPage(`https://${jobsHost}/${encodeURIComponent(slug)}`, pageName)],
-    knownIds,
-  );
+    ...(await findCompanyName("lever", [
+      jobPage && nameOnPage(jobPage, hiringOrganization),
+      nameOnPage(`https://${jobsHost}/${encodeURIComponent(slug)}`, pageName),
+    ])),
+  };
 }

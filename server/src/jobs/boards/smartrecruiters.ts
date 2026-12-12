@@ -12,7 +12,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { withCompanyName } from "./shared/names.js";
+import { findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 100;
@@ -56,7 +56,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  return withCompanyName("smartrecruiters", jobs, [boardName], knownIds);
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return { ok: true, jobs, ...(await findCompanyName("smartrecruiters", [boardName])) };
 }
 
 // The list has no descriptions; a posting's detail has the ad in sections. The company's own blurb is left out.

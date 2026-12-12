@@ -11,7 +11,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { nameOnPage, pageName, withCompanyName } from "./shared/names.js";
+import { nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
@@ -44,18 +44,18 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   }
   // BambooHR's job pages have no JSON-LD. The careers company info ({ result: { name: "Hapana" } }), then the careers
   // page's og:site_name.
-  return withCompanyName(
-    "bamboohr",
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return {
+    ok: true,
     jobs,
-    [
+    ...(await findCompanyName("bamboohr", [
       async () => {
         const info = await request(`${base}/company-info`, { once: true });
         return info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
       },
       nameOnPage(base, pageName),
-    ],
-    knownIds,
-  );
+    ])),
+  };
 }
 
 // The list has no descriptions; each job's is in its detail.

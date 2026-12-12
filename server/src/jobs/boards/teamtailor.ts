@@ -11,7 +11,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { nameOnPage, pageName, withCompanyName } from "./shared/names.js";
+import { nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const MAX_PAGES = 100; // 100 jobs a page, so 10,000 jobs; stops a feed whose next_url never ends.
@@ -70,5 +70,10 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       isRecord(item._jobposting) && isRecord(item._jobposting.hiringOrganization) ? item._jobposting.hiringOrganization.name : null,
     )
     .find((name) => stringOrNull(name));
-  return withCompanyName("teamtailor", jobs, [stringOrNull(hiring), stringOrNull(feedTitle), nameOnPage(origin!, pageName)], knownIds);
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return {
+    ok: true,
+    jobs,
+    ...(await findCompanyName("teamtailor", [stringOrNull(hiring), stringOrNull(feedTitle), nameOnPage(origin!, pageName)])),
+  };
 }

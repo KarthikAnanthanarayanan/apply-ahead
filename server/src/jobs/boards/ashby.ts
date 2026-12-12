@@ -10,7 +10,7 @@ import {
   type FetchJobsResult,
 } from "./shared/http.js";
 import { withMetadata } from "../metadata.js";
-import { hiringOrganization, jobPageOn, nameOnPage, pageName, withCompanyName } from "./shared/names.js";
+import { hiringOrganization, jobPageOn, nameOnPage, pageName, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -47,10 +47,11 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // The posting API has no organisation name. A job's page names its hiring organisation in its JSON-LD, the hosted
   // board's GraphQL API names the organisation, and the board's page is titled "Lorikeet Jobs".
   const jobPage = jobPageOn(jobs, "jobs.ashbyhq.com");
-  return withCompanyName(
-    "ashby",
+  if (!wantsCompanyName(jobs, knownIds)) return { ok: true, jobs };
+  return {
+    ok: true,
     jobs,
-    [
+    ...(await findCompanyName("ashby", [
       jobPage && nameOnPage(jobPage, hiringOrganization),
       async () => {
         const res = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
@@ -66,7 +67,6 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         return isRecord(res.body.data.organization) ? stringOrNull(res.body.data.organization.name) : null;
       },
       nameOnPage(`https://jobs.ashbyhq.com/${encodeURIComponent(companyBoardId)}`, pageName),
-    ],
-    knownIds,
-  );
+    ])),
+  };
 }
