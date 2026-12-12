@@ -14,13 +14,13 @@ import { withMetadata } from "../metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
-  // A JSON Feed of 100 jobs a page; next_url is there until the last page.
+  // A JSON Feed of 100 jobs a page and stop when next_url isn't there
   const items: Record<string, unknown>[] = [];
-  let feedTitle: unknown = null; // the feed's title is the company's name: { title: "Bluprintx", items: [...] }
+  let feedTitle: unknown = null; // is the company's name: { title: "Bluprintx", items: [...] }
   const first = `https://${encodeURIComponent(companyBoardId)}.teamtailor.com/jobs.json`;
-  const origin = URL.parse(first)?.origin;
+  const origin = URL.parse(first)?.origin; // gets the start of URL (protocol + host), e.g. "https://bluprintx.teamtailor.com"
   let next: string | null = first;
-  const seen = new Set<string>(); // a broken feed's next_url can loop back to a page already read
+  const seen = new Set<string>(); // a broken feed's next_url can loop back to a page already read SO WE CHECK FOR DUPS AND ALSO SO WE DON'T HAVE TO ENFORCE ARTIFICAL CAPS
   for (let page = 0; next; page++) {
     if (seen.has(next)) return { ok: false, reason: "the feed's next_url loops" };
     seen.add(next);
@@ -38,7 +38,6 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   const jobs = items.flatMap((item): AtsJob[] => {
     const valid = validJob(item.id, item.title);
     if (!valid) return [];
-    // The schema.org JobPosting embedded in each item: its addresses, then the countries applicants must be in.
     const posting = isRecord(item._jobposting) ? item._jobposting : {};
     const addresses = records(posting.jobLocation).map((location) => (isRecord(location.address) ? location.address : {}));
     return [
@@ -62,11 +61,12 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       },
     ];
   });
-  // Each item's JobPosting names its hiring organisation, and the feed's title is the company.
+
   const hiring = items
     .map((item) =>
       isRecord(item._jobposting) && isRecord(item._jobposting.hiringOrganization) ? item._jobposting.hiringOrganization.name : null,
     )
-    .find((name) => stringOrNull(name));
+    .find((name) => stringOrNull(name)); // gets first name so hiring is not an array
+
   return { ok: true, jobs, companyName: stringOrNull(hiring) ?? stringOrNull(feedTitle) };
 }
