@@ -50,7 +50,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         ...placeJob({ locations: [{ address: joinAddress(place.city, place.region, country), text: stringOrNull(place.fullLocation) }] }),
         ...withMetadata("smartrecruiters", posting, valid.title),
         applyUrl: `https://jobs.smartrecruiters.com/${encodeURIComponent(stringOrNull(company.identifier) ?? companyBoardId)}/${encodeURIComponent(valid.id)}`,
-        updatedAt: jobDate(null, posting.releasedDate),
+        updatedAt: jobDate(posting.releasedDate),
         raw: posting,
       },
     ];

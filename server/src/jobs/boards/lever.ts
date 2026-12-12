@@ -56,7 +56,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         ...withMetadata("lever", job, valid.title),
         applyUrl: stringOrNull(job.hostedUrl),
         // Lever gives only createdAt, the posting date.
-        updatedAt: jobDate(null, job.createdAt),
+        updatedAt: jobDate(job.createdAt),
         raw: job,
       },
     ];

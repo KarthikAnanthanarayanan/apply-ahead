@@ -40,7 +40,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       ...withMetadata("workable", job, valid.title),
       applyUrl: stringOrNull(job.url),
       // Workable gives posting dates only.
-      updatedAt: jobDate(null, job.published_on, job.created_at),
+      updatedAt: jobDate(job.published_on, job.created_at),
       raw: job,
     };
   });

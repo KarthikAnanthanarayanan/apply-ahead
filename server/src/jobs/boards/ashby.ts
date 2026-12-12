@@ -39,7 +39,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         ...withMetadata("ashby", job, valid.title),
         applyUrl: stringOrNull(job.jobUrl),
         // Ashby gives only publishedAt, the posting date.
-        updatedAt: jobDate(null, job.publishedAt),
+        updatedAt: jobDate(job.publishedAt),
         raw: job,
       },
     ];

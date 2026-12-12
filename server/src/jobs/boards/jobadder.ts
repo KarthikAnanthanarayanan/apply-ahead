@@ -23,7 +23,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       ...placeJob({ locations: [{ text: location }] }),
       ...withMetadata("jobadder", { date, details }, title),
       applyUrl: `${HOST}/${companyBoardId}/${id}`,
-      updatedAt: jobDate(null, date),
+      updatedAt: jobDate(date),
       raw: { id, title, date, details },
     };
   });

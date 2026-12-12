@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { isTransientFailure, request, webUrlOrNull } from "../shared/http.js";
+import { isTransientFailure, jobDate, request, webUrlOrNull } from "../shared/http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -83,5 +83,13 @@ describe("webUrlOrNull", () => {
     ]) {
       assert.equal(webUrlOrNull(url), null, String(url));
     }
+  });
+});
+
+describe("jobDate", () => {
+  it("is the latest of the dates that parse, else null", () => {
+    assert.equal(jobDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
+    assert.equal(jobDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
+    assert.equal(jobDate(null, undefined, "soon"), null);
   });
 });

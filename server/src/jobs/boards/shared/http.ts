@@ -159,13 +159,10 @@ export function unexpectedShape(expected: string): { ok: false; reason: string }
   return { ok: false, reason: `unexpected response shape: expected ${expected}` };
 }
 
-// The board's last-updated date, else its posting date(s) in the order given, else null.
-export function jobDate(updated: unknown, ...posted: unknown[]): string | null {
-  for (const value of [updated, ...posted]) {
-    const date = isoDateOrNull(value);
-    if (date) return date;
-  }
-  return null;
+// The latest of a job's dates (updated, published, created), else null.
+export function jobDate(...dates: unknown[]): string | null {
+  const times = dates.flatMap((date) => isoDateOrNull(date) ?? []).map(Date.parse);
+  return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
 }
 
 export function isoDateOrNull(value: unknown): string | null {
