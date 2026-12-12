@@ -6,7 +6,8 @@ import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
-import { parseEvents, SCORING_FAILED, type ScoringProgress } from "./api/scoringStream";
+import { EventSourceParserStream } from "eventsource-parser/stream";
+import { scoringEvent, SCORING_FAILED, type ScoringProgress } from "./api/scoringStream";
 import { HERO_ART } from "./components/heroArt";
 import { CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
 import { callbackProblem, FAILED } from "./features/auth/signIn";
@@ -819,31 +820,26 @@ export default function App() {
           return;
         }
         if (res?.ok && res.body) {
-          const reader = res.body.getReader();
+          const reader = res.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream()).getReader();
           const reading = new AbortController();
           signal.addEventListener("abort", () => void reader.cancel().catch(() => undefined), { signal: reading.signal });
-          const decoder = new TextDecoder();
-          let buffer = "";
           try {
             for (;;) {
               const { value, done } = await reader.read();
               if (done || signal.aborted) break;
-              buffer += decoder.decode(value, { stream: true });
-              const parsed = parseEvents(buffer);
-              buffer = parsed.rest;
-              for (const event of parsed.events) {
-                heard++;
-                if (event.type === "progress") setProgress({ scored: event.scored, total: event.total, found: event.found });
-                else if (event.type === "matches") {
-                  const fresh = event.matches.filter((m) => !scoringKnown.current.has(m.jobId));
-                  for (const m of fresh) scoringKnown.current.add(m.jobId);
-                  scoringQueue.current = [...scoringQueue.current, ...fresh].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
-                } else if (event.type === "done") scoringDone.current = event.counts;
-                else failScoring(event.error);
-                if (event.type === "done" || event.type === "failed") {
-                  void reader.cancel().catch(() => undefined);
-                  return;
-                }
+              const event = scoringEvent(value);
+              if (!event) continue;
+              heard++;
+              if (event.type === "progress") setProgress({ scored: event.scored, total: event.total, found: event.found });
+              else if (event.type === "matches") {
+                const fresh = event.matches.filter((m) => !scoringKnown.current.has(m.jobId));
+                for (const m of fresh) scoringKnown.current.add(m.jobId);
+                scoringQueue.current = [...scoringQueue.current, ...fresh].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
+              } else if (event.type === "done") scoringDone.current = event.counts;
+              else failScoring(event.error);
+              if (event.type === "done" || event.type === "failed") {
+                void reader.cancel().catch(() => undefined);
+                return;
               }
             }
           } catch {
