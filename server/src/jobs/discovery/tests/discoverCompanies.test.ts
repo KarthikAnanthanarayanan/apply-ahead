@@ -27,8 +27,13 @@ describe("verifyCandidates", () => {
 
   it("saves the board's own name, else the tidied board id", async () => {
     serveWorkable((id) => account(id === "bellroy" ? "Bellroy" : null));
-    const { kept } = await verifyCandidates([candidate("acme-co"), candidate("bellroy"), candidate("fulton_hogan")]);
-    assert.deepEqual(kept.map((c) => c.name).sort(), ["Acme Co", "Bellroy", "Fulton Hogan"]);
+    const { kept } = await verifyCandidates([
+      candidate("acme-co"),
+      candidate("bellroy"),
+      candidate("fulton_hogan"),
+      candidate("eu/team-rehab"),
+    ]);
+    assert.deepEqual(kept.map((c) => c.name).sort(), ["Acme Co", "Bellroy", "Fulton Hogan", "Team Rehab"]);
   });
 });
 

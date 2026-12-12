@@ -181,8 +181,8 @@ export async function verifyCandidates(candidates: { job_board: JobBoard; compan
         else if (!result.ok) skipped++;
         else if (result.jobs.some((job) => job.country === "Australia")) {
           // Named by the board, else by its board id tidied: "fulton_hogan" -> "Fulton Hogan",
-          // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia".
-          const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id)
+          // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia", "10107/team-rehab-solutions" -> "Team Rehab Solutions".
+          const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id.split("/").at(-1)!)
             .replace(/[-_]+/g, " ")
             .trim()
             .split(/\s+/)
