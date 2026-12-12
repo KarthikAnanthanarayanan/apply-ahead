@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
+import robotsParser from "robots-parser";
 import { errorMessage } from "../../../shared/errors.js";
 import { NETWORK_ERROR, TIMED_OUT } from "./http.js";
 
@@ -36,9 +37,9 @@ interface PoliteOptions {
   headers?: Record<string, string>; // what a site's own API asks for ("website-path"); never a User-Agent
 }
 
-// Per origin: the rules for any user agent ("*"), or "all" / "none" when the file says nothing or can't be read.
+// Per origin: the parsed file, or "all" / "none" when there's none or it can't be read.
 interface RobotsFile {
-  rules: { allow: boolean; pattern: string }[] | "all" | "none";
+  rules: ReturnType<typeof robotsParser> | "all" | "none";
   crawlDelayMs: number; // the gap the "*" group asks for between requests, 0 when none
   at: number;
 }
@@ -47,17 +48,6 @@ const ROBOTS_TTL_MS = 12 * 60 * 60_000;
 // after 15 minutes, and a moment's error shouldn't close a host for the night.
 const UNREAD_ROBOTS_TTL_MS = 10 * 60_000;
 const robotsCache = new Map<string, Promise<RobotsFile>>();
-
-// One spelling of a path: escaped unreserved characters decoded ("%61" -> "a"), other escapes upper-cased, and
-// non-ASCII characters escaped as UTF-8. An escaped "*" or "$" stays escaped, so it can't become a wildcard or an end.
-function normalisePath(text: string): string {
-  return text
-    .replace(/%([0-9a-f]{2})/gi, (escaped, hex: string) => {
-      const char = String.fromCharCode(parseInt(hex, 16));
-      return /[A-Za-z0-9._~-]/.test(char) ? char : escaped.toUpperCase();
-    })
-    .replace(/[^\x00-\x7f]/gu, (char) => encodeURIComponent(char));
-}
 
 // One host however it's written: "Acme.com." and "acme.com:443" share acme.com's slots.
 function hostKey(url: URL): string {
@@ -127,68 +117,18 @@ export async function politeGet(url: string, options: PoliteOptions = {}): Promi
           const status = "redirect" in res ? 0 : (res.status ?? 0);
           return { rules: status >= 400 && status < 500 && status !== 429 ? "all" : "none", crawlDelayMs: 0, at };
         }
-        // The "User-agent: *" group's Allow, Disallow and Crawl-delay lines. We send no product token of our own, so only
-        // "*" applies. Other lines (Sitemap...) belong to no group. Crawl-delay isn't part of RFC 9309, but a site that asks
-        // is obeyed.
-        const rules: { allow: boolean; pattern: string }[] = [];
-        let crawlDelayMs = 0;
-        let agents: string[] = [];
-        let inRules = false;
-        for (const raw of res.text.split(/\r?\n/)) {
-          const m = raw
-            .replace(/#.*$/, "")
-            .trim()
-            .match(/^([A-Za-z-]+)\s*:\s*(.*)$/);
-          if (!m) continue;
-          const field = m[1]!.toLowerCase();
-          const value = m[2]!.trim();
-          if (field === "user-agent") {
-            if (inRules) agents = [];
-            inRules = false;
-            agents.push(value.toLowerCase());
-          } else if (field === "allow" || field === "disallow" || field === "crawl-delay") {
-            inRules = true;
-            if (!agents.includes("*")) continue;
-            const seconds = Number(value);
-            if (field !== "crawl-delay") {
-              if (value) rules.push({ allow: field === "allow", pattern: value });
-            } else if (crawlDelayMs === 0 && Number.isFinite(seconds) && seconds > 0) crawlDelayMs = Math.ceil(seconds * 1000);
-          }
-        }
-        return { rules, crawlDelayMs, at };
+        // We send no product token of our own, so only the "User-agent: *" group applies. Crawl-delay isn't part of
+        // RFC 9309, but a site that asks is obeyed.
+        const rules = robotsParser(`${origin}/robots.txt`, res.text);
+        const seconds = rules.getCrawlDelay() ?? 0;
+        return { rules, crawlDelayMs: seconds > 0 ? Math.ceil(seconds * 1000) : 0, at };
       })();
       robotsCache.set(origin, file);
       robots = await file;
     }
 
-    // RFC 9309: the longest matching rule wins, Allow on a tie; "*" matches any run of characters and "$" ends the path.
-    // Paths and rules are compared with their percent-encoding decoded, so "/%61dmin" is "/admin". A pattern is matched
-    // in linear time: a regex with one ".*" per "*" backtracks exponentially on a rule like "/*a*a*a*a*X", and the rules
-    // are a site's to write.
-    let allowed = robots.rules !== "none";
-    if (Array.isArray(robots.rules)) {
-      const path = normalisePath(current.pathname + current.search);
-      let best: { allow: boolean; length: number } | null = null;
-      for (const rule of robots.rules) {
-        const pattern = normalisePath(rule.pattern);
-        const anchored = pattern.endsWith("$");
-        const parts = (anchored ? pattern.slice(0, -1) : pattern).split("*");
-        let matches = path.startsWith(parts[0]!);
-        let at = parts[0]!.length;
-        for (const part of parts.slice(1, -1)) {
-          const found = matches ? path.indexOf(part, at) : -1;
-          matches = found !== -1;
-          at = found + part.length;
-        }
-        const last = parts.at(-1)!;
-        if (matches && parts.length === 1) matches = !anchored || at === path.length;
-        else if (matches) matches = anchored ? path.length - last.length >= at && path.endsWith(last) : path.indexOf(last, at) !== -1;
-        if (!matches) continue;
-        if (!best || pattern.length > best.length || (pattern.length === best.length && rule.allow))
-          best = { allow: rule.allow, length: pattern.length };
-      }
-      allowed = best ? best.allow : true;
-    }
+    // RFC 9309: the longest matching rule wins, Allow on a tie; paths are compared with their percent-encoding decoded.
+    const allowed = robots.rules === "all" || (robots.rules !== "none" && robots.rules.isAllowed(current.href) !== false);
     if (!allowed) {
       const what = hops === 0 ? current.host + current.pathname : `the redirect to ${current.href}`;
       return { ok: false, reason: `robots.txt disallows ${what}`, transient: false };
