@@ -47,4 +47,27 @@ describe("bamboohr placing a job from its detail", () => {
     assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", "New South Wales", "Australia"]);
     assert.equal(res.jobs[0]!.raw.description, "<p>60</p>");
   });
+
+  it("skips a job whose detail is gone (closed since the list was read) and keeps the rest", async () => {
+    serve([job("60"), job("61")], { "60": { city: "Riverstone", state: null, postalCode: "2765", addressCountry: "Australia" } });
+    const res = await fetchJobs("nwcc");
+    assert.ok(res.ok);
+    assert.deepEqual(
+      res.jobs.map((j) => j.boardJobId),
+      ["60"],
+    );
+  });
+
+  it("sends no detail request for a stored job: its list town places it and ingest keeps its description", async () => {
+    const requested: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      requested.push(new URL(url).pathname);
+      return json({ result: [{ ...job("60"), location: { city: "Riverstone", state: null } }] });
+    }) as typeof fetch;
+    const res = await fetchJobs("nwcc", new Set(["60"]));
+    assert.ok(res.ok);
+    assert.deepEqual(requested, ["/careers/list"]);
+    assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", "New South Wales", "Australia"]);
+    assert.equal(res.jobs[0]!.raw.description, undefined);
+  });
 });

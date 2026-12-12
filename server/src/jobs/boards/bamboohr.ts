@@ -26,11 +26,17 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   for (const job of records(res.body.result)) {
     const valid = validJob(job.id, job.jobOpeningName);
     if (!valid) continue;
-    await waitForBoardSlot("bamboohr");
-    const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
-    if (!detail.ok) return detail;
-    const opening = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
-    if (!isRecord(opening)) return unexpectedShape("{ result: { jobOpening: {...} } }");
+    // A stored job needs no detail request: it's Australian, its list town places it, and ingest keeps its description.
+    let opening: Record<string, unknown> = { location: { ...(isRecord(job.location) ? job.location : {}), addressCountry: "Australia" } };
+    if (!knownIds?.has(valid.id)) {
+      await waitForBoardSlot("bamboohr");
+      const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
+      if (!detail.ok && detail.status === 404) continue; // closed since the list was read
+      if (!detail.ok) return detail;
+      const found = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
+      if (!isRecord(found)) return unexpectedShape("{ result: { jobOpening: {...} } }");
+      opening = found;
+    }
     const place = isRecord(opening.location) ? opening.location : {};
     const raw = { ...job, description: opening.description };
     jobs.push({
@@ -52,7 +58,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   return { ok: true, jobs, companyName };
 }
 
-// The list has no descriptions; each job's is in its detail.
+// Nested description for each job's is in its detail.
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
   const res = await request(`${careersUrl(companyBoardId)}/${encodeURIComponent(id)}/detail`);
   if (!res.ok) return res;
