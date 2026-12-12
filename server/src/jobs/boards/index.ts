@@ -4,7 +4,6 @@ import * as greenhouse from "./greenhouse.js";
 import * as jobadder from "./jobadder.js";
 import * as lever from "./lever.js";
 import * as oracle from "./oracle.js";
-import * as pageup from "./pageup.js";
 import * as prosple from "./prosple.js";
 import * as rippling from "./rippling.js";
 import * as smartrecruiters from "./smartrecruiters.js";
@@ -25,7 +24,6 @@ const FETCHERS: Record<JobBoard, (companyBoardId: string, knownIds?: Set<string>
   smartrecruiters: smartrecruiters.fetchJobs,
   rippling: rippling.fetchJobs,
   jobadder: jobadder.fetchJobs,
-  pageup: pageup.fetchJobs,
   oracle: oracle.fetchJobs,
   prosple: prosple.fetchJobs,
 };
@@ -47,7 +45,6 @@ export const DESCRIPTION_FETCHERS = {
   jobadder: jobadder.fetchDescription,
   rippling: rippling.fetchDescription,
   smartrecruiters: smartrecruiters.fetchDescription,
-  pageup: pageup.fetchDescription,
   oracle: oracle.fetchDescription,
 };
 export type DescriptionBoard = keyof typeof DESCRIPTION_FETCHERS;

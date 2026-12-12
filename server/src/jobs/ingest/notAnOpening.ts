@@ -16,8 +16,8 @@ const CLOSING =
   /\b(?:(?:applications?|ads?|adverts?|advertisements?|job|role|position|posting|vacancy)\s+(?:will\s+)?(?:close|closes|closing)|closing date)\b([^\n]{0,80})/gi;
 const CLOSED_AFTER_MS = 2 * DAY_MS;
 
-// The closing date a board gives in its own field: PageUp's closes, Prosple's closes_at.
-const CLOSING_FIELDS = ["closes", "closes_at"];
+// The closing date a board gives in its own field: Prosple's closes_at.
+const CLOSING_FIELDS = ["closes_at"];
 
 export function saysApplicationsClosed(raw: unknown): boolean {
   if (isRecord(raw)) {

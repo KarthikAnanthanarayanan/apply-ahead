@@ -63,14 +63,13 @@ describe("saysApplicationsClosed with a closing date", () => {
 });
 
 describe("saysApplicationsClosed with the board's closing date", () => {
-  it("finds a PageUp or Prosple closing date more than two days past", () => {
-    assert.equal(saysApplicationsClosed({ closes: "2026-12-01T13:00:00Z" }), true);
+  it("finds a Prosple closing date more than two days past", () => {
     assert.equal(saysApplicationsClosed({ closes_at: "2026-11-02T00:00:00.000Z" }), true);
   });
 
   it("keeps a job closing later, just closed, or with no readable date", () => {
-    assert.equal(saysApplicationsClosed({ closes: "2999-12-20T13:00:00Z" }), false);
-    assert.equal(saysApplicationsClosed({ closes: new Date(Date.now() - DAY_MS).toISOString() }), false);
-    assert.equal(saysApplicationsClosed({ closes: "soon", closes_at: null }), false);
+    assert.equal(saysApplicationsClosed({ closes_at: "2999-12-20T13:00:00Z" }), false);
+    assert.equal(saysApplicationsClosed({ closes_at: new Date(Date.now() - DAY_MS).toISOString() }), false);
+    assert.equal(saysApplicationsClosed({ closes_at: "soon" }), false);
   });
 });

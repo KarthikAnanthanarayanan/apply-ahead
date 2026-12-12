@@ -63,9 +63,9 @@ export async function loadFetchFailures(companyId: string): Promise<{ failures: 
   return { failures: data ? (data.fetch_failures as number) : null, error: null };
 }
 
-// Prosple, and careers sites read from their own pages or API (PageUp's, Oracle's), aren't deleted for failing: they
-// fail on purpose when their format changes, closing nothing, and deleting one would take every job with it.
-const KEPT_WHEN_FAILING = ["prosple", "pageup", "oracle"];
+// Prosple, and careers sites read from their own API (Oracle's), aren't deleted for failing: they fail on purpose when
+// their format changes, closing nothing, and deleting one would take every job with it.
+const KEPT_WHEN_FAILING = ["prosple", "oracle"];
 
 export async function deleteCompaniesWithFetchFailures(minFailures: number): Promise<{ job_board: string; company_board_id: string }[]> {
   const { data, error } = await supabase

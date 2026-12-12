@@ -16,7 +16,6 @@ const JOB_BOARDS = [
   "smartrecruiters",
   "rippling",
   "jobadder",
-  "pageup",
   "oracle",
   "prosple",
 ] as const;

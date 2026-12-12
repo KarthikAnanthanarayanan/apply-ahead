@@ -88,10 +88,6 @@ export function withMetadata(board: JobBoard, raw: unknown, title: string, poste
         locationText: text(record.location),
       };
       break;
-    case "pageup":
-      // The listing gives a job's place, level or salary and closing time: no job type or posting date.
-      fields = { workMode: null, employment: null, posted: null, locationText: text(record.location) };
-      break;
     case "prosple": {
       // Prosple's opportunity types ("Graduate Job", "Internship") and work mode (ON_SITE, HYBRID, REMOTE); its role is
       // dated when applications opened, else (not open yet) when Prosple added it.
