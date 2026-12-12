@@ -27,10 +27,12 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     const valid = validJob(job.id, job.jobOpeningName);
     if (!valid) continue;
     await waitForBoardSlot("bamboohr");
-    const detail = await fetchOpening(companyBoardId, valid.id);
+    const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
     if (!detail.ok) return detail;
-    const place = isRecord(detail.opening.location) ? detail.opening.location : {};
-    const raw = { ...job, description: detail.opening.description };
+    const opening = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
+    if (!isRecord(opening)) return unexpectedShape("{ result: { jobOpening: {...} } }");
+    const place = isRecord(opening.location) ? opening.location : {};
+    const raw = { ...job, description: opening.description };
     jobs.push({
       boardJobId: valid.id,
       title: valid.title,
@@ -52,18 +54,9 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
 
 // The list has no descriptions; each job's is in its detail.
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
-  const detail = await fetchOpening(companyBoardId, id);
-  if (!detail.ok) return detail;
-  return { ok: true, description: stringOrNull(detail.opening.description) };
-}
-
-async function fetchOpening(
-  companyBoardId: string,
-  id: string,
-): Promise<{ ok: true; opening: Record<string, unknown> } | { ok: false; reason: string; status?: number }> {
   const res = await request(`${careersUrl(companyBoardId)}/${encodeURIComponent(id)}/detail`);
   if (!res.ok) return res;
   const opening = isRecord(res.body) && isRecord(res.body.result) ? res.body.result.jobOpening : null;
   if (!isRecord(opening)) return unexpectedShape("{ result: { jobOpening: {...} } }");
-  return { ok: true, opening };
+  return { ok: true, description: stringOrNull(opening.description) };
 }
