@@ -1,4 +1,4 @@
-import { DAY_MS } from "../../shared/time.js";
+import { DAY_MS, statedDay } from "../../shared/time.js";
 import { isRecord } from "../boards/shared/http.js";
 import { jobDescription } from "./jobDescription.js";
 
@@ -14,11 +14,6 @@ const MAX_DESCRIPTION_CHARS = 50_000;
 
 const CLOSING =
   /\b(?:(?:applications?|ads?|adverts?|advertisements?|job|role|position|posting|vacancy)\s+(?:will\s+)?(?:close|closes|closing)|closing date)\b([^\n]{0,80})/gi;
-const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
-const MONTH = `(${MONTHS.join("|")})[a-z]*`;
-const DAY_MONTH_YEAR = new RegExp(`\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+${MONTH},?\\s+(\\d{4})\\b`, "i");
-const MONTH_DAY_YEAR = new RegExp(`\\b${MONTH}\\s+(\\d{1,2})(?:st|nd|rd|th)?,?\\s+(\\d{4})\\b`, "i");
-const NUMERIC_DATE = /\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b/;
 const CLOSED_AFTER_MS = 2 * DAY_MS;
 
 // The closing date a board gives in its own field: PageUp's closes, Prosple's closes_at.
@@ -35,21 +30,7 @@ export function saysApplicationsClosed(raw: unknown): boolean {
   const text = jobDescription(raw, MAX_DESCRIPTION_CHARS);
   if (CLOSED_DESCRIPTION.some((pattern) => pattern.test(text))) return true;
   return [...text.matchAll(CLOSING)].some(([, after]) => {
-    const dayFirst = after!.match(DAY_MONTH_YEAR);
-    const monthFirst = after!.match(MONTH_DAY_YEAR);
-    const numeric = after!.match(NUMERIC_DATE);
-    const closes = dayFirst
-      ? validDate(Number(dayFirst[3]), MONTHS.indexOf(dayFirst[2]!.toLowerCase()), Number(dayFirst[1]))
-      : monthFirst
-        ? validDate(Number(monthFirst[3]), MONTHS.indexOf(monthFirst[1]!.toLowerCase()), Number(monthFirst[2]))
-        : numeric
-          ? validDate(Number(numeric[3]), Number(numeric[2]) - 1, Number(numeric[1]))
-          : null;
+    const closes = statedDay(after!);
     return closes !== null && Date.now() - closes > CLOSED_AFTER_MS;
   });
-}
-
-function validDate(year: number, month: number, day: number): number | null {
-  const date = new Date(Date.UTC(year, month, day));
-  return date.getUTCMonth() === month && date.getUTCDate() === day ? date.getTime() : null;
 }

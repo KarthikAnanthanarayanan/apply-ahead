@@ -3,9 +3,9 @@ import { withMetadata } from "../metadata.js";
 import { pageName, pageTitle, findCompanyName, wantsCompanyName } from "./shared/names.js";
 import { placeJob } from "../location/normalise.js";
 import { htmlToText } from "../ingest/jobDescription.js";
+import { statedDay } from "../../shared/time.js";
 
 const HOST = "https://clientapps.jobadder.com";
-const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
 
 // A careers page lists every job on one page: { id }/{ name } is the client's numeric id and its page's name. A client
 // that doesn't exist, or a wrong name, still answers 200, with a page titled "clientapps.jobadder.com" and no jobs.
@@ -52,15 +52,9 @@ export function readJobList(html: string, companyBoardId: string): ListedJob[] {
     if (!valid || seen.has(valid.id)) continue;
     seen.add(valid.id);
     // "02nd December, 2026" -> "2026-12-02T00:00:00.000Z", the day as listed.
-    const [, day, month, year] =
-      card!
-        .match(/<sub>([^<]*)<\/sub>/)?.[1]
-        ?.trim()
-        .match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+),?\s+(\d{4})$/i) ?? [];
-    const monthIndex = MONTHS.indexOf(month?.toLowerCase() ?? "");
-    const date = day && monthIndex !== -1 ? new Date(Date.UTC(Number(year), monthIndex, Number(day))) : null;
+    const day = statedDay(card!.match(/<sub>([^<]*)<\/sub>/)?.[1] ?? "");
     const details = [...card!.matchAll(/<li>(?:<i[^>]*><\/i>)?([\s\S]*?)<\/li>/g)].map(([, text]) => htmlToText(text!)).filter(Boolean);
-    jobs.push({ id: valid.id, title: valid.title, date: date?.getUTCDate() === Number(day) ? date.toISOString() : null, details });
+    jobs.push({ id: valid.id, title: valid.title, date: day === null ? null : new Date(day).toISOString(), details });
   }
   return jobs;
 }

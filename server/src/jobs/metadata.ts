@@ -1,4 +1,4 @@
-import { DAY_MS } from "../shared/time.js";
+import { DAY_MS, statedDay } from "../shared/time.js";
 import { isRecord, records, type JobBoard } from "./boards/shared/http.js";
 import { jobDescription } from "./ingest/jobDescription.js";
 
@@ -184,14 +184,8 @@ export function adMetadata(raw: unknown): Pick<JobMetadata, "workMode" | "employ
 // "Posted 3 Days Ago" as that day (midnight UTC, as the fetcher dates it). "Posted 30+ Days Ago" is only a bound: null.
 export function postedDaysAgo(postedOn: string | null | undefined): string | null {
   if (!postedOn || /\d\s*\+/.test(postedOn)) return null;
-  let days: number | null = null;
-  if (/\btoday\b/i.test(postedOn)) days = 0;
-  else if (/\byesterday\b/i.test(postedOn)) days = 1;
-  else {
-    const count = /(\d+)\s+days?\s+ago/i.exec(postedOn)?.[1];
-    if (count) days = Number(count);
-  }
-  return days === null ? null : new Date(Math.floor((Date.now() - days * DAY_MS) / DAY_MS) * DAY_MS).toISOString();
+  const day = statedDay(postedOn, true);
+  return day === null ? null : new Date(day).toISOString();
 }
 
 // A board's own words or codes for a job type: "Full-time", "FULL_TIME", "FullTime", "fulltime_permanent",

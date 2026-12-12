@@ -97,6 +97,12 @@ describe("withMetadata fallbacks", () => {
     assert.equal(postedDaysAgo(null), null);
   });
 
+  it("reads a 10 MB posted text without hanging", () => {
+    const started = Date.now();
+    assert.equal(postedDaysAgo("March March ".repeat(900_000)), null);
+    assert.ok(Date.now() - started < 1_000);
+  });
+
   it("drops a posting date in the future or before 2000", () => {
     assert.equal(ashbyPostedAt("2999-06-01T00:00:00Z"), null);
     assert.equal(ashbyPostedAt("1970-01-01T00:00:00Z"), null);
