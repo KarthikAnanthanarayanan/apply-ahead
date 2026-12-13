@@ -20,37 +20,28 @@ export interface Requester {
   again?: boolean;
 }
 
-interface LineLimits {
-  maxInFlight: number; // requests sent at once
-  perWindow: number; // requests sent in any one window (a minute)
-}
-
 const WINDOW_MS = 60_000;
-
-interface Waiter {
-  key: string;
-  start: () => void;
-}
 
 // One line for every request of a kind in this process. A request starts once fewer than maxInFlight are in flight,
 // fewer than perWindow were sent in the last window, and none of its user's is in flight. Waiting first tries go
 // before waiting retries; within each, users take turns (round robin), so one user's many requests can't hold back
 // another's one.
 export class FairLine {
-  // Users with a request waiting, in turn order, each with theirs oldest first: [first tries, retries].
-  private readonly waiting = [new Map<string, Waiter[]>(), new Map<string, Waiter[]>()] as const;
+  // Users with a request waiting, in turn order, each with theirs (its start) oldest first: [first tries, retries].
+  private readonly waiting = [new Map<string, (() => void)[]>(), new Map<string, (() => void)[]>()] as const;
   private readonly busyKeys = new Set<string>();
   private readonly sent: number[] = []; // when each request in the last window started, oldest first
   private inFlight = 0;
   private timer: NodeJS.Timeout | undefined;
 
-  constructor(private readonly limits: () => LineLimits) {}
+  // maxInFlight: requests sent at once; perWindow: requests sent in any one window (a minute).
+  constructor(private readonly limits: () => { maxInFlight: number; perWindow: number }) {}
 
   async run<T>(requester: Requester, request: () => Promise<T>): Promise<T> {
     await new Promise<void>((start) => {
       const queues = this.waiting[requester.again ? 1 : 0];
       const queue = queues.get(requester.key) ?? [];
-      queue.push({ key: requester.key, start });
+      queue.push(start);
       queues.set(requester.key, queue);
       this.pump();
     });
@@ -85,14 +76,14 @@ export class FairLine {
         return;
       }
       const queue = queues.get(key)!;
-      const waiter = queue.shift()!;
+      const start = queue.shift()!;
       // To the back of the turn order with whatever else they have waiting.
       queues.delete(key);
       if (queue.length > 0) queues.set(key, queue);
       this.inFlight++;
-      this.busyKeys.add(waiter.key);
+      this.busyKeys.add(key);
       this.sent.push(Date.now());
-      waiter.start();
+      start();
     }
   }
 }

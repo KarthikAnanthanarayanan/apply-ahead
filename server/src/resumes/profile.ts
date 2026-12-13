@@ -43,12 +43,12 @@ const experienceList = (maxHighlights: number) =>
     "roles",
     (role) => role.title || role.highlights.length > 0,
   );
-const projectSchema = z.object({
-  name: text,
-  description: text,
-  tools: textList(),
-});
-const projectList = listOf(projectSchema, 6, "projects", (project) => project.name || project.description);
+const projectList = listOf(
+  z.object({ name: text, description: text, tools: textList() }),
+  6,
+  "projects",
+  (project) => project.name || project.description,
+);
 
 // One qualification, in the parts the profile shows: completed is false while they're still studying for it, and
 // graduation_year is then the year they expect to finish.
@@ -76,7 +76,6 @@ export const ParsedResumeSchema = z.object({
   candidate_name: z.string().nullable(),
 });
 
-// A saved parse. Keys it doesn't name are dropped when it loads.
 // A parse as stored: one saved before projects has none, one saved with a level from before there were three reads
 // as the level it became, and one saved before highlights were cut to two has up to four a role.
 export const ResumeProfileSchema = ParsedResumeSchema.omit({ candidate_name: true }).extend({

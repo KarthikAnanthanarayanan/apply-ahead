@@ -1,7 +1,7 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata, type Queue } from "pg-boss";
 import "../../../database/env.js";
 import type { JobBoard } from "../jobBoards/clients/common/types.js";
-import { countUnfinishedJobs, countUnfinishedUserJobs, replaceQueuedData } from "../../../database/queries/pgboss.js";
+import { countUnfinishedJobs, replaceQueuedData } from "../../../database/queries/pgboss.js";
 import { errorMessage } from "../shared/utils.js";
 import { settings, requireEnv } from "../shared/env.js";
 
@@ -148,7 +148,7 @@ export async function scoreIfStale(
 const userKey = (userId: string) => `user:${userId}`;
 
 export async function isScoring(boss: Pick<PgBoss, "getDb">, userId: string, queue = SCORE_MATCHES): Promise<boolean> {
-  return (await countUnfinishedUserJobs(boss.getDb(), [queue], userId)) > 0;
+  return (await countUnfinishedJobs(boss.getDb(), [queue], userId)) > 0;
 }
 
 // Settles a sync job that has run its last attempt, then queues embed-jobs once no sync job is left unfinished. The job

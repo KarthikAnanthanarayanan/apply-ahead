@@ -3,11 +3,12 @@ interface BossDb {
   executeSql: (text: string, values?: unknown[]) => Promise<{ rows: unknown[] }>;
 }
 
-export async function countUnfinishedJobs(db: BossDb, queues: string[]): Promise<number> {
+// Jobs in these queues not yet finished: every one, or only the user's.
+export async function countUnfinishedJobs(db: BossDb, queues: string[], userId: string | null = null): Promise<number> {
   const { rows } = await db.executeSql(
     `select count(*)::int as count from pgboss.job
-     where name = any($1) and state in ('created', 'retry', 'active')`,
-    [queues],
+     where name = any($1) and state in ('created', 'retry', 'active') and ($2::text is null or data->>'userId' = $2)`,
+    [queues, userId],
   );
   return (rows[0] as { count: number }).count;
 }
@@ -19,15 +20,6 @@ export async function replaceQueuedData(db: BossDb, queue: string, singletonKey:
     singletonKey,
     JSON.stringify(data),
   ]);
-}
-
-export async function countUnfinishedUserJobs(db: BossDb, queues: string[], userId: string): Promise<number> {
-  const { rows } = await db.executeSql(
-    `select count(*)::int as count from pgboss.job
-     where name = any($1) and state in ('created', 'retry', 'active') and data->>'userId' = $2`,
-    [queues, userId],
-  );
-  return (rows[0] as { count: number }).count;
 }
 
 // Whether the user's newest job in the queue failed its last attempt. False when they have none (pg-boss deletes

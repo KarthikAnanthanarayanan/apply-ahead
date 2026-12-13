@@ -2,7 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { settings } from "../shared/env.js";
 
 // Generation and embeddings have separate quotas, so running out of one leaves the other working
-export type GeminiWork = "generation" | "embedding";
+type GeminiWork = "generation" | "embedding";
 
 // Gemini was overloaded (503) or we're over a quota (429)
 export class GeminiBusyError extends Error {
