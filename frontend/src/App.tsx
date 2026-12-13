@@ -605,7 +605,7 @@ export default function App() {
     }
   }, []);
 
-  const words = q.trim();
+  const words = q;
   const typed = query.trim();
   const baseKey = `${who}|${tab}|${fkey}|`;
   const base = lists[baseKey];
@@ -1395,7 +1395,7 @@ export default function App() {
     return () => observer.disconnect();
   }, [canLoadMore, loadMore, view, tab]);
 
-  const arrived = released.filter((m) => !gone.has(m.jobId) && wordsMatch(m, query.trim()) && passesFilters(m, filters));
+  const arrived = released.filter((m) => !gone.has(m.jobId) && wordsMatch(m, typed) && passesFilters(m, filters));
   let items: (Job | Match)[] = list.items;
   if (scoringHere && scoringMode === "fresh") items = arrived;
   else if (scoringHere) {
@@ -1470,8 +1470,7 @@ export default function App() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.id;
-          if (!id) continue;
+          const id = (entry.target as HTMLElement).dataset.id!;
           clearTimeout(timers.get(entry.target));
           timers.delete(entry.target);
           if (!entry.isIntersecting || entry.intersectionRatio < 0.5 || seen.has(id)) continue;

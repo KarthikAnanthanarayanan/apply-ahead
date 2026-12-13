@@ -6,7 +6,6 @@ export interface Job {
   jobId: string;
   title: string;
   company: string | null;
-  city: string | null;
   state: string | null;
   location: string | null; // "Sydney NSW", "Remote (Australia)"
   pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say

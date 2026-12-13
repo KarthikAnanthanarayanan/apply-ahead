@@ -11,8 +11,7 @@ import { settings } from "../shared/env.js";
 // upload, recalibrate-matching nightly and discover-companies weekly.
 
 export const DISPATCH_JOB_SYNCS = "dispatch-job-syncs";
-// Embeds the contents and summaries of jobs ingest left without an embedding, when embedding them as they were saved
-// failed.
+// Embeds the contents, summaries and titles of jobs ingest saved without an embedding (nightly, Batch API).
 export const EMBED_JOBS = "embed-jobs";
 export const CLEANSE_DATA = "cleanse-data";
 export const SCORE_MATCHES = "score-matches";
@@ -231,6 +230,6 @@ async function shutdown(boss: PgBoss, what: string, hooks: { before?: () => unkn
 }
 
 // Stops pg-boss gracefully, once, on SIGINT or SIGTERM: before runs first, after once pg-boss has stopped.
-export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown } = {}): void {
+export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }): void {
   for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, what, hooks, signal));
 }

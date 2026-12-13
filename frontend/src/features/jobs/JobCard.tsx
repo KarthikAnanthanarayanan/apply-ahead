@@ -262,7 +262,6 @@ export const JobCard = memo(function JobCard({
           </div>
           {(company || job.location) && (
             <p className="co">
-              {/* The company's initial in a rounded frame beside its name. */}
               {company && (
                 <span className="logo" aria-hidden="true">
                   {company.charAt(0).toUpperCase()}

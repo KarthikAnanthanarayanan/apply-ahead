@@ -2,7 +2,7 @@ import { FEATURES, type Feature, type MatchFormula } from "./matchFormula.js";
 
 // How the match model learns its weights from labelled jobs, and how a set of weights is judged.
 //
-// In: people, each with every open job's signals (signalsOf in retrainFromUsers.ts) and some of those jobs labelled GOOD
+// In: people, each with every open job's signals (featuresOf in shortlist.ts) and some of those jobs labelled GOOD
 // or BAD (from real users' behaviour: userFeedback.ts).
 // Out: a starting point and one weight per signal (matchFormula.ts's MODEL), and the "mistake score" of any set of
 // weights: the share of GOOD jobs a list ranks below a job that isn't GOOD.

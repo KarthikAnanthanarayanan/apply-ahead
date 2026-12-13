@@ -8,12 +8,11 @@ export interface ResumeRow {
   id: string;
   user_id: string;
   file_path: string; // <user id>/<the name it was uploaded under> (server/src/resumes/resumes.ts), kept once the file is deleted
-  file_hash: string;
   uploaded_at: string;
   parse_status: ParseStatus;
 }
 
-const COLUMNS = "id, user_id, file_path, file_hash, uploaded_at, parse_status";
+const COLUMNS = "id, user_id, file_path, uploaded_at, parse_status";
 
 // The user's newest upload, the one their profile comes from once it's parsed.
 export async function loadLatestResume(userId: string): Promise<ResumeRow | null> {
@@ -81,10 +80,10 @@ export async function addResume(
     p_limit: limit,
   });
   if (error) throw new Error(`Could not save resume: ${error.message}`);
-  const [saved] = data as (Omit<ResumeRow, "user_id" | "file_hash"> & { added: boolean })[];
+  const [saved] = data as (Omit<ResumeRow, "user_id"> & { added: boolean })[];
   if (!saved) return null;
   const { added, ...row } = saved;
-  return { row: { ...row, user_id: userId, file_hash: fileHash }, added };
+  return { row: { ...row, user_id: userId }, added };
 }
 
 export async function deleteResume(resumeId: string): Promise<void> {

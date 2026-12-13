@@ -26,7 +26,7 @@ export async function loadMatchRows({
   view: MatchView;
   limit: number;
   after: MatchCursor | null;
-  filters?: JobFilterArgs;
+  filters: JobFilterArgs;
 }): Promise<MatchRow[]> {
   const { data, error } = await supabase.rpc("list_matches", {
     p_user_id: userId,

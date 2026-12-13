@@ -8,7 +8,6 @@ const JOB: Job = {
   jobId: "j1",
   title: "Data Analyst",
   company: "Acme",
-  city: "Sydney",
   state: "NSW",
   location: "Sydney NSW",
   pay: "$78k–$85k",

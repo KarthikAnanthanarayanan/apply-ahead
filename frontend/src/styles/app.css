@@ -293,8 +293,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .co-t{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .loc{flex:0 1000 auto;min-width:7ch;overflow:hidden;text-overflow:ellipsis}
 /* the company's initial, in a rounded frame beside its name */
-.logo{display:inline-flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb, var(--navy) 7%, transparent);background:var(--wash);color:var(--slate);font:700 12px var(--display)}
-.co .logo{flex:none;width:32px;height:32px;border-radius:9px;font-size:14px}
+.co .logo{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:9px;box-shadow:0 0 0 1px color-mix(in srgb, var(--navy) 7%, transparent);background:var(--wash);color:var(--slate);font:700 14px var(--display)}
 /* visitors: the score's place holds the ring with a question mark, labelled "See score"; one button to Add your profile */
 .tease{flex:0 0 auto;min-width:52px;margin-top:2px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--brand);cursor:pointer;transition:transform var(--t-press) var(--ease)}
 .tease:active{transform:scale(.96)}
@@ -678,7 +677,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 
 /* ---------- the app's own: the page base, fonts, and states the design has no need for ---------- */
 :root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-img{max-width:100%}
 [hidden]:not([hidden="until-found" i]){display:none!important}
 /* Figtree and Inter are served from here (their variable Latin files, preloaded by index.html), not from Google. Until
    they arrive, Arial stands in, resized to their widths and heights (measured against the text of the pages), so lines

@@ -72,7 +72,7 @@ const resume = async (name: string, file: Uint8Array | null, uploadedAt = new Da
   if (file) await uploadResumeFile(path, file, "application/pdf");
   const { rows } = await client.query<ResumeRow>(
     `insert into resumes (user_id, file_path, file_hash, uploaded_at, parse_status) values ($1, $2, $3, $4, 'parsing')
-     returning id, user_id, file_path, file_hash, uploaded_at::text, parse_status`,
+     returning id, user_id, file_path, uploaded_at::text, parse_status`,
     [user, path, randomUUID(), uploadedAt],
   );
   return rows[0]!;
