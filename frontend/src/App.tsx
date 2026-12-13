@@ -1663,7 +1663,6 @@ export default function App() {
                 clickedAt={list.clickedAt}
                 scoring={scoringHere}
                 run={{ running: scoringRunning, ...progress, finished }}
-                totalJobs={stats?.jobs ?? null}
                 arriving={arriving}
                 leaving={leaving}
                 loading={!scoringHere && list.loading}

@@ -259,7 +259,6 @@ export function JobsPage(props: {
   clickedAt: Record<string, string>;
   scoring: boolean; // live scoring: rows arrive one at a time
   run: ScoringRun; // the scoring run, for the headline and the banner under it
-  totalJobs: number | null;
   arriving: Set<string>;
   leaving: Set<string>;
   loading: boolean;
@@ -350,7 +349,7 @@ export function JobsPage(props: {
     return () => follow.disconnect();
   }, []);
 
-  const lines = headlineLines({ ready, scoring: run.running, totalJobs: props.totalJobs, found: run.found });
+  const lines = headlineLines({ ready, scoring: run.running, totalJobs: kinds?.jobs ?? null, found: run.found });
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
   const lineState = !ready ? "visitor" : run.running ? "scoring" : "ready";
 
