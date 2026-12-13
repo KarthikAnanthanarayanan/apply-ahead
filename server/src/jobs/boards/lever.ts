@@ -15,7 +15,7 @@ import { joinAddress, placeJob } from "../location/normalise.js";
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // Handle eu and normal lever lookups
   const eu = companyBoardId.startsWith("eu/");
-  const [api, slug] = eu ? ["api.eu.lever.co", companyBoardId.slice(3)] : ["api.lever.co", companyBoardId];
+  const [api, slug] = eu ? ["api.eu.lever.co", companyBoardId.slice(3)] : ["api.lever.co", companyBoardId]; // slice 3 drops first few eu chars like: "eu/canva".slice(3) → "canva"
   // The whole list in one request: Jobgether's is 42MB, so Lever gets a longer timeout than other boards.
   const res = await request(`https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json`, { timeoutMs: 120_000 });
   if (!res.ok) return res;
@@ -25,21 +25,19 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     const valid = validJob(job.id, job.text);
     if (!valid) return [];
     const categories = isRecord(job.categories) ? job.categories : {};
-    // allLocations lists every location, the primary one included.
-    const allLocations = Array.isArray(categories.allLocations) ? categories.allLocations.map(stringOrNull) : [];
-    const location = stringOrNull(categories.location) ?? allLocations[0] ?? null;
-    // country is the primary location's ISO code, so with the location's text it makes a structured address.
-    const country = stringOrNull(job.country);
+    const location = stringOrNull(categories.location);
     return [
       {
         boardJobId: valid.id,
         title: valid.title,
         ...placeJob({
-          locations: [{ address: country && joinAddress(location, country), text: location }, ...allLocations.map((text) => ({ text }))],
+          locations: [
+            { address: joinAddress(location, job.country), text: location },
+            ...[categories.allLocations ?? []].flat().map((text) => ({ text: stringOrNull(text) })),
+          ],
         }),
         ...withMetadata("lever", job, valid.title),
         applyUrl: stringOrNull(job.hostedUrl),
-        // Lever gives only createdAt, the posting date.
         updatedAt: jobDate(job.createdAt),
         raw: job,
       },
