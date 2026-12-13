@@ -8,7 +8,7 @@ import { headingSide, jobDescription } from "./ad.js";
 // packaging, revenue, a deal's size, another currency), and only within believable limits. Anything unclear is no pay:
 // a missing figure is better than a wrong one.
 
-export const PAY_UNITS = ["year", "hour", "day"] as const;
+const PAY_UNITS = ["year", "hour", "day"] as const;
 type PayUnit = (typeof PAY_UNITS)[number];
 
 export interface Pay {

@@ -22,7 +22,7 @@ export function toVector(values: number[]): string {
 // SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
 // users want (role_summaries), each a one-line summary (signals.ts).
 //   "task: sentence similarity | query: Role: backend engineer. Field: tech. Level: senior."
-export function similarityText(text: string): string {
+function similarityText(text: string): string {
   return `task: sentence similarity | query: ${text}`;
 }
 

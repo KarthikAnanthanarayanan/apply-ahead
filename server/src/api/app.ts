@@ -122,7 +122,7 @@ export function createApp(deps: ApiDeps & PublicDeps, { corsOrigins = [] }: { co
 
 const FIRST_PAGE_CACHE = "public, max-age=60, stale-while-revalidate=600";
 
-export function publicRoutes(deps: PublicDeps): Hono<ApiEnv> {
+function publicRoutes(deps: PublicDeps): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: 60_000, key: (c) => deps.clientAddress(c) });
   const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: 60_000, key: (c) => deps.clientAddress(c) });
@@ -144,7 +144,7 @@ export function publicRoutes(deps: PublicDeps): Hono<ApiEnv> {
 
 const UploadSchema = z.object({ file: z.instanceof(File, { message: 'Upload the resume as multipart form data in the "file" field.' }) });
 
-export function resumeRoutes(deps: ApiDeps): Hono<ApiEnv> {
+function resumeRoutes(deps: ApiDeps): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
   // gets the user's latest resume and how far its parsing has got; the frontend polls it while parsing. A failed parse
@@ -185,7 +185,7 @@ export function resumeRoutes(deps: ApiDeps): Hono<ApiEnv> {
 // The problems themselves are Gemini and db errors, which stay in the server's log.
 const ROLE_LOOKUP_FAILED = "Some roles couldn't be looked up just now. Confirm again later to try them again.";
 
-export function profileRoutes(deps: ApiDeps): Hono<ApiEnv> {
+function profileRoutes(deps: ApiDeps): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
   const limit = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
@@ -235,7 +235,7 @@ const setApplied = (deps: ApiDeps, applied: boolean) => async (c: Context<ApiEnv
   return c.json({ jobId: jobId.data, appliedAt });
 };
 
-export function matchesRoutes(deps: ApiDeps): Hono<ApiEnv> {
+function matchesRoutes(deps: ApiDeps): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: 60_000 });
