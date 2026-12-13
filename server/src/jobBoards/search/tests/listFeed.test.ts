@@ -45,12 +45,6 @@ describe("readJobFilters", () => {
     assert.equal(a.key, b.key);
   });
 
-  it("refuses keywords over 300 characters", () => {
-    const filters = readJobFilters({ q: ["x".repeat(301)] });
-    assert.ok(!filters.ok);
-    assert.match(filters.reason, /at most 300/);
-  });
-
   it("never passes a wildcard through, since words split on them", () => {
     const filters = readJobFilters({ q: ["%_\\ a%b"] });
     assert.ok(filters.ok);

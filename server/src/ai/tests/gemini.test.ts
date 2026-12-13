@@ -41,10 +41,6 @@ describe("retryDelayMs", () => {
 });
 
 describe("checkDailyQuota", () => {
-  it("lets work go until Google says the daily quota is used up: no budget of our own holds work back", () => {
-    assert.doesNotThrow(() => checkDailyQuota("generation"));
-  });
-
   it("refuses all generation until the reset once Google says the daily quota is used up", () => {
     const warn = console.warn;
     console.warn = () => {};

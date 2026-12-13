@@ -223,30 +223,11 @@ describe("summaryNamesCandidate", () => {
 
 // Gemini answers each request with the next of these summaries, in a profile naming Jane Citizen.
 const geminiSummaries = (...summaries: string[]) => {
-  const calls = { count: 0 };
-  globalThis.fetch = (async () => {
-    const profile = {
-      summary: summaries[calls.count++],
-      level: "mid",
-      years_experience: 4,
-      suggested_roles: ["Accountant"],
-      skills: [],
-      experience: [],
-      education: [],
-      projects: [],
-      candidate_name: "Jane Citizen",
-    };
-    return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(profile) }] } }] });
-  }) as typeof fetch;
-  return calls;
+  let i = 0;
+  return gemini(() => answerWith({ ...PROFILE, summary: summaries[i++], candidate_name: "Jane Citizen" }));
 };
 
 describe("readProfile", () => {
-  const realFetch = globalThis.fetch;
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
   it("asks once when the summary leaves the name out, and never stores the name", async () => {
     const calls = geminiSummaries("CPA in retail. Strongest at close.");
     const result = await readProfile("Resume");

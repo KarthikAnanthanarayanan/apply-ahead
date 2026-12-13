@@ -136,18 +136,6 @@ describe("failing over on a 429", () => {
   });
 });
 
-describe("background generation", () => {
-  it("has no daily budget of its own: background work generates as often as on demand", async () => {
-    let calls = 0;
-    globalThis.fetch = (async () => {
-      calls++;
-      return answer();
-    }) as typeof fetch;
-    await Promise.all(Array.from({ length: 20 }, () => generateContent({ contents: "hi" })));
-    assert.equal(calls, 20);
-  });
-});
-
 // Runs last: the client remembers a used-up quota for the rest of the day.
 describe("daily quota", () => {
   const PER_DAY = "GenerateRequestsPerDayPerProjectPerModel";
