@@ -29,7 +29,7 @@ export async function uploadResume(
   queueParse: (data: ParseResumeData) => Promise<void>,
   userId: string,
   bytes: Uint8Array,
-  fileName: string | null = null,
+  fileName: string | null,
 ): Promise<UploadResult> {
   if (bytes.byteLength === 0) return { ok: false, reason: "The file is empty." };
   if (bytes.byteLength > MAX_FILE_BYTES) return { ok: false, reason: FILE_TOO_LARGE };
@@ -41,13 +41,12 @@ export async function uploadResume(
   // A file the user uploaded before that didn't fail: parsed, or still parsing
   const existing = uploads.find((row) => row.parse_status !== "failed");
   if (existing) {
-    const latest = await loadLatestResume(existing.user_id);
+    const latest = await loadLatestResume(userId);
     if (existing.parse_status === "ready" && latest?.id === existing.id) return { ok: true, resumeId: existing.id, status: "ready" };
 
     // It's the newest upload now, and a parse queued again below is timed from now (loadResumeStatus reports one still
-    // parsing an hour after upload as failed). There's always a column to update: an empty update matched no row, which
-    // read as the resume being deleted. A parsed one needs no file; one still parsing gets its file stored again, as
-    // deleting an older resume of the same name may have removed it.
+    // parsing an hour after upload as failed). One still parsing gets its file stored again, as deleting an older resume
+    // of the same name may have removed it.
     if (existing.parse_status === "parsing") await uploadResumeFile(existing.file_path, bytes, format.mime);
     const uploadedAt = await updateResume(existing.id, { uploaded_at: new Date().toISOString() });
     if (uploadedAt === null) throw new Error("This resume was deleted while it was being uploaded");
@@ -59,12 +58,11 @@ export async function uploadResume(
     }
 
     // one still parsing is queued again (its parse may have been lost)
-    await queueParse({ userId: existing.user_id, resumeId: existing.id });
+    await queueParse({ userId, resumeId: existing.id });
     return { ok: true, resumeId: existing.id, status: "parsing" };
   }
   const reparse = uploads.length > 0; // read before and failed: reading it again is a re-parse
 
-  // resumes.user_id references profiles, so create profile first
   await createProfileIfMissing(userId);
   // The row first, so a file over the day's limit is never stored. Two uploads of the same file at once both reach
   // here and get one row: each stores the same bytes at its path.

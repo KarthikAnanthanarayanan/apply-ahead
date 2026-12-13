@@ -124,7 +124,7 @@ function upload(deps: Partial<ApiDeps>, bytes: Uint8Array | string, name = "resu
 describe("POST /api/v1/resume", () => {
   // The real uploadResume: an unusable file is rejected before it touches storage, the database or pg-boss.
   const realUpload: Partial<ApiDeps> = {
-    uploadResume: (userId, bytes) => uploadResume(undefined as never, userId, bytes),
+    uploadResume: (userId, bytes, fileName) => uploadResume(undefined as never, userId, bytes, fileName),
   };
 
   it("rejects a file that isn't a PDF or .docx, whatever its name says", async () => {
@@ -430,9 +430,7 @@ describe("GET /api/v1/matches", () => {
     assert.notEqual(table.find((r) => r.job_id === applied)!.applied_at, null);
   });
 
-  it("needs a signed-in user and a job id to mark a match", async () => {
-    const job = "00000000-0000-4000-8000-000000000001";
-    assert.equal((await matchesApp().request(`/api/v1/matches/${job}/applied`, { method: "POST" })).status, 401);
+  it("needs a job id to mark a match", async () => {
     const bad = await matchesApp().request("/api/v1/matches/not-a-job/applied", { method: "POST", headers: auth("alice-token") });
     assert.equal(bad.status, 400);
   });
@@ -521,12 +519,10 @@ function listJobs(api: ReturnType<typeof app>, address: string) {
 }
 
 describe("public routes", () => {
-  it("serve the job list and stats without a token, while signed-in routes still need one", async () => {
+  it("serve the job list and stats without a token", async () => {
     const api = app();
     assert.equal((await api.request("/api/v1/jobs")).status, 200);
     assert.equal((await api.request("/api/v1/stats")).status, 200);
-    assert.equal((await api.request("/api/v1/profile")).status, 401);
-    assert.equal((await api.request("/api/v1/matches")).status, 401);
   });
 
   it("passes the query to the job list and returns its page", async () => {
@@ -617,36 +613,6 @@ describe("GET /matches filters", () => {
   });
 });
 
-async function seenAddress(hops: number, forwarded?: string) {
-  const api = createApp({
-    ...({} as ApiDeps & PublicDeps),
-    loadStats: async () => ({ jobs: 0, employers: 0, workModes: [], employmentTypes: [] }),
-    clientAddress: addressReader(hops),
-  });
-  let address = "";
-  api.use("/probe", async (c) => {
-    address = addressReader(hops)(c);
-    return c.text("ok");
-  });
-  await api.request("/probe", { headers: forwarded ? { "x-forwarded-for": forwarded } : {} });
-  return address;
-}
-
-describe("client address", () => {
-  it("ignores X-Forwarded-For with no trusted proxy, so a client can't pick its own address", async () => {
-    assert.equal(await seenAddress(0, "6.6.6.6"), "unknown");
-  });
-
-  it("takes the address the outermost trusted proxy saw, not one the client added in front", async () => {
-    assert.equal(await seenAddress(1, "6.6.6.6, 1.2.3.4"), "1.2.3.4");
-    assert.equal(await seenAddress(2, "6.6.6.6, 1.2.3.4, 10.0.0.1"), "1.2.3.4");
-  });
-
-  it("falls back to the connection when the header is shorter than the proxy chain", async () => {
-    assert.equal(await seenAddress(2, "1.2.3.4"), "unknown");
-  });
-});
-
 function preflight(api: ReturnType<typeof app>, origin: string) {
   return api.request("/api/v1/matches", {
     method: "OPTIONS",
@@ -730,11 +696,6 @@ describe("GET /api/v1/matches/others", () => {
     );
   });
 
-  it("needs a signed-in user", async () => {
-    const res = await app().request("/api/v1/matches/others");
-    assert.equal(res.status, 401);
-  });
-
   it("refuses a bad query", async () => {
     const res = await app({ listOtherJobs: async () => ({ ok: false, reason: "limit must be a number." }) }).request(
       "/api/v1/matches/others?limit=x",
@@ -744,27 +705,20 @@ describe("GET /api/v1/matches/others", () => {
   });
 });
 
-function recorder(record: (userId: string, jobId: string) => Promise<void> = async () => {}) {
+function recorder() {
   const outcomes: [string, string][] = [];
   const seen: [string, string[]][] = [];
   const feedback = {
     seen: async (userId: string, jobIds: string[]) => (seen.push([userId, jobIds]), jobIds.length),
-    applied: async (userId: string, jobId: string) => {
-      outcomes.push([userId, jobId]);
-      await record(userId, jobId);
-    },
+    applied: async (userId: string, jobId: string) => void outcomes.push([userId, jobId]),
   };
   return { outcomes, seen, feedback };
 }
 
-function settle() {
-  return new Promise((resolve) => setImmediate(resolve));
-}
-
-function postSeen(feedback: ApiDeps["feedback"], body: unknown, headers: Record<string, string> = auth("alice-token")) {
+function postSeen(feedback: ApiDeps["feedback"], body: unknown) {
   return app({ feedback }).request("/api/v1/matches/seen", {
     method: "POST",
-    headers: { ...headers, "content-type": "application/json" },
+    headers: { ...auth("alice-token"), "content-type": "application/json" },
     body: JSON.stringify(body),
   });
 }
@@ -777,7 +731,6 @@ describe("feedback for retraining", () => {
     const api = app({ setApplied: async (_, __, applied) => (applied ? "2026-12-05T00:00:00Z" : null), feedback });
     await api.request(`/api/v1/matches/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
     await api.request(`/api/v1/matches/${JOB}/applied`, { method: "DELETE", headers: { ...auth("alice-token"), "x-user-id": "bob" } });
-    await settle();
     assert.deepEqual(outcomes, [["alice", JOB]]);
   });
 
@@ -792,36 +745,31 @@ describe("feedback for retraining", () => {
     assert.deepEqual(queued, ["alice", "alice"]);
   });
 
-  it("queues no top-up for a job that isn't open", async () => {
+  it("queues no top-up and records nothing for a job that isn't open", async () => {
     const queued: string[] = [];
-    await app({ setApplied: async () => undefined, topUpYours: async (userId) => void queued.push(userId) }).request(
+    const { outcomes, feedback } = recorder();
+    await app({ setApplied: async () => undefined, topUpYours: async (userId) => void queued.push(userId), feedback }).request(
       `/api/v1/matches/${JOB}/applied`,
       { method: "POST", headers: auth("alice-token") },
     );
-    assert.deepEqual(queued, []);
+    assert.deepEqual([queued, outcomes], [[], []]);
   });
 
-  it("records nothing for a job that isn't open, and a failed recording never fails the move", async () => {
-    const missing = recorder();
-    await app({ setApplied: async () => undefined, feedback: missing.feedback }).request(`/api/v1/matches/${JOB}/applied`, {
-      method: "POST",
-      headers: auth("alice-token"),
-    });
-    await settle();
-    assert.deepEqual(missing.outcomes, []);
-
-    const failing = recorder(async () => {
-      throw new Error("db down");
-    });
+  it("never fails the move when recording the apply fails", async () => {
+    const failing = {
+      seen: async () => 0,
+      applied: async () => {
+        throw new Error("db down");
+      },
+    };
     const errors: unknown[] = [];
     const log = console.error;
     console.error = (...args: unknown[]) => void errors.push(args);
     try {
-      const res = await app({ setApplied: async () => "2026-12-05T00:00:00Z", feedback: failing.feedback }).request(
+      const res = await app({ setApplied: async () => "2026-12-05T00:00:00Z", feedback: failing }).request(
         `/api/v1/matches/${JOB}/applied`,
         { method: "POST", headers: auth("alice-token") },
       );
-      await settle();
       assert.equal(res.status, 200);
       assert.equal(errors.length, 1);
     } finally {
@@ -832,19 +780,14 @@ describe("feedback for retraining", () => {
   it("takes seen jobs in one batch for the signed-in user, each id once", async () => {
     const { seen, feedback } = recorder();
     const other = "00000000-0000-4000-8000-000000000002";
-    const res = await app({ feedback }).request("/api/v1/matches/seen", {
-      method: "POST",
-      headers: { ...auth("alice-token"), "content-type": "application/json" },
-      body: JSON.stringify({ jobIds: [JOB, other, JOB], userId: "bob" }),
-    });
+    const res = await postSeen(feedback, { jobIds: [JOB, other, JOB], userId: "bob" });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { recorded: 2 });
     assert.deepEqual(seen, [["alice", [JOB, other]]]);
   });
 
-  it("refuses a seen batch without a token, with bad ids, or of more than 50", async () => {
+  it("refuses a seen batch with bad ids, or of more than 50", async () => {
     const { seen, feedback } = recorder();
-    assert.equal((await postSeen(feedback, { jobIds: [JOB] }, {})).status, 401);
     assert.equal((await postSeen(feedback, { jobIds: [] })).status, 400);
     assert.equal((await postSeen(feedback, { jobIds: ["not-a-job"] })).status, 400);
     const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);

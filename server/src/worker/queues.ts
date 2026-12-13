@@ -92,7 +92,6 @@ export const WORKER_BOSS_OPTIONS = { useListenNotify: true, max: 3 } as const;
 export const API_BOSS_OPTIONS = { max: 2, supervise: false, schedule: false } as const;
 export const NOTIFY_POLLING_SECONDS = 30;
 
-// options: e.g. a smaller pool and no maintenance for a process that only sends jobs.
 export async function startBoss(options: Omit<ConstructorOptions, "connectionString">): Promise<PgBoss> {
   const boss = new PgBoss({ connectionString: requireEnv("DATABASE_URL")[0], ...options });
   boss.on("error", (err) => console.error("pg-boss error:", err));

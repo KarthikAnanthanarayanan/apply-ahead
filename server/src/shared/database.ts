@@ -8,7 +8,7 @@ let pool: pg.Pool | undefined;
 
 // Connections the worker's scoring runs share at most: up to four runs at once (worker/index.ts), each its statement
 // and then its saves. Production's DATABASE_URL is Supabase's session pooler, whose fixed pool every process's
-// connections (these, pg-boss's, the API's LISTEN) share; worker/tests/queues.test.ts keeps them all under it.
+// connections (these, pg-boss's, the API's LISTEN) share.
 export const SCORING_CONNECTIONS = 6;
 
 function databasePool(): pg.Pool {
