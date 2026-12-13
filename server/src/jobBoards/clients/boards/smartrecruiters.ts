@@ -1,6 +1,6 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/location.js";
 
@@ -10,7 +10,7 @@ const API = "https://api.smartrecruiters.com/v1/companies";
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const postings: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
-    if (page > 0) await waitForBoardSlot("smartrecruiters");
+    if (page > 0) await waitForBoardSlot(paceKey("smartrecruiters", companyBoardId));
     const res = await request(
       `${API}/${encodeURIComponent(companyBoardId)}/postings?country=au&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
     );

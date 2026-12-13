@@ -1,6 +1,6 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/location.js";
 
@@ -23,7 +23,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       // A job the list places in another country is never kept: { atsLocation: { country: "United Kingdom" } }.
       const country = isRecord(job.atsLocation) ? stringOrNull(job.atsLocation.country) : null;
       if (country && country !== "Australia") continue;
-      await waitForBoardSlot("bamboohr");
+      await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
       const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
       if (!detail.ok && detail.status === 404) continue; // closed since the list was read
       if (!detail.ok) return detail;
@@ -46,7 +46,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   }
   // The careers company info names the company: { result: { name: "Hapana" } }.
   if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
-  await waitForBoardSlot("bamboohr");
+  await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
   const info = await request(`${base}/company-info`, { once: true });
   const companyName = info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
   return { ok: true, jobs, companyName };

@@ -1,6 +1,6 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/location.js";
 
@@ -39,7 +39,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
 
   // If not, we need to look it up using a GRAPHQL approach
-  await waitForBoardSlot("ashby");
+  await waitForBoardSlot(paceKey("ashby", companyBoardId));
   const org = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
     once: true,
     post: {

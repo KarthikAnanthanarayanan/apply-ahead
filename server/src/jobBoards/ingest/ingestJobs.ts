@@ -10,7 +10,7 @@ import {
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { AtsJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
-import { waitForBoardSlot } from "../clients/common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 import { storedRaw } from "./content.js";
 import { repeatedParagraphs, saysApplicationsClosed } from "./ad.js";
@@ -165,7 +165,7 @@ export async function fillDescriptions(company: Company, board: DescriptionBoard
   let limitedInARow = 0;
   const failures: string[] = [];
   for (const [i, row] of missing.entries()) {
-    await waitForBoardSlot(board);
+    await waitForBoardSlot(paceKey(board, company.company_board_id));
     const res = await DESCRIPTION_FETCHERS[board](company.company_board_id, row.board_job_id);
     // Expo backoff
     limitedInARow = !res.ok && (res.status === 429 || res.status === 503) ? limitedInARow + 1 : 0;

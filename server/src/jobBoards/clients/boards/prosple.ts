@@ -1,6 +1,6 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isoDateOrNull, isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { placeJob } from "../../ingest/location.js";
 import { settings } from "../../../shared/env.js";
@@ -46,7 +46,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   let read = 0;
   let after: string[] | null = null;
   while (true) {
-    if (after) await waitForBoardSlot("prosple");
+    if (after) await waitForBoardSlot(paceKey("prosple", companyBoardId));
     const parameters = {
       siteID: companyBoardId,
       includeExpired: false,

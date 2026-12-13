@@ -1,6 +1,6 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { placeJob } from "../../ingest/location.js";
 
@@ -11,15 +11,16 @@ function api(pod: string): string {
   return `https://${pod.toLowerCase()}.oraclecloud.com/hcmRestApi/resources/latest`;
 }
 
-export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
   if (!pod || !site) return { ok: false, reason: `invalid board id "${companyBoardId}", expected "pod/site"` }; // pod = company's server | site = which careers site
   const jobs: AtsJob[] = [];
   const seen = new Set<string>();
   for (let page = 0; ; page++) {
-    const finder = `findReqs;siteNumber=${site},limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`; // fetch each page one by one
+    // location=Australia keeps only Australian jobs, secondary locations included (the location facets list only the biggest places)
+    const finder = `findReqs;siteNumber=${site},location=Australia,limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`;
     const url = `${api(pod)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=${finder}`;
-    if (page > 0) await waitForBoardSlot("oracle");
+    if (page > 0) await waitForBoardSlot(paceKey("oracle", companyBoardId));
     const res = await request(url);
 
     if (!res.ok) return res;
@@ -36,6 +37,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       }
     }
     if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= search.TotalJobsCount) return { ok: true, jobs };
+    if (!knownIds && jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery needs only one Australian job
   }
 }
 

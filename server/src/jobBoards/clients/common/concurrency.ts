@@ -2,27 +2,32 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { settings } from "../../../shared/env.js";
 import type { JobBoard } from "./types.js";
 
-// Boards whose companies each have their own host, so SYNC_OWN_HOST_CONCURRENCY of them are fetched at once; every other board's share one API host, so one at a time
-const CONCURRENT_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor"]);
+// Boards where companies have own websites and thus a single rate limit to each, so we can allow 5 (so we don't rate limit the server)
+const CONCURRENT_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor", "oracle"]);
 
-// How many of a board's companies are fetched at once, at most SYNC_CONCURRENCY_MAX
+// Limit for each board host (1 or 5)
 export function syncConcurrency(board: JobBoard): number {
   return Math.min(CONCURRENT_BOARDS.has(board) ? settings.syncOwnHostConcurrency : 1, settings.syncConcurrencyMax ?? Infinity);
 }
 
-// In memory data structure so all the board's follow these running number and waiting queue to sync multiple workers in that one process
+// In memory ds for queues for each board host
 const boardRuns = new Map<JobBoard, { running: number; waiting: (() => void)[] }>();
-const nextSlotAt = new Map<JobBoard, number>();
+const nextSlotAt = new Map<string, number>();
 
-// Waits for the board's next slot: its company starts and every page, description and name request go SYNC_START_INTERVAL_MS apart (already in sempahore below so dw about sync-concurrency)
-export async function waitForBoardSlot(jobBoard: JobBoard): Promise<void> {
+// The key a fetcher paces its requests by: the company on own-host boards, else the board's shared host
+export function paceKey(board: JobBoard, companyBoardId: string): string {
+  return CONCURRENT_BOARDS.has(board) ? `${board}/${companyBoardId}` : board;
+}
+
+// Waits for the key's next slot for a specific company (spaces out reqs)
+export async function waitForBoardSlot(key: string): Promise<void> {
   const now = performance.now();
-  const slot = Math.max(nextSlotAt.get(jobBoard) ?? now, now);
-  nextSlotAt.set(jobBoard, slot + settings.syncStartIntervalMs);
+  const slot = Math.max(nextSlotAt.get(key) ?? now, now);
+  nextSlotAt.set(key, slot + settings.syncStartIntervalMs);
   if (slot > now) await sleep(slot - now);
 }
 
-// Runs fn for a board and constraints to max concurrent workers
+// Runs fn for a board and constraints after waiting using above AND manages queue
 export async function withBoardTurn<T>(jobBoard: JobBoard, fn: () => Promise<T>): Promise<T> {
   const board = boardRuns.get(jobBoard) ?? { running: 0, waiting: [] };
   boardRuns.set(jobBoard, board);

@@ -32,7 +32,7 @@ describe("teamtailor fetchJobs", () => {
         requested.push(String(url));
         return json({ items: [item("1")], next_url: next });
       }) as typeof fetch;
-      const res = await fetchJobs("acme");
+      const res = await fetchJobs("acme", new Set());
       assert.equal(res.ok, false, next);
       assert.deepEqual(requested, ["https://acme.teamtailor.com/jobs.json"]);
     }
@@ -46,7 +46,9 @@ describe("teamtailor next_url", () => {
       requests++;
       return json({ items: [item(String(requests))], next_url: `https://acme.teamtailor.com/jobs.json?page=${(requests % 3) + 1}` });
     }) as typeof fetch;
-    assert.deepEqual(await fetchJobs("acme"), { ok: false, reason: "the feed's next_url loops" });
+    assert.deepEqual(await fetchJobs("acme", new Set()), { ok: false, reason: "the feed's next_url loops" });
     assert.equal(requests, 4); // jobs.json, then pages 2, 3 and 1; page 2 again is caught
+    assert.ok((await fetchJobs("acme")).ok); // discovery stops at the first page with an Australian job
+    assert.equal(requests, 5);
   });
 });

@@ -180,7 +180,7 @@ describe("workday paging", () => {
       requests++;
       return json({ total: 1_000_000_000, facets: [], jobPostings: [{ title: "Nurse", externalPath: "/job/Sydney/Nurse_JR1" }] });
     }) as typeof fetch;
-    const res = await fetchJobs("acme.wd3/careers");
+    const res = await fetchJobs("acme.wd3/careers", new Set());
     assert.ok(res.ok);
     assert.equal(requests, 100);
   });

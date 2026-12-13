@@ -1,6 +1,6 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
-import { waitForBoardSlot } from "../common/concurrency.js";
+import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { postedDaysAgo, withMetadata } from "../../ingest/metadata.js";
 import { explicitlyAustralian, placeJob } from "../../ingest/location.js";
 
@@ -37,49 +37,51 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // fetches page witht he given facet
   const start = australia ? await fetchPage(url, australia, 0) : first;
   if (!start.ok) return start;
-  const postings = [...start.postings];
-  // Discovery needs only one Australian job, and every job under the Australian facet is one.
-  const limit = australia && !knownIds ? 0 : Math.min(start.total, MAX_POSTINGS);
-  for (let offset = PAGE_SIZE; offset < limit; offset += PAGE_SIZE) {
-    await waitForBoardSlot("workday");
+  const limit = Math.min(start.total, MAX_POSTINGS);
+  const jobs: AtsJob[] = [];
+  let postings = start.postings;
+  for (let offset = PAGE_SIZE; postings.length > 0; offset += PAGE_SIZE) {
+    jobs.push(
+      ...postings.flatMap((posting): AtsJob[] => {
+        const valid = validJob(posting.externalPath, posting.title);
+        if (!valid) return [];
+        // Just remove posted_on when it is lkike posted 3 days ago as that will change every night and thus content_hash will change so we refetch unessasaryily
+        const { postedOn: _, ...raw } = posting;
+        const postedOn = stringOrNull(posting.postedOn);
+        const postedPlus = postedOn?.match(/(\d+)\s*\+\s+days?\s+ago/i);
+        const locationText = stringOrNull(posting.locationsText);
+        return [
+          {
+            boardJobId: valid.id,
+            title: valid.title,
+            // locationsText is one place ("Sydney, Australia") or a count ("3 Locations"). When its a count,
+            ...placeJob({
+              locations: [
+                { text: locationText }, // "Sydney, Australia", or only a count: "3 Locations"
+                { text: pathPlace(valid.id) }, // "/job/Sydney-NSW-Australia/..." -> "Sydney NSW Australia"
+                { address: australia ? "Australia" : null }, // every job under the Australian facet is in Australia
+              ],
+            }),
+            ...withMetadata("workday", posting, valid.title, postedOn),
+            applyUrl: `${origin}/${site}${valid.id}`,
+            // if it has + in itand if the company has known job ids, then say null becuase its already stored, if not guess its plus 1
+            updatedAt: postedPlus
+              ? knownIds?.has(valid.id)
+                ? null
+                : postedDaysAgo(`${Number(postedPlus[1]) + 1} days ago`)
+              : postedDaysAgo(postedOn),
+            raw,
+          },
+        ];
+      }),
+    );
+    // Discovery needs only one Australian job, and every job under the Australian facet is one.
+    if (offset >= limit || (!knownIds && jobs.some((job) => job.country !== null))) break;
+    await waitForBoardSlot(paceKey("workday", companyBoardId));
     const page = await fetchPage(url, australia ?? {}, offset);
     if (!page.ok) return page;
-    if (!page.postings.length) break;
-    postings.push(...page.postings);
+    postings = page.postings;
   }
-
-  const jobs = postings.flatMap((posting): AtsJob[] => {
-    const valid = validJob(posting.externalPath, posting.title);
-    if (!valid) return [];
-    // Just remove posted_on when it is lkike posted 3 days ago as that will change every night and thus content_hash will change so we refetch unessasaryily
-    const { postedOn: _, ...raw } = posting;
-    const postedOn = stringOrNull(posting.postedOn);
-    const postedPlus = postedOn?.match(/(\d+)\s*\+\s+days?\s+ago/i);
-    const locationText = stringOrNull(posting.locationsText);
-    return [
-      {
-        boardJobId: valid.id,
-        title: valid.title,
-        // locationsText is one place ("Sydney, Australia") or a count ("3 Locations"). When its a count,
-        ...placeJob({
-          locations: [
-            { text: locationText }, // "Sydney, Australia", or only a count: "3 Locations"
-            { text: pathPlace(valid.id) }, // "/job/Sydney-NSW-Australia/..." -> "Sydney NSW Australia"
-            { address: australia ? "Australia" : null }, // every job under the Australian facet is in Australia
-          ],
-        }),
-        ...withMetadata("workday", posting, valid.title, postedOn),
-        applyUrl: `${origin}/${site}${valid.id}`,
-        // if it has + in itand if the company has known job ids, then say null becuase its already stored, if not guess its plus 1
-        updatedAt: postedPlus
-          ? knownIds?.has(valid.id)
-            ? null
-            : postedDaysAgo(`${Number(postedPlus[1]) + 1} days ago`)
-          : postedDaysAgo(postedOn),
-        raw,
-      },
-    ];
-  });
 
   return { ok: true, jobs };
 }

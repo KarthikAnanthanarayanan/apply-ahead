@@ -44,12 +44,14 @@ describe("oracle fetchJobs", () => {
     const asked = serve((url) =>
       url.includes("offset=0,") ? answer(101, first) : answer(101, [requisition(72523, "Software Automation Engineer")]),
     );
-    const res = await fetchJobs("ebuu.fa.ap1/CX");
+    const res = await fetchJobs("ebuu.fa.ap1/CX", new Set());
     assert.ok(res.ok);
     assert.equal(res.jobs.length, 101);
     assert.equal(asked.length, 2);
     assert.match(asked[0]!, /^https:\/\/ebuu\.fa\.ap1\.oraclecloud\.com\/hcmRestApi\/resources\/latest\/recruitingCEJobRequisitions\?/);
-    assert.match(asked[1]!, /finder=findReqs;siteNumber=CX,limit=100,offset=100,/);
+    assert.match(asked[1]!, /finder=findReqs;siteNumber=CX,location=Australia,limit=100,offset=100,/);
+    await fetchJobs("ebuu.fa.ap1/CX"); // discovery stops at the first page with an Australian job
+    assert.equal(asked.length, 3);
   });
 
   it("maps a requisition: place, posting date, work mode and the job's page on the career site", () => {
@@ -67,7 +69,7 @@ describe("oracle fetchJobs", () => {
   it("fails, closing nothing, when a page doesn't load or the API changes shape", async () => {
     const first = Array.from({ length: 100 }, (_, i) => requisition(1000 + i, `Analyst ${i}`));
     serve((url) => (url.includes("offset=0,") ? answer(150, first) : new Response("", { status: 404 })));
-    assert.deepEqual(await fetchJobs("ebuu.fa.ap1/CX"), { ok: false, reason: "board not found (404)", status: 404 });
+    assert.deepEqual(await fetchJobs("ebuu.fa.ap1/CX", new Set()), { ok: false, reason: "board not found (404)", status: 404 });
     serve(() => Response.json({ items: [{ jobs: [] }] }));
     assert.equal((await fetchJobs("ebuu.fa.ap1/CX")).ok, false);
     assert.equal((await fetchJobs("westpac")).ok, false, "not a board id");
