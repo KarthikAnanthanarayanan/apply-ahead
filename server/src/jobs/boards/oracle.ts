@@ -16,7 +16,6 @@ import { waitForBoardSlot } from "./shared/boardTurn.js";
 // page that reads the site's jobs from Oracle's public REST API, 100 at a time. The board id is "{pod}/{site}"
 // ("ebuu.fa.ap1/CX", Westpac's).
 const PAGE_SIZE = 100;
-const MAX_PAGES = 50; // 5,000 jobs
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;
 
 function api(pod: string): string {
@@ -24,13 +23,11 @@ function api(pod: string): string {
 }
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
-  const board = BOARD_ID.exec(companyBoardId);
-  if (!board) return { ok: false, reason: `not an Oracle Recruiting board id: ${companyBoardId}` };
-  const [, pod, site] = board as unknown as [string, string, string];
+  const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
+  if (!pod || !site) return { ok: false, reason: `not an Oracle Recruiting board id: ${companyBoardId}` };
   const jobs: AtsJob[] = [];
   const seen = new Set<string>();
   for (let page = 0; ; page++) {
-    if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` };
     const finder = `findReqs;siteNumber=${site},limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`;
     const url = `${api(pod)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=${finder}`;
     if (page > 0) await waitForBoardSlot("oracle");
@@ -48,9 +45,8 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         jobs.push(job);
       }
     }
-    if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= total) break;
+    if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= total) return { ok: true, jobs };
   }
-  return { ok: true, jobs };
 }
 
 export function toJob(requisition: Record<string, unknown>, pod: string, site: string): AtsJob | null {
@@ -81,9 +77,9 @@ export function toJob(requisition: Record<string, unknown>, pod: string, site: s
 // The ad: its description, responsibilities and qualifications, from the job's detail record, each of the last two
 // under its own heading so the ad's reader knows them for what the job involves and requires.
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
-  const board = BOARD_ID.exec(companyBoardId);
-  if (!board || !/^\d+$/.test(id)) return { ok: false, reason: "not an Oracle Recruiting job" };
-  const url = `${api(board[1]!)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${id}%22,siteNumber=${board[2]}`;
+  const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
+  if (!pod || !site || !/^\d+$/.test(id)) return { ok: false, reason: "not an Oracle Recruiting job" };
+  const url = `${api(pod)}/recruitingCEJobRequisitionDetails?expand=all&onlyData=true&finder=ById;Id=%22${id}%22,siteNumber=${site}`;
   const res = await request(url);
   if (!res.ok) return res;
   const detail = isRecord(res.body) ? records(res.body.items)[0] : undefined;
@@ -96,8 +92,7 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
     ] as const
   ).flatMap(([heading, value]) => {
     const text = stringOrNull(value);
-    if (text === null) return [];
-    return [heading ? `<h3>${heading}</h3>${text}` : text];
+    return text === null ? [] : [heading ? `<h3>${heading}</h3>${text}` : text];
   });
   return { ok: true, description: parts.join("\n") || null };
 }
