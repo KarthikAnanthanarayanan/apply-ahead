@@ -21,7 +21,7 @@ export interface MatchRow {
 
 // open and yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the
 // feed's other jobs.
-export type MatchView = "open" | "yours" | "applied";
+type MatchView = "open" | "yours" | "applied";
 
 // Where a page starts: after this open match (best score first) or applied one (most recently applied first).
 export type MatchCursor = { score: number; jobId: string } | { appliedAt: string; jobId: string };
