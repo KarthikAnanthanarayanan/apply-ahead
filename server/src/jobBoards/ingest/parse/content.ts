@@ -2,11 +2,12 @@ import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { documentText } from "../../../ai/embeddings.js";
 import { jobSummaryText } from "../../../matching/signals.js";
-import { AD_TEXT_KEYS, cleanAd } from "./ad.js";
+import { cleanAd } from "./ad.js";
 import { jobFacts } from "./facts.js";
 import { baseTitle } from "./titles.js";
 
-const STORED_KEYS = new Set<string>([...AD_TEXT_KEYS, "facts", "ad", "content_key", "summary", "clean_title"]);
+// description: read back for boards whose listing has none (DESCRIPTION_FETCHERS); every other board key is read fresh.
+const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key", "summary", "clean_title"]);
 
 // Basically rewrites the whole raw_data JSON blob for new and changed jobs
 export function storedRaw(

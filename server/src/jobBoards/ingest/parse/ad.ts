@@ -2,9 +2,6 @@ import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, stringOrNull } from "../../clients/common/http.js";
 
-// The board fields jobDescription reads an ad's text from.
-export const AD_TEXT_KEYS = ["descriptionPlain", "content", "description", "content_html", "lists", "additionalPlain"] as const;
-
 // A job's description as plain text from its stored board data, cut at a word to maxChars. Empty when there is none
 // (a Workday or BambooHR job whose description hasn't been fetched yet).
 export function jobDescription(raw: unknown, maxChars = Infinity): string {

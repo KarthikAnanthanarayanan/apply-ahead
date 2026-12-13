@@ -53,7 +53,6 @@ describe("storedRaw", () => {
     assert.equal(edited.content_key, undefined);
     assert.equal(edited.ad, null);
     assert.deepEqual(edited.facts, storedRaw("Delivery Driver", {}).facts);
-    assert.equal(edited.descriptionPlain, "");
   });
 
   it("adds its summary, which the match model reads", () => {
@@ -73,8 +72,9 @@ describe("storedRaw", () => {
 });
 
 describe("what storedRaw keeps", () => {
-  it("keeps the ad's text and what was read from it, and nothing else", () => {
+  it("keeps the ad, the description and what was read from them, and nothing else", () => {
     const raw = {
+      description: "Drive",
       descriptionPlain: "Drive",
       lists: [],
       facts: {},
@@ -86,7 +86,7 @@ describe("what storedRaw keeps", () => {
       location: "Sydney",
       id: 7,
     };
-    assert.deepEqual(Object.keys(storedRaw("Drive", raw)).sort(), ["ad", "clean_title", "descriptionPlain", "facts", "lists", "summary"]);
+    assert.deepEqual(Object.keys(storedRaw("Drive", raw)).sort(), ["ad", "clean_title", "description", "facts", "summary"]);
   });
 
   it("reads the same text and facts from what's kept as from the board's whole job, on every board", () => {
