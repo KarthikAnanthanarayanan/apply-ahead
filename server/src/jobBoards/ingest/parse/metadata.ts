@@ -1,6 +1,6 @@
-import { DAY_MS, statedDay } from "../../shared/utils.js";
-import type { JobBoard } from "../clients/common/types.js";
-import { isRecord, records } from "../clients/common/http.js";
+import { DAY_MS, statedDay } from "../../../shared/utils.js";
+import type { JobBoard } from "../../clients/common/types.js";
+import { isRecord, records } from "../../clients/common/http.js";
 import { jobDescription } from "./ad.js";
 
 // A job's work mode, job type and posting date, from its board's own fields (raw_data), else what its ad says outright.

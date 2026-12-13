@@ -1,8 +1,8 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { postedDaysAgo, withMetadata } from "../../ingest/metadata.js";
-import { explicitlyAustralian, placeJob } from "../../ingest/location.js";
+import { postedDaysAgo, withMetadata } from "../../ingest/parse/metadata.js";
+import { explicitlyAustralian, placeJob } from "../../ingest/parse/location.js";
 
 const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
 const MAX_POSTINGS = 2_000; // Workday's total stops here

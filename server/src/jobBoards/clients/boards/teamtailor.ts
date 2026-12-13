@@ -1,8 +1,8 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/metadata.js";
-import { joinAddress, placeJob } from "../../ingest/location.js";
+import { withMetadata } from "../../ingest/parse/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/parse/location.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   // A JSON Feed of 100 jobs a page and stop when next_url isn't there

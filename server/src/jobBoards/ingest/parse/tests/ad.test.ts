@@ -12,7 +12,7 @@ import {
   saysApplicationsClosed,
 } from "../ad.js";
 import { readFileSync } from "node:fs";
-import { DAY_MS } from "../../../shared/utils.js";
+import { DAY_MS } from "../../../../shared/utils.js";
 
 describe("jobDescription", () => {
   it("prefers the plain text description", () => {

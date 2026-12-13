@@ -1,8 +1,8 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/metadata.js";
-import { joinAddress, placeJob } from "../../ingest/location.js";
+import { withMetadata } from "../../ingest/parse/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/parse/location.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
 

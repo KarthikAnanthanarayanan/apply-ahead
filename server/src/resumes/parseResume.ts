@@ -10,7 +10,7 @@ import {
   saveParsedProfile,
 } from "../../../database/queries/resumes.js";
 import { buildResumeParsingInstruction } from "./resumeParsing.js";
-import { baseTitle } from "../jobBoards/ingest/titles.js";
+import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 import { personStage } from "../matching/factChecks.js";
 import { GeminiDailyQuotaError, GeminiRefusedError } from "../ai/gemini.js";
 import { FairLine, type Requester, generateStructured } from "../ai/generate.js";

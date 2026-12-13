@@ -1,4 +1,4 @@
-import { titleSeniority } from "../jobBoards/ingest/facts.js";
+import { titleSeniority } from "../jobBoards/ingest/parse/facts.js";
 import type { Education, Level } from "../resumes/profile.js";
 
 // What a profile shows that jobs' facts (jobFacts) are compared with: its level and where it is in its studies.

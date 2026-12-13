@@ -12,9 +12,9 @@ import type { AtsJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
-import { storedRaw } from "./content.js";
-import { repeatedParagraphs, saysApplicationsClosed } from "./ad.js";
-import { adMetadata } from "./metadata.js";
+import { storedRaw } from "./parse/content.js";
+import { repeatedParagraphs, saysApplicationsClosed } from "./parse/ad.js";
+import { adMetadata } from "./parse/metadata.js";
 import { settings } from "../../shared/env.js";
 
 export interface Company {

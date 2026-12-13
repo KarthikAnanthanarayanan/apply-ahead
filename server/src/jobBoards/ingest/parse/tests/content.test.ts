@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { paragraphKey } from "../ad.js";
-import { documentText } from "../../../ai/embeddings.js";
+import { documentText } from "../../../../ai/embeddings.js";
 import { storedRaw } from "../content.js";
 
 // An ad long enough to keep: its duties and requirements, then the company's pitch.

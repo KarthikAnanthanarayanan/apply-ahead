@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { errorMessage, oneLine } from "../../../shared/utils.js";
-import { tidyTitle } from "../../ingest/titles.js";
+import { tidyTitle } from "../../ingest/parse/titles.js";
 import { settings } from "../../../shared/env.js";
 
 const NOT_JSON = "response wasn't JSON";

@@ -1,7 +1,7 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
-import { withMetadata } from "../../ingest/metadata.js";
-import { placeJob } from "../../ingest/location.js";
+import { withMetadata } from "../../ingest/parse/metadata.js";
+import { placeJob } from "../../ingest/parse/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(companyBoardId)}/jobs?content=true`);

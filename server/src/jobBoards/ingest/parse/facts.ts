@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type Level, LEVELS } from "../../resumes/profile.js";
+import { type Level, LEVELS } from "../../../resumes/profile.js";
 import { headingSide, jobDescription } from "./ad.js";
 
 // What a job pays, read from its ad by rules: the first amount the ad states as the job's pay, as a range, an "up to" or
