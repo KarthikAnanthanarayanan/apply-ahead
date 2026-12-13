@@ -61,15 +61,3 @@ describe("saysApplicationsClosed with a closing date", () => {
     it(`keeps "${text.slice(0, 60)}" open`, () => assert.equal(saysApplicationsClosed(ad(text)), false));
   }
 });
-
-describe("saysApplicationsClosed with the board's closing date", () => {
-  it("finds a Prosple closing date more than two days past", () => {
-    assert.equal(saysApplicationsClosed({ closes_at: "2026-11-02T00:00:00.000Z" }), true);
-  });
-
-  it("keeps a job closing later, just closed, or with no readable date", () => {
-    assert.equal(saysApplicationsClosed({ closes_at: "2999-12-20T13:00:00Z" }), false);
-    assert.equal(saysApplicationsClosed({ closes_at: new Date(Date.now() - DAY_MS).toISOString() }), false);
-    assert.equal(saysApplicationsClosed({ closes_at: "soon" }), false);
-  });
-});

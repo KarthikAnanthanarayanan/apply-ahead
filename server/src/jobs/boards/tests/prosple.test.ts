@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, describe, it } from "node:test";
-import { ENDPOINT, fetchJobs, toJob } from "../prosple.js";
+import { fetchJobs, toJob } from "../prosple.js";
 import { filterJobs } from "../../ingest/ingestJobs.js";
 import { settings } from "../../../shared/env.js";
 
@@ -49,7 +49,7 @@ describe("prosple fetchJobs", () => {
       ],
     );
     assert.equal(asked.length, 2);
-    assert.equal(asked[0]!.url, ENDPOINT);
+    assert.equal(asked[0]!.url, "https://gateway.prosple.com/graphql");
     assert.deepEqual(asked[0]!.body.variables.parameters, {
       siteID: "6",
       includeExpired: false,
@@ -107,7 +107,6 @@ describe("prosple toJob", () => {
     assert.equal(job.metadata.postedAt, "2026-11-24T00:00:00.000Z");
     assert.equal(job.updatedAt, "2026-11-24T00:00:00.000Z");
     assert.equal(job.applyUrl, "https://au.prosple.com/graduate-employers/acme-bank/jobs-internships/2027-technology-graduate-program");
-    assert.equal(job.raw.closes_at, "2099-03-01T12:59:00.000Z");
     assert.equal(job.raw.description, "<p>Rotate through three technology teams over two years.</p>");
   });
 

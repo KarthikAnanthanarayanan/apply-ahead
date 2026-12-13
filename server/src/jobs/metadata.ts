@@ -90,13 +90,16 @@ export function withMetadata(board: JobBoard, raw: unknown, title: string, poste
       break;
     case "prosple": {
       // Prosple's opportunity types ("Graduate Job", "Internship") and work mode (ON_SITE, HYBRID, REMOTE); its role is
-      // dated when applications opened, else (not open yet) when Prosple added it.
-      const opened = dateText(record.applications_open);
+      // dated when applications opened, else (not open yet) when Prosple added it (epoch seconds, as text).
+      const opened = dateText(record.applicationsOpenDate);
+      const places = records(record.geoAddresses).map(
+        (a) => [a.locality, a.region, a.country].map(text).filter(Boolean).join(", ") || text(a.label),
+      );
       fields = {
-        workMode: workModeFromText(record.work_mode),
-        employment: employmentFromText(strings(record.opportunity_types).join(" ")),
-        posted: opened && Date.parse(opened) <= Date.now() ? opened : dateText(record.created),
-        locationText: strings(record.locations).join("; ") || null,
+        workMode: workModeFromText(record.workMode),
+        employment: employmentFromText(records(record.opportunityTypes).map((type) => type.label)),
+        posted: opened && Date.parse(opened) <= Date.now() ? opened : dateText(Number(record.created) * 1000 || record.created),
+        locationText: places.filter(Boolean).join("; ") || null,
       };
       break;
     }
