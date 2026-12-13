@@ -32,13 +32,18 @@ describe("smartrecruiters fetchJobs", () => {
       const count = offset === 0 ? 100 : 30;
       return json({ offset, limit: 100, totalFound: 130, content: Array.from({ length: count }, (_, i) => posting(offset + i)) });
     }) as typeof fetch;
-    const res = await fetchJobs("auroradairies");
+    const res = await fetchJobs("auroradairies", new Set());
     assert.ok(res.ok);
     assert.equal(res.jobs.length, 130);
     assert.deepEqual(requested, [
       "https://api.smartrecruiters.com/v1/companies/auroradairies/postings?country=au&limit=100&offset=0",
       "https://api.smartrecruiters.com/v1/companies/auroradairies/postings?country=au&limit=100&offset=100",
     ]);
+
+    // Discovery needs only one Australian posting: the first page.
+    requested.length = 0;
+    assert.equal((await fetchJobs("auroradairies")).ok, true);
+    assert.equal(requested.length, 1);
   });
 
   it("reads a posting's place, date, link and the company's name", async () => {
@@ -107,7 +112,7 @@ describe("smartrecruiters page cap", () => {
       requests++;
       return json({ totalFound: 1_000_000, content: Array.from({ length: 100 }, (_, i) => ({ id: `${requests}-${i}`, name: "Nurse" })) });
     }) as typeof fetch;
-    const res = await fetchJobs("acme");
+    const res = await fetchJobs("acme", new Set());
     assert.deepEqual(res, { ok: false, reason: "more than 10000 jobs" });
     assert.equal(requests, 100);
   });

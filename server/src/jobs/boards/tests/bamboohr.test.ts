@@ -70,4 +70,23 @@ describe("bamboohr placing a job from its detail", () => {
     assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", "New South Wales", "Australia"]);
     assert.equal(res.jobs[0]!.raw.description, undefined);
   });
+
+  it("sends no detail request for a job its list places in another country, nor, in discovery, after an Australian job", async () => {
+    const requested: string[] = [];
+    const australia = { city: "Riverstone", state: null, postalCode: "2765", addressCountry: "Australia" };
+    serve([{ ...job("50"), atsLocation: { country: "United Kingdom" } }, job("60"), job("61")], {
+      "50": { ...australia, addressCountry: "United Kingdom" },
+      "60": australia,
+      "61": australia,
+    });
+    const served = globalThis.fetch;
+    globalThis.fetch = ((url: string) => (requested.push(new URL(url).pathname), served(url))) as typeof fetch;
+    const res = await fetchJobs("nwcc");
+    assert.ok(res.ok);
+    assert.deepEqual(
+      res.jobs.map((j) => j.boardJobId),
+      ["60"],
+    );
+    assert.deepEqual(requested, ["/careers/list", "/careers/60/detail", "/careers/company-info"]);
+  });
 });

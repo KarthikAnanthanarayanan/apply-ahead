@@ -20,7 +20,7 @@ const API = "https://api.smartrecruiters.com/v1/companies";
 
 // The posting API lists public postings only, here those in Australia (each posting has one location). A company that
 // isn't a customer has none: { totalFound: 0 }.
-export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const postings: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
     if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` }; // closing the rest would be wrong
@@ -32,7 +32,8 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     if (!isRecord(res.body) || !Array.isArray(res.body.content)) return unexpectedShape("{ content: [...] }");
     postings.push(...records(res.body.content));
     const total = typeof res.body.totalFound === "number" ? res.body.totalFound : 0;
-    if (res.body.content.length < PAGE_SIZE || postings.length >= total) break;
+    // Discovery needs only one Australian posting, and every posting here is one.
+    if (!knownIds || res.body.content.length < PAGE_SIZE || postings.length >= total) break;
   }
 
   let boardName: string | null = null;

@@ -23,11 +23,15 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
 
   const jobs: AtsJob[] = [];
   for (const job of records(res.body.result)) {
+    if (!knownIds && jobs.some((listed) => listed.country !== null)) break; // discovery needs only one Australian job
     const valid = validJob(job.id, job.jobOpeningName);
     if (!valid) continue;
     // A stored job needs no detail request: it's Australian, its list town places it, and ingest keeps its description.
     let opening: Record<string, unknown> = { location: { ...(isRecord(job.location) ? job.location : {}), addressCountry: "Australia" } };
     if (!knownIds?.has(valid.id)) {
+      // A job the list places in another country is never kept: { atsLocation: { country: "United Kingdom" } }.
+      const country = isRecord(job.atsLocation) ? stringOrNull(job.atsLocation.country) : null;
+      if (country && country !== "Australia") continue;
       await waitForBoardSlot("bamboohr");
       const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
       if (!detail.ok && detail.status === 404) continue; // closed since the list was read

@@ -184,4 +184,21 @@ describe("workday paging", () => {
     assert.ok(res.ok);
     assert.equal(requests, 100);
   });
+
+  it("reads only the first Australian page in discovery, and every page in the nightly sync", async () => {
+    let requests = 0;
+    globalThis.fetch = (async () => {
+      requests++;
+      return json({
+        total: 60,
+        facets: [{ facetParameter: "locationCountry", values: [{ id: "au", descriptor: "Australia" }] }],
+        jobPostings: [{ title: "Nurse", externalPath: `/job/Sydney/Nurse_JR${requests}` }],
+      });
+    }) as typeof fetch;
+    assert.equal((await fetchJobs("acme.wd3/careers")).ok, true);
+    assert.equal(requests, 2); // the facets, then the first Australian page
+    requests = 0;
+    assert.equal((await fetchJobs("acme.wd3/careers", new Set())).ok, true);
+    assert.equal(requests, 4); // the facets, then Australian pages at 0, 20 and 40
+  });
 });

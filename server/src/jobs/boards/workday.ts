@@ -47,7 +47,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   const start = australia ? await fetchPage(url, australia, 0) : first;
   if (!start.ok) return start;
   const postings = [...start.postings];
-  const limit = Math.min(start.total, MAX_POSTINGS);
+  // Discovery needs only one Australian job, and every job under the Australian facet is one.
+  const limit = australia && !knownIds ? 0 : Math.min(start.total, MAX_POSTINGS);
   for (let offset = PAGE_SIZE; offset < limit; offset += PAGE_SIZE) {
     await waitForBoardSlot("workday");
     const page = await fetchPage(url, australia ?? {}, offset);
