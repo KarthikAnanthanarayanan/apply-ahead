@@ -519,12 +519,12 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     });
     assert.deepEqual(saved, [30, 100, 100, 21], "30 first, then the other 220 of Yours and the applied job in batches of 100");
     assert.deepEqual(
-      told.map((t) => [t.saved.length, t.found, t.scored]),
+      told.map((t) => [t.saved.length, t.scored]),
       [
-        [30, 30, 300],
-        [100, 130, 300],
-        [100, 230, 300],
-        [21, 251, 300],
+        [30, 300],
+        [100, 300],
+        [100, 300],
+        [21, 300],
       ],
     );
     const first = told[0]!.saved;
@@ -606,19 +606,15 @@ describe("scoreChanged", () => {
         return { rows: [], rowCount: (values[1] as string[]).length } as never;
       },
     };
-    const told: [number, number][] = [];
+    const told: number[] = [];
     const stats = await scoreChanged(
       db,
       { userId: randomUUID(), roles: [roleOf("nurse")], useProfile: true, grade: 0, stage: "graduated", formula: MODEL },
       { key: "k", at: new Date().toISOString(), resumeMean: null, resumeSd: null },
-      { onSaved: (progress) => void told.push([progress.saved.length, progress.found]) },
+      { onSaved: (progress) => void told.push(progress.saved.length) },
     );
     assert.deepEqual(saved, [100, 100, 50]);
-    assert.deepEqual(told, [
-      [100, 100],
-      [100, 200],
-      [50, 250],
-    ]);
+    assert.deepEqual(told, [100, 100, 50]);
     assert.equal(stats.saved, 250);
   });
 });

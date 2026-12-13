@@ -203,11 +203,10 @@ interface Kept {
 }
 
 // What a run tells as it saves: matches saved (best first within each batch: the first batch is the best FIRST_SAVED of
-// Yours) and how many of all it keeps are saved so far.
+// Yours).
 export interface SavingProgress {
   scored: number; // open jobs the run scored
   saved: Kept[]; // this batch
-  found: number; // matches saved so far, this batch included
 }
 
 const FIRST_SAVED = 30; // saved and told first, so the best cards show at once
@@ -268,10 +267,9 @@ from own o`,
   const batches = [kept.slice(0, Math.min(FIRST_SAVED, yours))];
   for (let start = batches[0]!.length; start < kept.length; start += BATCH) batches.push(kept.slice(start, start + BATCH));
   let saved = 0;
-  let found = batches[0]!.length;
 
   saved += await saveMatches(db, args.userId, batches[0]!);
-  await onSaved({ scored: stats.scored, saved: batches[0]!, found });
+  await onSaved({ scored: stats.scored, saved: batches[0]! });
   // The rest, and the deletion, share the pool: up to concurrency statements at once, each batch told as it's saved.
   let removed = 0;
   const tasks: (() => Promise<void>)[] = [
@@ -282,8 +280,7 @@ from own o`,
     ...batches.slice(1).map((batch) => async () => {
       const written = await saveMatches(db, args.userId, batch); // not saved += await: the batches run at once
       saved += written;
-      found += batch.length;
-      await onSaved({ scored: stats.scored, saved: batch, found });
+      await onSaved({ scored: stats.scored, saved: batch });
     }),
   ];
   await inParallel(tasks, concurrency);
@@ -356,11 +353,11 @@ select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
   const row = rows[0]!;
   const kept: Kept[] = row.kept.map(([id, score, inYours]) => ({ id, score, inYours }));
   let saved = 0;
-  // In batches like a full run's, so each batch's event fits a notification (scoringEvents.ts sends at most 7,900 characters).
+  // In batches like a full run's, so each batch's event fits a notification (Postgres's NOTIFY takes at most 8000 bytes).
   for (let start = 0; start < kept.length; start += BATCH) {
     const batch = kept.slice(start, start + BATCH);
     saved += await saveMatches(db, args.userId, batch);
-    await onSaved({ scored: row.scored, saved: batch, found: start + batch.length });
+    await onSaved({ scored: row.scored, saved: batch });
   }
   const yours = kept.filter((k) => k.inYours).length;
   return {
