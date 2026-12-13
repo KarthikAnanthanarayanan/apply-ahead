@@ -8,9 +8,9 @@ import {
   stringOrNull,
   validJob,
   waitForBoardSlot,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { placeJob } from "../../ingest/location.js";
 
 const PAGE_SIZE = 100;
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;

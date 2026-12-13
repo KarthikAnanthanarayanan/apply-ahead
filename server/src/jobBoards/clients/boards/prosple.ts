@@ -8,10 +8,10 @@ import {
   request,
   stringOrNull,
   validJob,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { placeJob } from "../ingest/location.js";
-import { settings } from "../../shared/env.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { placeJob } from "../../ingest/location.js";
+import { settings } from "../../../shared/env.js";
 
 const API = "https://gateway.prosple.com/graphql";
 const ORIGIN = "https://au.prosple.com"; // detail page paths are relative to this

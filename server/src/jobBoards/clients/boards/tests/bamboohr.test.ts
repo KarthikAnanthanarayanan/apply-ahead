@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fetchJobs } from "../bamboohr.js";
-import { settings } from "../../../shared/env.js";
+import { settings } from "../../../../shared/env.js";
 
 const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;

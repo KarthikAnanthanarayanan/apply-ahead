@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fetchJobs, toJob } from "../prosple.js";
-import { filterJobs } from "../../ingest/ingestJobs.js";
-import { settings } from "../../../shared/env.js";
+import { filterJobs } from "../../../ingest/ingestJobs.js";
+import { settings } from "../../../../shared/env.js";
 
 // Shaped as Prosple's docs describe opportunitiesSearch's answer (their example blocks weren't readable).
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8"));

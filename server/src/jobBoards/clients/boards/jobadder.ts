@@ -1,8 +1,8 @@
 import { load } from "cheerio/slim";
-import { type AtsJob, type FetchDescriptionResult, type FetchJobsResult, jobDate, request, validJob } from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { placeJob } from "../ingest/location.js";
-import { statedDay } from "../../shared/utils.js";
+import { type AtsJob, type FetchDescriptionResult, type FetchJobsResult, jobDate, request, validJob } from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { placeJob } from "../../ingest/location.js";
+import { statedDay } from "../../../shared/utils.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const boardUrl = `https://clientapps.jobadder.com/${companyBoardId}`;

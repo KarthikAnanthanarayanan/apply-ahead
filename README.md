@@ -11,7 +11,8 @@ apply-ahead/
         ├── api/         the HTTP API the web app calls: app and routes, middleware, live scoring stream
         ├── worker/      the background process: pg-boss queues and the nightly schedule
         ├── jobBoards/   getting jobs from external job boards
-        │   ├── clients/     one client per job board's API (Greenhouse, Lever, Workday...)
+        │   ├── clients/     fetchJobs: picks the job board's client
+        │   │   └── boards/      one client per job board's API (Greenhouse, Lever, Workday...)
         │   ├── discovery/   finds companies' boards in Common Crawl, weekly
         │   ├── ingest/      turns a board's listing into stored jobs: titles, ad text, facts, metadata, location
         │   └── search/      the job feed and its filters, as the API lists them

@@ -10,9 +10,9 @@ import {
   unexpectedShape,
   validJob,
   webUrlOrNull,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/location.js";
 
 const PAGE_SIZE = 1_000; // jobs per page
 const API = "https://api.rippling.com/platform/api/ats/v2/board";

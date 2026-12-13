@@ -9,9 +9,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/location.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const res = await request(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(companyBoardId)}`);

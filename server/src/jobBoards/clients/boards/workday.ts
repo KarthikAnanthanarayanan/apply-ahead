@@ -9,9 +9,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./http.js";
-import { postedDaysAgo, withMetadata } from "../ingest/metadata.js";
-import { explicitlyAustralian, placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { postedDaysAgo, withMetadata } from "../../ingest/metadata.js";
+import { explicitlyAustralian, placeJob } from "../../ingest/location.js";
 
 const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
 const MAX_POSTINGS = 2_000; // Workday's total stops here

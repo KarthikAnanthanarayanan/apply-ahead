@@ -1,15 +1,15 @@
-import * as ashby from "./ashby.js";
-import * as bamboohr from "./bamboohr.js";
-import * as greenhouse from "./greenhouse.js";
-import * as jobadder from "./jobadder.js";
-import * as lever from "./lever.js";
-import * as oracle from "./oracle.js";
-import * as prosple from "./prosple.js";
-import * as rippling from "./rippling.js";
-import * as smartrecruiters from "./smartrecruiters.js";
-import * as teamtailor from "./teamtailor.js";
-import * as workable from "./workable.js";
-import * as workday from "./workday.js";
+import * as ashby from "./boards/ashby.js";
+import * as bamboohr from "./boards/bamboohr.js";
+import * as greenhouse from "./boards/greenhouse.js";
+import * as jobadder from "./boards/jobadder.js";
+import * as lever from "./boards/lever.js";
+import * as oracle from "./boards/oracle.js";
+import * as prosple from "./boards/prosple.js";
+import * as rippling from "./boards/rippling.js";
+import * as smartrecruiters from "./boards/smartrecruiters.js";
+import * as teamtailor from "./boards/teamtailor.js";
+import * as workable from "./boards/workable.js";
+import * as workday from "./boards/workday.js";
 import type { FetchJobsResult, JobBoard } from "./http.js";
 import { errorMessage } from "../../shared/utils.js";
 

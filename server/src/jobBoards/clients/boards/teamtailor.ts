@@ -9,9 +9,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // A JSON Feed of 100 jobs a page and stop when next_url isn't there

@@ -1,6 +1,6 @@
-import { type AtsJob, type FetchJobsResult, isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../ingest/location.js";
+import { type AtsJob, type FetchJobsResult, isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(companyBoardId)}?details=true`);

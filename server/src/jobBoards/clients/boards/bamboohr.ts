@@ -9,9 +9,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./http.js";
-import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../ingest/location.js";
+} from "../http.js";
+import { withMetadata } from "../../ingest/metadata.js";
+import { joinAddress, placeJob } from "../../ingest/location.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
 
