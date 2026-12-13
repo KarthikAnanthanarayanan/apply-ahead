@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, it } from "node:test";
-import { readJwks, userIdFromToken, rateLimit } from "../middleware.js";
+import { addressReader, readJwks, userIdFromToken, rateLimit } from "../middleware.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Hono } from "hono";
 import type { ApiEnv } from "../app.js";
@@ -69,5 +69,25 @@ describe("rateLimit", () => {
     assert.equal((await post("alice")).status, 200);
     assert.equal((await post("alice")).status, 200);
     assert.equal((await post("alice")).status, 429);
+  });
+});
+
+async function seenAddress(hops: number, forwarded: string) {
+  const api = new Hono<ApiEnv>().get("/", (c) => c.text(addressReader(hops)(c)));
+  return (await api.request("/", { headers: { "x-forwarded-for": forwarded } })).text();
+}
+
+describe("addressReader", () => {
+  it("ignores X-Forwarded-For with no trusted proxy, so a client can't pick its own address", async () => {
+    assert.equal(await seenAddress(0, "6.6.6.6"), "unknown");
+  });
+
+  it("takes the address the outermost trusted proxy saw, not one the client added in front", async () => {
+    assert.equal(await seenAddress(1, "6.6.6.6, 1.2.3.4"), "1.2.3.4");
+    assert.equal(await seenAddress(2, "6.6.6.6, 1.2.3.4, 10.0.0.1"), "1.2.3.4");
+  });
+
+  it("falls back to the connection when the header is shorter than the proxy chain", async () => {
+    assert.equal(await seenAddress(2, "1.2.3.4"), "unknown");
   });
 });

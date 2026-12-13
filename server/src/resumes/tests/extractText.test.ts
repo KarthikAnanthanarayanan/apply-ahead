@@ -116,20 +116,13 @@ describe("docxSizeProblem", () => {
 });
 
 const PDF = { mime: "application/pdf", extension: "pdf" } as const;
+const NURSE = pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 10 700 Td (Registered nurse) Tj ET")));
 
 describe("readers", () => {
-  it("reads a PDF's text in a worker thread", async () => {
-    const pdf = pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 10 700 Td (Registered nurse) Tj ET")));
-    assert.match(await readers.read(pdf, PDF), /Registered nurse/);
-  });
-
-  it("keeps its readers: a file read after the first doesn't wait for a thread to start", async () => {
-    await readers.read(pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 10 700 Td (Registered nurse) Tj ET"))), PDF);
+  it("reads a PDF's text in a worker thread, and a file after the first doesn't wait for a thread to start", async () => {
+    assert.match(await readers.read(NURSE, PDF), /Registered nurse/);
     const started = performance.now();
-    assert.match(
-      await readers.read(pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 10 700 Td (Registered nurse) Tj ET"))), PDF),
-      /Registered nurse/,
-    );
+    assert.match(await readers.read(NURSE, PDF), /Registered nurse/);
     assert.ok(performance.now() - started < 200, "a warm reader answers in well under the time a thread takes to start");
   });
 

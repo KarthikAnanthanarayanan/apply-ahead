@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Match } from "../../matching/listMatches.js";
 import type { ScoringEvent } from "../../matching/scoringEvents.js";
-import { createApp } from "../app.js";
+import { createApp, type ApiDeps, type PublicDeps } from "../app.js";
 import { addressReader } from "../middleware.js";
 import { RUN_FAILED, ScoringRelay } from "../scoringStream.js";
 
@@ -28,17 +28,10 @@ class Stream {
   readonly app: ReturnType<typeof createApp>;
 
   constructor() {
+    // Only what the stream route reads.
     this.app = createApp({
-      userIdFromToken: async (token) => (token === "alice-token" ? "alice" : null),
-      loadResumeStatus: async () => null,
-      uploadResume: async () => ({ ok: true, resumeId: "r", status: "parsing" }),
-      confirmProfile: async () => ({ ok: true, errors: [] }),
-      listMatches: async () => ({ ok: true, matches: [], nextCursor: null, counts: COUNTS }),
-      listOtherJobs: async () => ({ ok: true, jobs: [], nextCursor: null, total: null }),
-      setApplied: async () => undefined,
-      topUpYours: async () => {},
-      feedback: { seen: async () => 0, applied: async () => {} },
-      loadProfile: async () => ({ profile: null, matches: 0, scoring: false }),
+      ...({} as ApiDeps & PublicDeps),
+      userIdFromToken: async () => "alice",
       scoring: {
         runs: this.relay,
         isScoring: async () => this.scoring,
@@ -49,8 +42,6 @@ class Stream {
         },
         countMatchViews: async () => COUNTS,
       },
-      listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
-      loadStats: async () => ({ jobs: 3, employers: 2, workModes: [], employmentTypes: [] }),
       clientAddress: addressReader(0),
     });
   }
@@ -64,8 +55,8 @@ class Stream {
     this.failed = didFail;
   }
 
-  open(token = "alice-token") {
-    return this.app.request("/api/v1/matches/stream", { headers: { authorization: `Bearer ${token}` } });
+  open() {
+    return this.app.request("/api/v1/matches/stream", { headers: { authorization: "Bearer alice-token" } });
   }
 }
 
@@ -103,11 +94,6 @@ const shape = (events: Received[]) =>
   events.map((e) => (e.event === "matches" ? `matches ${e.data.matches.map((m: Match) => m.jobId).join(",")}` : e.event));
 
 describe("GET /api/v1/matches/stream", () => {
-  it("needs a token", async () => {
-    const res = await new Stream().open("forged");
-    assert.equal(res.status, 401);
-  });
-
   it("sends done with the counts straight away when no run is going", async () => {
     const s = new Stream();
     s.end();

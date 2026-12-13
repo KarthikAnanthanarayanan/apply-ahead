@@ -117,6 +117,15 @@ describe("buildResumeParsingInstruction", () => {
     assert.match(RESUME_PARSING_INSTRUCTION, /Never their name, and never a pronoun for them/);
     assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /third person/);
   });
+
+  it("asks for each qualification in parts, and puts every licence and certification in skills, exactly as named", () => {
+    assert.match(RESUME_PARSING_INSTRUCTION, /qualification: the qualification as named/);
+    assert.match(RESUME_PARSING_INSTRUCTION, /completed: false while they're still studying for it/);
+    assert.match(
+      RESUME_PARSING_INSTRUCTION,
+      /Every licence, registration, clearance and certification the resume names always goes in skills/,
+    );
+  });
 });
 
 describe("ParsedResumeSchema", () => {
@@ -156,19 +165,5 @@ describe("ParsedResumeSchema", () => {
     assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /where they live/);
     const saved = { ...OLDER_PROFILE, projects: [], location: { city: "Geelong", state: "VIC", remote_only: false } };
     assert.equal("location" in ResumeProfileSchema.parse(saved), false);
-  });
-});
-
-describe("resume parsing of qualifications", () => {
-  it("asks for each qualification in parts, and whether it's finished", () => {
-    assert.match(RESUME_PARSING_INSTRUCTION, /qualification: the qualification as named/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /completed: false while they're still studying for it/);
-  });
-
-  it("puts every licence and certification in skills, exactly as named", () => {
-    assert.match(
-      RESUME_PARSING_INSTRUCTION,
-      /Every licence, registration, clearance and certification the resume names always goes in skills/,
-    );
   });
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { PgBoss } from "pg-boss";
+import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
 import { settings } from "../../shared/env.js";
 import {
   PARSE_RESUME,
@@ -18,7 +18,6 @@ import {
   runStep,
   scoreIfStale,
 } from "../queues.js";
-import type { JobWithMetadata } from "pg-boss";
 import { newestUserJobFailed } from "../../../../database/queries/pgboss.js";
 
 describe("Gemini steps' expiry", () => {
@@ -69,6 +68,14 @@ describe("schedules", () => {
   });
 });
 
+// A pg-boss of the test's own on the database, without maintenance or schedules.
+async function newBoss(options: Partial<ConstructorOptions> = {}) {
+  const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false, ...options });
+  boss.on("error", () => {});
+  await boss.start();
+  return boss;
+}
+
 // How many jobs of this name pg-boss holds.
 async function jobCount(boss: PgBoss, name: string) {
   return ((await boss.getDb().executeSql("select count(*)::int as n from pgboss.job where name = $1", [name])).rows[0] as { n: number }).n;
@@ -82,12 +89,7 @@ describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATA
   const bosses: PgBoss[] = [];
 
   before(async () => {
-    for (let i = 0; i < 2; i++) {
-      const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false });
-      boss.on("error", () => {});
-      await boss.start();
-      bosses.push(boss);
-    }
+    bosses.push(await newBoss(), await newBoss());
     // No retries, so a failed attempt is its last, as when the worker calls this after a failure.
     await bosses[0]!.createQueue(sync, { policy: "standard", retryLimit: 0 });
     await bosses[0]!.createQueue(tag, { policy: "exclusive" });
@@ -122,17 +124,11 @@ describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATA
 describe("a parse queued", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("wakes an idle parse worker at once through LISTEN/NOTIFY, long before its next poll", async () => {
     assert.equal(QUEUE_SETTINGS[PARSE_RESUME]!.notify, true);
-    const options = { connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false } as const;
-    const worker = new PgBoss({ ...options, ...WORKER_BOSS_OPTIONS });
-    const api = new PgBoss(options); // the API sends without listening, as the API's pg-boss does
+    const worker = await newBoss(WORKER_BOSS_OPTIONS);
+    const api = await newBoss(); // the API sends without listening, as the API's pg-boss does
     const queue = `test-parse-${randomUUID().slice(0, 8)}`;
-    for (const boss of [worker, api]) {
-      boss.on("error", () => {});
-      await boss.start();
-    }
     try {
-      const { policy, ...settings } = QUEUE_SETTINGS[PARSE_RESUME]!;
-      await worker.createQueue(queue, { policy, ...settings });
+      await worker.createQueue(queue, QUEUE_SETTINGS[PARSE_RESUME]!);
       let sentAt = 0;
       const picked = new Promise<number>((resolve) =>
         worker.work(
@@ -159,14 +155,17 @@ function setJobState(boss: PgBoss, jobId: string | null, state: string) {
   return boss.getDb().executeSql("update pgboss.job set state = $2::pgboss.job_state where id = $1", [jobId, state]);
 }
 
+// The data of a user's jobs in the queue.
+async function userJobs(boss: PgBoss, queue: string, userId: string) {
+  return (await boss.getDb().executeSql("select data from pgboss.job where name = $1 and data->>'userId' = $2", [queue, userId])).rows;
+}
+
 describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const queue = `test-score-${randomUUID().slice(0, 8)}`;
   let boss: PgBoss;
 
   before(async () => {
-    boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false });
-    boss.on("error", () => {});
-    await boss.start();
+    boss = await newBoss();
     await boss.createQueue(queue, { policy: "stately" });
   });
 
@@ -178,8 +177,7 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
   it("turns a waiting incremental run into a full one when the user confirms", async () => {
     await boss.send(queue, { userId: "u1", incremental: true }, { singletonKey: "user:u1" });
     await queueForUser(boss, queue, { userId: "u1" });
-    const { rows } = await boss.getDb().executeSql("select data from pgboss.job where name = $1 and data->>'userId' = 'u1'", [queue]);
-    assert.deepEqual(rows, [{ data: { userId: "u1" } }]);
+    assert.deepEqual(await userJobs(boss, queue, "u1"), [{ data: { userId: "u1" } }]);
   });
 
   it("starts a run straight away, and keeps one waiting run when the user saves again", async () => {
@@ -195,9 +193,9 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
     const id = await boss.send(queue, { userId: "u2" }, { singletonKey: "user:u2" });
     assert.equal(await isScoring(boss, "u2", queue), true);
     assert.equal(await isScoring(boss, "u3", queue), false);
-    await boss.getDb().executeSql("update pgboss.job set state = 'active' where id = $1", [id]);
+    await setJobState(boss, id, "active");
     assert.equal(await isScoring(boss, "u2", queue), true);
-    await boss.getDb().executeSql("update pgboss.job set state = 'completed' where id = $1", [id]);
+    await setJobState(boss, id, "completed");
     assert.equal(await isScoring(boss, "u2", queue), false);
   });
 
@@ -214,19 +212,12 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
   });
 });
 
-// The data of a user's jobs in the queue.
-async function userJobs(boss: PgBoss, queue: string, userId: string) {
-  return (await boss.getDb().executeSql("select data from pgboss.job where name = $1 and data->>'userId' = $2", [queue, userId])).rows;
-}
-
 describe("scoreIfStale", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const queue = `test-stale-${randomUUID().slice(0, 8)}`;
   let boss: PgBoss;
 
   before(async () => {
-    boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false });
-    boss.on("error", () => {});
-    await boss.start();
+    boss = await newBoss();
     await boss.createQueue(queue, { policy: QUEUE_SETTINGS[SCORE_MATCHES]!.policy });
   });
 
@@ -344,13 +335,7 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
   for (const real of [SCORE_MATCHES, PARSE_RESUME]) {
     it(`in ${real}`, async () => {
       const queue = `test-once-${randomUUID().slice(0, 8)}`;
-      const options = { connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false } as const;
-      const workers = [new PgBoss(options), new PgBoss(options)];
-      for (const boss of workers) {
-        boss.on("error", () => {});
-        await boss.start();
-      }
-      const [first, second] = workers as [PgBoss, PgBoss];
+      const [first, second] = [await newBoss(), await newBoss()];
       const { policy, retryLimit } = QUEUE_SETTINGS[real]!;
       await first.createQueue(queue, { policy, retryLimit, retryDelay: 0 });
       try {
@@ -366,7 +351,7 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
         assert.deepEqual(await first.fetch(queue, { batchSize: 5 }), []);
       } finally {
         await first.deleteQueue(queue);
-        for (const boss of workers) await boss.stop({ graceful: false });
+        for (const boss of [first, second]) await boss.stop({ graceful: false });
       }
     });
   }
@@ -375,9 +360,7 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
 describe("queueForUser, parsing", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("runs only the user's newest upload next: one sent while another waits takes its place", async () => {
     const queue = `test-parse-newest-${randomUUID().slice(0, 8)}`;
-    const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false });
-    boss.on("error", () => {});
-    await boss.start();
+    const boss = await newBoss();
     const { policy } = QUEUE_SETTINGS[PARSE_RESUME]!;
     await boss.createQueue(queue, { policy });
     try {
