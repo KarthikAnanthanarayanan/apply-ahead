@@ -46,7 +46,7 @@ function statFrame(
   setShown(Math.round(STAT * (1 - Math.pow(1 - k, 3))));
   if (k < 1) count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
   else
-    node.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
+    node.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
       duration: 560,
       easing: "cubic-bezier(.22,1,.36,1)",
     });
@@ -235,7 +235,7 @@ function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObj
   onTab(next);
   if (stillMotion()) return;
   requestAnimationFrame(() =>
-    panel.current?.animate?.(
+    panel.current?.animate(
       [
         { opacity: 0, transform: `translateX(${forward ? 12 : -12}px)` },
         { opacity: 1, transform: "none" },
@@ -336,7 +336,7 @@ export function JobsPage(props: {
   // The tabs change size when the fonts load or the window resizes: the pill follows them without sliding.
   useEffect(() => {
     const el = tabList.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!el) return;
     const follow = new ResizeObserver(() => {
       const ind = pill.current;
       const selected = el.querySelector<HTMLElement>('[aria-selected="true"]');

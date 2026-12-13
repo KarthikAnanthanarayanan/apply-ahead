@@ -89,7 +89,7 @@ export function celebrate(): void {
   });
   const start = performance.now();
   requestAnimationFrame((now) => frame(now, start, start, bits, ctx, canvas, dpr));
-  card?.animate?.([{ transform: "scale(1)" }, { transform: "scale(1.012)" }, { transform: "scale(1)" }], {
+  card?.animate([{ transform: "scale(1)" }, { transform: "scale(1.012)" }, { transform: "scale(1)" }], {
     duration: 560,
     easing: "cubic-bezier(.22,1,.36,1)",
   });

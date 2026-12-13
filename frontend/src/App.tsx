@@ -64,7 +64,7 @@ function swap(update: () => void) {
     return;
   }
   showSwapped(update);
-  document.getElementById("view")?.animate?.(
+  document.getElementById("view")?.animate(
     [
       { opacity: 0, transform: "translateY(8px)" },
       { opacity: 1, transform: "none" },
@@ -88,7 +88,7 @@ const CLIMB_FROM = 0.04;
 function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
   const path = root.querySelector<SVGPathElement>("#ptrail");
   const climber = root.querySelector<SVGGElement>("#pclimber");
-  if (!path || !climber || typeof path.getTotalLength !== "function") return;
+  if (!path || !climber) return;
   const length = path.getTotalLength();
   cancelAnimationFrame(raf.current);
   if (!animate || stillMotion()) {
@@ -1384,7 +1384,7 @@ export default function App() {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
+    if (!el) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (canLoadMore && entries.some((e) => e.isIntersecting)) loadMore();
@@ -1464,7 +1464,7 @@ export default function App() {
     .map((item) => item.jobId)
     .join(",");
   useEffect(() => {
-    if (!readyToken || !watchingSeen || !topIds || typeof IntersectionObserver === "undefined") return;
+    if (!readyToken || !watchingSeen || !topIds) return;
     const seen = seenIds.current!;
     const timers = new Map<Element, ReturnType<typeof setTimeout>>();
     const observer = new IntersectionObserver(
