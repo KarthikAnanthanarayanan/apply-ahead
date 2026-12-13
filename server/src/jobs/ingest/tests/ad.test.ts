@@ -1,7 +1,105 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { cleanAd, headingSide, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adSections.js";
+import {
+  cleanAd,
+  headingSide,
+  htmlToText,
+  jobDescription,
+  MAX_AD_CHARS,
+  MIN_AD_CHARS,
+  paragraphKey,
+  repeatedParagraphs,
+  saysApplicationsClosed,
+} from "../ad.js";
+import { readFileSync } from "node:fs";
+import { DAY_MS } from "../../../shared/time.js";
+
+describe("jobDescription", () => {
+  it("prefers the plain text description", () => {
+    assert.equal(jobDescription({ descriptionPlain: "Build APIs.", descriptionHtml: "<p>ignored</p>" }), "Build APIs.");
+  });
+
+  it("decodes Greenhouse's escaped HTML before removing tags", () => {
+    assert.equal(
+      jobDescription({ content: "&lt;p&gt;Ship &amp;amp; scale&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Node.js&lt;/li&gt;&lt;/ul&gt;" }),
+      "Ship & scale\n- Node.js",
+    );
+  });
+
+  it("adds Lever's requirement lists", () => {
+    assert.equal(
+      jobDescription({
+        descriptionPlain: "About the role.",
+        lists: [{ text: "Requirements", content: "<li>5 years TypeScript</li><li>AWS</li>" }],
+      }),
+      "About the role.\nRequirements\n- 5 years TypeScript\n- AWS",
+    );
+  });
+
+  it("adds Lever's closing section after the lists", () => {
+    assert.equal(
+      jobDescription({
+        descriptionPlain: "About the role.",
+        lists: [{ text: "Requirements", content: "<li>AWS</li>" }],
+        additionalPlain: "Must hold Australian working rights.",
+      }),
+      "About the role.\nRequirements\n- AWS\nMust hold Australian working rights.",
+    );
+  });
+
+  it("is empty when the board's listing has no description", () => {
+    assert.equal(jobDescription({ title: "Engineer", externalPath: "/job/1" }), "");
+    assert.equal(jobDescription(null), "");
+  });
+
+  it("cuts long descriptions at a word", () => {
+    const text = jobDescription({ descriptionPlain: "word ".repeat(100) }, 52);
+    assert.ok(text.length <= 53);
+    assert.ok(text.endsWith("word…"));
+  });
+});
+
+describe("htmlToText", () => {
+  it("drops scripts and styles and keeps line breaks", () => {
+    assert.equal(htmlToText("<style>p{}</style><p>One</p><p>Two<br>Three&nbsp;&#8211; four</p>"), "One\nTwo\nThree – four");
+  });
+
+  it("decodes typographic entities, even when Greenhouse escaped them twice", () => {
+    assert.equal(
+      jobDescription({
+        content: "&lt;p&gt;$133,488 &amp;mdash; $183,546 AUD. Display&amp;rsquo;s &amp;ldquo;care&amp;rdquo;&amp;hellip;&lt;/p&gt;",
+      }),
+      "$133,488 \u2014 $183,546 AUD. Display\u2019s \u201ccare\u201d\u2026",
+    );
+  });
+});
+
+describe("htmlToText on hostile HTML", () => {
+  it("reads a 10 MB malformed description quickly, from its first 200 KB", () => {
+    for (const unit of ["<", "<li", "<script>", "<style x>", "<div>", "<ul><li>", "<p>", "<b>", "<table><tr><td>"]) {
+      const started = performance.now();
+      htmlToText(unit.repeat(10_000_000 / unit.length));
+      assert.ok(performance.now() - started < 2_000, `took ${performance.now() - started}ms for ${unit}...`);
+    }
+    assert.equal(htmlToText(`${"x ".repeat(150_000)}end`).endsWith("end"), false);
+  });
+
+  it("drops scripts and styles, and an unclosed one runs to the end, as in a browser", () => {
+    assert.equal(htmlToText("A<script>x()</script>B<STYLE>p{}</style>C"), "A B C");
+    assert.equal(htmlToText("<script>x</script>A<script>B"), "A");
+  });
+
+  it("still strips tags and keeps entity names that aren't entities", () => {
+    assert.equal(htmlToText('<p class="x">Hi <b>there</b></p><ul><li>One</li></ul>'), "Hi there\n- One");
+    assert.equal(htmlToText("&constructor; &__proto__; &amp;"), "&constructor; &__proto__; &");
+  });
+});
+
+describe("entities", () => {
+  it("reads NUL and lone surrogates as the replacement character, which Postgres can store", () => {
+    assert.equal(htmlToText("a&#0;b&#xD800;c&#56320;d&#x1F600;e&#38;"), "a\ufffdb\ufffdc\ufffdd\u{1f600}e&");
+  });
+});
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
 const ADS = JSON.parse(readFileSync(new URL("./fixtures/ads.json", import.meta.url), "utf8")) as {
@@ -209,4 +307,63 @@ describe("headingSide", () => {
     assert.equal(headingSide("About the role we are hiring for this year."), null);
     assert.equal(headingSide("- Requirements"), null);
   });
+});
+
+const html = (text: string) => ({ content: `&lt;p&gt;${text}&lt;/p&gt;` }); // Greenhouse, escaped once more
+
+describe("saysApplicationsClosed", () => {
+  it("finds an ad that says applications are closed or the role is filled", () => {
+    assert.equal(
+      saysApplicationsClosed(html("Please note, our formal applications for Graduate opportunities are currently closed.")),
+      true,
+    );
+    assert.equal(saysApplicationsClosed({ descriptionPlain: "This position has been filled. Thanks to all who applied." }), true);
+    assert.equal(saysApplicationsClosed({ description: "<p>We are no longer accepting applications.</p>" }), true);
+  });
+
+  it("keeps open ads that mention filling or not accepting something else", () => {
+    assert.equal(saysApplicationsClosed(html("Applications will be evaluated until the position has been filled.")), false);
+    assert.equal(
+      saysApplicationsClosed({
+        descriptionPlain:
+          "This job posting represents an open, active vacancy. We are not currently accepting applications from third party application services.",
+      }),
+      false,
+    );
+    assert.equal(
+      saysApplicationsClosed({ descriptionPlain: "Applications close 15 December. Applications are reviewed as they arrive." }),
+      false,
+    );
+    assert.equal(saysApplicationsClosed(null), false);
+  });
+});
+
+const plainAd = (text: string) => ({ descriptionPlain: text });
+
+describe("saysApplicationsClosed with a closing date", () => {
+  const yesterday = new Date(Date.now() - DAY_MS).toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric" });
+
+  for (const text of [
+    "Applications close on Monday 12 October 2026. Please note that applicants will be expected to be available.",
+    "Applications close: 30th November 2026",
+    "Applications Close: 20 Nov 2026 or prior if ideal candidate selected",
+    "Applications close: 28/09/2026, or prior if ideal candidate selected.",
+    "Closing Date: Sunday 11:59pm, 29th November 2026",
+    "Closing date: 11.59pm, 14 June 2026 (Sunday)",
+    "We respond to all applicants who apply by the closing date.\nCLOSING DATE: 30 November 2026.",
+    "Applications close end of day Friday 27th November, 2026.",
+    "Applications close November 25, 2026.",
+  ]) {
+    it(`finds the passed date in "${text.slice(0, 60)}"`, () => assert.equal(saysApplicationsClosed(plainAd(text)), true));
+  }
+
+  for (const text of [
+    `Applications close Monday ${yesterday}.`,
+    "Applications close: 14 December 2999",
+    "Applications close 15 December. Applications are reviewed as they arrive.",
+    "Closing date: 31/02/2026",
+    "Our team closes deals worth 12 November 2026 dollars.",
+  ]) {
+    it(`keeps "${text.slice(0, 60)}" open`, () => assert.equal(saysApplicationsClosed(plainAd(text)), false));
+  }
 });

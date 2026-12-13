@@ -4,17 +4,16 @@ import {
   deleteCompanyJobs,
   deleteCompanyJobsById,
   loadStoredJobs,
-  upsertJobRows,
   type StoredJobs,
+  upsertJobRows,
 } from "../../../../database/queries/jobs.js";
-import { DESCRIPTION_FETCHERS, fetchJobs, hasSeparateDescriptions, type DescriptionBoard } from "../boards/index.js";
-import { webUrlOrNull, type AtsJob, type JobBoard } from "../boards/shared/http.js";
+import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../boards/index.js";
+import { type AtsJob, type JobBoard, webUrlOrNull } from "../boards/shared/http.js";
 import { waitForBoardSlot } from "../boards/shared/boardTurn.js";
 import { errorMessage } from "../../shared/errors.js";
-import { storedRaw } from "./jobContent.js";
-import { repeatedParagraphs } from "./adSections.js";
-import { saysApplicationsClosed } from "./notAnOpening.js";
-import { adMetadata } from "../metadata.js";
+import { storedRaw } from "./content.js";
+import { repeatedParagraphs, saysApplicationsClosed } from "./ad.js";
+import { adMetadata } from "./metadata.js";
 import { settings } from "../../shared/env.js";
 
 export interface Company {

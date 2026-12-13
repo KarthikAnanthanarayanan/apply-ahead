@@ -1,5 +1,4 @@
-import { readJobFacts } from "./ingest/jobFacts.js";
-import { payLabel } from "./ingest/pay.js";
+import { payLabel, readJobFacts } from "./ingest/facts.js";
 import { jobLocation } from "./location/jobLocation.js";
 
 // What a job card shows besides its title, employer and tags: where it is, what it pays and its employer's logo, from a

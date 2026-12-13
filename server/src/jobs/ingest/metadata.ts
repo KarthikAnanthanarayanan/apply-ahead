@@ -1,6 +1,6 @@
-import { DAY_MS, statedDay } from "../shared/time.js";
-import { isRecord, records, type JobBoard } from "./boards/shared/http.js";
-import { jobDescription } from "./ingest/jobDescription.js";
+import { DAY_MS, statedDay } from "../../shared/time.js";
+import { isRecord, type JobBoard, records } from "../boards/shared/http.js";
+import { jobDescription } from "./ad.js";
 
 // A job's work mode, job type and posting date, from its board's own fields (raw_data), else what its ad says outright.
 // Every fetcher calls withMetadata, and ingest reads an ad fetched after its list with adMetadata. Unknown stays null:

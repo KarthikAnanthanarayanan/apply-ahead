@@ -2,9 +2,8 @@ import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { documentText } from "../../ai/embeddings/texts.js";
 import { jobSummaryText, jobTitleText } from "../../matching/signals.js";
-import { cleanAd } from "./adSections.js";
-import { jobFacts } from "./jobFacts.js";
-import { AD_TEXT_KEYS } from "./jobDescription.js";
+import { AD_TEXT_KEYS, cleanAd } from "./ad.js";
+import { jobFacts } from "./facts.js";
 
 const STORED_KEYS = new Set<string>([...AD_TEXT_KEYS, "facts", "ad", "content_key", "summary", "clean_title"]);
 

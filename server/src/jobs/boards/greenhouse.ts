@@ -1,4 +1,6 @@
 import {
+  type AtsJob,
+  type FetchJobsResult,
   isRecord,
   jobDate,
   records,
@@ -6,10 +8,8 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-  type AtsJob,
-  type FetchJobsResult,
 } from "./shared/http.js";
-import { withMetadata } from "../metadata.js";
+import { withMetadata } from "../ingest/metadata.js";
 import { placeJob } from "../location/normalise.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {

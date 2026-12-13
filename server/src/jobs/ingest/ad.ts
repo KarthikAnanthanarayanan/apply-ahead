@@ -1,5 +1,66 @@
+import { load } from "cheerio/slim";
+import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, stringOrNull } from "../boards/shared/http.js";
-import { htmlToText, jobDescription } from "./jobDescription.js";
+import { DAY_MS, statedDay } from "../../shared/time.js";
+
+// The board fields jobDescription reads an ad's text from.
+export const AD_TEXT_KEYS = ["descriptionPlain", "content", "description", "content_html", "lists", "additionalPlain"] as const;
+
+// A job's description as plain text from its stored board data, cut at a word to maxChars. Empty when there is none
+// (a Workday or BambooHR job whose description hasn't been fetched yet).
+export function jobDescription(raw: unknown, maxChars = Infinity): string {
+  if (!isRecord(raw)) return "";
+  const plain = stringOrNull(raw.descriptionPlain); // Lever, Ashby
+  // Greenhouse's content is HTML escaped once more ("&lt;p&gt;"), so entities are decoded before tags are removed.
+  const html = stringOrNull(raw.content) ?? stringOrNull(raw.description) ?? stringOrNull(raw.content_html); // description: also Workday, BambooHR
+  const text = plain ?? (html ? htmlToText(decodeHTMLStrict(html)) : "");
+  // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }], and its
+  // closing section (often requirements or benefits) in additionalPlain.
+  const lists = (Array.isArray(raw.lists) ? raw.lists : []).filter(isRecord).map((list) => {
+    const content = stringOrNull(list.content);
+    return [stringOrNull(list.text) ?? "", content ? htmlToText(content) : ""].filter(Boolean).join("\n");
+  });
+  const description = [text, ...lists, stringOrNull(raw.additionalPlain) ?? ""].filter(Boolean).join("\n");
+  if (description.length <= maxChars) return description;
+  const cut = description.slice(0, maxChars);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${lastSpace > maxChars * 0.8 ? cut.slice(0, lastSpace) : cut}…`;
+}
+
+// Read up to 200 KB of a description: htmlparser2 slows quadratically on deeply nested unclosed tags, so a huge one would
+// stall ingest.
+const MAX_HTML_CHARS = 200_000;
+const LINE_ENDS = new Set(["br", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol"]);
+
+// The text, read in one walk over the parsed page: cheerio's text() recurses once per level (a few thousand nested tags
+// overflow the stack), and editing the tree first (.after on every <p>) takes time quadratic in the number of tags.
+export function htmlToText(html: string): string {
+  let text = "";
+  let node = load(html.slice(0, MAX_HTML_CHARS)).root()[0]!.firstChild;
+  while (node) {
+    if (node.type === "text") text += node.data;
+    if (node.type === "script" || node.type === "style") text += " ";
+    else if ("name" in node && node.name === "li") text += "\n- ";
+    if (node.type === "tag" && node.firstChild) {
+      node = node.firstChild;
+      continue;
+    }
+    // Leave this node, and every parent it's the last child of.
+    for (;;) {
+      if ("name" in node && LINE_ENDS.has(node.name)) text += "\n";
+      if (node.next) {
+        node = node.next;
+        break;
+      }
+      node = node.parent as typeof node;
+      if (!node) break;
+    }
+  }
+  return text
+    .replace(/[ \t\u00a0]+/g, " ")
+    .replace(/ *\n[ \n]*/g, "\n")
+    .trim();
+}
 
 // A job's ad as matching reads it: its vital parts (what the role is, what it involves and what it requires), the
 // rest of the ad (who the company is, benefits, values, how to apply) left out. Built by rules only, at ingest.
@@ -301,4 +362,27 @@ function capped(lines: Line[]): string {
   if (cut > MAX_AD_CHARS / 2) return `${part.slice(0, cut)}\n…`;
   const space = part.lastIndexOf(" ");
   return `${space > MAX_AD_CHARS / 2 ? part.slice(0, space) : part}…`;
+}
+
+// An ad that says it no longer takes applications. "Evaluated until the position has been filled" and "not accepting
+// applications from third party services" are open jobs, so only these exact forms count.
+const CLOSED_DESCRIPTION = [
+  /\bapplications\b[^.\n]{0,60}?\b(are|have) (now |currently )?(closed|ended)\b/i,
+  /\bthis (role|position|job|vacancy|posting) (is (now )?closed|has (now )?(been filled|closed))\b/i,
+  /\bno longer (accepting|taking|receiving) applications\b/i,
+];
+
+const MAX_DESCRIPTION_CHARS = 50_000;
+
+const CLOSING =
+  /\b(?:(?:applications?|ads?|adverts?|advertisements?|job|role|position|posting|vacancy)\s+(?:will\s+)?(?:close|closes|closing)|closing date)\b([^\n]{0,80})/gi;
+const CLOSED_AFTER_MS = 2 * DAY_MS;
+
+export function saysApplicationsClosed(raw: unknown): boolean {
+  const text = jobDescription(raw, MAX_DESCRIPTION_CHARS);
+  if (CLOSED_DESCRIPTION.some((pattern) => pattern.test(text))) return true;
+  return [...text.matchAll(CLOSING)].some(([, after]) => {
+    const closes = statedDay(after!);
+    return closes !== null && Date.now() - closes > CLOSED_AFTER_MS;
+  });
 }

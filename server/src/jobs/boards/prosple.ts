@@ -1,6 +1,6 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
-import { isoDateOrNull, isRecord, records, request, stringOrNull, validJob, type AtsJob, type FetchJobsResult } from "./shared/http.js";
-import { withMetadata } from "../metadata.js";
+import { type AtsJob, type FetchJobsResult, isoDateOrNull, isRecord, records, request, stringOrNull, validJob } from "./shared/http.js";
+import { withMetadata } from "../ingest/metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { settings } from "../../shared/env.js";
 

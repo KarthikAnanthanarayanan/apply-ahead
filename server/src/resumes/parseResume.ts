@@ -5,11 +5,11 @@ import {
   loadLatestResume,
   loadResume,
   markResumeFailed,
-  saveParsedProfile,
   type ResumeRow,
+  saveParsedProfile,
 } from "../../../database/queries/resumes.js";
 import { buildResumeParsingInstruction } from "./resumeParsing.js";
-import { baseTitle } from "../jobs/ingest/baseTitle.js";
+import { baseTitle } from "../jobs/ingest/titles.js";
 import { personStage } from "../matching/factChecks.js";
 import { GeminiDailyQuotaError, GeminiRefusedError } from "../ai/llm/client/errors.js";
 import { FairLine, type Requester } from "../ai/llm/client/fairLine.js";
@@ -189,4 +189,3 @@ async function supersede(queueParse: (data: ParseResumeData) => Promise<void>, r
 }
 
 const READER_REASONS = [/^reading it took longer than/, /^it needed too much memory$/, /^the reader stopped/, /^The file/];
-

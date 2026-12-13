@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import type { JobBoard } from "../boards/shared/http.js";
+import type { JobBoard } from "../../boards/shared/http.js";
 import { employmentFromText, postedDaysAgo, withMetadata, workModeFromText } from "../metadata.js";
-import { DAY_MS } from "../../shared/time.js";
+import { DAY_MS } from "../../../shared/time.js";
 
 // Real raw_data, one row for each kind of value each board stores, with long text fields left out.
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", import.meta.url), "utf8")) as {

@@ -1,16 +1,16 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
+  type AtsJob,
+  type FetchDescriptionResult,
+  type FetchJobsResult,
   isRecord,
   records,
   request,
   stringOrNull,
   unexpectedShape,
   validJob,
-  type AtsJob,
-  type FetchDescriptionResult,
-  type FetchJobsResult,
 } from "./shared/http.js";
-import { withMetadata } from "../metadata.js";
+import { withMetadata } from "../ingest/metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;

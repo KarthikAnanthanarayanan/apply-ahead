@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { paragraphKey } from "../adSections.js";
+import { paragraphKey } from "../ad.js";
 import { documentText } from "../../../ai/embeddings/texts.js";
-import { storedRaw } from "../jobContent.js";
+import { storedRaw } from "../content.js";
 
 // An ad long enough to keep: its duties and requirements, then the company's pitch.
 const DRIVER_AD = [
@@ -92,7 +92,7 @@ describe("what storedRaw keeps", () => {
   });
 
   it("reads the same text and facts from what's kept as from the board's whole job, on every board", () => {
-    const fixtures = JSON.parse(readFileSync(new URL("../../tests/fixtures/metadata.json", import.meta.url), "utf8")) as {
+    const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", import.meta.url), "utf8")) as {
       board: string;
       title: string;
       raw: Record<string, unknown>;

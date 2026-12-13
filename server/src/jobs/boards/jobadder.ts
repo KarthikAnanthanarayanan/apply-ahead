@@ -1,5 +1,5 @@
-import { jobDate, request, validJob, type AtsJob, type FetchDescriptionResult, type FetchJobsResult } from "./shared/http.js";
-import { withMetadata } from "../metadata.js";
+import { type AtsJob, type FetchDescriptionResult, type FetchJobsResult, jobDate, request, validJob } from "./shared/http.js";
+import { withMetadata } from "../ingest/metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { load } from "cheerio/slim";
 import { statedDay } from "../../shared/time.js";

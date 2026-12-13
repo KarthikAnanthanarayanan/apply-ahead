@@ -1,16 +1,16 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
+  type AtsJob,
+  type FetchDescriptionResult,
+  type FetchJobsResult,
   isRecord,
   records,
   request,
   stringOrNull,
   unexpectedShape,
   validJob,
-  type AtsJob,
-  type FetchDescriptionResult,
-  type FetchJobsResult,
 } from "./shared/http.js";
-import { postedDaysAgo, withMetadata } from "../metadata.js";
+import { postedDaysAgo, withMetadata } from "../ingest/metadata.js";
 import { explicitlyAustralian, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.

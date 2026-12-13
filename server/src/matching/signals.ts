@@ -1,6 +1,6 @@
-import { baseTitle } from "../jobs/ingest/baseTitle.js";
+import { baseTitle } from "../jobs/ingest/titles.js";
 import { isTownName } from "../jobs/location/normalise.js";
-import type { JobFacts } from "../jobs/ingest/jobFacts.js";
+import type { JobFacts } from "../jobs/ingest/facts.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts), read from a job's title and facts and
 // from each of the user's roles: its cleaned title, its field and its level. Nothing here calls an AI model. The model
