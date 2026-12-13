@@ -12,9 +12,6 @@ import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { waitForBoardSlot } from "./shared/boardTurn.js";
 
-// Oracle Recruiting Cloud career sites ({pod}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/{site}): a JavaScript
-// page that reads the site's jobs from Oracle's public REST API, 100 at a time. The board id is "{pod}/{site}"
-// ("ebuu.fa.ap1/CX", Westpac's).
 const PAGE_SIZE = 100;
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;
 
@@ -24,28 +21,29 @@ function api(pod: string): string {
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
-  if (!pod || !site) return { ok: false, reason: `not an Oracle Recruiting board id: ${companyBoardId}` };
+  if (!pod || !site) return { ok: false, reason: `invalid board id "${companyBoardId}", expected "pod/site"` }; // pod = company's server | site = which careers site
   const jobs: AtsJob[] = [];
   const seen = new Set<string>();
   for (let page = 0; ; page++) {
-    const finder = `findReqs;siteNumber=${site},limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`;
+    const finder = `findReqs;siteNumber=${site},limit=${PAGE_SIZE},offset=${page * PAGE_SIZE},sortBy=POSTING_DATES_DESC`; // fetch each page one by one
     const url = `${api(pod)}/recruitingCEJobRequisitions?onlyData=true&expand=requisitionList.secondaryLocations&finder=${finder}`;
     if (page > 0) await waitForBoardSlot("oracle");
-    // A page that doesn't load fails the fetch: a job on it must not be closed for it.
     const res = await request(url);
+
     if (!res.ok) return res;
-    const search = isRecord(res.body) ? records(res.body.items)[0] : undefined;
-    const total = search?.TotalJobsCount;
-    const listed = search && Array.isArray(search.requisitionList) ? records(search.requisitionList) : null;
-    if (typeof total !== "number" || !listed) return { ok: false, reason: "Oracle's job list has changed shape" };
-    for (const requisition of listed) {
-      const job = toJob(requisition, pod, site);
+
+    const search = records(isRecord(res.body) ? res.body.items : null)[0];
+    if (!search || typeof search.TotalJobsCount !== "number" || !Array.isArray(search.requisitionList))
+      return { ok: false, reason: "Oracle's job list has changed shape" };
+    const listed = records(search.requisitionList);
+    for (const posting of listed) {
+      const job = toJob(posting, pod, site);
       if (job && !seen.has(job.boardJobId)) {
         seen.add(job.boardJobId);
         jobs.push(job);
       }
     }
-    if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= total) return { ok: true, jobs };
+    if (listed.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= search.TotalJobsCount) return { ok: true, jobs };
   }
 }
 
@@ -74,8 +72,7 @@ export function toJob(requisition: Record<string, unknown>, pod: string, site: s
   };
 }
 
-// The ad: its description, responsibilities and qualifications, from the job's detail record, each of the last two
-// under its own heading so the ad's reader knows them for what the job involves and requires.
+// Nested fetch
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
   const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
   if (!pod || !site || !/^\d+$/.test(id)) return { ok: false, reason: "not an Oracle Recruiting job" };
