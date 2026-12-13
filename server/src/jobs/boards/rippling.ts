@@ -52,13 +52,13 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   });
   // The list has no company name and only a job's detail does.
   const australian = !knownIds && jobs.find((job) => job.country !== null);
-  if (!australian) return { ok: true, jobs };
+  if (!australian) return { ok: true, jobs }; // early exit for discovery
   await waitForBoardSlot("rippling");
   const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(australian.boardJobId.split("/")[0])}`);
   return { ok: true, jobs, companyName: res.ok && isRecord(res.body) ? stringOrNull(res.body.companyName) : null };
 }
 
-// The ad itself; the company's own blurb is left out.
+// The ad itsel and the the company's own blurb is left out.
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
   const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id.split("/")[0])}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
