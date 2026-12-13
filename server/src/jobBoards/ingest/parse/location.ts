@@ -24,12 +24,6 @@ export function jobLocation(city: string | null, state: string | null, remote: b
   return place ?? (remote ? "Remote (Australia)" : null);
 }
 
-interface Place {
-  city: string | null;
-  state: string | null; // full name, e.g. "New South Wales"
-  country: "Australia" | null; // null = not in Australia
-}
-
 interface LocationCandidate {
   address?: string | null; // structured address
   text?: string | null; // free text
@@ -37,7 +31,8 @@ interface LocationCandidate {
 
 const MAX_LISTED_PLACES = 50;
 
-export function placeJob({ locations: listed, offices = [] }: { locations: LocationCandidate[]; offices?: LocationCandidate[] }): Place {
+// state: the full name, as jobs.state holds it; country: null when the job isn't in Australia
+export function placeJob({ locations: listed, offices = [] }: { locations: LocationCandidate[]; offices?: LocationCandidate[] }) {
   const locations = listed.length > MAX_LISTED_PLACES ? listed.slice(0, 1) : listed;
   const parsed = [...locations, ...offices].map(
     (candidate) =>

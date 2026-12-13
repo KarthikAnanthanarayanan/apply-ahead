@@ -25,12 +25,8 @@ export interface AtsJob {
   metadata: JobMetadata; // work mode, job type and posting date, from withMetadata
   applyUrl: string | null;
   raw: Record<string, unknown>;
-  // When the board says the job was last updated, else when it was posted, else null (see jobDate).
-  // Only ingestion fills a missing date.
-  updatedAt: string | null;
-  // The employer, for a board that lists many (Prosple): saved as the job's company name instead of the board's;
-  // null when the board names none.
-  companyName?: string | null;
+  updatedAt: string | null; // the board's last-updated date, else its posting date (jobDate); ingest fills a missing one
+  companyName?: string | null; // the employer, on a board that lists many (Prosple); null when it names none
 }
 
 export type FetchJobsResult =
