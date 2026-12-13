@@ -109,10 +109,8 @@ export function stringOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-// Every fetcher skips invalid records with this check.
 export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
   const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
-  // On one line, without the shouting and calls to action (titles.ts).
   const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
   return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }
@@ -121,7 +119,6 @@ export function unexpectedShape(expected: string): { ok: false; reason: string }
   return { ok: false, reason: `unexpected response shape: expected ${expected}` };
 }
 
-// The latest of a job's dates (updated, published, created), else null.
 export function jobDate(...dates: unknown[]): string | null {
   const times = dates.flatMap((date) => isoDateOrNull(date) ?? []).map(Date.parse);
   return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;

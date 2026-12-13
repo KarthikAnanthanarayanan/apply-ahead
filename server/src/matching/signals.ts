@@ -1,171 +1,24 @@
-import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
-import { isTownName } from "../jobBoards/ingest/parse/location.js";
 import type { JobFacts } from "../jobBoards/ingest/parse/facts.js";
+import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts), read from a job's title and facts and
-// from each of the user's roles: its cleaned title, its field and its level. Nothing here calls an AI model. The model
-// was fitted on these as they are: a change to them means retraining and, for a job's, saving every job again (clear
-// jobs.content_hash: update jobs set content_hash = null).
-
-// ---- Noise ----
-
-// Words that say nothing about the occupation: joining words, places, and how or where the work is done.
-const NOISE = new Set(
-  (
-    "a an and & the of for in at on to with by or from as per via " +
-    "sydney melbourne brisbane perth adelaide hobart darwin canberra newcastle wollongong geelong gold coast sunshine " +
-    "parramatta cbd nsw vic qld wa sa tas nt act australia australian metro regional remote hybrid onsite site based " +
-    "contract permanent temporary temp casual full part time fixed term ongoing month months week weeks immediate start " +
-    "position role opportunity opportunities job vacancy multiple various new team " +
-    "north south east west northern southern eastern western central inner outer greater wide nationwide statewide " +
-    "apac anz emea apj zealand nz ft pt ftc fte mon fri"
-  ).split(" "),
-);
-
-// ---- Field ----
-
-type Field = "tech" | "health" | "trades" | "business" | "marketing" | "education" | "hospitality" | "design" | "engineering" | "other";
-
-// Tried in order on a title: the first that matches gives its field.
-const FIELD_PATTERNS: [Field, RegExp][] = [
-  ["engineering", /\b(mechanical|electrical|civil|structural|hydraulic|hvac|piping) (designer|drafter|draftsperson|draughtsperson)\b/],
-  [
-    "tech",
-    /\b(software|developer|programmer|devops|dev ops|sre|site reliability|cloud|data (engineer|scientist|analyst|analytics|architect)|analytics|machine learning|ml|ai|artificial intelligence|cyber|security (analyst|engineer)|network (engineer|administrator)|systems? (administrator|engineer|analyst)|it|ict|help ?desk|service desk|full ?stack|front ?end|back ?end|frontend|backend|qa|tester|test (analyst|engineer)|database|dba|solutions? architect|cloud architect|enterprise architect|product (manager|owner|analyst)|scrum master|technical support|salesforce|business intelligence|bi (developer|analyst)|web developer|mobile|ios|android|platform engineer|data)\b/,
-  ],
-  [
-    "health",
-    /\b(nurse|nurses|nursing|rn|midwi\w*|sonograph\w*|radiograph\w*|medical imaging|physio\w*|occupational therapist|psycholog\w*|pharmac\w*|doctor|medical officer|registrar|gp|general practitioner|dent(al|ist)|clinic(al|ian)|patient|aged care|disability|support worker|care worker|allied health|patholog\w*|dietitian|paramedic|audiolog\w*|optometr\w*|podiatr\w*|health|hospital|theatre|anaesthe\w*|mental health|counsell?or|social worker|carer|personal care)\b/,
-  ],
-  [
-    "education",
-    /\b(teacher|teachers|teaching|educator|tutor|lecturer|school|early childhood|childcare|child care|trainer and assessor|learning support|curriculum|education|educational|student support|academic)\b/,
-  ],
-  [
-    "hospitality",
-    /\b(chef|chefs|cook|cooks|barista|waiter|waitress|bartender|bar|hospitality|restaurant|venue|hotel|f&b|food and beverage|kitchen|front office|housekeep\w*|concierge|catering|cafe|café|duty manager|gaming|sommelier|host|wait staff|food service|banquet|events? (and|&) functions|functions|resort|pub|club)\b/,
-  ],
-  [
-    "engineering",
-    /\b((civil|structural|mechanical|geotechnical|electrical|chemical|mining|process|project|site|building services|water|environmental|traffic|transport|design|maintenance|reliability|manufacturing|hydraulic|fire|acoustic|mechatronics?|aerospace|automotive|materials|industrial|production|asset|rail|pavement|drainage|stormwater|hvac|power|systems) engineer\w*|engineer\w*|engineering|drafter|draftsperson|draughtsperson|cad|surveyor|building services)\b/,
-  ],
-  [
-    "trades",
-    /\b(electrician|sparky|electrical|plumb\w*|carpent\w*|joiner|fitter|mechanic|boilermaker|welder|fabricator|technician|leading hand|apprentice|tradesperson|trades?|labourer|refrigeration|air ?conditioning|glazier|painter|tiler|bricklayer|plasterer|roofer|scaffold\w*|rigger|crane|operator|machinist|locksmith|landscap\w*|gardener|arborist|concret\w*|formwork|linesworker|cabler|diesel|panel beater|installer|foreman|driver|forklift|warehouse|storeperson)\b/,
-  ],
-  [
-    "design",
-    /\b(graphic|ux|ui|visual|brand|motion|communication|packaging|digital|web|presentation|creative|product|multimedia) designer\b|\bdesigner\b|\billustrator\b|\bart director\b|\bcreative (director|lead)\b|\banimator\b|\bartworker\b|\bfinished artist\b/,
-  ],
-  [
-    "marketing",
-    /\b(marketing|marketer|communications|comms|social media|content|copywriter|brand|campaigns?|seo|sem|public relations|pr|media|events?|partnerships|sponsorship|digital|growth|crm)\b/,
-  ],
-  [
-    "business",
-    /\b(accountant|accounting|accounts|finance|financial|bookkeep\w*|payroll|audit\w*|tax|business analyst|analyst|administrat\w*|admin|receptionist|office|hr|human resources|recruit\w*|talent|people|sales|account (manager|executive)|business development|customer|operations|project (manager|coordinator|officer)|procurement|purchasing|consultant|advis[eo]r|legal|lawyer|solicitor|paralegal|insurance|bank\w*|credit|compliance|risk|logistics|supply chain|assistant|clerk|officer|manager|coordinator|executive|treasury|investment|actuar\w*|economist|policy)\b/,
-  ],
-];
-
-// The field a title belongs to, from its words alone.
-export function titleField(normalised: string): Field {
-  const title = normalised.toLowerCase();
-  for (const [field, pattern] of FIELD_PATTERNS) if (pattern.test(title)) return field;
-  return "other";
-}
-
-// ---- Summaries ----
-
-// A title as summaries read it: lower case, without seniority words (baseTitle), and without the
-// parts after its first that only say where or how the work is done: "cook | bannockburn | part time" is "cook", and
-// "registered nurse (casual) - sydney cbd" is "registered nurse". A part saying anything else stays: "accountant -
-// business advisory".
-export function cleanTitle(title: string): string {
-  const base = baseTitle(title.toLowerCase()).replace(/\s*\(([^()]*)\)/g, (aside, inside: string) => (onlyWhereOrHow(inside) ? "" : aside));
-  const [first, ...rest] = base.split(/(\s+[-–—]\s*|\s*[-–—]\s+|\s*\|\s*|\s*[,:]\s+)/);
-  let kept = first!;
-  for (let i = 0; i < rest.length; i += 2) if (!onlyWhereOrHow(rest[i + 1]!)) kept += rest[i]! + rest[i + 1]!;
-  return kept.trim() || base;
-}
-
-// Whether a part of a title names only places, states and how the work is done (NOISE), or towns ("pacific paradise",
-// "epping & boronia") that aren't also kinds of work ("cook").
-function onlyWhereOrHow(part: string): boolean {
-  return part
-    .split(/\s*[/&]\s*|\s+and\s+/)
-    .map((piece) =>
-      piece
-        .split(/[^a-z0-9]+/)
-        .filter((word) => word && !NOISE.has(word) && !/^\d+$/.test(word))
-        .join(" "),
-    )
-    .every((rest) => rest === "" || (isTownName(rest) && titleField(rest) === "other"));
-}
+// from each of the user's roles: its title without stage and seniority words (baseTitle) and its level. Nothing here calls an AI model. The model was fitted on these
+// as they are: a change to them means retraining and, for a job's, saving every job again (clear jobs.content_hash:
+// update jobs set content_hash = null).
 
 // What a summary embedding is made from: a job's (jobSummaryText), or one of a user's roles at the user's grade
-// (GRADE_WORDS).
+// (GRADE_WORDS). The title is normalised (normaliseTitle).
 export function summaryText(title: string, level: string): string {
-  return `Role: ${cleanTitle(title)}. Field: ${titleField(title)}. Level: ${level}.`;
+  return `Role: ${baseTitle(title)}. Level: ${level}.`;
 }
 
 // The words a summary gives seniority in, by grade (factChecks.ts: personGrade): finer than a level, so a junior and a
 // lead read apart from a new starter and a senior.
 export const GRADE_WORDS = ["entry", "junior", "mid", "senior", "lead", "executive"] as const;
 
-// What a job's summary embedding is made from: its title without stage and seniority words, its field and its level (a
-// senior job leading a team or an organisation as lead or executive). Jobs alike in all three share one text, so one
-// embedding. An internship's or graduate program's title is cut to the role it names first
-// (stageRoleTitle), so it reads as near the role a student wants as that role's plain job does.
+// What a job's summary embedding is made from: its title and its level (a senior job leading a team or an organisation
+// as lead or executive). Jobs alike in both share one text, so one embedding.
 export function jobSummaryText(normalisedTitle: string, facts: JobFacts): string {
   const level = facts.leads === "exec" ? "executive" : (facts.leads ?? facts.level ?? "any");
-  return summaryText(roleNamed(normalisedTitle, facts), level);
-}
-
-// The title titleMatch compares (matchFormula.ts): the role a job's title names, as its summary reads it (cleanTitle).
-export function jobTitleText(normalisedTitle: string, facts: JobFacts): string {
-  return cleanTitle(roleNamed(normalisedTitle, facts));
-}
-
-const roleNamed = (normalisedTitle: string, facts: JobFacts) => (facts.stage ? stageRoleTitle(normalisedTitle) : normalisedTitle);
-
-// Words that, alone, name no role in a student program's title: when it is, what season and year, and the program.
-const PROGRAM_FILLER = new Set(
-  (
-    "summer winter seasonal vacation vacationer program programme intake scheme placement student students cadet " +
-    "cadetship clerk clerkship work integrated learning wil career careers pathway pathways expression expressions " +
-    "interest eoi graduate graduates grad grads undergraduate undergraduates intern interns internship internships " +
-    "trainee new early opportunity opportunities identified rotational"
-  ).split(" "),
-);
-// Lead-ins left once the stage words go: "internship for a software engineer" is "for a software engineer".
-const LEAD_IN = /^(?:(?:for|in|as|with|at)\s+)?(?:an?|the)\s+|^(?:for|in|as|with|new)\s+/;
-const PLACE_BASED = /\s+based$/;
-
-// The role an internship or graduate program names, without the program around it (a normalised title): its brackets
-// go, and of the parts between separators ("|", " - ", ",", ":") the first that names a role is kept, without its stage
-// words or lead-in. "internship for a software engineer (algorithms) - newcastle based" is "software engineer", and
-// "summer 2027 internship - hydrocarbons" is "hydrocarbons". A title naming no role is read as baseTitle reads it.
-export function stageRoleTitle(normalised: string): string {
-  const parts = normalised
-    .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
-    .split(/\s*[|,:–—]\s*|\s+-\s*|\s*-\s+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  for (const part of parts) {
-    const role = baseTitle(part).replace(LEAD_IN, "").replace(PLACE_BASED, "").trim();
-    // Its meaningful words without stage and seniority words (baseTitle) or noise, each in a singular form ("facilities"
-    // is "facility"), naming more than the program.
-    const named = baseTitle(role)
-      .toLowerCase()
-      .split(/[^a-z0-9+#]+/)
-      .filter((word) => word.length > 1 && !NOISE.has(word) && !/^\d+$/.test(word))
-      .map((word) => {
-        if (word.length > 4 && word.endsWith("ies")) return `${word.slice(0, -3)}y`;
-        if (word.length > 3 && word.endsWith("s") && !/(ss|us|is|ics)$/.test(word)) return word.slice(0, -1);
-        return word;
-      })
-      .filter((word) => !PROGRAM_FILLER.has(word));
-    if (named.length > 0) return role;
-  }
-  return baseTitle(normalised);
+  return summaryText(normalisedTitle, level);
 }

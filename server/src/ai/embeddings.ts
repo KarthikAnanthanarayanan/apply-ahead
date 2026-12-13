@@ -117,7 +117,7 @@ export async function embedJobContents(
 export const SUMMARY_DIMENSIONS = 128;
 const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
 
-// Embeds the titles titleMatch compares (signals.ts: cleanTitle, jobTitleText) that title_embeddings doesn't have
+// Embeds the titles titleMatch compares (baseTitle: jobs' raw_data.clean_title, users' roles) that title_embeddings doesn't have
 // yet, each once for every user and job with it, as summaries are, and says which of them it has now (stored). Null:
 // every job title without one. batchSize: as embedInBatches takes it.
 export async function embedTitles(

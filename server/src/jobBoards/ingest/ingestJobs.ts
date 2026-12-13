@@ -13,8 +13,7 @@ import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 import { storedRaw } from "./parse/content.js";
-import { repeatedParagraphs, saysApplicationsClosed } from "./parse/ad.js";
-import { adMetadata } from "./parse/metadata.js";
+import { repeatedParagraphs } from "./parse/ad.js";
 import { settings } from "../../shared/env.js";
 
 export interface Company {
@@ -65,25 +64,15 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     return countError ? [fetchError, `${label}: counting the failure failed: ${countError}`] : [fetchError];
   }
 
-  let rows = filterJobs(company.id, fetched.jobs, Date.parse(ingestedAt), stored); // Australia/null filter, no valid apply link and dups
+  const rows = filterJobs(company.id, fetched.jobs, Date.parse(ingestedAt), stored); // Australia/null filter, no valid apply link and dups
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
   for (const row of rows) row.company_name ||= company.name; // company.name IS WHERE PROSPLE comes from as backup
 
   const statusError = await updateCompany(company.id, { fetch_failures: 0 }).catch(errorMessage);
   if (statusError) errors.push(`${label}: recording the fetch failed: ${statusError}`);
 
-  // Fetch nested descriptions for any that don't have one yet and the fetcher read each job's metadata before its ad is fetched
-  if (hasSeparateDescriptions(company.job_board)) {
-    await fillDescriptions(company, company.job_board, rows);
-    for (const row of rows) {
-      if (row.work_mode !== null && row.employment_type !== null) continue;
-      const ad = adMetadata(row.raw_data);
-      // rewrite metadata after re-fetching nested
-      row.work_mode ??= ad.workMode;
-      row.employment_type ??= ad.employmentType;
-    }
-  }
-  rows = rows.filter((row) => !saysApplicationsClosed(row.raw_data));
+  // Fetch nested descriptions for any that don't have one yet
+  if (hasSeparateDescriptions(company.job_board)) await fillDescriptions(company, company.job_board, rows);
 
   const changed = rowsToSave(rows, stored);
 

@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { documentText } from "../../../ai/embeddings.js";
-import { jobSummaryText, jobTitleText } from "../../../matching/signals.js";
+import { jobSummaryText } from "../../../matching/signals.js";
 import { AD_TEXT_KEYS, cleanAd } from "./ad.js";
 import { jobFacts } from "./facts.js";
+import { baseTitle } from "./titles.js";
 
 const STORED_KEYS = new Set<string>([...AD_TEXT_KEYS, "facts", "ad", "content_key", "summary", "clean_title"]);
 
@@ -28,5 +29,5 @@ export function storedRaw(
 function readFromTitleAndAd(title: string, board: Record<string, unknown>, employmentType: string | null) {
   const facts = jobFacts(title, board, employmentType);
   const normalised = normaliseTitle(title);
-  return { facts, summary: jobSummaryText(normalised, facts), clean_title: jobTitleText(normalised, facts) };
+  return { facts, summary: jobSummaryText(normalised, facts), clean_title: baseTitle(normalised) };
 }

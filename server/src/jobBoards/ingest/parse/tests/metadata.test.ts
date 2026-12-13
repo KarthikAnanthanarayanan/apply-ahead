@@ -66,10 +66,6 @@ function ashbyPostedAt(publishedAt: string) {
   return withMetadata("ashby", { publishedAt }, "x").metadata.postedAt;
 }
 
-function adMetadata(description: string, raw: Record<string, unknown> = {}) {
-  return withMetadata("workday", { ...raw, description }, "Technician").metadata;
-}
-
 describe("withMetadata fallbacks", () => {
   it("takes intern or graduate from the title over the board's type", () => {
     const graduate = withMetadata("ashby", { employmentType: "FullTime" }, "2028 Technology Graduate Program").metadata;
@@ -109,28 +105,14 @@ describe("withMetadata fallbacks", () => {
     assert.equal(ashbyPostedAt("not a date"), null);
   });
 
-  it("reads the job type or work mode an ad states outright when the board's fields don't", () => {
-    assert.equal(adMetadata("<p>This is a permanent full-time position.</p>").employmentType, "full_time");
-    assert.equal(adMetadata("Please note this role is a 12 month fixed-term contract.").employmentType, "contract");
-    assert.equal(adMetadata("Full-time, fixed-term position until December 2027.").employmentType, "contract");
-    assert.equal(adMetadata("A permanent part-time opportunity is available.").employmentType, "part_time");
-    assert.equal(adMetadata("<li>Casual role, flexible hours</li>").employmentType, "casual");
-    assert.equal(adMetadata("Hired on a casual basis.").employmentType, "casual");
-    assert.equal(adMetadata("Starts on a casual basis, then a permanent full-time role.").employmentType, null);
-    assert.equal(adMetadata("We have full time or part time roles available.").employmentType, null);
-    assert.equal(adMetadata("We offer full-time support to our clients.").employmentType, null);
-    assert.equal(adMetadata("Join our hybrid working model, 3 days in the office.").workMode, "hybrid");
-    assert.equal(adMetadata("This is a fully remote position based anywhere in Australia.").workMode, "remote");
-    assert.equal(adMetadata("Work fully office-based, fully remote, or hybrid working: your choice.").workMode, null);
-    assert.equal(adMetadata("A remote area nursing position in the Kimberley.").workMode, null);
-    assert.equal(adMetadata("This is not a remote role.").workMode, null);
-  });
-
-  it("takes the board's fields and the title over what the ad says", () => {
-    const onSite = withMetadata("ashby", { workplaceType: "OnSite", descriptionPlain: "Our hybrid working model" }, "Engineer").metadata;
-    assert.equal(onSite.workMode, "on_site");
-    const graduate = withMetadata("workday", { description: "A permanent full-time position" }, "Graduate Engineer").metadata;
-    assert.equal(graduate.employmentType, "graduate");
+  it("never reads the job type or work mode from the ad", () => {
+    const fromAd = withMetadata(
+      "workday",
+      { description: "A permanent full-time position. Our hybrid working model." },
+      "Technician",
+    ).metadata;
+    assert.equal(fromAd.employmentType, null);
+    assert.equal(fromAd.workMode, null);
   });
 
   it("returns nulls for a raw_data that isn't an object", () => {

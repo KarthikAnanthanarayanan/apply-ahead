@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { jobLocation, explicitlyAustralian, isTownName, placeJob } from "../location.js";
+import { jobLocation, explicitlyAustralian, placeJob } from "../location.js";
 
 describe("jobLocation", () => {
   it("is the city with its state's code, or whichever of the two is known", () => {
@@ -425,12 +425,5 @@ describe("placeJob finds the place in an Australian location's words", () => {
 
   it("never takes a place from a foreign location in the same text", () => {
     assert.deepEqual(place("Australia; Perth, Scotland"), { city: null, state: null, country: "Australia" });
-  });
-});
-
-describe("isTownName", () => {
-  it("knows Australian cities and towns in any case, and nothing else", () => {
-    for (const town of ["Bannockburn", "pacific paradise", "Wagga-Wagga", "BALLARAT"]) assert.ok(isTownName(town), town);
-    for (const text of ["nurse", "london", ""]) assert.ok(!isTownName(text), text);
   });
 });

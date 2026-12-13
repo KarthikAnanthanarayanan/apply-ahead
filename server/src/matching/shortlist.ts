@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { FEATURES, SCORE_CURVE, SCORE_PIECES, type Feature, type MatchFormula } from "./matchFormula.js";
 import type { PersonStage } from "./factChecks.js";
-import { cleanTitle } from "./signals.js";
+import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
 // Every open job scored for one user in one statement against the database, and their matches saved: no vector leaves
 // it. Each open job is read once, its summary and title compared with each of the user's roles' and its ad with their
@@ -189,7 +189,7 @@ function values(args: ScoringArgs): unknown[] {
     ...FIXED.map((name) => fixed[name]),
     ...FEATURES.map((feature) => args.formula.weights[feature]),
     ...args.roles.map((role) => role.summary),
-    ...args.roles.map((role) => cleanTitle(role.title)),
+    ...args.roles.map((role) => baseTitle(role.title)),
   ];
 }
 

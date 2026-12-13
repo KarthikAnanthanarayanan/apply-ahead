@@ -8,11 +8,12 @@ import { query } from "../shared/database.js";
 import { errorMessage } from "../shared/utils.js";
 import { personGrade } from "./factChecks.js";
 import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "./profileText.js";
-import { cleanTitle, GRADE_WORDS, summaryText } from "./signals.js";
+import { GRADE_WORDS, summaryText } from "./signals.js";
+import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
 // What a scoring run compares, made when the user confirms their profile so the run itself is SQL and calls no AI:
-// each role's summary (signals.ts: the role, its field and the user's grade) in role_summaries and its title
-// (cleanTitle) in title_embeddings, each with its embedding, made once for every user with it; the user's roles with
+// each role's summary (signals.ts: the role and the user's grade) in role_summaries and its title (baseTitle) in
+// title_embeddings, each with its embedding, made once for every user with it; the user's roles with
 // their summaries on their profile, in their order; and the embedding of their profile's text.
 
 // What role_summaries or title_embeddings has after embedding: every error said, none of them on a failure.
@@ -61,7 +62,7 @@ export async function prepareScoring(
   const text = profileText(details);
   const hash = profileHash(text);
 
-  const titles = profile.wanted_roles.map((role) => cleanTitle(normaliseTitle(role)));
+  const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
   const [stored, storedTitles, embeddedProfile] = await Promise.all([
     // A summary is embedded only when it's new: the first user with it confirming their profile embeds it, once, as job
     // summaries are, so the two compare.

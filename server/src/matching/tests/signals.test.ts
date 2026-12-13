@@ -1,59 +1,21 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cleanTitle, jobSummaryText, jobTitleText, stageRoleTitle, summaryText, titleField } from "../signals.js";
-
-describe("titleField", () => {
-  it("gives the field of a title's words, the first pattern that matches winning", () => {
-    const cases: [string, string][] = [
-      ["registered nurse", "health"],
-      ["software engineer", "tech"],
-      ["it support officer", "tech"],
-      ["mechanical designer", "engineering"],
-      ["civil engineer", "engineering"],
-      ["graphic designer", "design"],
-      ["electrician", "trades"],
-      ["chef de partie", "hospitality"],
-      ["high school teacher", "education"],
-      ["marketing coordinator", "marketing"],
-      ["accountant", "business"],
-    ];
-    for (const [title, field] of cases) assert.equal(titleField(title), field, title);
-  });
-
-  it("is other for a title no pattern knows", () => {
-    assert.equal(titleField("astronaut"), "other");
-  });
-});
-
-describe("cleanTitle", () => {
-  for (const [title, clean] of [
-    ["Senior Registered Nurse - Casual", "registered nurse"],
-    ["Cook | Bannockburn | Part Time", "cook"],
-    ["Customer Success Manager, APAC", "customer success manager"],
-    ["Field Service Technician, VIC (12 months casual)", "field service technician"],
-    ["Branch Manager - Mount Gambier and Millicent, SA", "branch manager"],
-    ["Bus Driver | 2:1 | FIFO | Brisbane, QLD", "bus driver | fifo"],
-    ["Accountant - Business Advisory", "accountant - business advisory"],
-    ["Kitchen Hand - Cook", "kitchen hand - cook"],
-  ] as const) {
-    it(`reads "${title}" as "${clean}"`, () => assert.equal(cleanTitle(title), clean));
-  }
-});
+import { jobSummaryText, summaryText } from "../signals.js";
 
 function accountantLevel(facts: Parameters<typeof jobSummaryText>[1]) {
   return jobSummaryText("accountant", facts).match(/Level: (\w+)/)![1];
 }
 
 describe("summaries", () => {
-  it("give a job's role, field and level", () => {
+  it("give a job's title without stage or seniority words, and its level", () => {
     assert.equal(
       jobSummaryText("graduate registered nurse", { level: "entry", stage: "graduate" }),
-      "Role: registered nurse. Field: health. Level: entry.",
+      "Role: registered nurse. Level: entry.",
     );
   });
 
   it("say any level for a job that states none", () => {
-    assert.equal(jobSummaryText("chef", {}), "Role: chef. Field: hospitality. Level: any.");
+    assert.equal(jobSummaryText("chef", {}), "Role: chef. Level: any.");
   });
 
   it("give a senior job leading a team or an organisation as lead or executive", () => {
@@ -70,49 +32,5 @@ describe("summaries", () => {
 
   it("give a role at the user's level, as a job like it would read", () => {
     assert.equal(summaryText("registered nurse", "entry"), jobSummaryText("registered nurse", { level: "entry" }));
-  });
-});
-
-describe("stageRoleTitle", () => {
-  // Real internship and graduate program titles, normalised.
-  for (const [title, role] of [
-    ["software developer internship | application development", "software developer"],
-    ["internship for a software engineer (algorithms) - newcastle based", "software engineer"],
-    ["graduate software engineer (sydney)", "software engineer"],
-    ["software engineer, eos (early-career/mid-level) - sydney", "software engineer"],
-    ["sports consultancy and data analyst intern (futures sport & entertainment)", "sports consultancy and data analyst"],
-    ["summer 2027 internship - hydrocarbons", "hydrocarbons"],
-    ["graduate - service sales", "service sales"],
-    ["graduate program - commercial graduate", "commercial"],
-    ["intern, quantum applications", "quantum applications"],
-    ["residential sales cadet | career pathway program", "residential sales"],
-    ["new graduate community physiotherapist 2027 | sunshine coast", "community physiotherapist"],
-  ] as const) {
-    it(`reads "${title}" as "${role}"`, () => assert.equal(stageRoleTitle(title), role));
-  }
-
-  it("cuts only an internship's or graduate program's title in its summary", () => {
-    const title = "software developer internship | application development";
-    assert.equal(jobSummaryText(title, { level: "entry", stage: "internship" }), "Role: software developer. Field: tech. Level: entry.");
-    assert.equal(
-      jobSummaryText("software developer | application development", { level: "entry" }),
-      "Role: software developer | application development. Field: tech. Level: entry.",
-    );
-  });
-
-  it("matches a plain job's summary when the internship names the same role", () => {
-    const facts = { level: "entry" as const };
-    assert.equal(
-      jobSummaryText("internship for a software engineer (algorithms) - newcastle based", { ...facts, stage: "internship" }),
-      jobSummaryText("software engineer", facts),
-    );
-  });
-});
-
-describe("titles", () => {
-  it("names the role a job's title and a user's role give, as their summaries do, without field or level", () => {
-    assert.equal(jobTitleText("graduate registered nurse - sydney", { level: "entry", stage: "graduate" }), "registered nurse");
-    assert.equal(jobTitleText("chef | bannockburn", {}), "chef");
-    assert.equal(cleanTitle("registered nurse"), jobTitleText("registered nurse", { level: "entry" }));
   });
 });

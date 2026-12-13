@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type Level, LEVELS } from "../../../resumes/profile.js";
-import { headingSide, jobDescription } from "./ad.js";
+import { jobDescription } from "./ad.js";
 
 // What a job pays, read from its ad by rules: the first amount the ad states as the job's pay, as a range, an "up to" or
 // a "from", per year, hour or day. An amount counts only when the words around it make it pay (a unit after it, a pay
@@ -216,33 +216,22 @@ export function readJobFacts(stored: unknown): JobFacts {
 export function jobFacts(title: string, raw: unknown, employmentType: string | null = null): JobFacts {
   const description = jobDescription(raw);
 
-  // The ad as statements: each sentence of it, with the section it's in: what the job requires, what it involves, or the
-  // opening before any heading. desirable: under a heading for what's only wanted ("Desirable", "Nice to have").
-  const statements: { text: string; side: Side; desirable: boolean }[] = [];
-  let side: Side | "boilerplate" = "opening";
-  let desirable = false;
+  // The ad as statements: each sentence of it.
+  const statements: string[] = [];
   for (const line of description.split("\n")) {
     const text = line.replace(BULLET, "").trim();
-    if (!text) continue;
-    const heading = headingSide(line);
-    if (heading) {
-      side = heading;
-      desirable = heading === "requires" && DESIRABLE_HEADING.test(text);
-    }
-    if (side === "boilerplate" || NOT_A_REQUIREMENT_LINE.test(text)) continue;
-    for (const sentence of text.split(SENTENCE_END)) if (sentence.trim()) statements.push({ text: sentence.trim(), side, desirable });
+    if (!text || NOT_A_REQUIREMENT_LINE.test(text)) continue;
+    for (const sentence of text.split(SENTENCE_END)) if (sentence.trim()) statements.push(sentence.trim());
   }
 
   // When candidates must have studied, which only sets a level: graduated from..to (inclusive), in their penultimate or
   // final year, or graduated within the last recentYears years. Any one of them is enough.
   const graduation: { from?: number; to?: number; penultimate?: true; finalYear?: true; recentYears?: number } = {};
   const years: number[] = [];
-  for (const statement of statements) {
-    const { text } = statement;
-    if (statement.desirable || NOT_FOR_THEM.test(text) || SOFT.test(text) || SCHOOL.test(text)) continue;
+  for (const text of statements) {
+    if (NOT_FOR_THEM.test(text) || SOFT.test(text) || SCHOOL.test(text)) continue;
     // "1-2 years in sales or recently graduated": experience is the other way in.
     if (/\bexperience\b/i.test(text) && /\bor\b/i.test(text)) continue;
-    if (!RESTRICTS.test(text) && statement.side !== "requires") continue;
     const within = WITHIN_YEARS.exec(text);
     if (within) graduation.recentYears = Math.max(graduation.recentYears ?? 0, wordNumber(within[1] ?? within[2]!));
     if (PENULTIMATE.test(text)) graduation.penultimate = true;
@@ -272,19 +261,17 @@ export function jobFacts(title: string, raw: unknown, employmentType: string | n
   } else {
     let experience: number | null = null;
     for (const statement of statements) {
-      if (statement.side === "involves") continue;
-      if (NO_EXPERIENCE.test(statement.text)) {
+      if (NO_EXPERIENCE.test(statement)) {
         stated = "entry";
         break;
       }
-      const match = YEARS_EXPERIENCE.exec(statement.text) ?? YEARS_IN_ROLE.exec(statement.text);
+      const match = YEARS_EXPERIENCE.exec(statement) ?? YEARS_IN_ROLE.exec(statement);
       if (!match) continue;
       // The clause of the statement (between commas, semicolons and brackets) that holds the years.
-      const start = Math.max(...[",", ";", "(", ")"].map((mark) => statement.text.slice(0, match.index).lastIndexOf(mark))) + 1;
-      const ends = [",", ";", "(", ")"].map((mark) => statement.text.indexOf(mark, match.index)).filter((at) => at !== -1);
-      if (OBTAINABLE.test(statement.text.slice(start, ends.length > 0 ? Math.min(...ends) : statement.text.length))) continue;
-      if (OURS.test(statement.text.slice(Math.max(0, match.index - 40), match.index))) continue;
-      if (statement.side === "opening" && !ABOUT_THEM.test(statement.text)) continue;
+      const start = Math.max(...[",", ";", "(", ")"].map((mark) => statement.slice(0, match.index).lastIndexOf(mark))) + 1;
+      const ends = [",", ";", "(", ")"].map((mark) => statement.indexOf(mark, match.index)).filter((at) => at !== -1);
+      if (OBTAINABLE.test(statement.slice(start, ends.length > 0 ? Math.min(...ends) : statement.length))) continue;
+      if (OURS.test(statement.slice(Math.max(0, match.index - 40), match.index))) continue;
       const least = wordNumber(match[1]!);
       if (least <= 20) experience = Math.max(experience ?? 0, least);
     }
@@ -312,9 +299,6 @@ function compact<T extends object>(facts: T): T {
 
 // ---- The ad as statements ----
 
-type Side = "requires" | "involves" | "opening";
-
-const DESIRABLE_HEADING = /^\W*(desirabl\w*|preferred|nice[- ]to[- ]haves?|bonus( points)?|highly regarded|advantageous|ideally)\b/i;
 // A sentence ends at ., ! or ? before a capital, except after an abbreviation.
 const SENTENCE_END = /(?<!\b(?:e\.g|i\.e|etc|incl|approx|no|vs|dr|mr|ms|mrs|st|min|max))(?<=[.!?])\s+(?=["“'(]?[A-Z0-9])/;
 const BULLET = /^\s*[-•*●▪◦·–]\s*/;
@@ -397,8 +381,6 @@ const YEARS_IN_ROLE = new RegExp(
 );
 // The employer's own years ("our 15 years of experience"), not ones asked for.
 const OURS = /\b(our|we have|we've|we bring|boasts?|boasting)\b/i;
-const ABOUT_THEM =
-  /\b(you|your|candidates?|applicants?|minimum|at least|must|required|essential|need|suit|suited|ideal|ideally|looking for|seeking|someone)\b/i;
 const NO_EXPERIENCE = /\bno (?:prior |previous )?experience (?:is )?(?:necessary|required|needed)\b/i;
 
 // ---- Graduation window ----
@@ -420,8 +402,6 @@ const RECENT = /\brecent(?:ly)? (?:graduat\w*|completed)\b/i;
 // "Final year, or have completed a degree": any graduate, so no window.
 const OR_COMPLETED =
   /\bor (?:have )?(?:completed|finished|graduated)\b(?![^.]{0,60}\b(?:recent|within|last|past)\b)|\b(?:completed|finished) or (?:currently )?(?:in )?(?:your |their )?final\b/i;
-const RESTRICTS =
-  /\b(must|need to|required?|eligib\w*|to qualify|open to|only|be in|currently|you('re| are)|will be in|have (recently )?(completed|graduated)|graduat(ed|ing) (in|between|from|within))\b/i;
 // "Recent graduates" is often only who an ad has in mind ("we're seeking a recent graduate"): it's a window only when
 // said to be one.
 const ONLY = /\b(must|only|eligib\w*|to apply|restricted to|need to (have|be)|required?)\b/i;

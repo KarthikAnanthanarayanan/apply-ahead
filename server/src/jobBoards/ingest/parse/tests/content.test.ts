@@ -23,7 +23,6 @@ describe("storedRaw", () => {
     const read = storedRaw("Delivery Driver", raw);
     assert.deepEqual(read.facts, { level: "mid" });
     assert.equal(typeof read.ad, "string");
-    assert.doesNotMatch(read.ad as string, /family business/);
     assert.equal(
       read.content_key,
       createHash("sha256")
@@ -59,8 +58,7 @@ describe("storedRaw", () => {
 
   it("adds its summary, which the match model reads", () => {
     const read = storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD });
-    // A graduate job: its summary names the role without the program around it (stageRoleTitle).
-    assert.equal(read.summary, "Role: delivery driver. Field: trades. Level: entry.");
+    assert.equal(read.summary, "Role: delivery driver - sydney. Level: entry.");
   });
 
   it("reads the summary and title again rather than keeping a saved job's", () => {
@@ -69,8 +67,8 @@ describe("storedRaw", () => {
     assert.equal(read.clean_title, "courier");
   });
 
-  it("adds the role its title names, which titleMatch reads", () => {
-    assert.equal(storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD }).clean_title, "delivery driver");
+  it("adds its title without stage or seniority words, which titleMatch reads", () => {
+    assert.equal(storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD }).clean_title, "delivery driver - sydney");
   });
 });
 

@@ -1,11 +1,9 @@
 import { DAY_MS, statedDay } from "../../../shared/utils.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { isRecord, records } from "../../clients/common/http.js";
-import { jobDescription } from "./ad.js";
 
-// A job's work mode, job type and posting date, from its board's own fields (raw_data), else what its ad says outright.
-// Every fetcher calls withMetadata, and ingest reads an ad fetched after its list with adMetadata. Unknown stays null:
-// nothing is guessed, and the UI hides a tag without a value.
+// A job's work mode, job type and posting date, from its board's own fields (raw_data). Every fetcher calls withMetadata.
+// Unknown stays null: nothing is guessed, and the UI hides a tag without a value.
 
 type WorkMode = "on_site" | "hybrid" | "remote";
 type EmploymentType = "internship" | "graduate" | "full_time" | "part_time" | "contract" | "casual";
@@ -162,23 +160,14 @@ export function withMetadata(board: JobBoard, raw: unknown, title: string, poste
   // A title says intern or graduate even when the board's type says full-time: "2028 Technology Graduate Program".
   const titleWords = spaced(title) ?? "";
   const titleType = /\bintern(ship)?s?\b/.test(titleWords) ? "internship" : /\bgraduate\b|\bgrads?\b/.test(titleWords) ? "graduate" : null;
-  const employmentType = titleType ?? fields.employment;
-  // The ad is read only when the board's fields and title leave something empty.
-  const ad = workMode && employmentType ? "" : (spaced(jobDescription(raw)) ?? "");
   const posted = fields.posted ? Date.parse(fields.posted) : NaN;
   return {
     metadata: {
-      workMode: workMode ?? workModeFromAd(ad),
-      employmentType: employmentType ?? employmentFromAd(ad),
+      workMode,
+      employmentType: titleType ?? fields.employment,
       postedAt: Number.isNaN(posted) || posted < EARLIEST_POSTING || posted > Date.now() + DAY_MS ? null : new Date(posted).toISOString(),
     },
   };
-}
-
-// What a job's ad says outright of its work mode and job type.
-export function adMetadata(raw: unknown): Pick<JobMetadata, "workMode" | "employmentType"> {
-  const words = spaced(jobDescription(raw)) ?? "";
-  return { workMode: workModeFromAd(words), employmentType: employmentFromAd(words) };
 }
 
 // "Posted 3 Days Ago" as that day (midnight UTC, as the fetcher dates it). "Posted 30+ Days Ago" is only a bound: null.
@@ -215,28 +204,6 @@ export function workModeFromText(value: unknown): WorkMode | null {
   if (/\bhybrid\b/.test(words)) found.add("hybrid");
   if (/\bremote\b|\btelecommute\b|\bwork from home\b|\bwfh\b/.test(words)) found.add("remote");
   return found.size === 1 ? [...found][0]! : null;
-}
-
-// An ad's own words for its job type: "a permanent full-time position", "a 12 month fixed-term contract", "on a casual
-// basis". An ad naming two ("full time or part time roles") names none.
-const AD_EMPLOYMENT = /\b(full time|part time|casual|fixed term|temporary)( permanent)? (position|role|opportunity|contract|basis)s?\b/g;
-const AD_EITHER = /\b(full time|part time|casual) (or|and) (full time|part time|casual)\b/;
-
-function employmentFromAd(words: string): EmploymentType | null {
-  if (AD_EITHER.test(words)) return null;
-  return single([...words.matchAll(AD_EMPLOYMENT)].map((match) => employmentFromText(match[0])));
-}
-
-// An ad's own words for where its job is worked: "our hybrid working model", "this role is fully remote". An ad offering
-// both ("fully remote or hybrid") says neither; "remote area" and other places called remote aren't a work mode.
-const AD_HYBRID = /\bhybrid (work|working|role|position|arrangement|model|environment)\b/;
-const AD_REMOTE = /\b(fully|100%) remote\b|(?<!\bnot (a |an )?)\bremote (role|position)\b/;
-
-function workModeFromAd(words: string): WorkMode | null {
-  const hybrid = AD_HYBRID.test(words);
-  const remote = AD_REMOTE.test(words);
-  if (hybrid === remote) return null;
-  return hybrid ? "hybrid" : "remote";
 }
 
 // An ISO date, a date-time or epoch milliseconds, as ISO text.
