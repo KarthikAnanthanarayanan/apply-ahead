@@ -41,7 +41,6 @@ export interface Lesson {
   at: Date; // when it happened: the newest lessons are kept back to check the new weights on
 }
 
-// The jobs one user applied to in a burst: more than BURST_APPLIES applies within BURST_MS of each other.
 export function appliesInABurst(rows: FeedbackRow[]): Set<string> {
   const applies = rows.filter((row) => row.outcome === 1).sort((a, b) => a.updated_at.getTime() - b.updated_at.getTime());
   const inBurst = new Set<string>();

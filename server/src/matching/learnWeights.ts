@@ -109,7 +109,6 @@ export function limitEachMove<T extends Pick<MatchFormula, "startingPoint" | "we
   return keepSigns({ ...next, startingPoint: withinReach(next.startingPoint, now.startingPoint), weights });
 }
 
-// The weights with every sign-limited weight on its side of 0, at least SMALLEST_LIMITED_WEIGHT from it.
 export function keepSigns<T extends Pick<MatchFormula, "weights">>(model: T): T {
   const weights = { ...model.weights };
   for (const [feature, sign] of Object.entries(SIGN_LIMITS) as [Feature, "positive" | "negative"][]) {

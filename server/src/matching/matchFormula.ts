@@ -8,9 +8,8 @@
 // out four signals for the user, multiplies each by its weight (the MODEL below, learned from labelled jobs:
 // learnWeights.ts) and adds them up: the job's evidence total. That gives its chance of being a good match, and its
 // score. Every user's jobs are scored with the same weights; only their signals differ. The signals, for one user:
-//   roleMatch     how alike its summary (its cleaned title, field and level: jobSummaryText) and the nearest of the
-//                 user's role summaries (the role, its field and their level: summaryText) are: the cosine
-//                 similarity of their embeddings
+//   roleMatch     how alike its summary (its cleaned title and level: jobSummaryText) and the nearest of the user's role summaries
+//                 (the role and their level: summaryText) are: the cosine similarity of their embeddings
 //   titleMatch    the same for its title and the nearest of the user's roles (baseTitle), without level
 //   resumeFitVsYourAverage  how much more its ad resembles the user's resume than the average open job's ad does: 0
 //                 for an average ad, 1 for one a typical spread above it (standard deviations); 0 when it has no ad
@@ -101,7 +100,6 @@ export const MATCH_FORMULA = {
 };
 export type MatchFormula = typeof MATCH_FORMULA;
 
-// A job's evidence total: the starting point plus each feature times its weight.
 export function evidenceTotal(formula: Pick<MatchFormula, "startingPoint" | "weights">, features: Record<Feature, number>): number {
   let total = formula.startingPoint;
   for (const feature of FEATURES) total += formula.weights[feature] * features[feature];

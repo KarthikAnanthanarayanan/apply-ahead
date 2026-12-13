@@ -86,7 +86,6 @@ const GRADES = `case when f.stage is not null then int4range(0, 0, '[]') when f.
     when f.level = 'mid' then int4range(2, 2, '[]') when f.leads = 'exec' then int4range(5, 5, '[]')
     when f.leads = 'lead' then int4range(4, 4, '[]') when f.level = 'senior' then int4range(3, 3, '[]') end`;
 
-// make's text for each of roleCount roles, joined.
 const eachRole = (roleCount: number, make: (i: number) => string, join = ",\n") =>
   Array.from({ length: roleCount }, (_, i) => make(i)).join(join);
 

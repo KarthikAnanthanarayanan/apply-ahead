@@ -31,7 +31,6 @@ interface ScoringInputs {
   staleProfile: boolean; // its embedding is of text the profile no longer has (a resume parsed since they confirmed)
 }
 
-// The user's scoring inputs, or null without a confirmed profile.
 export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now: Date): ScoringInputs | null {
   const profile = ScoringProfileSchema.safeParse(loaded);
   if (!profile.success) return null;
@@ -58,7 +57,6 @@ export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now
   };
 }
 
-// Tells of a save: its Yours matches, then the run's progress with the Yours matches saved so far.
 async function tellSaved(onEvent: (event: RunEvent) => unknown, run: { found: number }, progress: SavingProgress) {
   const yours = progress.saved.filter((match) => match.inYours).map((match) => match.id);
   run.found += yours.length;
