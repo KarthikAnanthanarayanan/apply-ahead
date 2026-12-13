@@ -29,14 +29,14 @@ describe("ResumeProfileSchema", () => {
     assert.deepEqual(ResumeProfileSchema.parse(OLDER_PROFILE).projects, []);
   });
 
-  it("reads a profile parsed when work rights were asked for, dropping them", () => {
-    const parsed = ResumeProfileSchema.parse({ ...OLDER_PROFILE, projects: [], work_rights: "visa" });
-    assert.equal("work_rights" in parsed, false);
-  });
-
-  it("never keeps the candidate's name, which the parsing rules forbid returning", () => {
-    assert.equal("full_name" in ResumeProfileSchema.parse(OLDER_PROFILE), false);
-    assert.equal("candidate_name" in ResumeProfileSchema.parse({ ...OLDER_PROFILE, candidate_name: "Jane Citizen" }), false);
+  it("never keeps the candidate's name, nor the work rights or location older parses had", () => {
+    const parsed = ResumeProfileSchema.parse({
+      ...OLDER_PROFILE,
+      candidate_name: "Jane Citizen",
+      work_rights: "visa",
+      location: { city: "Geelong", state: "VIC", remote_only: false },
+    });
+    for (const field of ["full_name", "candidate_name", "work_rights", "location"]) assert.equal(field in parsed, false, field);
   });
 
   it("trims text and drops empty skills, education, highlights, tools and projects", () => {
@@ -60,17 +60,12 @@ describe("ResumeProfileSchema", () => {
     assert.deepEqual(parsed.projects, [{ name: "Scraper", description: "Collects jobs", tools: ["Node.js"] }]);
   });
 
-  it("checks the limits after empty entries are dropped", () => {
+  it("checks the limits after empty entries are dropped, with up to four highlights a role in a parse saved before two", () => {
     const highlights = ["a", "", "b", " ", "c", "d"];
     const role = { title: "Dev", company: null, start: null, end: null, highlights };
     assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [role] }).success, true);
     const tooMany = { ...role, highlights: ["a", "b", "c", "d", "e"] };
     assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [tooMany] }).success, false);
-  });
-
-  it("reads a parse saved before highlights were cut to two, with up to four a role", () => {
-    const role = { title: "Dev", company: null, start: null, end: null, highlights: ["a", "b", "c", "d"] };
-    assert.equal(ResumeProfileSchema.parse({ ...OLDER_PROFILE, experience: [role] }).experience[0]!.highlights.length, 4);
   });
 
   it("drops a role with no highlights only when it has no title either", () => {
@@ -141,7 +136,7 @@ describe("ParsedResumeSchema", () => {
     assert.equal(properties.projects!.items.properties.tools!.maxItems, undefined);
   });
 
-  it("asks Gemini for every field the parsing rules describe, projects included, and never for work rights", () => {
+  it("asks Gemini for every field the parsing rules describe, projects included, and never for work rights or where they live", () => {
     const schema = z.toJSONSchema(ParsedResumeSchema, { io: "input" }) as {
       required: string[];
       properties: Record<string, { default?: unknown }>;
@@ -153,17 +148,11 @@ describe("ParsedResumeSchema", () => {
     assert.equal(schema.properties.full_name, undefined);
     assert.equal(schema.properties.projects!.default, undefined);
     assert.equal(schema.properties.work_rights, undefined);
-    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /work_rights|citizen|visa/i);
+    assert.equal(schema.properties.location, undefined);
+    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /work_rights|citizen|visa|where they live/i);
   });
 
   it("refuses an answer without projects", () => {
     assert.equal(ParsedResumeSchema.safeParse(OLDER_PROFILE).success, false);
-  });
-  it("doesn't ask where they live, and reads a saved parse that says so without it", () => {
-    const schema = z.toJSONSchema(ParsedResumeSchema, { io: "input" }) as { properties: Record<string, unknown> };
-    assert.equal(schema.properties.location, undefined);
-    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /where they live/);
-    const saved = { ...OLDER_PROFILE, projects: [], location: { city: "Geelong", state: "VIC", remote_only: false } };
-    assert.equal("location" in ResumeProfileSchema.parse(saved), false);
   });
 });
