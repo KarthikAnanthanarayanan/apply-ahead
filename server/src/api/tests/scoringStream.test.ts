@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import type { Match } from "../../matching/listMatches.js";
 import type { ScoringEvent } from "../../matching/scoringEvents.js";
 import { createApp } from "../app.js";
-import { addressReader } from "../clientAddress.js";
+import { addressReader } from "../middleware.js";
 import { RUN_FAILED, ScoringRelay } from "../scoringStream.js";
 
 const COUNTS = { yours: 260, more: 640, applied: 2 };

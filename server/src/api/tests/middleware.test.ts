@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, it } from "node:test";
-import { readJwks, userIdFromToken } from "../auth.js";
+import { readJwks, userIdFromToken, rateLimit } from "../middleware.js";
+import { setTimeout as sleep } from "node:timers/promises";
+import { Hono } from "hono";
+import type { ApiEnv } from "../app.js";
 
 const NOW = Date.now();
 const pair = () => generateKeyPairSync("ec", { namedCurve: "P-256" });
@@ -37,5 +40,34 @@ describe("userIdFromToken", () => {
 
   it("refuses a key set with no keys", () => {
     assert.throws(() => readJwks('{"keys":[]}'), /no keys/);
+  });
+});
+
+const limited = new Hono<ApiEnv>();
+limited.use("*", async (c, next) => {
+  c.set("userId", c.req.header("x-test-user")!);
+  await next();
+});
+limited.post("/", rateLimit({ name: "upload", limit: 2, windowMs: 500 }), (c) => c.json({ ok: true }));
+
+function post(user: string) {
+  return limited.request("/", { method: "POST", headers: { "x-test-user": user } });
+}
+
+describe("rateLimit", () => {
+  it("limits each user separately, and lets them in again once the window passes", async () => {
+    assert.equal((await post("alice")).status, 200);
+    assert.equal((await post("alice")).status, 200);
+    const third = await post("alice");
+    assert.equal(third.status, 429);
+    assert.equal(third.headers.get("retry-after"), "1");
+    assert.match(((await third.json()) as { error: string }).error, /Too many upload requests/);
+
+    assert.equal((await post("bob")).status, 200);
+
+    await sleep(510); // alice's requests have left the window
+    assert.equal((await post("alice")).status, 200);
+    assert.equal((await post("alice")).status, 200);
+    assert.equal((await post("alice")).status, 429);
   });
 });

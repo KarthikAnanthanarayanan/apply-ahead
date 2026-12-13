@@ -3,9 +3,8 @@ import { describe, it } from "node:test";
 import { listMatches, type LoadMatchRows } from "../../matching/listMatches.js";
 import type { ResumeStatus } from "../../resumes/resumes.js";
 import { uploadResume } from "../../resumes/uploadResume.js";
-import { createApp, readCorsOrigins } from "../app.js";
-import type { ApiDeps, PublicDeps } from "../types.js";
-import { addressReader } from "../clientAddress.js";
+import { createApp, readCorsOrigins, type ApiDeps, type PublicDeps } from "../app.js";
+import { addressReader } from "../middleware.js";
 
 const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
 const RESUMES: Record<string, ResumeStatus> = {

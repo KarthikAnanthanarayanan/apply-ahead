@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { type GenerateContentParameters, type GenerateContentResponse, ThinkingLevel } from "@google/genai";
+import { z } from "zod";
 import {
   geminiClient,
   checkDailyQuota,
@@ -11,7 +12,6 @@ import {
   retryDelayMs,
 } from "./gemini.js";
 import { settings } from "../shared/env.js";
-import { z } from "zod";
 
 // Who a request is for. key: the user (one request of theirs is sent at a time); again: a retry or a second read of a
 // resume, which waits behind every first try.

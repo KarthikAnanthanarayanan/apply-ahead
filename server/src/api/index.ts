@@ -5,8 +5,8 @@ import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
 import { uploadResume } from "../resumes/uploadResume.js";
 import { API_BOSS_OPTIONS, isScoring, PARSE_RESUME, queueForUser, SCORE_MATCHES, scoreIfStale, startBoss } from "../worker/queues.js";
-import { API_PREFIX, createApp, readCorsOrigins } from "./app.js";
-import { readJwks, userIdFromToken } from "./middleware/auth.js";
+import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
+import { readJwks, userIdFromToken, addressReader } from "./middleware.js";
 import { cachedFirstPage, isFirstPage, listFeed } from "../jobs/search/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
 import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
@@ -14,8 +14,6 @@ import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, matchesStale } from "../../../database/queries/profiles.js";
 import { ConfirmedProfileSchema } from "../resumes/profile.js";
-import { addressReader } from "./clientAddress.js";
-import type { JobStats } from "./types.js";
 import { DAY_MS } from "../shared/utils.js";
 import { ScoringRelay } from "./scoringStream.js";
 
