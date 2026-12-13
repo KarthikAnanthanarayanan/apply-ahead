@@ -35,7 +35,7 @@ export interface ScoringStats {
   applied: number;
   saved: number; // matches new or graded differently
   removed: number; // matches off Yours, deleted
-  at?: string; // when the run read the jobs (the database's clock)
+  at: string; // when the run read the jobs (the database's clock)
 }
 
 export interface ScoredJob {
@@ -277,7 +277,7 @@ from own o`,
   const tasks: (() => Promise<void>)[] = [
     async () => {
       const { rows } = await db.query<{ removed: number }>(REMOVE_SQL, [args.userId, kept.map((k) => k.id)]);
-      removed = rows[0]?.removed ?? 0;
+      removed = rows[0].removed;
     },
     ...batches.slice(1).map((batch) => async () => {
       const written = await saveMatches(db, args.userId, batch); // not saved += await: the batches run at once

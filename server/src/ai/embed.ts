@@ -19,7 +19,6 @@ const BATCH_DONE = new Set<string>([
 ]);
 
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
-  if (texts.length === 0) return [];
   const ai = geminiClient();
   let job = await ai.batches.createEmbeddings({
     model: settings.geminiEmbeddingModel,
@@ -63,7 +62,6 @@ const usableLimit = (limit: number, onDemand: boolean) => (onDemand ? limit : Ma
 // background work leaves a share for users), then sent holding a slot (withGeminiSlot), and retried with backoff while Gemini
 // is busy.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {
-  if (texts.length > MAX_EMBED_TEXTS) throw new Error(`At most ${MAX_EMBED_TEXTS} texts per embedding request`);
   const ai = geminiClient();
   const perMinute = settings.geminiEmbedTextsPerMinute;
   const limit = usableLimit(perMinute, onDemand);

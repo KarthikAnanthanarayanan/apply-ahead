@@ -157,7 +157,6 @@ class ReaderPool {
 
   // A reader ended (replaced, out of memory, stopped): its place opens up for the next file.
   private drop(reader: Worker): void {
-    if (!this.files.has(reader)) return;
     this.files.delete(reader);
     this.idle = this.idle.filter((r) => r !== reader);
     this.open--;

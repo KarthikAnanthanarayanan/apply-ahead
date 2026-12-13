@@ -233,7 +233,6 @@ export function fitChanceOfGood(
   examples: { signals: number[]; good: 0 | 1; weight: number }[],
   restraint: number,
 ): { startingPoint: number; weights: number[] } {
-  if (examples.length === 0) throw new Error("no examples to learn from");
   const { average, spread } = rescaling(examples.map((e) => e.signals));
   const rows = examples.map((e) => [1, ...e.signals.map((v, j) => (v - average[j]!) / spread[j]!)]);
   const size = average.length + 1;
@@ -305,7 +304,6 @@ export function learnWeights(
   { weightRestraint, sharpness, yoursSize }: { weightRestraint: number; sharpness: number; yoursSize: number },
 ): Pick<MatchFormula, "startingPoint" | "weights"> {
   const allJobs = people.flatMap((person) => person.signals);
-  if (allJobs.length === 0 || people.every((person) => person.labelled.length === 0)) throw new Error("no labelled jobs to learn from");
   const { average, spread } = rescaling(allJobs);
   const prepared = people.map((person) => ({
     rescaled: person.signals.map((row) => Float64Array.from(row, (v, j) => (v - average[j]!) / spread[j]!)),

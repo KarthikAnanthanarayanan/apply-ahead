@@ -54,7 +54,6 @@ export async function loadMatchRows({
 
 // The user's matches of these jobs, as list_matches gives each, best first.
 export async function loadMatchCards(userId: string, jobIds: string[]): Promise<MatchRow[]> {
-  if (jobIds.length === 0) return [];
   const { data, error } = await supabase.rpc("match_cards", { p_user_id: userId, p_job_ids: jobIds });
   if (error) throw new Error(`Could not load matches: ${error.message}`);
   return data as MatchRow[];

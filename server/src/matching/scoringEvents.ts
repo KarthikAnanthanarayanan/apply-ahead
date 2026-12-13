@@ -23,7 +23,6 @@ async function connect(listener: Listener) {
   if (listener.stopped) return;
   const next = new pg.Client({ connectionString: listener.connectionString });
   next.on("notification", (message) => {
-    if (message.channel !== CHANNEL) return;
     let event: ScoringEvent | null;
     try {
       event = JSON.parse(message.payload ?? "") as ScoringEvent | null;
@@ -76,11 +75,6 @@ export function listenForScoring(onEvent: (event: ScoringEvent) => void): { read
 // Sends the event to every listening API. It never throws: a run doesn't fail because nobody heard it.
 async function tell(userId: string, runId: string, event: RunEvent | { kind: "done" } | { kind: "failed" }) {
   const payload = JSON.stringify({ userId, runId, ...event });
-  // The longest NOTIFY payload Postgres takes is 8000 bytes; a saved event of 100 job ids is about 3,900.
-  if (payload.length > 7900) {
-    console.error(`A scoring event of ${payload.length} characters is too long to send: ${payload.slice(0, 200)}`);
-    return;
-  }
   await query("select pg_notify($1, $2)", [CHANNEL, payload]).catch((err) =>
     console.warn(`Telling the API about user ${userId}'s scoring failed: ${errorMessage(err)}`),
   );

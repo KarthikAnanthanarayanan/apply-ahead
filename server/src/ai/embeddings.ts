@@ -84,7 +84,6 @@ export async function embedJobContents(
 ): Promise<EmbedResult & { missing: number; jobs: number }> {
   const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
   const wanted = keys === null ? null : [...new Set(keys)];
-  if (wanted?.length === 0) return result;
   for (let after: string | null = null; ; ) {
     const rows = await loadUnembeddedJobContents(wanted, after, page);
     if (rows.length === 0) break;
@@ -177,7 +176,6 @@ export async function embedJobSummaries(
 ): Promise<EmbedResult & { missing: number; jobs: number }> {
   const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
   const wanted = summaries === null ? null : [...new Set(summaries)];
-  if (wanted?.length === 0) return result;
   for (let after: string | null = null; ; ) {
     const rows = await loadUnembeddedJobSummaries(wanted, after, page);
     if (rows.length === 0) break;

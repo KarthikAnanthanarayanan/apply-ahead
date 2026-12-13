@@ -48,7 +48,7 @@ export async function prepareScoring(
   // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
   const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
   const grade = personGrade({ level: details.level, yearsExperience: details.years_experience }, normalised);
-  const summaryOf = new Map(normalised.map((title) => [title, summaryText(title, GRADE_WORDS[grade] ?? "any")]));
+  const summaryOf = new Map(normalised.map((title) => [title, summaryText(title, GRADE_WORDS[grade])]));
   const summaries = profile.wanted_roles.map((role) => summaryOf.get(normaliseTitle(role))!);
   const text = profileText(details);
   const hash = profileHash(text);

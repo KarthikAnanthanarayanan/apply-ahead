@@ -102,7 +102,7 @@ export function createApp(deps: ApiDeps & PublicDeps, { corsOrigins = [] }: { co
   v1.use("*", rateLimit({ name: "API", limit: 600, windowMs: 60_000, key: (c) => deps.clientAddress(c) }));
   v1.use("*", async (c, next) => {
     const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
-    const userId = scheme?.toLowerCase() === "bearer" && token ? await deps.userIdFromToken(token) : null;
+    const userId = scheme.toLowerCase() === "bearer" && token ? await deps.userIdFromToken(token) : null;
     if (!userId) return c.json({ error: "Sign in to continue." }, 401);
     c.set("userId", userId);
     await next();

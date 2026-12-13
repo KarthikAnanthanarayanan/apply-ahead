@@ -172,10 +172,7 @@ let rebuilding = false;
 // built in the background, so a visitor never waits on the database for it. A build that fails isn't kept.
 export function cachedFirstPage(): Promise<FeedPage> {
   if (firstPage && (Date.now() - firstPage.at <= 60_000 || rebuilding)) return firstPage.page;
-  const page = listFeed({}).then((built) => {
-    if (!built.ok) throw new Error(built.reason);
-    return built;
-  });
+  const page = listFeed({});
   if (!firstPage) {
     firstPage = { at: Date.now(), page };
     page.catch(() => {

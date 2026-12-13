@@ -110,7 +110,7 @@ export async function scoreMatches(
       : null;
     if (state && state.key === scoringKey(args)) {
       const stats = await scoreChanged(db, args, state, { onSaved: (progress) => tellSaved(onEvent, run, progress) });
-      await saveState(userId, { ...state, at: stats.at! });
+      await saveState(userId, { ...state, at: stats.at });
       console.log(`user ${userId}: changed jobs only, ${stats.saved} matches saved`);
       return { outcome: "scored", stats, errors };
     }
@@ -118,10 +118,10 @@ export async function scoreMatches(
     // One save fewer than the statement's connections at once, so another run can still score.
     const stats = await scoreAndSave(db, args, {
       onSaved: (progress) => tellSaved(onEvent, run, progress),
-      concurrency: Math.max(1, SCORING_CONNECTIONS - 1),
+      concurrency: SCORING_CONNECTIONS - 1,
     });
-    if (stats.at) await saveState(userId, { key: scoringKey(args), at: stats.at, resumeMean: stats.resumeMean, resumeSd: stats.resumeSd });
-    const best = inputs.roles.map((role, i) => `"${role.title}" best ${n(stats.best[i] ?? null)}`).join(", ");
+    await saveState(userId, { key: scoringKey(args), at: stats.at, resumeMean: stats.resumeMean, resumeSd: stats.resumeSd });
+    const best = inputs.roles.map((role, i) => `"${role.title}" best ${n(stats.best[i])}`).join(", ");
     console.log(
       `user ${userId}: ${stats.yours} in Yours (${stats.overCutoff} at the cutoff or more), ${stats.applied} applied to; ` +
         `${stats.saved} saved, ${stats.removed} removed; ${best}; ${stats.ads} ads, resume similarity mean ` +
