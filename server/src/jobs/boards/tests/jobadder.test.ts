@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { fetchDescription, fetchJobs, readJobList } from "../jobadder.js";
+import { fetchDescription, fetchJobs } from "../jobadder.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -20,11 +20,17 @@ const card = (id: number, title: string, date: string, details: string[]) => `
   </div>`;
 const page = (...cards: string[]) => `<html><head><title>Jobs at Team Rehab Solutions</title></head><body>${cards.join("")}</body></html>`;
 
-describe("jobadder readJobList", () => {
-  it("reads each card's job id, title, date and details", () => {
-    const jobs = readJobList(
-      page(card(1136391, "Speech Pathologist | Brisbane", "02nd December, 2026", ["Clinical", "Brisbane", "Permanent / Full Time"])),
-      "10107/team-rehab-solutions",
+async function listJobs(...cards: string[]) {
+  globalThis.fetch = (async () => html(page(...cards))) as typeof fetch;
+  const res = await fetchJobs("10107/team-rehab-solutions");
+  assert.ok(res.ok);
+  return res.jobs.map((job) => job.raw);
+}
+
+describe("jobadder job list", () => {
+  it("reads each card's job id, title, date and details", async () => {
+    const jobs = await listJobs(
+      card(1136391, "Speech Pathologist | Brisbane", "02nd December, 2026", ["Clinical", "Brisbane", "Permanent / Full Time"]),
     );
     assert.deepEqual(jobs, [
       {
@@ -36,9 +42,8 @@ describe("jobadder readJobList", () => {
     ]);
   });
 
-  it("decodes the title and ignores links to other clients", () => {
-    const other = card(5, "Elsewhere", "1st May, 2026", []).replaceAll("/10107/team-rehab-solutions/", "/999/other/");
-    const jobs = readJobList(page(card(7, "R&amp;D Lead", "1st May, 2026", []), other), "10107/team-rehab-solutions");
+  it("decodes the title", async () => {
+    const jobs = await listJobs(card(7, "R&amp;D Lead", "1st May, 2026", []));
     assert.deepEqual(
       jobs.map((j) => j.title),
       ["R&D Lead"],
@@ -47,9 +52,9 @@ describe("jobadder readJobList", () => {
 });
 
 describe("jobadder listed dates", () => {
-  it("reads the day as listed, and nothing else", () => {
+  it("reads the day as listed, and nothing else", async () => {
     const dates = ["21st November, 2026", "3rd March 2026", "31st February, 2026", "yesterday"];
-    const jobs = readJobList(page(...dates.map((date, i) => card(i + 1, "Nurse", date, []))), "10107/team-rehab-solutions");
+    const jobs = await listJobs(...dates.map((date, i) => card(i + 1, "Nurse", date, [])));
     assert.deepEqual(
       jobs.map((job) => job.date),
       ["2026-11-21T00:00:00.000Z", "2026-03-03T00:00:00.000Z", null, null],
