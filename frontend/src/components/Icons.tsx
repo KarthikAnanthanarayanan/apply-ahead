@@ -12,6 +12,12 @@ export const OutIcon = () => (
   </svg>
 );
 
+export const ChevronIcon = () => (
+  <svg className="chev" width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...line} aria-hidden="true">
+    <path d="M6 9l6 6 6-6" />
+  </svg>
+);
+
 export const FilterIcon = () => (
   <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.2" {...line} aria-hidden="true">
     <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />

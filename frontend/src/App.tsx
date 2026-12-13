@@ -9,7 +9,7 @@ import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { EventSourceParserStream } from "eventsource-parser/stream";
 import { scoringEvent, SCORING_FAILED, type ScoringProgress } from "./api/scoringStream";
 import { HERO_ART } from "./components/heroArt";
-import { CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
+import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
 import { callbackProblem, FAILED } from "./features/auth/signIn";
 import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
 import { forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
@@ -1558,20 +1558,7 @@ export default function App() {
               ) : (
                 <button {...menuButton} className="cta pbtn" id="cta">
                   Profile
-                  <svg
-                    className="chev"
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.6"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M6 9l6 6 6-6" />
-                  </svg>
+                  <ChevronIcon />
                 </button>
               )}
               {menuOpen && (
