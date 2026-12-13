@@ -45,34 +45,23 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         }),
         ...withMetadata("rippling", { locations: places }, valid.title),
         applyUrl: webUrlOrNull(item.url),
-        // The list gives no dates: a job is dated when first stored.
         updatedAt: null,
         raw: item,
       },
     ];
   });
-  // The list has no company name; a job's detail does. Looked up only in discovery, and only for an Australian board.
+  // The list has no company name and only a job's detail does.
   const australian = !knownIds && jobs.find((job) => job.country !== null);
   if (!australian) return { ok: true, jobs };
   await waitForBoardSlot("rippling");
-  const detail = await fetchDetail(companyBoardId, australian.boardJobId);
-  return { ok: true, jobs, companyName: detail.ok ? stringOrNull(detail.job.companyName) : null };
+  const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(australian.boardJobId.split("/")[0])}`);
+  return { ok: true, jobs, companyName: res.ok && isRecord(res.body) ? stringOrNull(res.body.companyName) : null };
 }
 
 // The ad itself; the company's own blurb is left out.
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
-  const detail = await fetchDetail(companyBoardId, id);
-  if (!detail.ok) return detail;
-  const description = isRecord(detail.job.description) ? detail.job.description.role : detail.job.description;
-  return { ok: true, description: stringOrNull(description) };
-}
-
-async function fetchDetail(
-  companyBoardId: string,
-  id: string,
-): Promise<{ ok: true; job: Record<string, unknown> } | { ok: false; reason: string; status?: number }> {
   const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id.split("/")[0])}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
   if (!isRecord(res.body)) return unexpectedShape("{ description: {...} }");
-  return { ok: true, job: res.body };
+  return { ok: true, description: stringOrNull(isRecord(res.body.description) ? res.body.description.role : res.body.description) };
 }
