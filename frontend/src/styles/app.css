@@ -611,7 +611,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
   .row-btns .ibtn{opacity:.6}
   .item:hover .row-btns .ibtn,.row-btns .ibtn:focus-visible{opacity:1}
 }
-/* page changes (View Transitions API): the new page dissolves in over the old one and settles; the sheet never blinks */
 /* ---------- alive: small moments of motion wherever you look, point or press (transform and opacity only) ---------- */
 .choose,.apply,.cta{overflow:hidden}
 /* job chips arrive one after another as their row appears */
@@ -642,6 +641,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
   @keyframes glint{0%{opacity:0;transform:translateX(0) skewX(-18deg)}18%{opacity:1}100%{opacity:0;transform:translateX(460%) skewX(-18deg)}}
 }
 @media (prefers-reduced-motion:reduce){.art svg{transform:none}}
+/* page changes (View Transitions API): the new page dissolves in over the old one and settles; the sheet never blinks */
 #view{view-transition-name:page}
 .hdr{view-transition-name:hdr}
 ::view-transition-old(root){animation:vt-out 200ms linear both}

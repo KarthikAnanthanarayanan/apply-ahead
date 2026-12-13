@@ -658,15 +658,11 @@ export default function App() {
   }, [who, fkey, filters, matchCounts, feedTotals, visitorApplied]);
   lastCounts.current = tabCounts;
 
-  const loadMore = useCallback(() => {
-    if (!list.nextCursor || list.loading) return;
-    void loadList(tab, list.key === baseKey ? "" : words, list.nextCursor);
-  }, [list, tab, baseKey, words, loadList]);
-
+  const onBase = list.key === baseKey; // the list shown is the tab's own rows, not the server's for the words typed
   const retry = useCallback(() => {
-    const shown = list.key === baseKey ? base : searched;
-    void loadList(tab, list.key === baseKey ? "" : words, shown?.items.length ? shown.nextCursor : null);
-  }, [list.key, baseKey, base, searched, tab, words, loadList]);
+    const shown = onBase ? base : searched;
+    void loadList(tab, onBase ? "" : words, shown?.items.length ? shown.nextCursor : null);
+  }, [onBase, base, searched, tab, words, loadList]);
 
   // Scores changed: every tab loads again, its rows staying up meanwhile. Resolves once the tab shown is in.
   const refresh = useCallback(async () => {
@@ -1351,16 +1347,16 @@ export default function App() {
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
-    if (!el) return;
+    if (!el || !canLoadMore) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (canLoadMore && entries.some((e) => e.isIntersecting)) loadMore();
+        if (entries.some((e) => e.isIntersecting)) void loadList(tab, onBase ? "" : words, list.nextCursor);
       },
       { rootMargin: "600px 0px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [canLoadMore, loadMore, view, tab]);
+  }, [canLoadMore, view, tab, onBase, words, list.nextCursor, loadList]);
 
   const arrived = released.filter((m) => !gone.has(m.jobId) && wordsMatch(m, typed) && passesFilters(m, filters));
   let items: (Job | Match)[] = list.items;
