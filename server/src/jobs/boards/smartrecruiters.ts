@@ -1,5 +1,5 @@
-import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
+  waitForBoardSlot,
   type AtsJob,
   type FetchDescriptionResult,
   type FetchJobsResult,
@@ -10,9 +10,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./shared/http.js";
+} from "./http.js";
 import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../location/normalise.js";
+import { joinAddress, placeJob } from "../ingest/location.js";
 
 const PAGE_SIZE = 100;
 const API = "https://api.smartrecruiters.com/v1/companies";

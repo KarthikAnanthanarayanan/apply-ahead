@@ -10,8 +10,7 @@ import {
   uploadResumeFile,
 } from "../../../database/queries/resumes.js";
 import { detectFormat } from "./extractText.js";
-import { resumeFilePath } from "./fileName.js";
-import type { ParseResumeData } from "./resumes.js";
+import { resumeFilePath, type ParseResumeData } from "./resumes.js";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // the bucket's file_size_limit
 

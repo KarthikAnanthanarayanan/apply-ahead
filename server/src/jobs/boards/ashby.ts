@@ -1,5 +1,5 @@
-import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
+  waitForBoardSlot,
   type AtsJob,
   type FetchJobsResult,
   isRecord,
@@ -9,9 +9,9 @@ import {
   stringOrNull,
   unexpectedShape,
   validJob,
-} from "./shared/http.js";
+} from "./http.js";
 import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../location/normalise.js";
+import { joinAddress, placeJob } from "../ingest/location.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const res = await request(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(companyBoardId)}`);

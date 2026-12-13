@@ -1,5 +1,5 @@
 import { baseTitle } from "../jobs/ingest/titles.js";
-import { isTownName } from "../jobs/location/normalise.js";
+import { isTownName } from "../jobs/ingest/location.js";
 import type { JobFacts } from "../jobs/ingest/facts.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts), read from a job's title and facts and

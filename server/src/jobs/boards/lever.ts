@@ -1,16 +1,6 @@
-import {
-  type AtsJob,
-  type FetchJobsResult,
-  isRecord,
-  jobDate,
-  records,
-  request,
-  stringOrNull,
-  unexpectedShape,
-  validJob,
-} from "./shared/http.js";
+import { type AtsJob, type FetchJobsResult, isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "./http.js";
 import { withMetadata } from "../ingest/metadata.js";
-import { joinAddress, placeJob } from "../location/normalise.js";
+import { joinAddress, placeJob } from "../ingest/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // Handle eu and normal lever lookups

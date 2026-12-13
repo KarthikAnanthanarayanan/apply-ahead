@@ -1,6 +1,6 @@
 import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
-import { isRecord, stringOrNull } from "../boards/shared/http.js";
+import { isRecord, stringOrNull } from "../boards/http.js";
 import { DAY_MS, statedDay } from "../../shared/utils.js";
 
 // The board fields jobDescription reads an ad's text from.

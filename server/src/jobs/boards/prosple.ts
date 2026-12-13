@@ -1,7 +1,16 @@
-import { waitForBoardSlot } from "./shared/boardTurn.js";
-import { type AtsJob, type FetchJobsResult, isoDateOrNull, isRecord, records, request, stringOrNull, validJob } from "./shared/http.js";
+import {
+  waitForBoardSlot,
+  type AtsJob,
+  type FetchJobsResult,
+  isoDateOrNull,
+  isRecord,
+  records,
+  request,
+  stringOrNull,
+  validJob,
+} from "./http.js";
 import { withMetadata } from "../ingest/metadata.js";
-import { placeJob } from "../location/normalise.js";
+import { placeJob } from "../ingest/location.js";
 import { settings } from "../../shared/env.js";
 
 const API = "https://gateway.prosple.com/graphql";

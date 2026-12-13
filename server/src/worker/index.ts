@@ -1,4 +1,4 @@
-import { syncConcurrency, withBoardTurn } from "../jobs/boards/shared/boardTurn.js";
+import { syncConcurrency, withBoardTurn, type JobBoard } from "../jobs/boards/http.js";
 import { ingestCompany, type Company } from "../jobs/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
 import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings.js";
@@ -32,7 +32,6 @@ import {
   runStep,
   startBoss,
 } from "./queues.js";
-import type { JobBoard } from "../jobs/boards/shared/http.js";
 import { settings } from "../shared/env.js";
 import { closeDatabasePool } from "../shared/database.js";
 

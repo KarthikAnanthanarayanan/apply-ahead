@@ -3,8 +3,7 @@ import { gunzipSync } from "node:zlib";
 import { loadSavedBoards, upsertCompanies } from "../../../../database/queries/companies.js";
 import { crawlSearched, saveCrawlRun } from "../../../../database/queries/crawlRuns.js";
 import { fetchJobs } from "../boards/index.js";
-import { isTransientFailure, type JobBoard } from "../boards/shared/http.js";
-import { withBoardTurn } from "../boards/shared/boardTurn.js";
+import { isTransientFailure, type JobBoard, withBoardTurn } from "../boards/http.js";
 import { errorMessage } from "../../shared/utils.js";
 
 // For getting latest snapshot

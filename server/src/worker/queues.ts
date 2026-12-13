@@ -1,6 +1,6 @@
-import "../../../database/env.js";
 import { PgBoss, type ConstructorOptions, type JobWithMetadata, type Queue } from "pg-boss";
-import type { JobBoard } from "../jobs/boards/shared/http.js";
+import "../../../database/env.js";
+import type { JobBoard } from "../jobs/boards/http.js";
 import { countUnfinishedJobs, countUnfinishedUserJobs, replaceQueuedData } from "../../../database/queries/pgboss.js";
 import { errorMessage } from "../shared/utils.js";
 import { settings, requireEnv } from "../shared/env.js";
