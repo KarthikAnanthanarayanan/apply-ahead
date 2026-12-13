@@ -1680,8 +1680,7 @@ export default function App() {
                 setDraft={setDraft}
                 name={name}
                 initials={initialsOf(name, "You")}
-                hasResume={!!resume}
-                resumeName={resume?.fileName ?? null}
+                resume={resume}
                 barShown={reviewBar || saveBar}
                 onFile={onFile}
               />

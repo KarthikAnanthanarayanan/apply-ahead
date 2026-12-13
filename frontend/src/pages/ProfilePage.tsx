@@ -1,4 +1,5 @@
-import { useState, type ChangeEvent, type ReactNode } from "react";
+import { Fragment, useState, type ChangeEvent, type ReactNode } from "react";
+import type { ResumeStatus } from "../api/resume";
 import { BinIcon, EditIcon, line, UploadIcon } from "../components/Icons";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
 import { EducationField, LevelField, RolesField } from "../features/profile/fields";
@@ -37,6 +38,12 @@ const SECTION_ICONS = {
   ),
   Projects: icon(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />),
 };
+
+const ROLE_INPUTS = [
+  { key: "title", id: "t", label: "Job title", placeholder: "Job title" },
+  { key: "company", id: "c", label: "Company", placeholder: "Company" },
+  { key: "dates", id: "d", label: "Dates", placeholder: "e.g. Feb 2024 – present" },
+] as const;
 
 function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, i: number, patch: Partial<RoleDraft>) {
   setDraft({ experience: roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
@@ -106,8 +113,7 @@ export function ProfilePage({
   setDraft,
   name,
   initials,
-  hasResume,
-  resumeName,
+  resume,
   barShown,
   onFile,
 }: {
@@ -115,8 +121,7 @@ export function ProfilePage({
   setDraft: (patch: Partial<Draft>) => void;
   name: string;
   initials: string;
-  hasResume: boolean; // a resume has been uploaded for this account (read, being read or failed)
-  resumeName: string | null; // its file name (ResumeStatus.fileName)
+  resume: ResumeStatus | null; // the account's latest upload (read, being read or failed)
   barShown: boolean; // the review or save bar is up, so the page leaves room for it
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
@@ -138,13 +143,13 @@ export function ProfilePage({
       </div>
       <div className="pgroup">
         <Section title="Resume">
-          {hasResume ? (
+          {resume ? (
             <div className="file">
               <span className="badge" aria-hidden="true">
-                {resumeName && /\.docx?$/i.test(resumeName) ? "DOC" : "PDF"}
+                {resume.fileName && /\.docx?$/i.test(resume.fileName) ? "DOC" : "PDF"}
               </span>
               <div>
-                <strong style={{ overflowWrap: "anywhere" }}>{resumeName || "Your resume"}</strong>
+                <strong style={{ overflowWrap: "anywhere" }}>{resume.fileName || "Your resume"}</strong>
               </div>
               <label className="ghost">
                 <UploadIcon />
@@ -180,36 +185,20 @@ export function ProfilePage({
               return editingRole === i ? (
                 <li key={i} className="item">
                   <div className="where">
-                    <label className="sr" htmlFor={`e${i}t`}>
-                      Job title
-                    </label>
-                    <input
-                      className="input"
-                      id={`e${i}t`}
-                      placeholder="Job title"
-                      value={role.title}
-                      onChange={(e) => changeRole(roles, setDraft, i, { title: e.target.value })}
-                    />
-                    <label className="sr" htmlFor={`e${i}c`}>
-                      Company
-                    </label>
-                    <input
-                      className="input"
-                      id={`e${i}c`}
-                      placeholder="Company"
-                      value={role.company}
-                      onChange={(e) => changeRole(roles, setDraft, i, { company: e.target.value })}
-                    />
-                    <label className="sr" htmlFor={`e${i}d`}>
-                      Dates
-                    </label>
-                    <input
-                      className="select"
-                      id={`e${i}d`}
-                      placeholder="e.g. Feb 2024 – present"
-                      value={role.dates}
-                      onChange={(e) => changeRole(roles, setDraft, i, { dates: e.target.value })}
-                    />
+                    {ROLE_INPUTS.map(({ key, id, label, placeholder }) => (
+                      <Fragment key={key}>
+                        <label className="sr" htmlFor={`e${i}${id}`}>
+                          {label}
+                        </label>
+                        <input
+                          className={key === "dates" ? "select" : "input"}
+                          id={`e${i}${id}`}
+                          placeholder={placeholder}
+                          value={role[key]}
+                          onChange={(e) => changeRole(roles, setDraft, i, { [key]: e.target.value })}
+                        />
+                      </Fragment>
+                    ))}
                   </div>
                   <label className="sr" htmlFor={`e${i}p`}>
                     What you did, one per line
