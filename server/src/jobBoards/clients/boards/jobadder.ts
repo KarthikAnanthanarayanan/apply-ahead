@@ -1,5 +1,6 @@
 import { load } from "cheerio/slim";
-import { type AtsJob, type FetchDescriptionResult, type FetchJobsResult, jobDate, request, validJob } from "../http.js";
+import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { jobDate, request, validJob } from "../common/http.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { placeJob } from "../../ingest/location.js";
 import { statedDay } from "../../../shared/utils.js";

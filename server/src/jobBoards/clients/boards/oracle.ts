@@ -1,14 +1,6 @@
-import {
-  type AtsJob,
-  type FetchDescriptionResult,
-  type FetchJobsResult,
-  isRecord,
-  records,
-  request,
-  stringOrNull,
-  validJob,
-  waitForBoardSlot,
-} from "../http.js";
+import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
+import { waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/metadata.js";
 import { placeJob } from "../../ingest/location.js";
 

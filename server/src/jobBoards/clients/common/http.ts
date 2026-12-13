@@ -1,48 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, oneLine } from "../../shared/utils.js";
-import { tidyTitle } from "../ingest/titles.js";
-import type { JobMetadata } from "../ingest/metadata.js";
-import { settings } from "../../shared/env.js";
-
-const JOB_BOARDS = [
-  "greenhouse",
-  "lever",
-  "ashby",
-  "workday",
-  "workable",
-  "teamtailor",
-  "bamboohr",
-  "smartrecruiters",
-  "rippling",
-  "jobadder",
-  "oracle",
-  "prosple",
-] as const;
-export type JobBoard = (typeof JOB_BOARDS)[number];
-
-export interface AtsJob {
-  boardJobId: string;
-  title: string;
-  city: string | null;
-  state: string | null;
-  country: string | null; // "Australia", or null when the job is outside Australia
-  metadata: JobMetadata; // work mode, job type and posting date, from withMetadata
-  applyUrl: string | null;
-  raw: Record<string, unknown>;
-  // When the board says the job was last updated, else when it was posted, else null (see jobDate).
-  // Only ingestion fills a missing date.
-  updatedAt: string | null;
-  // The employer, for a board that lists many (Prosple): saved as the job's company name instead of the board's;
-  // null when the board names none.
-  companyName?: string | null;
-}
-
-export type FetchJobsResult =
-  // companyName: the company's name as the board's API gives it ("Bellroy"), when it gives one.
-  { ok: true; jobs: AtsJob[]; companyName?: string | null } | { ok: false; reason: string; status?: number };
-
-// A job's description HTML from its detail page, for boards whose listing has none. null when the page has none.
-export type FetchDescriptionResult = { ok: true; description: string | null } | { ok: false; reason: string; status?: number };
+import { errorMessage, oneLine } from "../../../shared/utils.js";
+import { tidyTitle } from "../../ingest/titles.js";
+import { settings } from "../../../shared/env.js";
 
 const NOT_JSON = "response wasn't JSON";
 const TIMED_OUT = "timed out";
@@ -168,41 +127,4 @@ export function isoDateOrNull(value: unknown): string | null {
   if (typeof value !== "number" && stringOrNull(value) === null) return null;
   const date = new Date(value as string | number);
   return Number.isNaN(date.getTime()) ? null : date.toISOString();
-}
-
-// Boards whose companies each have their own host, so SYNC_OWN_HOST_CONCURRENCY of them are fetched at once; every other board's share one API host, so one at a time
-const CONCURRENT_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor"]);
-
-// How many of a board's companies are fetched at once, at most SYNC_CONCURRENCY_MAX
-export function syncConcurrency(board: JobBoard): number {
-  return Math.min(CONCURRENT_BOARDS.has(board) ? settings.syncOwnHostConcurrency : 1, settings.syncConcurrencyMax ?? Infinity);
-}
-
-// In memory data structure so all the board's follow these running number and waiting queue to sync multiple workers in that one process
-const boardRuns = new Map<JobBoard, { running: number; waiting: (() => void)[] }>();
-const nextSlotAt = new Map<JobBoard, number>();
-
-// Waits for the board's next slot: its company starts and every page, description and name request go SYNC_START_INTERVAL_MS apart (already in sempahore below so dw about sync-concurrency)
-export async function waitForBoardSlot(jobBoard: JobBoard): Promise<void> {
-  const now = performance.now();
-  const slot = Math.max(nextSlotAt.get(jobBoard) ?? now, now);
-  nextSlotAt.set(jobBoard, slot + settings.syncStartIntervalMs);
-  if (slot > now) await sleep(slot - now);
-}
-
-// Runs fn for a board and constraints to max concurrent workers
-export async function withBoardTurn<T>(jobBoard: JobBoard, fn: () => Promise<T>): Promise<T> {
-  const board = boardRuns.get(jobBoard) ?? { running: 0, waiting: [] };
-  boardRuns.set(jobBoard, board);
-  if (board.running < syncConcurrency(jobBoard)) board.running++;
-  else await new Promise<void>((resolve) => board.waiting.push(resolve)); // the finishing run hands over its place below in next() and --
-
-  try {
-    await waitForBoardSlot(jobBoard);
-    return await fn();
-  } finally {
-    const next = board.waiting.shift();
-    if (next) next();
-    else board.running--;
-  }
 }

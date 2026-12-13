@@ -1,4 +1,5 @@
-import { syncConcurrency, withBoardTurn, type JobBoard } from "../jobBoards/clients/http.js";
+import type { JobBoard } from "../jobBoards/clients/common/types.js";
+import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
 import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings.js";

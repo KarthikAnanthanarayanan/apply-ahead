@@ -12,7 +12,8 @@ apply-ahead/
         ├── worker/      the background process: pg-boss queues and the nightly schedule
         ├── jobBoards/   getting jobs from external job boards
         │   ├── clients/     fetchJobs: picks the job board's client
-        │   │   └── boards/      one client per job board's API (Greenhouse, Lever, Workday...)
+        │   │   ├── boards/      one client per job board's API (Greenhouse, Lever, Workday...)
+        │   │   └── common/      what every client shares: HTTP requests, types, per-board concurrency
         │   ├── discovery/   finds companies' boards in Common Crawl, weekly
         │   ├── ingest/      turns a board's listing into stored jobs: titles, ad text, facts, metadata, location
         │   └── search/      the job feed and its filters, as the API lists them

@@ -8,7 +8,9 @@ import {
   upsertJobRows,
 } from "../../../../database/queries/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
-import { type AtsJob, type JobBoard, webUrlOrNull, waitForBoardSlot } from "../clients/http.js";
+import type { AtsJob, JobBoard } from "../clients/common/types.js";
+import { webUrlOrNull } from "../clients/common/http.js";
+import { waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 import { storedRaw } from "./content.js";
 import { repeatedParagraphs, saysApplicationsClosed } from "./ad.js";

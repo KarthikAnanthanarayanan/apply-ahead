@@ -10,7 +10,7 @@ import * as smartrecruiters from "./boards/smartrecruiters.js";
 import * as teamtailor from "./boards/teamtailor.js";
 import * as workable from "./boards/workable.js";
 import * as workday from "./boards/workday.js";
-import type { FetchJobsResult, JobBoard } from "./http.js";
+import type { FetchJobsResult, JobBoard } from "./common/types.js";
 import { errorMessage } from "../../shared/utils.js";
 
 const FETCHERS: Record<JobBoard, (companyBoardId: string, knownIds?: Set<string>) => Promise<FetchJobsResult>> = {
