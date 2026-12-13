@@ -90,11 +90,6 @@ interface Facts {
   level?: string;
   stage?: string;
   leads?: string;
-  city?: string;
-  state?: string;
-  workMode?: string;
-  company?: string;
-  title?: string;
   cleanTitle?: string;
 }
 // A job with this summary and ad (similarities as vec makes them) and facts.
@@ -102,21 +97,12 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
   const id = randomUUID();
   ids.set(name, id);
   names.set(id, name);
-  await q(
-    `insert into jobs (id, summary_embedding, content_embedding, raw_data, city, state, work_mode, company_id, title)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [
-      id,
-      summary && vec(summary, 128),
-      ad && vec(ad),
-      { facts: { level: facts.level, stage: facts.stage, leads: facts.leads }, clean_title: facts.cleanTitle },
-      facts.city ?? null,
-      facts.state ?? null,
-      facts.workMode ?? null,
-      facts.company ?? null,
-      facts.title ?? null,
-    ],
-  );
+  await q("insert into jobs (id, summary_embedding, content_embedding, raw_data) values ($1, $2, $3, $4)", [
+    id,
+    summary && vec(summary, 128),
+    ad && vec(ad),
+    { facts: { level: facts.level, stage: facts.stage, leads: facts.leads }, clean_title: facts.cleanTitle },
+  ]);
 }
 const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): ScoringArgs => ({
   userId: user,
@@ -161,11 +147,6 @@ async function levelGaps(grade: number) {
   return Object.fromEntries([...(await features(["nurse"], { grade }))].map(([n, j]) => [n, j.level_gap]));
 }
 
-// Each job's notYourLevel feature for a user at this grade.
-async function notYourLevelFlags(grade: number) {
-  return Object.fromEntries([...(await features(["nurse"], { grade }))].map(([n, j]) => [n, featuresOf(j).notYourLevel]));
-}
-
 // Each job's not_your_level for a user at this stage and grade.
 async function stageFlags(stage: ScoringArgs["stage"], grade = 0) {
   return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, Number(j.not_your_level)]));
@@ -206,8 +187,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await client.connect();
     await q("begin");
     await q(`create temporary table jobs (id uuid primary key, summary_embedding halfvec(128), content_embedding vector(768),
-             raw_data jsonb, city text, state text, work_mode text, company_id uuid, title text)
-             on commit drop`);
+             raw_data jsonb) on commit drop`);
     await q("create temporary table title_embeddings (title text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table profiles (id uuid primary key, profile_embedding vector(768)) on commit drop");
@@ -289,7 +269,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.deepEqual(await levelGaps(2), { internship: -2, graduate: -2, entry: -1, mid: 0, senior: 1, lead: 2, exec: 3, none });
     assert.deepEqual(await levelGaps(5), { internship: -5, graduate: -5, entry: -4, mid: -3, senior: -2, lead: -1, exec: 0, none });
     // notYourLevel: two or more grades above or below the user (an internship after study too)
-    assert.deepEqual(await notYourLevelFlags(1), {
+    assert.deepEqual(await stageFlags("graduated", 1), {
       internship: 1,
       graduate: 0,
       entry: 0,
@@ -299,7 +279,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       exec: 1,
       none: 0,
     });
-    assert.deepEqual(await notYourLevelFlags(3), {
+    assert.deepEqual(await stageFlags("graduated", 3), {
       internship: 1,
       graduate: 1,
       entry: 1,

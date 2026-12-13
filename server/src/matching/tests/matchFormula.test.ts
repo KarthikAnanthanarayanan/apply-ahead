@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import { MATCH_FORMULA, FEATURES, MODEL, SCORE_CURVE, evidenceTotal, matchScore, type Feature } from "../matchFormula.js";
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
-const EVIDENCE = Array.from({ length: 201 }, (_, i) => -10 + i / 10);
 
 describe("the trained model", () => {
   it("is MODEL's, with every feature weighted", () => {
@@ -34,20 +33,12 @@ describe("matchScore", () => {
     assert.equal(matchScore(20), 100);
   });
 
-  it("climbs smoothly: no step of a hundredth of evidence moves it more than a point", () => {
-    const fine = Array.from({ length: 1201 }, (_, i) => -9 + i / 100);
+  it("climbs smoothly, keeping jobs in the order of their evidence: no step of a hundredth moves it more than a point", () => {
+    const fine = Array.from({ length: 1401 }, (_, i) => -10 + i / 100);
     const exact = fine.map(matchScore);
     for (let i = 1; i < exact.length; i++) {
       const step = exact[i]! - exact[i - 1]!;
       assert.ok(step >= 0 && step <= 1, `${fine[i]}: ${step}`);
     }
-  });
-
-  it("keeps jobs in the order of their evidence", () => {
-    const scores = EVIDENCE.map((evidence) => matchScore(evidence));
-    assert.ok(
-      scores.every((s, i) => i === 0 || s >= scores[i - 1]!),
-      scores.join(" "),
-    );
   });
 });

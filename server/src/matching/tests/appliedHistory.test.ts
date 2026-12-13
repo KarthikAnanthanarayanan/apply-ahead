@@ -3,12 +3,12 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
+import { countMatchViews, setApplied } from "../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
 // A user's Yours and Applied counts.
 async function views(id: string) {
-  const { countMatchViews } = await import("../../../../database/queries/matches.js");
   const { yours, applied } = await countMatchViews(id);
   return { yours, applied };
 }
@@ -48,7 +48,6 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   });
 
   it("marks and unmarks only the user's own match", async () => {
-    const { setApplied } = await import("../../../../database/queries/matches.js");
     const at = await setApplied(other, jobs[1]!, "2026-12-04T01:02:03.000Z");
     assert.equal(new Date(at!).toISOString(), "2026-12-04T01:02:03.000Z");
     assert.equal(await setApplied(other, jobs[1]!, null), null);
@@ -57,7 +56,6 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   });
 
   it("saves a job the user has no match for to Applied without a score, and moving it back removes it", async () => {
-    const { setApplied } = await import("../../../../database/queries/matches.js");
     const at = await setApplied(other, jobs[0]!, "2026-12-05T01:02:03.000Z");
     assert.equal(new Date(at!).toISOString(), "2026-12-05T01:02:03.000Z");
     const saved = await client.query("select match_score from job_matches where user_id = $1 and job_id = $2", [other, jobs[0]]);
@@ -70,7 +68,6 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   });
 
   it("doesn't save a job that doesn't exist", async () => {
-    const { setApplied } = await import("../../../../database/queries/matches.js");
     assert.equal(await setApplied(other, randomUUID(), new Date().toISOString()), undefined);
   });
 });

@@ -16,9 +16,7 @@ function at(similarity: number, axis = 1): string {
 }
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
-const user = randomUUID();
-const other = randomUUID();
-const tag = user.slice(0, 8);
+const tag = randomUUID().slice(0, 8);
 let company: string;
 
 const q = (sql: string, params: unknown[] = []) => client.query(sql, params);
@@ -32,8 +30,6 @@ async function job(title: string): Promise<string> {
   );
   return id;
 }
-let migrated = false; // 0070 is applied
-let signalsMigrated = false; // 0080 is applied
 
 async function contentOf(id: string) {
   return (await q("select content_embedding::text as e from jobs where id = $1", [id])).rows[0].e;
@@ -43,23 +39,14 @@ async function summaryOf(id: string) {
   return (await q("select summary_embedding::text as e from jobs where id = $1", [id])).rows[0].e;
 }
 
-// Runs the embedding-matching SQL from migrations 0063 and 0070 inside a transaction that is rolled back. The tests of
-// 0070's functions skip on a database it hasn't been applied to yet.
+// Runs the embedding-matching SQL inside a transaction that is rolled back.
 describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
     await q("begin");
-    for (const id of [user, other]) {
-      await q("insert into auth.users (id, email) values ($1, $2)", [id, `${id}@example.test`]);
-      await q("insert into profiles (id) values ($1)", [id]);
-    }
     company = (
       await q("insert into companies (name, job_board, company_board_id) values ('Acme', 'lever', $1) returning id", [`test-${tag}`])
     ).rows[0].id;
-    migrated =
-      (await q("select 1 from information_schema.columns where table_name = 'jobs' and column_name = 'content_embedding'")).rowCount === 1;
-    signalsMigrated =
-      (await q("select 1 from information_schema.columns where table_name = 'jobs' and column_name = 'summary_embedding'")).rowCount === 1;
   });
 
   after(async () => {
@@ -92,8 +79,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.deepEqual(ours, database);
   });
 
-  it("shares one content embedding among jobs with the same content key, and lists the keys still without one", async (t) => {
-    if (!migrated) return t.skip("migration 0070 isn't applied");
+  it("shares one content embedding among jobs with the same content key, and lists the keys still without one", async () => {
     const key = `key ${tag}`;
     const first = await job(`content a ${tag}`);
     await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties" }]);
@@ -112,8 +98,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
-  it("shares one summary embedding among jobs with the same summary, keeping its first 128 dimensions", async (t) => {
-    if (!signalsMigrated) return t.skip("migration 0080 isn't applied");
+  it("shares one summary embedding among jobs with the same summary, keeping its first 128 dimensions", async () => {
     const summary = `Role: summary ${tag}. Field: other. Level: any.`;
     const first = await job(`summary a ${tag}`);
     await q("update jobs set raw_data = $2 where id = $1", [first, { summary }]);
