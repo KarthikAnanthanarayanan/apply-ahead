@@ -1,4 +1,3 @@
-import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
   isRecord,
   jobDate,
@@ -13,31 +12,16 @@ import {
 import { withMetadata } from "../metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
-// A page of postings: the whole list of a big board (Jobgether's is 55MB) took longer than the request timeout.
-const PAGE_SIZE = 100;
-const MAX_PAGES = 100; // 10,000 postings
-
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
-  // A board on Lever's EU instance is stored as "eu/{slug}": its API and pages are on their own hosts, which don't know
-  // the global instance's boards, nor it theirs.
+  // Handle eu and normal lever lookups
   const eu = companyBoardId.startsWith("eu/");
-  const [api, jobsHost, slug] = eu
-    ? ["api.eu.lever.co", "jobs.eu.lever.co", companyBoardId.slice(3)]
-    : ["api.lever.co", "jobs.lever.co", companyBoardId];
-  const postings = new Map<unknown, Record<string, unknown>>(); // by id: one that moved between pages comes twice
-  for (let page = 0; ; page++) {
-    if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` }; // closing the rest would be wrong
-    if (page > 0) await waitForBoardSlot("lever");
-    const url = `https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json&skip=${page * PAGE_SIZE}&limit=${PAGE_SIZE}`;
-    // Lever builds a big board's list before sending its first page, even a page of it: Jobgether's took 26s.
-    const res = await request(url, { timeoutMs: 60_000 });
-    if (!res.ok) return res;
-    if (!Array.isArray(res.body)) return unexpectedShape("an array of postings");
-    for (const posting of records(res.body)) postings.set(posting.id, posting);
-    if (res.body.length < PAGE_SIZE) break;
-  }
+  const [api, slug] = eu ? ["api.eu.lever.co", companyBoardId.slice(3)] : ["api.lever.co", companyBoardId];
+  // The whole list in one request: Jobgether's is 42MB, so Lever gets a longer timeout than other boards.
+  const res = await request(`https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json`, { timeoutMs: 120_000 });
+  if (!res.ok) return res;
+  if (!Array.isArray(res.body)) return unexpectedShape("an array of postings");
 
-  const jobs = [...postings.values()].flatMap((job): AtsJob[] => {
+  const jobs = records(res.body).flatMap((job): AtsJob[] => {
     const valid = validJob(job.id, job.text);
     if (!valid) return [];
     const categories = isRecord(job.categories) ? job.categories : {};
