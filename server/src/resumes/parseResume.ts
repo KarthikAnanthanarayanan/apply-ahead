@@ -11,9 +11,8 @@ import {
 import { buildResumeParsingInstruction } from "./resumeParsing.js";
 import { baseTitle } from "../jobs/ingest/titles.js";
 import { personStage } from "../matching/factChecks.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../ai/llm/client/errors.js";
-import { FairLine, type Requester } from "../ai/llm/client/fairLine.js";
-import { generateStructured } from "../ai/llm/structured.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../ai/gemini.js";
+import { FairLine, type Requester, generateStructured } from "../ai/generate.js";
 import { detectFormat, READERS, readers } from "./extractText.js";
 import { ParsedResumeSchema, type ResumeProfile } from "./profile.js";
 import { summaryNamesCandidate } from "./summary.js";

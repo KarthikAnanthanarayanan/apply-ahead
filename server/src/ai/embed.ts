@@ -1,12 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { geminiClient } from "./client.js";
-import { checkDailyQuota, useUpDailyQuota } from "./dailyQuota.js";
-import { GeminiBusyError } from "./errors.js";
-import { withGeminiSlot } from "./gate.js";
-import { settings } from "../../../shared/env.js";
-import { retryAfterMs, retryDelayMs } from "./retries.js";
-import { errorMessage } from "../../../shared/utils.js";
+import { geminiClient, checkDailyQuota, useUpDailyQuota, GeminiBusyError, retryAfterMs, retryDelayMs } from "./gemini.js";
+import { settings } from "../shared/env.js";
+import { errorMessage } from "../shared/utils.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts
@@ -123,4 +119,37 @@ function checked(vectors: number[][], texts: string[], source: string): number[]
 // (usableLimit: 80% of geminiEmbedTextsPerMinute).
 export function embedBatchSize(onDemand: boolean): number {
   return onDemand ? MAX_EMBED_TEXTS : Math.min(MAX_EMBED_TEXTS, usableLimit(settings.geminiEmbedTextsPerMinute, false));
+}
+
+// Embedding requests only: generation (the resume parse) waits in its own line (generate.ts, fairLine.ts).
+
+export const MAX_IN_FLIGHT = 12; // embedding requests to the Gemini API at once
+export const RESERVED_FOR_ON_DEMAND = 2; // of which these are always open for on demand
+
+const BACKGROUND_LIMIT = MAX_IN_FLIGHT - RESERVED_FOR_ON_DEMAND;
+let inFlight = 0;
+const waitingOnDemand: (() => void)[] = [];
+const waitingBackground: (() => void)[] = [];
+
+// onDemand: a user is waiting on the request.
+export async function withGeminiSlot<T>(request: () => Promise<T>, onDemand: boolean): Promise<T> {
+  const limit = onDemand ? MAX_IN_FLIGHT : BACKGROUND_LIMIT;
+  const waiting = onDemand ? waitingOnDemand : waitingBackground;
+  if (inFlight < limit && waiting.length === 0) inFlight++;
+  else await new Promise<void>((resolve) => waiting.push(resolve)); // the finally below counts it in flight before waking it
+  try {
+    return await request();
+  } finally {
+    inFlight--;
+    const next =
+      inFlight < MAX_IN_FLIGHT && waitingOnDemand.length > 0
+        ? waitingOnDemand.shift()
+        : inFlight < BACKGROUND_LIMIT
+          ? waitingBackground.shift()
+          : undefined;
+    if (next) {
+      inFlight++;
+      next();
+    }
+  }
 }

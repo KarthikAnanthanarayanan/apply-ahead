@@ -1,7 +1,7 @@
 import { syncConcurrency, withBoardTurn } from "../jobs/boards/shared/boardTurn.js";
 import { ingestCompany, type Company } from "../jobs/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
-import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings/embeddings.js";
+import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { DAY_MS } from "../shared/utils.js";
 import { discoverCompanies } from "../jobs/discovery/discoverCompanies.js";

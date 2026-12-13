@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { generateContent } from "../generate.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../errors.js";
-import { settings } from "../../../../shared/env.js";
+import { generateContent, FairLine, type Requester } from "../generate.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini.js";
+import { settings } from "../../shared/env.js";
+import { setTimeout as sleep } from "node:timers/promises";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 settings.geminiModel = "primary-model";
 settings.geminiFallbackModel = "fallback-model";
@@ -171,5 +174,98 @@ describe("daily quota", () => {
       quietly(() => generateContent({ contents: "on demand" })),
       GeminiDailyQuotaError,
     );
+  });
+});
+
+// Requests that finish only when the test says so, recording the order they started in.
+class Harness {
+  readonly started: string[] = [];
+  readonly finishers = new Map<string, () => void>();
+  readonly line: FairLine;
+
+  constructor(maxInFlight: number) {
+    this.line = new FairLine(() => ({ maxInFlight, perWindow: 1_000 }));
+  }
+
+  send(name: string, requester: Requester) {
+    return this.line.run(
+      requester,
+      () =>
+        new Promise<void>((resolve) => {
+          this.started.push(name);
+          this.finishers.set(name, resolve);
+        }),
+    );
+  }
+
+  async finish(name: string) {
+    this.finishers.get(name)!();
+    await sleep(0);
+  }
+}
+
+describe("FairLine", () => {
+  it("sends one request per user at a time, letting other users' go meanwhile", async () => {
+    const h = new Harness(3);
+    const done = [h.send("a1", { key: "a" }), h.send("a2", { key: "a" }), h.send("b1", { key: "b" })];
+    await sleep(0);
+    assert.deepEqual(h.started, ["a1", "b1"]); // a slot is free, but a2 waits for a1
+    await h.finish("a1");
+    assert.deepEqual(h.started, ["a1", "b1", "a2"]);
+    await h.finish("a2");
+    await h.finish("b1");
+    await Promise.all(done);
+  });
+
+  it("sends first tries before retries, and users take turns within each", async () => {
+    const h = new Harness(1);
+    const done = [
+      h.send("x", { key: "x" }), // holds the only slot while the rest arrive
+      h.send("a-retry", { key: "a", again: true }),
+      h.send("b1", { key: "b" }),
+      h.send("b2", { key: "b" }),
+      h.send("a1", { key: "a" }),
+      h.send("c1", { key: "c" }),
+      h.send("c-retry", { key: "c", again: true }),
+    ];
+    await sleep(0);
+    for (const name of ["x", "b1", "a1", "c1", "b2", "a-retry", "c-retry"]) await h.finish(name);
+    await Promise.all(done);
+    // b's second waits behind a's and c's first; the retries wait behind every first try, a's arrived first.
+    assert.deepEqual(h.started, ["x", "b1", "a1", "c1", "b2", "a-retry", "c-retry"]);
+  });
+
+  it("frees a request's place when it fails", async () => {
+    const line = new FairLine(() => ({ maxInFlight: 1, perWindow: 100 }));
+    await assert.rejects(
+      line.run({ key: "a" }, async () => Promise.reject(new Error("boom"))),
+      /boom/,
+    );
+    assert.equal(await line.run({ key: "a" }, async () => "next"), "next");
+  });
+});
+
+const SRC = path.resolve(import.meta.dirname, "../..");
+const AI = path.resolve(import.meta.dirname, "..");
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return entry.name === "tests" ? [] : sourceFiles(full);
+    return entry.name.endsWith(".ts") ? [full] : [];
+  });
+}
+
+describe("Gemini pacing", () => {
+  it("is left to the Gemini client: no module that sends Gemini requests waits between them itself", () => {
+    const pacedOwn = sourceFiles(SRC)
+      .filter((file) => !file.startsWith(AI))
+      .filter((file) => {
+        const text = readFileSync(file, "utf8");
+        const sendsGemini = /from "[./]*(ai\/)?generate\.js"/.test(text);
+        return sendsGemini && (/node:timers\/promises/.test(text) || /\bsetTimeout\(/.test(text));
+      })
+      .map((file) => path.relative(SRC, file));
+    assert.deepEqual(pacedOwn, []);
   });
 });

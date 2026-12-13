@@ -1,8 +1,7 @@
 import { loadProfileForScoring } from "../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../database/queries/titles.js";
-import { embedNew, embedTitles } from "../ai/embeddings/embeddings.js";
-import { queryText, toVector } from "../ai/embeddings/texts.js";
-import { embedContent } from "../ai/llm/client/embed.js";
+import { embedNew, embedTitles, queryText, toVector } from "../ai/embeddings.js";
+import { embedContent } from "../ai/embed.js";
 import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
 import { query } from "../shared/database.js";

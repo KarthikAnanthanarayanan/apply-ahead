@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { queryText } from "../ai/embeddings/texts.js";
+import { queryText } from "../ai/embeddings.js";
 import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../resumes/profile.js";
 import { experienceGrade } from "./factChecks.js";
 import { GRADE_WORDS } from "./signals.js";
