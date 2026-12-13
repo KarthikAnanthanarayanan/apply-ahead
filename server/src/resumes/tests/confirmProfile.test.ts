@@ -71,6 +71,10 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
   });
   after(async () => {
     await client.query("delete from auth.users where id = any($1::uuid[])", [users]);
+    // The stub's summaries and titles are shared by every user, so a later local scoring run would read the unit vector.
+    const unit = `[1${",0".repeat(127)}]`;
+    await client.query("delete from role_summaries where embedding = $1::halfvec", [unit]);
+    await client.query("delete from title_embeddings where embedding = $1::halfvec", [unit]);
     await client.end();
   });
 
