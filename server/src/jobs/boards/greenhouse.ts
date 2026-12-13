@@ -25,7 +25,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       {
         boardJobId: valid.id,
         title: valid.title,
-        // An office's address, then its name: { name: "Remote Australia" } has no address.
+        // An office's address and its name as a fallback: { name: "Remote Australia" } has no address.
         ...placeJob({
           locations: [{ text: location }],
           offices: records(job.offices).map((office) => ({
@@ -33,10 +33,10 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
             text: stringOrNull(office.name),
           })),
         }),
-        // Greenhouse has no remote field, only the location's text: "Remote - Australia".
+        // How workmode is worked out for greenhouse: Greenhouse has no remote field AND is in the only the location's text: "Remote - Australia".
         ...withMetadata("greenhouse", job, valid.title),
         applyUrl: stringOrNull(job.absolute_url),
-        // updated_at moves when the job is edited or reposted; first_published is the original posting date.
+        // updated_at moves when the job is edited or reposted and first_published is the original posting date.
         updatedAt: jobDate(job.updated_at, job.first_published),
         raw: job,
       },
