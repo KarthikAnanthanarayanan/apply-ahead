@@ -1,7 +1,7 @@
 import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
 import { isRecord, stringOrNull } from "../boards/shared/http.js";
-import { DAY_MS, statedDay } from "../../shared/time.js";
+import { DAY_MS, statedDay } from "../../shared/utils.js";
 
 // The board fields jobDescription reads an ad's text from.
 export const AD_TEXT_KEYS = ["descriptionPlain", "content", "description", "content_html", "lists", "additionalPlain"] as const;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { JobFilterArgs } from "../../../../database/queries/feed.js";
-import { validationMessage } from "../../shared/errors.js";
+import { validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES } from "../location/jobLocation.js";
 
 const MAX_WORDS = 8;

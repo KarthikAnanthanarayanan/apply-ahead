@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { validationMessage } from "../../shared/errors.js";
+import { validationMessage } from "../../shared/utils.js";
 import { confirmProfile, type ScoringQueue } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../profile.js";
 

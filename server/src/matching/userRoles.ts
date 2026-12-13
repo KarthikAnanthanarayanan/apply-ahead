@@ -6,7 +6,7 @@ import { embedContent } from "../ai/llm/client/embed.js";
 import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
 import { query } from "../shared/database.js";
-import { errorMessage } from "../shared/errors.js";
+import { errorMessage } from "../shared/utils.js";
 import { personGrade } from "./factChecks.js";
 import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "./profileText.js";
 import { cleanTitle, GRADE_WORDS, summaryText } from "./signals.js";

@@ -1,5 +1,5 @@
 import { supabase } from "../../../database/client.js";
-import { errorMessage } from "../shared/errors.js";
+import { errorMessage } from "../shared/utils.js";
 import { FEATURES, MATCH_FORMULA, MODEL, type MatchFormula, type Weights } from "./matchFormula.js";
 
 // The match model scoring uses: the newest version the nightly recalibration saved (match_models), when it's newer

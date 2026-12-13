@@ -4,7 +4,7 @@ import { z } from "zod";
 import { rateLimit } from "../middleware/rateLimit.js";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES } from "../../resumes/uploadResume.js";
 import type { ApiDeps, ApiEnv } from "../types.js";
-import { validationMessage } from "../../shared/errors.js";
+import { validationMessage } from "../../shared/utils.js";
 
 const UploadSchema = z.object({ file: z.instanceof(File, { message: 'Upload the resume as multipart form data in the "file" field.' }) });
 

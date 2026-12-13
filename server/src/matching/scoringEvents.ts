@@ -1,7 +1,7 @@
 import pg from "pg";
 import { query } from "../shared/database.js";
 import { requireEnv } from "../shared/env.js";
-import { errorMessage } from "../shared/errors.js";
+import { errorMessage } from "../shared/utils.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
 // How a scoring run tells the API what it's doing, so the API can stream it to the user (GET /matches/stream): the

@@ -2,7 +2,7 @@ import { loadProfileForScoring, saveProfile } from "../../../database/queries/pr
 import { prepareScoring } from "../matching/userRoles.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profile.js";
 import { normaliseTitle } from "../../../database/queries/titles.js";
-import { validationMessage } from "../shared/errors.js";
+import { validationMessage } from "../shared/utils.js";
 import { loadLatestResumeProfile } from "./resumes.js";
 
 export type ConfirmResult = { ok: true; unmappedRoles: string[]; errors: string[] } | { ok: false; reason: string };

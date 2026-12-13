@@ -2,7 +2,7 @@ import { type AtsJob, type FetchDescriptionResult, type FetchJobsResult, jobDate
 import { withMetadata } from "../ingest/metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { load } from "cheerio/slim";
-import { statedDay } from "../../shared/time.js";
+import { statedDay } from "../../shared/utils.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const boardUrl = `https://clientapps.jobadder.com/${companyBoardId}`;

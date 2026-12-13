@@ -9,7 +9,7 @@ import {
 import { embedBatchSize, embedByBatch, embedContent } from "../llm/client/embed.js";
 import { GeminiDailyQuotaError } from "../llm/client/errors.js";
 import { documentText, similarityText, toVector } from "./texts.js";
-import { errorMessage } from "../../shared/errors.js";
+import { errorMessage } from "../../shared/utils.js";
 import { query } from "../../shared/database.js";
 
 interface EmbedResult {

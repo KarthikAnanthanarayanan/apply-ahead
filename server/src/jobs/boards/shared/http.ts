@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage } from "../../../shared/errors.js";
-import { oneLine } from "../../../shared/text.js";
+import { errorMessage, oneLine } from "../../../shared/utils.js";
 import { tidyTitle } from "../../ingest/titles.js";
 import type { JobMetadata } from "../../ingest/metadata.js";
 import { settings } from "../../../shared/env.js";

@@ -1,4 +1,4 @@
-import { DAY_MS, statedDay } from "../../shared/time.js";
+import { DAY_MS, statedDay } from "../../shared/utils.js";
 import { isRecord, type JobBoard, records } from "../boards/shared/http.js";
 import { jobDescription } from "./ad.js";
 

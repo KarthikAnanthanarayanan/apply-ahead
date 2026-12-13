@@ -19,7 +19,7 @@ import { ParsedResumeSchema, type ResumeProfile } from "./profile.js";
 import { summaryNamesCandidate } from "./summary.js";
 import type { ParseResumeData } from "./resumes.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
-import { errorMessage } from "../shared/errors.js";
+import { errorMessage } from "../shared/utils.js";
 import { retrySave } from "./retrySave.js";
 
 const MIN_TEXT_CHARS = 200; // less than this is a scanned or image-only resume

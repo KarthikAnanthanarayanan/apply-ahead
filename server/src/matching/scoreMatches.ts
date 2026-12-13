@@ -3,9 +3,9 @@ import { normaliseTitle } from "../../../database/queries/titles.js";
 import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
 import { query, queryInParallel, SCORING_CONNECTIONS } from "../shared/database.js";
-import { errorMessage } from "../shared/errors.js";
+import { errorMessage } from "../shared/utils.js";
 import { personGrade, personStage, type CandidateFacts } from "./factChecks.js";
-import { type MatchFormula } from "./matchFormula.js";
+import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
 import { profileDetails, profileHash, profileText, ScoringProfileSchema } from "./profileText.js";
 import {

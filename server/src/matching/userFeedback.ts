@@ -1,4 +1,4 @@
-import { DAY_MS } from "../shared/time.js";
+import { DAY_MS } from "../shared/utils.js";
 
 // What real users did with the jobs they were shown, turned into lessons the match model can learn from.
 //

@@ -7,7 +7,7 @@ import {
   type MatchRow,
   type MatchView,
 } from "../../../database/queries/matches.js";
-import { validationMessage } from "../shared/errors.js";
+import { validationMessage } from "../shared/utils.js";
 import { cardDetails } from "../jobs/jobCard.js";
 import { readJobFilters } from "../jobs/search/filters.js";
 import { loadListedJobIds, type JobFilterArgs } from "../../../database/queries/feed.js";

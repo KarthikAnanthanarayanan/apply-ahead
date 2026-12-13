@@ -5,7 +5,7 @@ import { crawlSearched, saveCrawlRun } from "../../../../database/queries/crawlR
 import { fetchJobs } from "../boards/index.js";
 import { isTransientFailure, type JobBoard } from "../boards/shared/http.js";
 import { withBoardTurn } from "../boards/shared/boardTurn.js";
-import { errorMessage } from "../../shared/errors.js";
+import { errorMessage } from "../../shared/utils.js";
 
 // For getting latest snapshot
 const CC_INDEXES_URL = "https://data.commoncrawl.org/cc-index/collections";

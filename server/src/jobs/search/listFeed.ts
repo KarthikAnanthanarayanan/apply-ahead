@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
-import { validationMessage } from "../../shared/errors.js";
+import { validationMessage } from "../../shared/utils.js";
 import { cardDetails } from "../jobCard.js";
 import { readJobFilters } from "./filters.js";
 
@@ -94,10 +94,7 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
       isFresh: row.is_fresh,
       listing: listed.has(row.job_id),
     })),
-    nextCursor:
-      rows.length > limit && last
-        ? Buffer.from(JSON.stringify([last.posted_at, last.job_id])).toString("base64url")
-        : null,
+    nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify([last.posted_at, last.job_id])).toString("base64url") : null,
     total,
   };
 }

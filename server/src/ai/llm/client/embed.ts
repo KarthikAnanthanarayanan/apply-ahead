@@ -6,7 +6,7 @@ import { GeminiBusyError } from "./errors.js";
 import { withGeminiSlot } from "./gate.js";
 import { settings } from "../../../shared/env.js";
 import { retryAfterMs, retryDelayMs } from "./retries.js";
-import { errorMessage } from "../../../shared/errors.js";
+import { errorMessage } from "../../../shared/utils.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts
@@ -96,7 +96,11 @@ export async function embedContent(texts: string[], onDemand: boolean): Promise<
           }),
         onDemand,
       );
-      return checked((response.embeddings ?? []).map((e) => e.values ?? []), texts, "Gemini");
+      return checked(
+        (response.embeddings ?? []).map((e) => e.values ?? []),
+        texts,
+        "Gemini",
+      );
     } catch (err) {
       if (!(err instanceof GeminiBusyError)) throw err;
       // A rejected request counts against the per-minute limit too, so fill the window and leave it to clear.

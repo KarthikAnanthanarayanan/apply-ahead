@@ -4,15 +4,7 @@ import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
 import { uploadResume } from "../resumes/uploadResume.js";
-import {
-  API_BOSS_OPTIONS,
-  isScoring,
-  PARSE_RESUME,
-  queueForUser,
-  SCORE_MATCHES,
-  scoreIfStale,
-  startBoss,
-} from "../worker/queues.js";
+import { API_BOSS_OPTIONS, isScoring, PARSE_RESUME, queueForUser, SCORE_MATCHES, scoreIfStale, startBoss } from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins } from "./app.js";
 import { readJwks, userIdFromToken } from "./middleware/auth.js";
 import { cachedFirstPage, isFirstPage, listFeed } from "../jobs/search/listFeed.js";
@@ -24,7 +16,7 @@ import { loadProfile, matchesStale } from "../../../database/queries/profiles.js
 import { ConfirmedProfileSchema } from "../resumes/profile.js";
 import { addressReader } from "./clientAddress.js";
 import type { JobStats } from "./types.js";
-import { DAY_MS } from "../shared/time.js";
+import { DAY_MS } from "../shared/utils.js";
 import { ScoringRelay } from "./scoringStream.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
