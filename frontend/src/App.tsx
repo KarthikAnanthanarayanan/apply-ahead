@@ -171,6 +171,25 @@ function endJobsIntro(ended: ReturnType<typeof setTimeout>, listening: AbortCont
   cineEnd("jobs", () => viewNow.current);
 }
 
+// Runs once the tab is visible: at once (later false), or when it's next shown, unless the returned controller aborts.
+function whenShown(run: (later: boolean) => void): AbortController | undefined {
+  if (document.visibilityState !== "hidden") {
+    run(false);
+    return undefined;
+  }
+  const listening = new AbortController();
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.visibilityState === "hidden") return;
+      listening.abort();
+      run(true);
+    },
+    { signal: listening.signal },
+  );
+  return listening;
+}
+
 async function followSession(
   auth: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
   setSession: (session: Session | null) => void,
@@ -315,9 +334,8 @@ export default function App() {
 
   // --- the header's account menu
 
-  // It hangs from "Profile ▾" when signed out (Log in, Create profile) and from the initials when signed in (Your
-  // profile, Sign out). Opening it focuses the first item; the arrow keys, Home and End move through it; Escape closes
-  // it and returns focus; Tab or a click elsewhere closes it.
+  // "Profile ▾" when signed out, the initials when signed in. Escape closes it and returns focus; Tab or a click
+  // elsewhere closes it.
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
   const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -359,8 +377,7 @@ export default function App() {
   // --- the hero art
 
   // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
-  // cinematic intro (lib/cine). Why you’re ahead ends its intro itself, once its pipeline's last badge pops. Privacy has no
-  // art; with reduced motion the art shows its final state.
+  // cinematic intro (lib/cine). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
   const climb = ready ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
   const hero = useRef<HTMLElement>(null);
   const heroRaf = useRef(0);
@@ -375,20 +392,10 @@ export default function App() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ended: ReturnType<typeof setTimeout> | undefined;
     const badgePop = new AbortController();
-    const tabShown = new AbortController();
     if (view === "profile") placeClimber(el, climbNow.current, false, heroRaf);
-    if (document.visibilityState === "visible")
-      timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, heroRaf, viewNow, badgePop)), 120);
-    else
-      document.addEventListener(
-        "visibilitychange",
-        () => {
-          if (document.visibilityState !== "visible") return;
-          tabShown.abort();
-          timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, heroRaf, viewNow, badgePop)), 120);
-        },
-        { signal: tabShown.signal },
-      );
+    const tabShown = whenShown(
+      () => (timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, heroRaf, viewNow, badgePop)), 120)),
+    );
     return () => {
       clearTimeout(timer);
       clearTimeout(ended);
@@ -398,7 +405,7 @@ export default function App() {
         cine.active = null;
         el.classList.remove("cine");
       }
-      tabShown.abort();
+      tabShown?.abort();
     };
   }, [view]);
 
@@ -502,9 +509,7 @@ export default function App() {
 
   // --- the job lists
 
-  // Every tab's list for each set of filters, kept in memory once loaded, so switching tabs or filters back shows its rows
-  // at once; the other tabs load in the background after the first. Typing, or turning a filter on, filters the rows
-  // already here straight away, while the server's answer loads. The counts are kept for each set of filters.
+  // Every tab's list for each set of filters (and its counts), kept in memory once loaded, so switching back is instant.
   const who = ready && token ? `u:${userId ?? ""}` : "v";
   const fkey = filterKey(filters);
   const [lists, setLists] = useState<Record<string, List>>({});
@@ -547,13 +552,7 @@ export default function App() {
       for (const code of on.where) params.append("state", code);
       for (const mode of on.mode) params.append("mode", mode);
       for (const type of on.type) params.append("type", type);
-      let page: {
-        items: (Job | Match)[];
-        clickedAt: Record<string, string>;
-        nextCursor: string | null;
-        counts?: MatchCounts;
-        total?: number;
-      };
+      let page: Pick<List, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
         const others = await request<{ jobs: Job[]; nextCursor: string | null }>(`/matches/others?${params}`, { token: auth });
@@ -746,11 +745,8 @@ export default function App() {
 
   // --- live scoring
 
-  // A scoring run, live (GET /matches/stream): progress drives the status card, and the matches join a queue as they're
-  // saved, best first, and are released a few at a time, so the first screen's cards come in one by one; the first event
-  // brings the best 30, and the rest, below them, join the list at once. A connection that drops before the run ends is
-  // opened again (the server sends the progress and the matches saved so far, and those already here are skipped). done
-  // ends the run once every card is out; failed ends it at once.
+  // A scoring run, live (GET /matches/stream): matches queue best first and are released a few at a time, so the first
+  // screen's cards come in one by one. A dropped connection is opened again; the server resends what's saved so far.
   const [scoringRunning, setScoringRunning] = useState(false);
   // fresh: a new profile's matches, shown only as they're released; resume: a run already going when the page opened
   // (or a profile changed), whose new matches join the list already loaded
@@ -763,28 +759,28 @@ export default function App() {
   const scoringKnown = useRef<Set<string>>(new Set());
   const scoringDone = useRef<MatchCounts | null>(null);
   const scoringGate = useRef<Promise<unknown>>(Promise.resolve()); // the stream opens once this has passed
-  const scoringEnd = {
-    done: (counts: MatchCounts) => {
+
+  const finishScoring = useCallback(
+    (counts: MatchCounts) => {
       settle();
       setFinished(counts.yours);
       // The matches count, for How.
-      if (session) request<SavedProfile>("/profile", { token: session.access_token }).then(setSaved, () => undefined);
+      if (token) request<SavedProfile>("/profile", { token }).then(setSaved, () => undefined);
       void import("./lib/celebrate").then((m) => m.celebrate());
     },
-    failed: (error: string) => {
+    [settle, token],
+  );
+
+  const failScoring = useCallback(
+    (error: string) => {
+      scoringQueue.current = [];
+      scoringDone.current = null;
+      setScoringRunning(false);
       settle();
       showToast(error);
     },
-  };
-  const scoringEnds = useRef(scoringEnd);
-  scoringEnds.current = scoringEnd;
-
-  const failScoring = useCallback((error: string) => {
-    scoringQueue.current = [];
-    scoringDone.current = null;
-    setScoringRunning(false);
-    scoringEnds.current.failed(error);
-  }, []);
+    [settle, showToast],
+  );
 
   // The stream, opened again (after a growing wait) each time it drops, until the run ends or is stopped.
   useEffect(() => {
@@ -801,9 +797,8 @@ export default function App() {
       let tries = 0;
       while (!signal.aborted) {
         const before = heard;
-        // One connection, read to the end with fetch and a stream reader, so the request can carry the Authorization
-        // header. Every event is handled as it arrives; done or failed ends the run. A refused request (4xx) ends it
-        // with its sentence; a lost connection (or a 5xx) is opened again.
+        // fetch, not EventSource, so the request can carry the Authorization header. A 4xx ends the run with its
+        // sentence; a lost connection (or a 5xx) is opened again.
         const res = await fetch(`${config.apiBase}/matches/stream`, {
           headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" },
           cache: "no-store",
@@ -874,16 +869,14 @@ export default function App() {
         if (!counts) return;
         scoringDone.current = null;
         setScoringRunning(false);
-        scoringEnds.current.done(counts);
+        finishScoring(counts);
       },
       stillMotion() ? 16 : 90,
     ); // a tick every 90ms, so the cards arrive a few at a time
     return () => clearInterval(timer);
-  }, [scoringRunning]);
+  }, [scoringRunning, finishScoring]);
 
-  // fresh: a new profile, whose matches start from none; resume: a run already going when the page opened, or a changed
-  // profile, whose matches already shown stay where they are. after: the save the run waits for (the stream opens once
-  // it's in).
+  // after: the save the run waits for (the stream opens once it's in).
   const beginScoring = useCallback((next: "fresh" | "resume", after: Promise<unknown> = Promise.resolve()) => {
     scoringQueue.current = [];
     releasedCount.current = 0;
@@ -913,14 +906,8 @@ export default function App() {
 
   // --- Apply and Move back
 
-  // Apply opens the job's page in a new tab (the link does that) and moves the job to Applied. This page stays open
-  // behind that tab, so the card's flight into the Applied tab waits until the user is looking at this page again; a Cmd,
-  // Ctrl or middle click opens the tab behind it and the card flies straight away. Move back returns it, and Undo takes
-  // Apply back. A signed-in user's Applied is applied_at on their matches; a visitor's is kept on their device.
-  //
-  // Every move shows at once; its request runs behind it. Requests for one job go one after another, in the order they
-  // were made. When one fails and nothing has moved the job since, the job goes back where it was (its card glides back)
-  // and the toast says why.
+  // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
+  // moved the job since, the job goes back where it was and the toast says why.
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
   const moving = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
   const versions = useRef(new Map<string, number>()); // each job's latest move
@@ -1010,26 +997,9 @@ export default function App() {
       const appliedAt = isoNow();
       moving.current.add(job.jobId);
       const saving = saveApplied(job, true);
-      // Once the user can see this page: at once when Apply's tab opened behind it (a Cmd, Ctrl or middle click), or a beat
-      // after they come back to it when the browser moved them to that tab, as it does for any link a page opens.
-      await new Promise<void>((resolve) => {
-        setTimeout(() => {
-          if (document.visibilityState !== "hidden") {
-            resolve();
-            return;
-          }
-          const listening = new AbortController();
-          document.addEventListener(
-            "visibilitychange",
-            () => {
-              if (document.visibilityState === "hidden") return;
-              listening.abort();
-              setTimeout(resolve, 350); // a beat after the user comes back, so the motion isn't missed
-            },
-            { signal: listening.signal },
-          );
-        }, 150); // long enough for the browser to have moved to a tab Apply opened
-      });
+      // The card flies once the user can see this page: at once when Apply's tab opened behind it (a Cmd, Ctrl or middle
+      // click), or 350ms after they come back from it. 150ms is long enough for the browser to have moved to that tab.
+      await new Promise<void>((resolve) => setTimeout(() => whenShown((later) => (later ? setTimeout(resolve, 350) : resolve())), 150));
       if (card) await flyToTab(card, "clicked");
       moving.current.delete(job.jobId);
       closeUp(() => moveJob(job, from, "clicked", appliedAt));
@@ -1228,9 +1198,8 @@ export default function App() {
 
   // --- confirming and saving the profile
 
-  // Saving shows its result at once: the profile is saved as far as the page is concerned, and Jobs opens on Yours with
-  // the run, which follows the stream once the save is in; the save bar becomes the scoring banner (app.css). If the save
-  // fails, everything goes back as it was, the profile page returns with the draft to save again, and the toast says why.
+  // Saving shows its result at once: Jobs opens on Yours with the run, which follows the stream once the save is in. If
+  // the save fails, everything goes back as it was and the profile page returns with the draft to save again.
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
       if (toSave.roles.length === 0) {
@@ -1249,7 +1218,6 @@ export default function App() {
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
-      const before = { saved, original, reviewing };
       const saving = request("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
       // Inside the page swap, so the bar the save was made from is still in the old page's picture.
       go("jobs", () => {
@@ -1275,9 +1243,9 @@ export default function App() {
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         stopScoring();
-        setSaved(before.saved);
-        setOriginal(before.original);
-        setReviewing(before.reviewing);
+        setSaved(saved);
+        setOriginal(original);
+        setReviewing(reviewing);
         // The draft it sent, to save again, unless it has been edited since the save set it to confirmed: those edits stay.
         setDraftState((shown) => (draftChanged(shown, confirmed) ? shown : toSave));
         go("profile");
@@ -1406,22 +1374,20 @@ export default function App() {
 
   // --- which of the top jobs in Yours the user looks at, for retraining the match model (no change on screen)
 
-  // A card at least half on screen for 800ms counts as seen, once a session. Seen jobs wait in memory and go to the
-  // server in one request every 15 seconds, when the user leaves Yours, and when the page is hidden. Nothing here touches
-  // the cards or waits on the network, so the list and its animations never notice; a batch that fails to send is dropped.
+  // A card at least half on screen for 800ms counts as seen, once a session. Nothing here touches the cards or waits on
+  // the network, so the list never notices; a batch that fails to send is dropped.
   const watchingSeen = view === "jobs" && tab === "yours";
   const seenToken = useRef(readyToken);
   seenToken.current = readyToken;
   const seenBuffer = useRef<string[]>([]);
   // The jobs seen this session (this tab, until it closes), so each one is sent once.
-  const seenIds = useRef<Set<string> | null>(null);
-  if (!seenIds.current) {
+  const [seen] = useState<Set<string>>(() => {
     try {
-      seenIds.current = new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]);
+      return new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]);
     } catch {
-      seenIds.current = new Set();
+      return new Set();
     }
-  }
+  });
 
   const flushSeen = useRef(() => {
     const ids = seenBuffer.current.splice(0);
@@ -1464,7 +1430,6 @@ export default function App() {
     .join(",");
   useEffect(() => {
     if (!readyToken || !watchingSeen || !topIds) return;
-    const seen = seenIds.current!;
     const timers = new Map<Element, ReturnType<typeof setTimeout>>();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -1496,7 +1461,7 @@ export default function App() {
       observer.disconnect();
       for (const timer of timers.values()) clearTimeout(timer);
     };
-  }, [readyToken, watchingSeen, topIds]);
+  }, [readyToken, watchingSeen, topIds, seen]);
 
   // Cards that came from the stream flash as they arrive; one the list already showed (a run picked up again) doesn't.
   const arriving = useMemo(() => {
