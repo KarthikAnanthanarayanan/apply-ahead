@@ -1,7 +1,6 @@
 import { waitForBoardSlot } from "./shared/boardTurn.js";
 import {
   isRecord,
-  NOT_JSON,
   records,
   request,
   stringOrNull,
@@ -16,34 +15,15 @@ import { withMetadata } from "../metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 1_000;
-const MAX_PAGES = 20; // 20,000 jobs
 const API = "https://api.rippling.com/platform/api/ats/v2/board";
-
-type Failure = { ok: false; reason: string; status?: number };
-
-// The board API is public. If it ever asks for authentication or answers with a page instead of JSON, it has changed,
-// and the fetch fails saying so rather than reading nothing.
-function changedApi(res: Failure, url: string): Failure {
-  if (res.status === 401 || res.status === 403) {
-    console.error(`Rippling asked for authentication (${res.status}) at ${url}: its public board API may have changed`);
-    return { ok: false, reason: `Rippling asked for authentication (${res.status})`, status: res.status };
-  }
-  if (res.reason === NOT_JSON) {
-    console.error(`Rippling answered with a page, not JSON, at ${url}: its public board API may have changed`);
-    return { ok: false, reason: "Rippling answered with a page, not JSON" };
-  }
-  return res;
-}
 
 // The list has a job once per location: [{ id, name, url, locations: [one] }, { same id, another location }, ...].
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const items: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
-    if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` }; // closing the rest would be wrong
     if (page > 0) await waitForBoardSlot("rippling");
-    const url = `${API}/${encodeURIComponent(companyBoardId)}/jobs?pageSize=${PAGE_SIZE}&page=${page}`;
-    const res = await request(url);
-    if (!res.ok) return changedApi(res, url);
+    const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs?pageSize=${PAGE_SIZE}&page=${page}`);
+    if (!res.ok) return res;
     if (!isRecord(res.body) || !Array.isArray(res.body.items)) return unexpectedShape("{ items: [...] }");
     items.push(...records(res.body.items));
     const totalPages = typeof res.body.totalPages === "number" ? res.body.totalPages : 0;
@@ -59,24 +39,26 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     byId.set(valid.id, entry);
   }
 
-  const jobs = [...byId.entries()].map(([id, { title, item, places }]): AtsJob => ({
-    boardJobId: id,
-    title,
-    ...placeJob({
-      locations: places.map((place) => ({
-        address: joinAddress(place.city, place.state, place.country),
-        text: stringOrNull(place.name),
-      })),
+  const jobs = [...byId.entries()].map(
+    ([id, { title, item, places }]): AtsJob => ({
+      boardJobId: id,
+      title,
+      ...placeJob({
+        locations: places.map((place) => ({
+          address: joinAddress(place.city, place.state, place.country),
+          text: stringOrNull(place.name),
+        })),
+      }),
+      ...withMetadata("rippling", { locations: places }, title),
+      applyUrl: webUrlOrNull(item.url),
+      // The list gives no dates: a job is dated when first stored.
+      updatedAt: null,
+      raw: { ...item, locations: places },
     }),
-    ...withMetadata("rippling", { locations: places }, title),
-    applyUrl: webUrlOrNull(item.url),
-    // The list gives no dates: a job is dated when first stored.
-    updatedAt: null,
-    raw: { ...item, locations: places },
-  }));
-  // The list has no company name; a job's detail does.
-  const australian = jobs.find((job) => job.country !== null);
-  if (!australian || knownIds) return { ok: true, jobs }; // discovery only, of an Australian board
+  );
+  // The list has no company name; a job's detail does. Looked up only in discovery, and only for an Australian board.
+  const australian = !knownIds && jobs.find((job) => job.country !== null);
+  if (!australian) return { ok: true, jobs };
   await waitForBoardSlot("rippling");
   const detail = await fetchDetail(companyBoardId, australian.boardJobId);
   return { ok: true, jobs, companyName: detail.ok ? stringOrNull(detail.job.companyName) : null };
@@ -90,10 +72,12 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
   return { ok: true, description: stringOrNull(description) };
 }
 
-async function fetchDetail(companyBoardId: string, id: string): Promise<{ ok: true; job: Record<string, unknown> } | Failure> {
-  const url = `${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id)}`;
-  const res = await request(url);
-  if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : changedApi(res, url);
+async function fetchDetail(
+  companyBoardId: string,
+  id: string,
+): Promise<{ ok: true; job: Record<string, unknown> } | { ok: false; reason: string; status?: number }> {
+  const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id)}`);
+  if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
   if (!isRecord(res.body)) return unexpectedShape("{ description: {...} }");
   return { ok: true, job: res.body };
 }

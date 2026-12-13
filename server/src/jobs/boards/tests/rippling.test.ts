@@ -7,11 +7,7 @@ const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;
 before(() => (settings.syncStartIntervalMs = 0));
 after(() => (settings.syncStartIntervalMs = pageInterval));
-const realError = console.error;
-afterEach(() => {
-  globalThis.fetch = realFetch;
-  console.error = realError;
-});
+afterEach(() => (globalThis.fetch = realFetch));
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -79,17 +75,13 @@ describe("rippling fetchJobs", () => {
     ]);
   });
 
-  it("fails loudly when Rippling asks for authentication or answers with a page", async () => {
-    const errors: string[] = [];
-    console.error = (message: string) => void errors.push(message);
-    globalThis.fetch = (async () => new Response("", { status: 401 })) as typeof fetch;
+  it("fails when Rippling asks for authentication or answers with a page", async () => {
+    globalThis.fetch = (async () => new Response("", { status: 403, statusText: "Forbidden" })) as typeof fetch;
     let res = await fetchJobs("acme");
-    assert.equal(res.ok, false);
-    assert.match(res.ok ? "" : res.reason, /asked for authentication \(401\)/);
+    assert.deepEqual(res, { ok: false, reason: "HTTP 403 Forbidden", status: 403 });
     globalThis.fetch = (async () => new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } })) as typeof fetch;
     res = await fetchJobs("acme");
-    assert.match(res.ok ? "" : res.reason, /a page, not JSON/);
-    assert.equal(errors.length, 2);
+    assert.deepEqual(res, { ok: false, reason: "response wasn't JSON" });
   });
 
   it("says a board that doesn't exist isn't found", async () => {
@@ -103,20 +95,5 @@ describe("rippling fetchDescription", () => {
   it("is the role's ad, without the company's blurb", async () => {
     globalThis.fetch = (async () => json({ description: { company: "<p>About us</p>", role: "<p>Design circuits</p>" } })) as typeof fetch;
     assert.deepEqual(await fetchDescription("acme", "a"), { ok: true, description: "<p>Design circuits</p>" });
-  });
-});
-
-describe("rippling page cap", () => {
-  it("fails a board with more pages than it reads, rather than closing the jobs past the cap", async () => {
-    let requests = 0;
-    globalThis.fetch = (async () => {
-      requests++;
-      return new Response(JSON.stringify({ totalPages: 1000, items: [{ id: String(requests), name: "Nurse" }] }), {
-        headers: { "content-type": "application/json" },
-      });
-    }) as typeof fetch;
-    const res = await fetchJobs("acme");
-    assert.deepEqual(res, { ok: false, reason: "more than 20000 jobs" });
-    assert.equal(requests, 20);
   });
 });
