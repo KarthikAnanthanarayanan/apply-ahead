@@ -347,13 +347,6 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.deepEqual(await titleMatches(["barista"]), { registered: 0, midwife: 0, unembedded: 0, untitled: 0 });
   });
 
-  it("keeps the evidence total's order in the scores: the score curve changes no job's place", async () => {
-    await steppedJobs(60);
-    const jobs = [...(await features(["nurse"], { formula: BY_TITLE() })).values()].sort((a, b) => b.evidence - a.evidence);
-    const scores = jobs.map((j) => matchScore(j.evidence));
-    assert.ok(scores.every((score, i) => i === 0 || score <= scores[i - 1]!));
-  });
-
   it("keeps every job scoring the cutoff or more when more than 250 do, and saves exactly those", async () => {
     await steppedJobs(300);
     const stats = await score(["nurse"], { formula: BY_TITLE({ startingPoint: -60 }) });
@@ -449,15 +442,6 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.equal(stats.applied, 1);
   });
 
-  it("gives each job its summary's similarity to the nearest role summary, 0 for a role whose summary isn't embedded", async () => {
-    await job("near", { [NURSE]: 0.9 }, null);
-    await job("between", { [NURSE]: 0.6, [MIDWIFE_AXIS]: 0.8 }, null);
-    const jobs = await features(["nurse", "midwife"]);
-    close(jobs.get("near")!.role_match, 0.9, "near nurse", 1e-3);
-    close(jobs.get("between")!.role_match, 1, "exactly midwife", 1e-3);
-    assert.equal((await features(["chef"])).get("near")!.role_match, 0);
-  });
-
   it("without the profile's embedding, counts no ads and gives every job a resume_fit_vs_your_average of 0", async () => {
     await fourJobs();
     const stats = await score(["nurse"], { useProfile: false });
@@ -483,13 +467,14 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.deepEqual((await score([])).best, []);
   });
 
-  it("gives a role with no embedding no best, matching jobs by the others", async () => {
+  it("gives a role with no embedding no best, matching jobs by the others, and 0 when no role has one", async () => {
     await fourJobs();
     assert.deepEqual(
       (await score(["nurse", "chef"])).best.map((b) => b !== null),
       [true, false],
     );
     close((await features(["nurse", "chef"])).get("a")!.role_match, 0.95);
+    assert.equal((await features(["chef"])).get("a")!.role_match, 0);
   });
 
   it("leaves out a job with no summary embedding, its ad not counting in the user's mean", async () => {

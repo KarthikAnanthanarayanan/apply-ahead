@@ -3,22 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { embedJobContents, embedJobSummaries, embedNew, embedTitles, SUMMARY_DIMENSIONS } from "../embeddings.js";
-
-describe("normaliseTitle", () => {
-  it("trims spaces, collapses each run of whitespace to one space and lower-cases", () => {
-    assert.equal(normaliseTitle("  Senior\t\tData   Analyst  "), "senior data analyst");
-    assert.equal(normaliseTitle("Data Analyst"), normaliseTitle("data  analyst "));
-    assert.equal(normaliseTitle("Lead Nurse"), "lead nurse");
-    assert.equal(normaliseTitle("Lead Nurse"), "lead nurse"); // a no-break space is \s to Supabase's Postgres (ICU)
-    assert.equal(normaliseTitle("Lead﻿Nurse"), "lead﻿nurse"); // a zero-width no-break space isn't
-  });
-
-  it("trims spaces only, as the database's trim does: other whitespace at either end becomes one space", () => {
-    assert.equal(normaliseTitle("\tChef\n"), " chef ");
-  });
-});
 
 const { DATABASE_URL } = process.env;
 

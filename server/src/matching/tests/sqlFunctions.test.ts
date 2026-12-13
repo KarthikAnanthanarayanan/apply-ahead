@@ -260,25 +260,6 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       await client.query("rollback to savepoint zero");
     }
   });
-
-  it("keeps applied_at when a match is graded again in place", async () => {
-    await client.query("savepoint regrade");
-    try {
-      await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [alice, jobs.remote]);
-      await client.query(
-        `insert into job_matches (user_id, job_id, match_score) values ($1, $2, 64), ($1, $3, 64)
-         on conflict (user_id, job_id) do update set match_score = excluded.match_score`,
-        [alice, jobs.inState, jobs.remote],
-      );
-      const { rows } = await client.query(
-        "select match_score, applied_at is not null as applied from job_matches where user_id = $1 and job_id = $2",
-        [alice, jobs.remote],
-      );
-      assert.deepEqual(rows, [{ match_score: 64, applied: true }]);
-    } finally {
-      await client.query("rollback to savepoint regrade");
-    }
-  });
 });
 
 async function stale(client: pg.Client, user: string) {

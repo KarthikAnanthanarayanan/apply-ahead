@@ -74,6 +74,6 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 describe("scoreMatches and Gemini", () => {
   it("imports no embedding or Gemini code", () => {
     const source = readFileSync(new URL("../scoreMatches.ts", import.meta.url), "utf8");
-    assert.doesNotMatch(source, /ai\/(embeddings|llm)\//);
+    assert.doesNotMatch(source, /from "\.\.\/ai\//);
   });
 });
