@@ -114,10 +114,6 @@ describe("withMetadata fallbacks", () => {
     assert.equal(fromAd.employmentType, null);
     assert.equal(fromAd.workMode, null);
   });
-
-  it("returns nulls for a raw_data that isn't an object", () => {
-    assert.deepEqual(withMetadata("ashby", null, "Engineer").metadata, { workMode: null, employmentType: null, postedAt: null });
-  });
 });
 
 describe("employmentFromText", () => {

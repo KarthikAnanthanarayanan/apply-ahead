@@ -55,19 +55,16 @@ describe("storedRaw", () => {
     assert.deepEqual(edited.facts, storedRaw("Delivery Driver", {}).facts);
   });
 
-  it("adds its summary, which the match model reads", () => {
+  it("adds its summary and its title without stage words, which matching reads", () => {
     const read = storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD });
     assert.equal(read.summary, "Role: delivery driver - sydney. Level: entry.");
+    assert.equal(read.clean_title, "delivery driver - sydney");
   });
 
   it("reads the summary and title again rather than keeping a saved job's", () => {
     const read = storedRaw("Courier", { descriptionPlain: DRIVER_AD, summary: "old", clean_title: "old" });
     assert.match(read.summary as string, /^Role: courier\./);
     assert.equal(read.clean_title, "courier");
-  });
-
-  it("adds its title without stage or seniority words, which titleMatch reads", () => {
-    assert.equal(storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD }).clean_title, "delivery driver - sydney");
   });
 });
 

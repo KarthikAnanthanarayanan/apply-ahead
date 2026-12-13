@@ -17,18 +17,15 @@ export function storedRaw(
 ): Record<string, unknown> {
   const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...board } = raw;
   const ad = cleanAd(board, repeated); // takes away boilerplate info
+  const facts = jobFacts(title, board, employmentType);
+  const normalised = normaliseTitle(title);
   const read = {
     ...board,
-    ...readFromTitleAndAd(title, board, employmentType),
+    facts,
+    summary: jobSummaryText(normalised, facts),
+    clean_title: baseTitle(normalised),
     ad,
     ...(ad ? { content_key: createHash("sha256").update(documentText(title, ad)).digest("hex") } : {}),
   };
   return Object.fromEntries(Object.entries(read).filter(([key]) => STORED_KEYS.has(key)));
-}
-
-// Again, rewrites everyhting after the jobAd has boilerplate remopved
-function readFromTitleAndAd(title: string, board: Record<string, unknown>, employmentType: string | null) {
-  const facts = jobFacts(title, board, employmentType);
-  const normalised = normaliseTitle(title);
-  return { facts, summary: jobSummaryText(normalised, facts), clean_title: baseTitle(normalised) };
 }

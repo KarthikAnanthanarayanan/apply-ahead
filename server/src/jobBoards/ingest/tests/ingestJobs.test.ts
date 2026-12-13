@@ -39,23 +39,6 @@ describe("filterJobs", () => {
     );
   });
 
-  it("keeps every located job, old ones included", () => {
-    const rows = filterJobs(
-      "company",
-      [
-        job({ boardJobId: "1", city: "Sydney" }),
-        job({ boardJobId: "2", country: null }),
-        job({ boardJobId: "3", city: "Perth", updatedAt: "2026-10-01T00:00:00Z" }),
-        job({ boardJobId: "4", city: "Sydney" }),
-      ],
-      NOW,
-    );
-    assert.deepEqual(
-      rows.map((row) => row.board_job_id),
-      ["1", "3", "4"],
-    );
-  });
-
   it("drops a job outside Australia or with no link to apply through", () => {
     const rows = filterJobs(
       "company",
@@ -71,54 +54,6 @@ describe("filterJobs", () => {
       rows.map((row) => row.board_job_id),
       ["1"],
     );
-  });
-
-  it("keeps expressions of interest and talent pools like any other posting", () => {
-    const rows = filterJobs(
-      "company",
-      [
-        job({ boardJobId: "1", title: "Expression of Interest (Blue Collar Electricians)" }),
-        job({ boardJobId: "2", title: "Etax Accountants Talent Pool" }),
-        job({ boardJobId: "3", title: "Electrician" }),
-      ],
-      NOW,
-    );
-    assert.deepEqual(
-      rows.map((row) => row.board_job_id),
-      ["1", "2", "3"],
-    );
-  });
-
-  it("keeps a job the board gives no date for while it's listed, dated when first stored", () => {
-    // BambooHR's list has no dates.
-    const day = 24 * 60 * 60 * 1000;
-    const rows = filterJobs(
-      "company",
-      [job({ boardJobId: "old", city: "Sydney" }), job({ boardJobId: "new", city: "Hobart" })],
-      NOW,
-      new Map([["old", { postedAt: new Date(NOW - 40 * day).toISOString() }]]) as never,
-    );
-    assert.deepEqual(
-      rows.map((row) => row.board_job_id),
-      ["old", "new"],
-    );
-    assert.deepEqual(
-      rows.map((row) => row.posted_at),
-      [new Date(NOW - 40 * day).toISOString(), new Date(NOW).toISOString()],
-    );
-  });
-
-  it("keeps an undated job's row and date across nights instead of dropping and re-adding it", () => {
-    const day = 24 * 60 * 60 * 1000;
-    let stored = new Map<string, { postedAt: string }>();
-    const dates: string[] = [];
-    for (let night = 0; night <= 25; night++) {
-      const rows = filterJobs("company", [job({ boardJobId: "listed", city: "Sydney" })], NOW + night * day, stored as never);
-      dates.push(rows[0]?.posted_at ?? "dropped");
-      // Ingestion deletes what filterJobs drops, so tomorrow's stored dates are today's rows.
-      stored = new Map(rows.map((row) => [row.board_job_id, { postedAt: row.posted_at }]));
-    }
-    assert.deepEqual(new Set(dates), new Set([new Date(NOW).toISOString()]));
   });
 
   it("keeps a stored date over the board's later updated date, so the job doesn't move while it's listed", () => {

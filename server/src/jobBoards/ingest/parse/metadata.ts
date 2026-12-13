@@ -18,9 +18,12 @@ const EARLIEST_POSTING = Date.parse("2000-01-01T00:00:00Z");
 
 // What a fetcher puts on its job: the metadata. Workday's list says "Posted 3 Days Ago" and the fetcher drops it from
 // raw_data, so the fetcher passes it as postedOnText.
-export function withMetadata(board: JobBoard, raw: unknown, title: string, postedOnText?: string | null): { metadata: JobMetadata } {
-  // The board's own fields.
-  const record = isRecord(raw) ? raw : {};
+export function withMetadata(
+  board: JobBoard,
+  record: Record<string, unknown>,
+  title: string,
+  postedOnText?: string | null,
+): { metadata: JobMetadata } {
   let fields: { workMode: WorkMode | null; employment: EmploymentType | null; posted: string | null; locationText: string | null };
   switch (board) {
     case "ashby":
@@ -59,12 +62,12 @@ export function withMetadata(board: JobBoard, raw: unknown, title: string, poste
     }
     case "jobadder": {
       // details: category, sometimes a sub-category, then the location, then the work type ("Casual").
-      const details = strings(record.details);
+      const details = Array.isArray(record.details) ? record.details : [];
       fields = {
         workMode: null,
         employment: details.length >= 2 ? employmentFromText(details.at(-1)) : null,
         posted: dateText(record.date),
-        locationText: details.length >= 2 ? details.at(-2)! : null,
+        locationText: details.length >= 2 ? text(details.at(-2)) : null,
       };
       break;
     }
@@ -236,8 +239,4 @@ function single<T>(values: (T | null)[]): T | null {
 function text(value: unknown): string | null {
   if (Array.isArray(value)) return value.map(text).filter(Boolean).join("; ") || null;
   return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function strings(value: unknown): string[] {
-  return Array.isArray(value) ? value.flatMap((item) => (typeof item === "string" && item.trim() ? [item.trim()] : [])) : [];
 }

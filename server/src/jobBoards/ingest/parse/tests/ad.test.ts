@@ -38,13 +38,6 @@ describe("jobDescription", () => {
 
   it("is empty when the board's listing has no description", () => {
     assert.equal(jobDescription({ title: "Engineer", externalPath: "/job/1" }), "");
-    assert.equal(jobDescription(null), "");
-  });
-
-  it("cuts long descriptions at a word", () => {
-    const text = jobDescription({ descriptionPlain: "word ".repeat(100) }, 52);
-    assert.ok(text.length <= 53);
-    assert.ok(text.endsWith("word…"));
   });
 });
 
@@ -94,7 +87,7 @@ describe("entities", () => {
 const ADS = JSON.parse(readFileSync(new URL("./fixtures/ads.json", import.meta.url), "utf8")) as {
   board: string;
   title: string;
-  raw: unknown;
+  raw: Record<string, unknown>;
 }[];
 const ad = (board: string) => cleanAd(ADS.find((a) => a.board === board)!.raw) ?? "";
 
@@ -127,7 +120,6 @@ describe("cleanAd", () => {
     assert.equal(cleanAd(plain("About the role", para("Duties"))), null);
     assert.equal(cleanAd(plain("Barista wanted.")), null);
     assert.equal(cleanAd({}), null);
-    assert.equal(cleanAd(null), null);
   });
 
   it("keeps an ad of exactly 300 characters and drops one of 299", () => {

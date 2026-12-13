@@ -42,20 +42,19 @@ export interface JobRow {
 // worker function that runs for every board queue (the caller takes the board's turn, withBoardTurn)
 export async function ingestCompany(company: Company, lastAttempt: boolean): Promise<string[]> {
   const label = `${company.job_board}/${company.company_board_id}`;
-  const errors: string[] = [];
 
-  // jobs already stored in the db
-  let stored: StoredJobs = new Map();
+  // jobs already stored in the db, with their descriptions for boards whose listing has none
+  let stored: StoredJobs;
   try {
-    stored = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board)); // for selecting how to load descriptions in the db
+    stored = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board));
   } catch (err) {
     // a database failure says nothing about the board, so it doesn't count towards fetch_failures
-    errors.push(`${label}: ${errorMessage(err)}`);
-    return errors;
+    return [`${label}: ${errorMessage(err)}`];
   }
 
+  const errors: string[] = [];
   const ingestedAt = new Date().toISOString();
-  // fetch existing JobIds for current knownBoard stored in localStorage for the current async workers
+  // the stored ids let a fetcher skip detail requests for jobs it already has and read the whole board, not just enough for discovery
   const fetched = await fetchJobs(company.job_board, company.company_board_id, new Set(stored.keys()));
   if (!fetched.ok) {
     const fetchError = `${label}: fetch failed: ${fetched.reason}`;
@@ -76,16 +75,9 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
 
   const changed = rowsToSave(rows, stored);
 
-  // Employer: job1, job2 ... (employer is only there because of Prosple)
-  const ads = new Map<string, JobRow[]>();
-  for (const row of rows) {
-    const employer = row.company_name!.trim().toLowerCase();
-    if (!ads.has(employer)) ads.set(employer, []);
-    ads.get(employer)!.push(row);
-  }
-  // job: its employer's boilerplate (paragraphs repeated across that employer's ads)
+  // job: its employer's boilerplate (paragraphs repeated across that employer's ads; several employers only on Prosple)
   const boilerplate = new Map<JobRow, Set<string>>();
-  for (const jobs of ads.values()) {
+  for (const jobs of Map.groupBy(rows, (row) => row.company_name!.trim().toLowerCase()).values()) {
     const paragraphs = repeatedParagraphs(jobs.map((job) => job.raw_data));
     for (const job of jobs) boilerplate.set(job, paragraphs);
   }
@@ -114,13 +106,11 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
       await deleteCompanyJobs(company.id); // dekete company jobs after grace period
     } else {
       if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
-      if (!deleteError) {
-        const storedIds = [...(await loadStoredJobs(company.id)).keys()];
+      if (!deleteError)
         await deleteCompanyJobsById(
           company.id,
-          storedIds.filter((id) => !liveIds.has(id)),
+          [...stored.keys()].filter((id) => !liveIds.has(id)),
         );
-      }
     }
   } catch (err) {
     deleteError = errorMessage(err);
@@ -156,20 +146,16 @@ export async function fillDescriptions(company: Company, board: DescriptionBoard
   for (const [i, row] of missing.entries()) {
     await waitForBoardSlot(paceKey(board, company.company_board_id));
     const res = await DESCRIPTION_FETCHERS[board](company.company_board_id, row.board_job_id);
-    // Expo backoff
-    limitedInARow = !res.ok && (res.status === 429 || res.status === 503) ? limitedInARow + 1 : 0;
-    if (limitedInARow >= MAX_LIMITED_IN_A_ROW) {
-      failures.push(
-        `${row.board_job_id}: ${!res.ok ? res.reason : ""}`,
-        `stopped after ${MAX_LIMITED_IN_A_ROW} refused in a row, ${missing.length - i - 1} left`,
-      );
-      break;
-    }
     if (!res.ok) failures.push(`${row.board_job_id}: ${res.reason}`);
     else if (!res.description) failures.push(`${row.board_job_id}: detail has no description`);
     else {
       row.raw_data = { ...row.raw_data, description: res.description };
       fetched++;
+    }
+    limitedInARow = !res.ok && (res.status === 429 || res.status === 503) ? limitedInARow + 1 : 0;
+    if (limitedInARow >= MAX_LIMITED_IN_A_ROW) {
+      failures.push(`stopped after ${MAX_LIMITED_IN_A_ROW} refused in a row, ${missing.length - i - 1} left`);
+      break;
     }
   }
   console.log(`${label}: fetched ${fetched}/${missing.length} missing descriptions`);
@@ -183,28 +169,28 @@ export function filterJobs(companyId: string, jobs: AtsJob[], now: number, store
   const rows: JobRow[] = [];
   for (const job of jobs) {
     // A job outside Australia, or with no link to apply through, isn't listed.
-    if (job.country === null || webUrlOrNull(job.applyUrl) === null) continue;
+    const applyUrl = webUrlOrNull(job.applyUrl);
+    if (job.country === null || applyUrl === null) continue;
     const storedJob = stored.get(job.boardJobId);
-    const row: JobRow = {
+    rows.push({
       company_id: companyId,
       ...(job.companyName !== undefined ? { company_name: job.companyName } : {}),
       board_job_id: job.boardJobId,
       title: job.title,
       city: job.city,
       state: job.state,
-      apply_url: webUrlOrNull(job.applyUrl),
+      apply_url: applyUrl,
       raw_data: storedJob?.description && job.raw.description === undefined ? { ...job.raw, description: storedJob.description } : job.raw,
       work_mode: job.metadata.workMode,
       employment_type: job.metadata.employmentType,
       // The board's posting date, else the one stored on an earlier night (Workday's "30+ Days Ago" is no longer exact),
       posted_at: job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? new Date(now).toISOString(),
-    };
-    rows.push(row);
+    });
   }
   return rows;
 }
 
-// Converts to db writable rows
+// The rows whose content changed since they were saved, each given its content_hash
 export function rowsToSave(rows: JobRow[], stored: StoredJobs): JobRow[] {
   return rows.filter((row) => {
     const { content_hash: _, ...content } = row;

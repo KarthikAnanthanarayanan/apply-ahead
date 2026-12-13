@@ -191,7 +191,7 @@ export interface JobFacts {
   level?: Level;
   stage?: Stage;
   leads?: Leads; // a senior title over people: lead (a team) or exec (head of, director, C-level)
-  pay?: Pay; // what the ad says it pays (pay.ts)
+  pay?: Pay; // what the ad says it pays (readPay)
 }
 
 // Facts as stored: anything unreadable is dropped rather than failing.
@@ -213,7 +213,7 @@ export function readJobFacts(stored: unknown): JobFacts {
 
 // The facts of a job with this title, stored board data and job type (metadata.ts). Its stage is its title's or, when
 // the title names none, its job type's; a job with a stage is entry level unless its title says otherwise.
-export function jobFacts(title: string, raw: unknown, employmentType: string | null = null): JobFacts {
+export function jobFacts(title: string, raw: Record<string, unknown>, employmentType: string | null = null): JobFacts {
   const description = jobDescription(raw);
 
   // The ad as statements: each sentence of it.
