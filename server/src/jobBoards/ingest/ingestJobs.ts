@@ -1,12 +1,6 @@
 import { createHash } from "node:crypto";
 import { loadFetchFailures, updateCompany } from "../../../../database/queries/companies.js";
-import {
-  deleteCompanyJobs,
-  deleteCompanyJobsById,
-  loadStoredJobs,
-  type StoredJobs,
-  upsertJobRows,
-} from "../../../../database/queries/jobs.js";
+import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../../database/queries/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { AtsJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
@@ -21,7 +15,7 @@ export interface Company {
   name: string;
   job_board: JobBoard;
   company_board_id: string;
-  emptied_at?: string | null; // for deleting companies that show no jobs (1 day grace + follow-through)
+  emptied_at?: string | null; // the night its listing dropped (1 night grace before the missing jobs are deleted)
 }
 
 export interface JobRow {
@@ -38,6 +32,9 @@ export interface JobRow {
   posted_at: string;
   content_hash?: string; // has this job's description changed since last time?
 }
+
+const MIN_JOBS_FOR_DROP_CHECK = 10;
+const MAX_DROP_SHARE = 0.5;
 
 // worker function that runs for every board queue (the caller takes the board's turn, withBoardTurn)
 export async function ingestCompany(company: Company, lastAttempt: boolean): Promise<string[]> {
@@ -99,11 +96,11 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   const liveIds = new Set(rows.map((row) => row.board_job_id));
   let deleteError: string | null = null;
   try {
-    if (liveIds.size === 0 && stored.size > 0 && !company.emptied_at) {
-      console.warn(`${label}: listed no open job, keeping its jobs until it lists none again`); // 1 day grace for emptied_at
+    // Set emptied at when number of jobs returned is too low indicating its probably a server error
+    const dropped = stored.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < stored.size * MAX_DROP_SHARE;
+    if (dropped && !company.emptied_at) {
+      console.warn(`${label}: listed ${liveIds.size} of its ${stored.size} stored jobs, keeping them until the next night`);
       deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
-    } else if (liveIds.size === 0) {
-      await deleteCompanyJobs(company.id); // dekete company jobs after grace period
     } else {
       if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
       if (!deleteError)

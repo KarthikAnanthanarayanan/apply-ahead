@@ -8,7 +8,6 @@ import { settings } from "../../../shared/env.js";
 const API = "https://gateway.prosple.com/graphql";
 const ORIGIN = "https://au.prosple.com"; // detail page paths are relative to this
 const PAGE_SIZE = 8; // keeps a request under Prosple's 250-field limit
-const MIN_READ_SHARE = 0.9; // a run that reads fewer of the roles Prosple lists was cut short
 const SALARY_RATES: Record<string, string> = { annually: "year", monthly: "month", weekly: "week", daily: "day", hourly: "hour" };
 
 // Prosple's GraphQL API request type
@@ -82,7 +81,6 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     after = cursor;
   }
 
-  if (read < total * MIN_READ_SHARE) return { ok: false, reason: `read ${read} of the ${total} roles Prosple lists` }; // likely the server messed up and we couldn't read everything
   return { ok: true, jobs: [...jobs.values()] };
 }
 

@@ -13,20 +13,34 @@ const company: Company = { id: "", name: `Empty Listing Test ${run}`, job_board:
 let listed: Record<string, unknown>[] = [];
 const realFetch = globalThis.fetch;
 
-const posting = {
-  id: 1,
-  title: `Nurse ${run}`,
+const posting = (id: number) => ({
+  id,
+  title: `Nurse ${run} ${id}`,
   company_name: company.name,
   location: { name: "Sydney, NSW" },
-  updated_at: new Date().toISOString(),
-  absolute_url: "https://example.com/jobs/1",
-  content: "&lt;p&gt;Care for patients.&lt;/p&gt;",
-};
+  updated_at: "2000-01-01T00:00:00Z", // last in the feed, so other test files paging its newest jobs never meet these
+  absolute_url: `https://example.com/jobs/${id}`,
+  content: `&lt;p&gt;Care for patients on ward ${id}.&lt;/p&gt;`,
+});
+// the postings with ids from first to last
+const postings = (first: number, last: number) => Array.from({ length: last - first + 1 }, (_, i) => posting(first + i));
 
 const emptiedAt = async () =>
   (await client.query<{ emptied_at: string | null }>("select emptied_at::text from companies where id = $1", [company.id])).rows[0]!
     .emptied_at;
 const jobCount = async () => (await client.query("select id from jobs where company_id = $1", [company.id])).rows.length;
+const storedIds = async () =>
+  (await client.query<{ board_job_id: string }>("select board_job_id from jobs where company_id = $1", [company.id])).rows
+    .map((row) => Number(row.board_job_id))
+    .sort((a, b) => a - b);
+
+// The company with no jobs and no emptied_at, then a night that stores these postings
+const storeOnly = async (stored: Record<string, unknown>[]) => {
+  await client.query("delete from jobs where company_id = $1", [company.id]);
+  await client.query("update companies set emptied_at = null where id = $1", [company.id]);
+  listed = stored;
+  await night();
+};
 
 // The company as the night's dispatch reads it, then synced: a retry the same night reuses what was dispatched.
 const night = async (attempts = 1) => {
@@ -34,7 +48,7 @@ const night = async (attempts = 1) => {
   for (let attempt = 0; attempt < attempts; attempt++) assert.deepEqual(await ingestCompany(company, true), []);
 };
 
-describe("a board that lists no job while its jobs are stored", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+describe("a board whose listing drops below half its stored jobs", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
     company.id = (
@@ -58,27 +72,47 @@ describe("a board that lists no job while its jobs are stored", { skip: !DATABAS
     await client.end();
   });
 
-  it("keeps the jobs for a night, however often that night's sync is retried", async () => {
-    listed = [posting];
-    await night();
-    assert.equal(await jobCount(), 1);
-    listed = [];
+  it("keeps the missing jobs for a night, however often that night's sync is retried, and saves the new ones", async () => {
+    await storeOnly(postings(1, 20));
+    listed = [posting(1), posting(21)];
     await night(2);
-    assert.equal(await jobCount(), 1);
+    assert.equal(await jobCount(), 21);
     assert.notEqual(await emptiedAt(), null);
   });
 
-  it("forgets the empty night once the board lists jobs again", async () => {
-    listed = [posting];
+  it("deletes the missing jobs when the next night's listing is still that small", async () => {
     await night();
+    assert.deepEqual(await storedIds(), [1, 21]);
     assert.equal(await emptiedAt(), null);
-    listed = [];
-    await night();
-    assert.equal(await jobCount(), 1);
   });
 
-  it("deletes the jobs when the next night's listing is empty too", async () => {
+  it("forgets the drop once the board lists most of its jobs again, deleting only those still missing", async () => {
+    await storeOnly(postings(1, 20));
+    listed = postings(1, 1);
+    await night();
+    assert.equal(await jobCount(), 20);
+    listed = postings(1, 19);
+    await night();
+    assert.equal(await jobCount(), 19);
+    assert.equal(await emptiedAt(), null);
+  });
+
+  it("deletes the missing jobs straight away when fewer than 10 are stored", async () => {
+    await storeOnly(postings(1, 8));
+    listed = postings(1, 2);
+    await night();
+    assert.deepEqual(await storedIds(), [1, 2]);
+    assert.equal(await emptiedAt(), null);
+  });
+
+  it("keeps the jobs for a night when the listing is empty, deleting them when the next one is empty too", async () => {
+    await storeOnly(postings(1, 20));
+    listed = [];
+    await night();
+    assert.equal(await jobCount(), 20);
+    assert.notEqual(await emptiedAt(), null);
     await night();
     assert.equal(await jobCount(), 0);
+    assert.equal(await emptiedAt(), null);
   });
 });

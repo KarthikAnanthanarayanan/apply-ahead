@@ -34,11 +34,6 @@ export async function upsertJobRows(rows: object[]): Promise<string | null> {
   return error ? error.message : null;
 }
 
-export async function deleteCompanyJobs(companyId: string): Promise<void> {
-  const { error } = await supabase.from("jobs").delete().eq("company_id", companyId);
-  if (error) throw new Error(`Could not delete jobs: ${error.message}`);
-}
-
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
   for (const batch of inListBatches(boardJobIds)) {
     const { error } = await supabase.from("jobs").delete().eq("company_id", companyId).filter("board_job_id", "in", inList(batch));

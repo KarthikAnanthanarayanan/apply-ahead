@@ -62,7 +62,7 @@ describe("prosple fetchJobs", () => {
     assert.equal(asked[0]!.headers.get("x-prosple-client-secret"), "secret-1");
   });
 
-  it("fails, closing nothing, when a page doesn't load, Prosple refuses us, errors or changes shape, or stops early", async () => {
+  it("fails, closing nothing, when a page doesn't load, Prosple refuses us, or errors or changes shape", async () => {
     serve((body) =>
       (body.variables.parameters.range as { offset?: number }).offset === 0
         ? Response.json(fixture("page1"))
@@ -78,11 +78,6 @@ describe("prosple fetchJobs", () => {
 
     serve(() => Response.json({ data: { opportunitiesSearch: { results: [] } } }));
     assert.equal((await fetchJobs("6")).ok, false);
-
-    const page = fixture("page2");
-    page.data.opportunitiesSearch.resultCount = 40;
-    serve(() => Response.json(page));
-    assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "read 1 of the 40 roles Prosple lists" });
 
     assert.equal((await fetchJobs("99")).ok, false, "a site other than Prosple Australia");
   });
