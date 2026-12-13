@@ -1,20 +1,10 @@
 import { useState, type ChangeEvent, type ReactNode } from "react";
-import { BinIcon, EditIcon, UploadIcon } from "../components/Icons";
-import type { Draft, RoleDraft } from "../features/profile/draft";
+import { BinIcon, EditIcon, line, UploadIcon } from "../components/Icons";
+import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
 import { EducationField, LevelField, RolesField } from "../features/profile/fields";
-import { RESUME_ACCEPT } from "../features/profile/resumeFile";
 
 const icon = (children: ReactNode) => (
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...line}>
     {children}
   </svg>
 );
@@ -52,19 +42,44 @@ function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => voi
   setDraft({ experience: roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 }
 
-function removeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, setEditing: (i: number | null) => void, i: number) {
-  setDraft({ experience: roles.filter((_, j) => j !== i) });
-  setEditing(null);
-}
-
-function removeProject(
-  projects: Draft["projects"],
+function removeItem(
+  key: "experience" | "projects",
+  draft: Draft,
   setDraft: (patch: Partial<Draft>) => void,
   setEditing: (i: number | null) => void,
   i: number,
 ) {
-  setDraft({ projects: projects.filter((_, j) => j !== i) });
+  setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
   setEditing(null);
+}
+
+// An open item's footer: remove it, or close it.
+function DoneRow({ onRemove, onDone }: { onRemove: () => void; onDone: () => void }) {
+  return (
+    <div className="row-end">
+      <button type="button" className="ibtn" onClick={onRemove}>
+        <BinIcon />
+        Remove
+      </button>
+      <button type="button" className="choose sm" onClick={onDone}>
+        Done
+      </button>
+    </div>
+  );
+}
+
+// A closed item's buttons: open it, or remove it.
+function RowButtons({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <div className="row-btns">
+      <button type="button" className="ibtn" aria-label={`Edit ${label}`} onClick={onEdit}>
+        <EditIcon />
+      </button>
+      <button type="button" className="ibtn" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <BinIcon />
+      </button>
+    </div>
+  );
 }
 
 // One section of the profile: its name and icon on the left, its content on the right.
@@ -207,15 +222,10 @@ export function ProfilePage({
                     value={role.points.join("\n")}
                     onChange={(e) => changeRole(roles, setDraft, i, { points: e.target.value.split("\n") })}
                   />
-                  <div className="row-end">
-                    <button type="button" className="ibtn" onClick={() => removeRole(roles, setDraft, setEditingRole, i)}>
-                      <BinIcon />
-                      Remove
-                    </button>
-                    <button type="button" className="choose sm" onClick={() => setEditingRole(null)}>
-                      Done
-                    </button>
-                  </div>
+                  <DoneRow
+                    onRemove={() => removeItem("experience", draft, setDraft, setEditingRole, i)}
+                    onDone={() => setEditingRole(null)}
+                  />
                 </li>
               ) : (
                 <li key={i} className="item">
@@ -230,19 +240,11 @@ export function ProfilePage({
                       )}
                       {role.dates.trim() && <div className="muted small">{role.dates}</div>}
                     </div>
-                    <div className="row-btns">
-                      <button type="button" className="ibtn" aria-label={`Edit ${role.title || "role"}`} onClick={() => setEditingRole(i)}>
-                        <EditIcon />
-                      </button>
-                      <button
-                        type="button"
-                        className="ibtn"
-                        aria-label={`Remove ${role.title || "role"}`}
-                        onClick={() => removeRole(roles, setDraft, setEditingRole, i)}
-                      >
-                        <BinIcon />
-                      </button>
-                    </div>
+                    <RowButtons
+                      label={role.title || "role"}
+                      onEdit={() => setEditingRole(i)}
+                      onRemove={() => removeItem("experience", draft, setDraft, setEditingRole, i)}
+                    />
                   </div>
                   {points.length > 0 && (
                     <ul>
@@ -290,15 +292,10 @@ export function ProfilePage({
                     value={project.desc}
                     onChange={(e) => setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc: e.target.value } : p)) })}
                   />
-                  <div className="row-end">
-                    <button type="button" className="ibtn" onClick={() => removeProject(projects, setDraft, setEditingProject, i)}>
-                      <BinIcon />
-                      Remove
-                    </button>
-                    <button type="button" className="choose sm" onClick={() => setEditingProject(null)}>
-                      Done
-                    </button>
-                  </div>
+                  <DoneRow
+                    onRemove={() => removeItem("projects", draft, setDraft, setEditingProject, i)}
+                    onDone={() => setEditingProject(null)}
+                  />
                 </li>
               ) : (
                 <li key={i} className="item">
@@ -313,19 +310,11 @@ export function ProfilePage({
                         <span className="pj-d">{project.desc || "Empty project"}</span>
                       )}
                     </p>
-                    <div className="row-btns">
-                      <button type="button" className="ibtn" aria-label={`Edit project ${i + 1}`} onClick={() => setEditingProject(i)}>
-                        <EditIcon />
-                      </button>
-                      <button
-                        type="button"
-                        className="ibtn"
-                        aria-label={`Remove project ${i + 1}`}
-                        onClick={() => removeProject(projects, setDraft, setEditingProject, i)}
-                      >
-                        <BinIcon />
-                      </button>
-                    </div>
+                    <RowButtons
+                      label={`project ${i + 1}`}
+                      onEdit={() => setEditingProject(i)}
+                      onRemove={() => removeItem("projects", draft, setDraft, setEditingProject, i)}
+                    />
                   </div>
                 </li>
               );

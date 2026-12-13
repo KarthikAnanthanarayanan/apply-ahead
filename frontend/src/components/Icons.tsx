@@ -1,4 +1,4 @@
-const line = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
+export const line = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export const ArrowIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.2" {...line} aria-hidden="true">

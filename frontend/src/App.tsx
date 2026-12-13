@@ -202,10 +202,6 @@ function nextVersion(versions: Map<string, number>, jobId: string) {
   return version;
 }
 
-function isLatest(versions: Map<string, number>, jobId: string, version: number) {
-  return versions.get(jobId) === version;
-}
-
 interface List {
   items: (Job | Match)[];
   clickedAt: Record<string, string>; // jobId to when it was applied to, on the Applied tab
@@ -975,14 +971,14 @@ export default function App() {
   // has been moved again since. A card on screen flies to its old tab; a card coming back glides in from where it went.
   const rollBack = useCallback(
     async (job: Job | Match, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
-      if (!isLatest(versions.current, job.jobId, version)) return;
+      if (versions.current.get(job.jobId) !== version) return;
       showToast(error);
       const shown = cardOf(job.jobId);
       if (shown) {
         moving.current.add(job.jobId);
         await flyToTab(shown, back);
         moving.current.delete(job.jobId);
-        if (!isLatest(versions.current, job.jobId, version)) {
+        if (versions.current.get(job.jobId) !== version) {
           shown.style.visibility = "";
           return;
         }

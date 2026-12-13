@@ -9,7 +9,7 @@ export interface ScoringProgress {
   found: number; // matches saved so far
 }
 
-export type ScoringEvent =
+type ScoringEvent =
   | ({ type: "progress" } & ScoringProgress)
   | { type: "matches"; matches: Match[] }
   | { type: "done"; counts: MatchCounts }
