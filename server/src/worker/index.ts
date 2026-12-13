@@ -32,6 +32,7 @@ import {
   queueNext,
   runStep,
   startBoss,
+  stopOnSignals,
 } from "./queues.js";
 import { settings } from "../shared/env.js";
 import { closeDatabasePool } from "../shared/database.js";
@@ -169,19 +170,6 @@ console.log(
   `Worker started: "${DISPATCH_JOB_SYNCS}" at 3am nightly, then syncs -> "${EMBED_JOBS}" -> "${CLEANSE_DATA}"; "${SCORE_MATCHES}" on a profile change or a stale open; "${PARSE_RESUME}" on upload; "${RECALIBRATE_MATCHING}" at 1am nightly; "${DISCOVER_COMPANIES}" Saturdays at 10am (${SCHEDULE_TIME_ZONE})`,
 );
 
-let stopping = false;
-async function shutdown(signal: NodeJS.Signals): Promise<void> {
-  if (stopping) return;
-  stopping = true;
-  console.log(`${signal} received, stopping pg-boss`);
-  try {
-    await boss.stop({ graceful: true });
-  } catch (err) {
-    console.error("pg-boss did not stop cleanly:", err);
-    process.exitCode = 1;
-  }
-  await closeDatabasePool().catch((err) => console.error("The database pool did not close cleanly:", err));
-}
-
-process.on("SIGINT", (signal) => void shutdown(signal));
-process.on("SIGTERM", (signal) => void shutdown(signal));
+stopOnSignals(boss, "pg-boss", {
+  after: () => closeDatabasePool().catch((err) => console.error("The database pool did not close cleanly:", err)),
+});

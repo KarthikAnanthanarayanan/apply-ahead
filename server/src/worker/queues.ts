@@ -213,3 +213,24 @@ export async function logFailure(name: string, run: () => Promise<unknown>): Pro
     throw err;
   }
 }
+
+let stopping = false;
+
+async function shutdown(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }, signal: NodeJS.Signals) {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal} received, stopping ${what}`);
+  await hooks.before?.();
+  try {
+    await boss.stop({ graceful: true });
+  } catch (err) {
+    console.error("pg-boss did not stop cleanly:", err);
+    process.exitCode = 1;
+  }
+  await hooks.after?.();
+}
+
+// Stops pg-boss gracefully, once, on SIGINT or SIGTERM: before runs first, after once pg-boss has stopped.
+export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown } = {}): void {
+  for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, what, hooks, signal));
+}

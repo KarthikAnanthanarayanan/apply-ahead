@@ -4,7 +4,16 @@ import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
 import { uploadResume } from "../resumes/uploadResume.js";
-import { API_BOSS_OPTIONS, isScoring, PARSE_RESUME, queueForUser, SCORE_MATCHES, scoreIfStale, startBoss } from "../worker/queues.js";
+import {
+  API_BOSS_OPTIONS,
+  isScoring,
+  PARSE_RESUME,
+  queueForUser,
+  SCORE_MATCHES,
+  scoreIfStale,
+  startBoss,
+  stopOnSignals,
+} from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readJwks, userIdFromToken, addressReader } from "./middleware.js";
 import { cachedFirstPage, isFirstPage, listFeed } from "../jobBoards/search/listFeed.js";
@@ -98,20 +107,9 @@ const app = createApp(
 
 const server = serve({ fetch: app.fetch, port }, () => console.log(`API listening on http://localhost:${port}${API_PREFIX}`));
 
-let stopping = false;
-async function shutdown(signal: NodeJS.Signals): Promise<void> {
-  if (stopping) return;
-  stopping = true;
-  console.log(`${signal} received, stopping the API`);
-  server.close();
-  await scoringEvents.stop();
-  try {
-    await boss.stop({ graceful: true });
-  } catch (err) {
-    console.error("pg-boss did not stop cleanly:", err);
-    process.exitCode = 1;
-  }
-}
-
-process.on("SIGINT", (signal) => void shutdown(signal));
-process.on("SIGTERM", (signal) => void shutdown(signal));
+stopOnSignals(boss, "the API", {
+  before: () => {
+    server.close();
+    return scoringEvents.stop();
+  },
+});
