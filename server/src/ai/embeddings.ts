@@ -74,10 +74,8 @@ async function embedInBatches<T>(
   return result;
 }
 
-// Embeds the content of jobs still without a content embedding, of these content keys or of every job, once per key,
-// and gives each key's embedding to all its jobs. A job saved with another job's key took that one's as it was saved.
-// page: content keys loaded at once (each with its job's title and ad); batch: embed each page in one request
-// (embedByBatch) rather than in embedContent's.
+// Embeds the content of jobs still without a content embedding (of these content keys, or every job's), once per key,
+// and gives each key's embedding to all its jobs. batch: each page in one Batch API request (embedByBatch).
 export async function embedJobContents(
   keys: string[] | null = null,
   { page = 200, batch = false } = {},
@@ -113,9 +111,7 @@ export async function embedJobContents(
 export const SUMMARY_DIMENSIONS = 128;
 const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
 
-// Embeds the titles titleMatch compares (baseTitle: jobs' raw_data.clean_title, users' roles) that title_embeddings doesn't have
-// yet, each once for every user and job with it, as summaries are, and says which of them it has now (stored). Null:
-// every job title without one. batchSize: as embedInBatches takes it.
+// Embeds the titles titleMatch compares that title_embeddings doesn't have yet (null: every job title without one).
 export async function embedTitles(
   titles: string[] | null,
   batchSize: number | null = null,
@@ -133,9 +129,8 @@ export async function embedTitles(
   return embedNew(all, "title_embeddings", "title", "titles", batchSize, onDemand);
 }
 
-// Embeds the texts a table keyed by text (role_summaries by summary, title_embeddings by title) doesn't have yet, once
-// each, keeping their first SUMMARY_DIMENSIONS, and says which of them the table has now (stored). A text another save
-// added first keeps its own embedding (insert, on conflict do nothing).
+// Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, and says which of them it
+// has now (stored). A text another save added first keeps its own embedding.
 export async function embedNew(
   texts: string[],
   table: string,
@@ -167,9 +162,8 @@ export async function embedNew(
   return { ...result, stored };
 }
 
-// Embeds the summaries (signals.ts) of jobs still without a summary embedding, of these summaries or of every job, once
-// each, and gives each summary's embedding to all its jobs. A job saved with another job's summary took that one's as
-// it was saved. Embedded as the user's role summaries are (embedNew), so the two compare.
+// Embeds the summaries of jobs still without a summary embedding (of these summaries, or every job's), once each, and
+// gives each summary's embedding to all its jobs. Embedded as role summaries are (embedNew), so the two compare.
 export async function embedJobSummaries(
   summaries: string[] | null = null,
   { page = 500, batch = false } = {},

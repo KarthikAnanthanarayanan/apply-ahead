@@ -7,8 +7,6 @@ import { errorMessage } from "../shared/utils.js";
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts
 
-// One embedding per text, all at once through Gemini's Batch API: half the price of embedContent, answered within
-// minutes to hours, so only nightly work waits on it.
 const BATCH_POLL_MS = 30_000;
 const MAX_FAILED_CHECKS = 10;
 const BATCH_DONE = new Set<string>([
@@ -18,6 +16,7 @@ const BATCH_DONE = new Set<string>([
   JobState.JOB_STATE_EXPIRED,
 ]);
 
+// Gemini's Batch API: half the price of embedContent, answered within minutes to hours, so only nightly work waits on it.
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
   const ai = geminiClient();
   let job = await ai.batches.createEmbeddings({
@@ -50,17 +49,14 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
 const RATE_WINDOW_MS = 60_000;
 const MAX_ATTEMPTS = 4;
 
-// The embedding requests sent in the last minute, oldest first. Calls wait for room under the per-minute limit instead
-// of being rejected.
+// The embedding requests sent in the last minute, oldest first.
 const sent: { at: number; count: number }[] = [];
 
-// How much of a per-minute limit a caller may use: all of it on demand, in the background all but a fifth, kept for
-// requests a user is waiting on.
+// Background work leaves a fifth of a per-minute limit for requests a user is waiting on.
 const usableLimit = (limit: number, onDemand: boolean) => (onDemand ? limit : Math.max(1, limit - Math.ceil(limit * 0.2)));
 
-// One embedding per text, in one request: paced under GEMINI_EMBED_TEXTS_PER_MINUTE (Google's per-minute limit, of which
-// background work leaves a share for users), then sent holding a slot (withGeminiSlot), and retried with backoff while Gemini
-// is busy.
+// One embedding per text, in one request: paced under GEMINI_EMBED_TEXTS_PER_MINUTE, sent holding a slot
+// (withGeminiSlot), and retried with backoff while Gemini is busy.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {
   const ai = geminiClient();
   const perMinute = settings.geminiEmbedTextsPerMinute;
@@ -68,8 +64,7 @@ export async function embedContent(texts: string[], onDemand: boolean): Promise<
   for (let attempt = 1; ; attempt++) {
     checkDailyQuota("embedding");
     try {
-      // Wait until the texts fit in the last minute's window. An empty window always has room, so a request bigger than
-      // the limit still goes.
+      // An empty window always has room, so a request bigger than the limit still goes.
       for (;;) {
         const now = Date.now();
         while (sent.length > 0 && sent[0]!.at <= now - RATE_WINDOW_MS) sent.shift();
@@ -113,14 +108,11 @@ function checked(vectors: number[][], texts: string[], source: string): number[]
   return vectors;
 }
 
-// Texts per embedding request: on demand, all one request takes; in the background, no more than its share of a minute's
-// (usableLimit: 80% of geminiEmbedTextsPerMinute).
 export function embedBatchSize(onDemand: boolean): number {
   return onDemand ? MAX_EMBED_TEXTS : Math.min(MAX_EMBED_TEXTS, usableLimit(settings.geminiEmbedTextsPerMinute, false));
 }
 
-// Embedding requests only: generation (the resume parse) waits in its own line (generate.ts).
-
+// Embedding requests only: generation waits in its own line (generate.ts).
 export const MAX_IN_FLIGHT = 12; // embedding requests to the Gemini API at once
 export const RESERVED_FOR_ON_DEMAND = 2; // of which these are always open for on demand
 
