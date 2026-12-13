@@ -30,17 +30,18 @@ export async function request(
     }
     if ((res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
-    await sleep(2_000 * 2 ** attempt); // expo backoff inc
+    await sleep(2_000 * 2 ** attempt); // expo backoff
   }
 
-  // An unread body holds its connection until it's garbage collected.
+  // An unread body holds its connection until this
   if (!res.ok) {
     await res.body?.cancel();
     return { ok: false, reason: res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${res.statusText}`, status: res.status };
   }
+
+  // Parsing
   let body: string;
   try {
-    // Postgres can't store a NUL character in text or jsonb, so a job with one in any field failed to save every night.
     body = (await res.text()).replaceAll("\0", "");
   } catch (err) {
     // The timeout covers reading the body too: a big board can run out of time mid-download.
@@ -48,10 +49,9 @@ export async function request(
       return { ok: false, reason: `timed out after ${timeoutMs / 1000}s reading the response` };
     return { ok: false, reason: `network error: ${errorMessage(err)}` };
   }
-  // "application/json", and Teamtailor's "application/feed+json".
+  // "application/json", and Teamtailor's "application/feed+json" (return for HTML pages)
   if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body };
   try {
-    // JSON spells a NUL "\u0000", so it's dropped from each parsed string and key.
     return {
       ok: true,
       body: JSON.parse(body, (_key, value: unknown) => {
@@ -66,7 +66,7 @@ export async function request(
   }
 }
 
-// A web link, or null. A board's apply link is shown to users as a link, so a javascript: or data: one is dropped.
+// Check if apply URL is valid
 export function webUrlOrNull(value: unknown): string | null {
   const text = stringOrNull(value)?.trim();
   if (!text) return null;
@@ -78,20 +78,23 @@ export function webUrlOrNull(value: unknown): string | null {
   }
 }
 
+// Check if valid input by seeing if its object as these endpoints almost always return object
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// The records in a list, or a single record as a list: [{...}, "x"] -> [{...}], {...} -> [{...}].
+// Keeps only the objects: [{ id: 1, title: "Engineer" }, "junk"] -> [{ id: 1, title: "Engineer" }]
 export function records(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) return value.filter(isRecord);
-  return isRecord(value) ? [value] : [];
+  return isRecord(value) ? [value] : []; // sees whether the overall is an object
 }
 
+// String validation
 export function stringOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
+// Sees if job id, title and job isn't hidden (just job validation)
 export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
   const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
   const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
@@ -108,7 +111,7 @@ export function joinSections(sections: [unknown, unknown][]): string | null {
   return parts.join("\n") || null;
 }
 
-// The latest of these dates (timestamps, or text Date reads) as ISO; null when none is a date.
+// The latest of these dates (timestamps, or text Date reads) given a lot of job dates
 export function jobDate(...dates: unknown[]): string | null {
   const times = dates
     .flatMap((date) => (typeof date === "number" || stringOrNull(date) !== null ? new Date(date as string | number).getTime() : []))
