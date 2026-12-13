@@ -8,7 +8,6 @@ import { settings } from "../../../shared/env.js";
 // Shaped as Prosple's docs describe opportunitiesSearch's answer (their example blocks weren't readable).
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8"));
 const NOW = Date.parse("2026-12-04T00:00:00.000Z");
-const ORIGIN = "https://au.prosple.com";
 
 const realFetch = globalThis.fetch;
 const real = { ...settings };
@@ -53,7 +52,6 @@ describe("prosple fetchJobs", () => {
     assert.equal(asked[0]!.url, ENDPOINT);
     assert.deepEqual(asked[0]!.body.variables.parameters, {
       siteID: "6",
-      opportunityTypes: ["GRADUATE_JOB", "INTERNSHIP"],
       includeExpired: false,
       locationFilter: { location: "Australia" },
       range: { limit: 8, offset: 0 },
@@ -86,19 +84,19 @@ describe("prosple fetchJobs", () => {
     serve(() => Response.json(page));
     assert.deepEqual(await fetchJobs("6"), { ok: false, reason: "read 1 of the 40 roles Prosple lists" });
 
-    assert.equal((await fetchJobs("99")).ok, false, "a site we don't know the pages of");
+    assert.equal((await fetchJobs("99")).ok, false, "a site other than Prosple Australia");
   });
 });
 
 const [graduate, internship] = fixture("page1").data.opportunitiesSearch.opportunities;
 
 function salaried(salary: object, more: object = {}) {
-  return toJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, ORIGIN, NOW)!.raw.description;
+  return toJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, NOW)!.raw.description;
 }
 
 describe("prosple toJob", () => {
   it("maps a role: employer, place, job type, work mode, dates, description and its Prosple page", () => {
-    const job = toJob(graduate, ORIGIN, NOW)!;
+    const job = toJob(graduate, NOW)!;
     assert.equal(job.title, "2027 Technology Graduate Program");
     assert.equal(job.companyName, "Acme Bank");
     assert.equal(job.city, "Sydney");
@@ -126,11 +124,11 @@ describe("prosple toJob", () => {
   });
 
   it("leaves a role whose page link is malformed without one, rather than failing the whole fetch", () => {
-    assert.equal(toJob({ ...graduate, detailPageURL: "https://[not-a-host/x" }, ORIGIN, NOW)!.applyUrl, null);
+    assert.equal(toJob({ ...graduate, detailPageURL: "https://[not-a-host/x" }, NOW)!.applyUrl, null);
   });
 
   it("places a remote role open in Australia in Australia, dated when Prosple added it until applications open", () => {
-    const job = toJob(internship, ORIGIN, NOW)!;
+    const job = toJob(internship, NOW)!;
     assert.equal(job.country, "Australia");
     assert.equal(job.city, null);
     assert.equal(job.metadata.employmentType, "internship");
@@ -140,13 +138,13 @@ describe("prosple toJob", () => {
   });
 
   it("names the employer as Prosple gives it", () => {
-    const job = toJob({ ...graduate, parentEmployer: { title: "Acme Bank Pty Ltd" } }, ORIGIN, NOW)!;
+    const job = toJob({ ...graduate, parentEmployer: { title: "Acme Bank Pty Ltd" } }, NOW)!;
     assert.equal(job.companyName, "Acme Bank Pty Ltd");
   });
 
   it("keeps two employers' roles with the same title and place apart", () => {
     const other = { ...graduate, id: "40999", parentEmployer: { title: "Brightdata" } };
-    const rows = filterJobs("prosple-company", [toJob(graduate, ORIGIN, NOW)!, toJob(other, ORIGIN, NOW)!], NOW);
+    const rows = filterJobs("prosple-company", [toJob(graduate, NOW)!, toJob(other, NOW)!], NOW);
     assert.deepEqual(
       rows.map((row) => [row.board_job_id, row.company_name]),
       [
@@ -157,9 +155,9 @@ describe("prosple toJob", () => {
   });
 
   it("leaves out a role that has expired or closed for applications, or has no id or title", () => {
-    assert.equal(toJob({ ...graduate, expired: true }, ORIGIN, NOW), null);
-    assert.equal(toJob({ ...graduate, applicationsCloseDate: "2026-12-01T00:00:00.000Z" }, ORIGIN, NOW), null);
-    assert.equal(toJob({ ...graduate, id: null }, ORIGIN, NOW), null);
-    assert.equal(toJob({ ...graduate, title: "  " }, ORIGIN, NOW), null);
+    assert.equal(toJob({ ...graduate, expired: true }, NOW), null);
+    assert.equal(toJob({ ...graduate, applicationsCloseDate: "2026-12-01T00:00:00.000Z" }, NOW), null);
+    assert.equal(toJob({ ...graduate, id: null }, NOW), null);
+    assert.equal(toJob({ ...graduate, title: "  " }, NOW), null);
   });
 });

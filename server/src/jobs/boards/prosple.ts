@@ -4,16 +4,11 @@ import { withMetadata } from "../metadata.js";
 import { placeJob } from "../location/normalise.js";
 import { settings } from "../../shared/env.js";
 
-// Prosple's GraphQL API: the open graduate jobs and internships in Australia one of its sites lists, newest first,
-// PAGE_SIZE at a time, each page after the cursor the last one gave. Unfiltered, a site lists every country's roles,
-// expired ones too, and stops at 10,000, so most Australian roles were never reached. The board id is the site's id
-// ("6", Prosple Australia). Every request carries the client id and secret Prosple issued us.
+// Prosple's GraphQL API: every open role in Australia, of every opportunity type (site "6"), 8 roles a page so a request
+// stays under Prosple's 250-field limit. Every request carries our client id and secret.
 export const ENDPOINT = "https://gateway.prosple.com/graphql";
-// Each site's own pages, which an opportunity's detailPageURL path is on.
-const SITE_ORIGINS: Record<string, string> = { "6": "https://au.prosple.com" };
-// Prosple answers at most 250 fields a request: 8 roles of the fields below stay under it however they're counted.
+const ORIGIN = "https://au.prosple.com";
 const PAGE_SIZE = 8;
-const MAX_PAGES = 1_000; // 8,000 roles
 // A run that reads far fewer roles than Prosple said it has stopped early: it fails, so nothing is closed for it.
 const MIN_READ_SHARE = 0.9;
 
@@ -44,33 +39,27 @@ const QUERY = `query Opportunities($parameters: OpportunitiesSearchInput!) {
 }`;
 
 export async function fetchJobs(siteId: string): Promise<FetchJobsResult> {
-  const origin = SITE_ORIGINS[siteId];
-  if (!origin) return { ok: false, reason: `not a Prosple site this fetcher knows: ${siteId}` };
+  if (siteId !== "6") return { ok: false, reason: `not Prosple Australia's site id: ${siteId}` };
 
-  const jobs: AtsJob[] = [];
-  const seen = new Set<string>();
+  const jobs = new Map<string, AtsJob>();
   let total: number | null = null;
   let read = 0;
   let after: string[] | null = null;
-  for (let page = 0; ; page++) {
-    if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} roles` };
-    if (page > 0) await waitForBoardSlot("prosple");
+  for (;;) {
+    if (after) await waitForBoardSlot("prosple");
     const parameters = {
       siteID: siteId,
-      opportunityTypes: ["GRADUATE_JOB", "INTERNSHIP"],
       includeExpired: false,
       locationFilter: { location: "Australia" },
       range: after ? { limit: PAGE_SIZE, searchAfter: after } : { limit: PAGE_SIZE, offset: 0 },
       sortBy: { criteria: "NEWEST_OPPORTUNITIES", direction: "DESC" },
     };
-    // A page that doesn't load fails the fetch: a role on it must not be closed for it.
     const res = await request(ENDPOINT, {
       post: { query: QUERY, variables: { parameters } },
       headers: { "x-prosple-client-id": settings.prospleClientId, "x-prosple-client-secret": settings.prospleClientSecret },
     });
     if (!res.ok) return res;
-    const body = res.body;
-    if (!isRecord(body)) return { ok: false, reason: "Prosple's answer has changed shape" };
+    const body = isRecord(res.body) ? res.body : {};
     const errors = records(body.errors);
     if (errors.length > 0) return { ok: false, reason: `Prosple: ${errors.map((e) => stringOrNull(e.message) ?? "error").join("; ")}` };
     const results = isRecord(body.data) && isRecord(body.data.opportunitiesSearch) ? body.data.opportunitiesSearch : null;
@@ -80,30 +69,20 @@ export async function fetchJobs(siteId: string): Promise<FetchJobsResult> {
     total ??= results.resultCount;
     read += opportunities.length;
     for (const opportunity of opportunities) {
-      const job = toJob(opportunity, origin, Date.now());
-      if (job && !seen.has(job.boardJobId)) {
-        seen.add(job.boardJobId);
-        jobs.push(job);
-      }
+      const job = toJob(opportunity, Date.now());
+      if (job && !jobs.has(job.boardJobId)) jobs.set(job.boardJobId, job);
     }
     const cursor = Array.isArray(results.searchAfter) ? results.searchAfter.filter((v): v is string => typeof v === "string") : [];
     if (opportunities.length === 0 || cursor.length === 0 || read >= total) break;
     after = cursor;
   }
   if (read < total * MIN_READ_SHARE) return { ok: false, reason: `read ${read} of the ${total} roles Prosple lists` };
-  return { ok: true, jobs };
+  return { ok: true, jobs: [...jobs.values()] };
 }
 
-const SALARY_RATES: Record<string, string> = {
-  annually: "per year",
-  monthly: "per month",
-  weekly: "per week",
-  daily: "per day",
-  hourly: "per hour",
-};
+const SALARY_RATES: Record<string, string> = { annually: "year", monthly: "month", weekly: "week", daily: "day", hourly: "hour" };
 
-// A role, or null when it isn't one we list: no id or title, expired, or closed for applications before now.
-export function toJob(opportunity: Record<string, unknown>, origin: string, now: number): AtsJob | null {
+export function toJob(opportunity: Record<string, unknown>, now: number): AtsJob | null {
   const valid = validJob(opportunity.id, opportunity.title);
   if (!valid || opportunity.expired === true) return null;
   const closesAt = isoDateOrNull(opportunity.applicationsCloseDate);
@@ -117,17 +96,13 @@ export function toJob(opportunity: Record<string, unknown>, origin: string, now:
   const path = stringOrNull(opportunity.detailPageURL);
   // Its salary, as a line of the ad the pay reader understands: "Salary: $69,761 - $94,270 AUD per year".
   const salary = isRecord(opportunity.salary) ? opportunity.salary : {};
+  const rate =
+    isRecord(salary.currency) && salary.currency.label === "AUD" && opportunity.hideSalary !== true && SALARY_RATES[String(salary.rate)];
   const amounts = [opportunity.minSalary, opportunity.maxSalary].flatMap((n) =>
-    typeof n === "number" && n > 0 ? [`$${n.toLocaleString("en-AU")}`] : [],
+    typeof n === "number" && n > 0 ? `$${n.toLocaleString("en-AU")}` : [],
   );
-  const rate = SALARY_RATES[String(salary.rate)];
-  const aud = isRecord(salary.currency) && salary.currency.label === "AUD";
-  const salaryLine =
-    salary.type === "unpaid"
-      ? "Unpaid"
-      : opportunity.hideSalary !== true && amounts.length > 0 && rate && aud
-        ? `Salary: ${[...new Set(amounts)].join(" - ")} AUD ${rate}`
-        : null;
+  const pay = rate && amounts.length > 0 && `Salary: ${[...new Set(amounts)].join(" - ")} AUD per ${rate}`;
+  const salaryLine = salary.type === "unpaid" ? "Unpaid" : pay;
   const overview = isRecord(opportunity.overview) ? stringOrNull(opportunity.overview.fullText) : null;
   const raw = {
     id: valid.id,
@@ -150,7 +125,7 @@ export function toJob(opportunity: Record<string, unknown>, origin: string, now:
     ...placeJob({ locations: [...raw.locations, ...remoteCountries].map((text) => ({ text })) }),
     ...withMetadata("prosple", raw, valid.title),
     companyName: employer,
-    applyUrl: path && URL.canParse(path, origin) ? new URL(path, origin).href : null,
+    applyUrl: path && URL.canParse(path, ORIGIN) ? new URL(path, ORIGIN).href : null,
     // Applications may open later than the role is listed: until they do, it's dated when Prosple added it.
     updatedAt: raw.applications_open && Date.parse(raw.applications_open) <= now ? raw.applications_open : raw.created,
     raw,
