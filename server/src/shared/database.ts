@@ -1,7 +1,6 @@
-import "../../../database/env.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
-import { requireEnv } from "./env.js";
+import { requireEnv } from "../../../database/env.js";
 
 // A direct connection to the database (DATABASE_URL), for the statements Supabase's API can't send: the
 // scoring SQL, NOTIFY and the saves that go with them. Opened on first use; idle connections don't keep a script running.

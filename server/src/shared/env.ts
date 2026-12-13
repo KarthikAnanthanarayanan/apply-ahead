@@ -1,4 +1,4 @@
-import "../../../database/env.js";
+import { requireEnv } from "../../../database/env.js";
 
 // An optional whole-number setting: null when unset or blank, an error naming it when it isn't a positive integer.
 export function readPositiveInt(name: string): number | null {
@@ -9,18 +9,6 @@ export function readPositiveInt(name: string): number | null {
     throw new Error(`${name} must be a positive integer, got "${process.env[name]}"`);
   }
   return value;
-}
-
-// The values of required settings, in order, or an error naming every one that's unset or blank.
-export function requireEnv<const Names extends readonly string[]>(...names: Names): { [K in keyof Names]: string } {
-  const missing = names.filter((name) => !process.env[name]?.trim());
-  if (missing.length > 0) {
-    throw new Error(
-      `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
-        "Set it in project/config/env/server/.env.local or .env.production (see project/config/env/server/.env.example).",
-    );
-  }
-  return names.map((name) => process.env[name]!.trim()) as { [K in keyof Names]: string };
 }
 
 const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requireEnv(

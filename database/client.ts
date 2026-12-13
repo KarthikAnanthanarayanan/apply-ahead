@@ -1,17 +1,7 @@
-import { envFile } from "./env.js";
+import { requireEnv } from "./env.js";
 import { createClient } from "@supabase/supabase-js";
 
-const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env;
-
-// Worded as server/src/shared/env.ts requireEnv words it; this package can't import from the server.
-const missing = [!SUPABASE_URL && "SUPABASE_URL", !SUPABASE_SERVICE_ROLE_KEY && "SUPABASE_SERVICE_ROLE_KEY"].filter(Boolean);
-
-if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-  throw new Error(
-    `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
-      `Set it in ${envFile} (see project/config/env/server/.env.example).`,
-  );
-}
+const [SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY] = requireEnv("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY");
 
 // Remember the backend key bypasses RLS and never expose to the browser.
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {

@@ -5,7 +5,7 @@ import dotenv from "dotenv";
 // APP_ENV names production. Imported for its side effect before anything reads process.env or connects.
 const appEnv = process.env.APP_ENV?.trim() || "local";
 if (appEnv !== "local" && appEnv !== "production") throw new Error(`APP_ENV must be local or production, got "${appEnv}"`);
-export const envFile = path.resolve(import.meta.dirname, `../project/config/env/server/.env.${appEnv}`);
+const envFile = path.resolve(import.meta.dirname, `../project/config/env/server/.env.${appEnv}`);
 
 dotenv.config({ path: envFile, quiet: true });
 
@@ -42,4 +42,16 @@ if (appEnv === "production") {
         ` (or unset the variable in your shell), or set APP_ENV=production explicitly to use production.`,
     );
   }
+}
+
+// The values of required settings, in order, or an error naming every one that's unset or blank.
+export function requireEnv<const Names extends readonly string[]>(...names: Names): { [K in keyof Names]: string } {
+  const missing = names.filter((name) => !process.env[name]?.trim());
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
+        "Set it in project/config/env/server/.env.local or .env.production (see project/config/env/server/.env.example).",
+    );
+  }
+  return names.map((name) => process.env[name]!.trim()) as { [K in keyof Names]: string };
 }

@@ -1,6 +1,6 @@
 import pg from "pg";
 import { query } from "../shared/database.js";
-import { requireEnv } from "../shared/env.js";
+import { requireEnv } from "../../../database/env.js";
 import { errorMessage } from "../shared/utils.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
