@@ -223,7 +223,6 @@ export const JobCard = memo(function JobCard({
     };
     // Runs once per card: the motion is for its first appearance.
   }, []);
-  const [logoFailed, setLogoFailed] = useState(false);
   const company = job.company?.trim() ?? "";
   const type = job.employmentType && EMPLOYMENT[job.employmentType];
   const mode = job.workMode && WORK_MODE[job.workMode];
@@ -263,26 +262,12 @@ export const JobCard = memo(function JobCard({
           </div>
           {(company || job.location) && (
             <p className="co">
-              {/* Every logo sits in the same rounded frame beside the company name; it loads lazily into a fixed box, so
-                  nothing moves when it arrives. No logo, or one that fails to load: the company's initial. */}
-              {company &&
-                (job.logoUrl && !logoFailed ? (
-                  <span className="logo" aria-hidden="true">
-                    <img
-                      src={job.logoUrl}
-                      alt=""
-                      width={96}
-                      height={96}
-                      loading="lazy"
-                      decoding="async"
-                      onError={() => setLogoFailed(true)}
-                    />
-                  </span>
-                ) : (
-                  <span className="logo logo-none" aria-hidden="true">
-                    {company.charAt(0).toUpperCase()}
-                  </span>
-                ))}
+              {/* The company's initial in a rounded frame beside its name. */}
+              {company && (
+                <span className="logo" aria-hidden="true">
+                  {company.charAt(0).toUpperCase()}
+                </span>
+              )}
               <span className="co-t">
                 {company && <b title={company}>{company}</b>}
                 {company && job.location && <span className="sr">, </span>}

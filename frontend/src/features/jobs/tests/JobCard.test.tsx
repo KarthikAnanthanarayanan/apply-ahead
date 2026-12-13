@@ -12,7 +12,6 @@ const JOB: Job = {
   state: "NSW",
   location: "Sydney NSW",
   pay: "$78k–$85k",
-  logoUrl: null,
   applyUrl: "https://example.com/apply",
   workMode: "hybrid",
   employmentType: "contract",
@@ -43,7 +42,7 @@ function renderCard(locked: boolean, job: Job | Match = JOB, appliedOn: string |
 }
 
 describe("JobCard's facts", () => {
-  it("shows the pay, type and mode, the company's initial without a logo, and the places", () => {
+  it("shows the pay, type and mode, the company's initial, and the places", () => {
     const { container } = renderCard(false);
     expect(container.querySelector(".pay-t")!.textContent).toBe("Pay: $78k–$85k");
     expect([...container.querySelectorAll(".mc")].map((tag) => [tag.getAttribute("data-c"), tag.textContent])).toEqual([
@@ -51,15 +50,8 @@ describe("JobCard's facts", () => {
       ["teal", "Hybrid"],
       ["slate", "Posted Today"],
     ]);
-    expect(container.querySelector(".logo-none")!.textContent).toBe("A");
+    expect(container.querySelector(".logo")!.textContent).toBe("A");
     expect(screen.getByText("Sydney NSW")).toBeTruthy();
-  });
-
-  it("loads a logo lazily into a fixed 96px box", () => {
-    const { container } = renderCard(false, { ...JOB, logoUrl: "https://cdn.example.com/acme.webp" });
-    const img = container.querySelector(".logo img")!;
-    expect(img.getAttribute("loading")).toBe("lazy");
-    expect([img.getAttribute("width"), img.getAttribute("height")]).toEqual(["96", "96"]);
   });
 
   it("says when it was posted: whole days up to 20, then weeks, then 2+ months", () => {

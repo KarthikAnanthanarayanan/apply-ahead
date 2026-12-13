@@ -32,7 +32,6 @@ export interface Match {
   state: string | null;
   location: string | null; // what the card shows; null shows nothing
   pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
-  logoUrl: string | null;
   applyUrl: string | null;
   matchScore: number | null; // null for a More roles job applied to before it was scored
   appliedAt: string | null;

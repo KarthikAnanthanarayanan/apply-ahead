@@ -82,8 +82,8 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
   before(async () => {
     await client.connect();
     const { rows: companies } = await client.query<{ id: string }>(
-      `insert into companies (name, job_board, company_board_id, logo_path)
-       values ($1, 'greenhouse', $2, 'c1.abc123.webp'), ($1, 'prosple', $3, null) returning id`,
+      `insert into companies (name, job_board, company_board_id)
+       values ($1, 'greenhouse', $2), ($1, 'prosple', $3) returning id`,
       [`Acme ${run}`, `test-feed-greenhouse-${run}`, `test-feed-prosple-${run}`],
     );
     const [acme, prosple] = companies.map((company) => company.id);
@@ -120,12 +120,11 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
     await client.end();
   });
 
-  it("returns a page of jobs with where each is shown, its pay and logo, the total, and a cursor when more follow", async () => {
+  it("returns a page of jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
     const page = await listFeed({ q: [word], limit: ["2"] });
     assert.ok(page.ok);
     assert.equal(page.total, 4);
-    const { logoUrl, isFresh: _, ...first } = page.jobs[0]!;
-    assert.match(logoUrl!, /^https?:\/\/.+\/storage\/v1\/object\/public\/logos\/c1\.abc123\.webp$/);
+    const { isFresh: _, ...first } = page.jobs[0]!;
     assert.deepEqual(first, {
       jobId: ids[0],
       title: `${word} Job 1`,
@@ -141,7 +140,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       listing: false,
     });
     const second = page.jobs[1]!;
-    assert.deepEqual([second.location, second.pay, second.logoUrl, second.listing], ["Remote (Australia)", null, null, true]);
+    assert.deepEqual([second.location, second.pay, second.listing], ["Remote (Australia)", null, true]);
     assert.deepEqual(JSON.parse(Buffer.from(page.nextCursor!, "base64url").toString())[1], ids[1]);
 
     // On to the last page, which gives no cursor.

@@ -10,7 +10,6 @@ export interface Job {
   state: string | null;
   location: string | null; // "Sydney NSW", "Remote (Australia)"
   pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
-  logoUrl: string | null; // a 96x96 WebP; null shows the company's initial
   applyUrl: string | null;
   workMode: WorkMode | null;
   employmentType: EmploymentType | null;

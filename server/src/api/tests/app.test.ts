@@ -271,7 +271,6 @@ const row = (user: string, job: string, score: number, appliedAt: string | null 
   posted_at: "2026-11-28T00:00:00+00:00",
   is_fresh: job === "1",
   pay: job === "1" ? { min: 40, max: 40, unit: "hour" } : null,
-  logo: null,
 });
 const fresh = () => [
   row("alice", "1", 90),
@@ -454,7 +453,6 @@ describe("GET /api/v1/matches", () => {
       "jobId",
       "listing",
       "location",
-      "logoUrl",
       "matchScore",
       "pay",
       "postedAt",

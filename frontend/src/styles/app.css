@@ -292,12 +292,9 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* employer and location always share one line: the name keeps its room, the location gives way first */
 .co-t{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .loc{flex:0 1000 auto;min-width:7ch;overflow:hidden;text-overflow:ellipsis}
-/* employer logos: every logo sits in the same rounded frame, so rows stay even whatever the brand looks like.
-   The logo always sits beside the company name. */
-.logo{display:inline-block;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb, var(--navy) 7%, transparent)}
-.logo-none{display:inline-flex;align-items:center;justify-content:center;background:var(--wash);color:var(--slate);font:700 12px var(--display)}
-.co .logo{flex:none;width:32px;height:32px;border-radius:9px}
-.co .logo-none{font-size:14px}
+/* the company's initial, in a rounded frame beside its name */
+.logo{display:inline-flex;align-items:center;justify-content:center;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb, var(--navy) 7%, transparent);background:var(--wash);color:var(--slate);font:700 12px var(--display)}
+.co .logo{flex:none;width:32px;height:32px;border-radius:9px;font-size:14px}
 /* visitors: the score's place holds the ring with a question mark, labelled "See score"; one button to Add your profile */
 .tease{flex:0 0 auto;min-width:52px;margin-top:2px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--brand);cursor:pointer;transition:transform var(--t-press) var(--ease)}
 .tease:active{transform:scale(.96)}
@@ -705,8 +702,6 @@ label.ghost:focus-within,label.choose:focus-within{outline:2px solid var(--brand
    hear them), and a long pay ends in an ellipsis. Rows stay under 170px (230px on phones). */
 .meta{max-height:24px;overflow:clip;overflow-clip-margin:5px}
 .pay-t{display:inline-block;max-width:100%;line-height:24px;overflow:hidden;text-overflow:ellipsis}
-/* employer logos arrive as 96px images, shown in the 32px frame */
-.logo img{display:block;width:100%;height:100%;object-fit:contain;background:#fff}
 /* the year a course is expected to finish, under its field */
 .fl-yr .small{margin-top:-2px}
 /* sign-in: the providers' own marks on the buttons */
