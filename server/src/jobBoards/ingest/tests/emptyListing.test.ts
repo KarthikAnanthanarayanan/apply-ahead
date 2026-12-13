@@ -105,11 +105,11 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await emptiedAt(), null);
   });
 
-  it("keeps the jobs for a night when the listing is empty, deleting them when the next one is empty too", async () => {
-    await storeOnly(postings(1, 20));
+  it("keeps the jobs for a night when the listing is empty, however few are stored, deleting them when the next one is empty too", async () => {
+    await storeOnly(postings(1, 5));
     listed = [];
     await night();
-    assert.equal(await jobCount(), 20);
+    assert.equal(await jobCount(), 5);
     assert.notEqual(await emptiedAt(), null);
     await night();
     assert.equal(await jobCount(), 0);

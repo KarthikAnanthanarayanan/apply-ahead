@@ -96,8 +96,9 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   const liveIds = new Set(rows.map((row) => row.board_job_id));
   let deleteError: string | null = null;
   try {
-    // Set emptied at when number of jobs returned is too low indicating its probably a server error
-    const dropped = stored.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < stored.size * MAX_DROP_SHARE;
+    // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)
+    const dropped =
+      (liveIds.size === 0 && stored.size > 0) || (stored.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < stored.size * MAX_DROP_SHARE);
     if (dropped && !company.emptied_at) {
       console.warn(`${label}: listed ${liveIds.size} of its ${stored.size} stored jobs, keeping them until the next night`);
       deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
