@@ -245,6 +245,28 @@ function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObj
   );
 }
 
+// Puts the pill under the selected tab, sliding there from where it was when slide is set.
+function placePill(
+  ind: HTMLSpanElement | null,
+  tabList: HTMLDivElement | null,
+  was: RefObject<{ x: number; w: number } | null>,
+  slide: boolean,
+) {
+  const selected = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (!ind || !selected) return;
+  const to = { x: selected.offsetLeft, w: selected.offsetWidth };
+  const from = (slide && was.current) || to;
+  ind.style.width = `${to.w}px`;
+  ind.style.transition = "none";
+  ind.style.transform = `translateX(${from.x}px)`;
+  if (from.x !== to.x) {
+    void ind.offsetWidth;
+    ind.style.transition = "";
+    ind.style.transform = `translateX(${to.x}px)`;
+  }
+  was.current = to;
+}
+
 export function JobsPage(props: {
   ready: boolean; // a confirmed profile
   name: string;
@@ -315,36 +337,13 @@ export function JobsPage(props: {
   const tabList = useRef<HTMLDivElement>(null);
   const pillWas = useRef<{ x: number; w: number } | null>(null);
 
-  useLayoutEffect(() => {
-    const ind = pill.current;
-    const selected = tabList.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-    if (!ind || !selected) return;
-    const to = { x: selected.offsetLeft, w: selected.offsetWidth };
-    const from = pillWas.current ?? to;
-    ind.style.width = `${to.w}px`;
-    ind.style.transition = "none";
-    ind.style.transform = `translateX(${from.x}px)`;
-    if (from.x !== to.x) {
-      void ind.offsetWidth;
-      ind.style.transition = "";
-      ind.style.transform = `translateX(${to.x}px)`;
-    }
-    pillWas.current = to;
-  }, [tab]);
+  useLayoutEffect(() => placePill(pill.current, tabList.current, pillWas, true), [tab]);
 
   // The tabs change size when the fonts load or the window resizes: the pill follows them without sliding.
   useEffect(() => {
     const el = tabList.current;
     if (!el) return;
-    const follow = new ResizeObserver(() => {
-      const ind = pill.current;
-      const selected = el.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (!ind || !selected) return;
-      pillWas.current = { x: selected.offsetLeft, w: selected.offsetWidth };
-      ind.style.transition = "none";
-      ind.style.width = `${pillWas.current.w}px`;
-      ind.style.transform = `translateX(${pillWas.current.x}px)`;
-    });
+    const follow = new ResizeObserver(() => placePill(pill.current, el, pillWas, false));
     follow.observe(el);
     return () => follow.disconnect();
   }, []);

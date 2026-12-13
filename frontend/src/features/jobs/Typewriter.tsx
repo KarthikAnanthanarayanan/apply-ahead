@@ -25,16 +25,13 @@ function paint(r: Run, setFrame: SetFrame) {
 function tick(r: Run, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTimeout> }) {
   if (r.mode === "delete") {
     const next = r.lines[r.index % r.lines.length] ?? "";
-    if (r.shown && !next.startsWith(r.shown)) {
-      r.shown = r.shown.slice(0, -1);
-      paint(r, setFrame);
-      timer.id = setTimeout(() => tick(r, setFrame, timer), 20);
-      return;
+    if (r.shown && !next.startsWith(r.shown)) r.shown = r.shown.slice(0, -1);
+    else {
+      r.mode = "type";
+      r.target = next;
     }
-    r.mode = "type";
-    r.target = next;
     paint(r, setFrame);
-    timer.id = setTimeout(() => tick(r, setFrame, timer), 160);
+    timer.id = setTimeout(() => tick(r, setFrame, timer), r.mode === "delete" ? 20 : 160);
     return;
   }
   if (r.mode === "type") {
@@ -51,13 +48,12 @@ function tick(r: Run, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTim
       return;
     }
     r.mode = "hold";
-    if (r.settle && r.index === r.lines.length - 1) {
-      r.done = true;
+    r.done = r.settle && r.index === r.lines.length - 1;
+    paint(r, setFrame);
+    if (r.done) {
       played.add(r.state);
-      paint(r, setFrame);
       return;
     }
-    paint(r, setFrame);
     timer.id = setTimeout(() => tick(r, setFrame, timer), r.index % r.lines.length === 0 ? 2100 : 1800);
     return;
   }
