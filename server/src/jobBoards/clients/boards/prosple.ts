@@ -1,5 +1,5 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isoDateOrNull, isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { placeJob } from "../../ingest/parse/location.js";
@@ -88,7 +88,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
 
 export function toJob(opportunity: Record<string, unknown>, now: number): AtsJob | null {
   const valid = validJob(opportunity.id, opportunity.title);
-  const closesAt = isoDateOrNull(opportunity.applicationsCloseDate);
+  const closesAt = jobDate(opportunity.applicationsCloseDate);
   if (!valid || opportunity.expired === true || (closesAt && Date.parse(closesAt) < now)) return null;
 
   const locations = records(opportunity.geoAddresses).flatMap(
@@ -100,8 +100,8 @@ export function toJob(opportunity: Record<string, unknown>, now: number): AtsJob
   const pay = salaryLine(opportunity);
   const path = stringOrNull(opportunity.detailPageURL);
 
-  const opened = isoDateOrNull(opportunity.applicationsOpenDate);
-  const created = isoDateOrNull(Number(opportunity.created) * 1000 || opportunity.created); // epoch seconds, as text
+  const opened = jobDate(opportunity.applicationsOpenDate);
+  const created = jobDate(Number(opportunity.created) * 1000 || opportunity.created); // epoch seconds, as text
   const raw = { ...opportunity, description: [overview, pay && `<p>${pay}</p>`].filter(Boolean).join("\n") || null };
   return {
     boardJobId: valid.id,

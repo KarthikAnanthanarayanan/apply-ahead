@@ -112,13 +112,10 @@ export function unexpectedShape(expected: string): { ok: false; reason: string }
   return { ok: false, reason: `unexpected response shape: expected ${expected}` };
 }
 
+// The latest of these dates (timestamps, or text Date reads) as ISO; null when none is a date.
 export function jobDate(...dates: unknown[]): string | null {
-  const times = dates.flatMap((date) => isoDateOrNull(date) ?? []).map(Date.parse);
+  const times = dates
+    .flatMap((date) => (typeof date === "number" || stringOrNull(date) !== null ? new Date(date as string | number).getTime() : []))
+    .filter((time) => !Number.isNaN(time));
   return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
-}
-
-export function isoDateOrNull(value: unknown): string | null {
-  if (typeof value !== "number" && stringOrNull(value) === null) return null;
-  const date = new Date(value as string | number);
-  return Number.isNaN(date.getTime()) ? null : date.toISOString();
 }
