@@ -108,10 +108,6 @@ export function joinSections(sections: [unknown, unknown][]): string | null {
   return parts.join("\n") || null;
 }
 
-export function unexpectedShape(expected: string): { ok: false; reason: string } {
-  return { ok: false, reason: `unexpected response shape: expected ${expected}` };
-}
-
 // The latest of these dates (timestamps, or text Date reads) as ISO; null when none is a date.
 export function jobDate(...dates: unknown[]): string | null {
   const times = dates

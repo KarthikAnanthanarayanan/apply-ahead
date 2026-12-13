@@ -1,5 +1,5 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
@@ -7,7 +7,8 @@ import { joinAddress, placeJob } from "../../ingest/parse/location.js";
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const res = await request(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(companyBoardId)}`);
   if (!res.ok) return res;
-  if (!isRecord(res.body) || !Array.isArray(res.body.jobs)) return unexpectedShape("{ jobs: [...] }");
+  if (!isRecord(res.body) || !Array.isArray(res.body.jobs))
+    return { ok: false, reason: "unexpected response shape: expected { jobs: [...] }" };
 
   const jobs = records(res.body.jobs).flatMap((job): AtsJob[] => {
     const valid = validJob(job.id, job.title, job.isListed === false); // negate isListed to see if its private job or nah

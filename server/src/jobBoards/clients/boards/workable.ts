@@ -1,12 +1,13 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(companyBoardId)}?details=true`);
   if (!res.ok) return res;
-  if (!isRecord(res.body) || !Array.isArray(res.body.jobs)) return unexpectedShape("{ jobs: [...] }");
+  if (!isRecord(res.body) || !Array.isArray(res.body.jobs))
+    return { ok: false, reason: "unexpected response shape: expected { jobs: [...] }" };
 
   // A job in several places is listed once per place, each entry with that place's city and country: each entry is its own job.
   const jobs = records(res.body.jobs).flatMap((job): AtsJob[] => {

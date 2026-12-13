@@ -1,5 +1,5 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
@@ -10,7 +10,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   const base = careersUrl(companyBoardId);
   const res = await request(`${base}/list`);
   if (!res.ok) return res;
-  if (!isRecord(res.body) || !Array.isArray(res.body.result)) return unexpectedShape("{ result: [...] }");
+  if (!isRecord(res.body) || !Array.isArray(res.body.result))
+    return { ok: false, reason: "unexpected response shape: expected { result: [...] }" };
 
   const jobs: AtsJob[] = [];
   for (const job of records(res.body.result)) {
@@ -28,7 +29,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       if (!detail.ok && detail.status === 404) continue; // closed since the list was read
       if (!detail.ok) return detail;
       const found = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
-      if (!isRecord(found)) return unexpectedShape("{ result: { jobOpening: {...} } }");
+      if (!isRecord(found)) return { ok: false, reason: "unexpected response shape: expected { result: { jobOpening: {...} } }" };
       opening = found;
     }
     const place = isRecord(opening.location) ? opening.location : {};
@@ -57,6 +58,6 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
   const res = await request(`${careersUrl(companyBoardId)}/${encodeURIComponent(id)}/detail`);
   if (!res.ok) return res;
   const opening = isRecord(res.body) && isRecord(res.body.result) ? res.body.result.jobOpening : null;
-  if (!isRecord(opening)) return unexpectedShape("{ result: { jobOpening: {...} } }");
+  if (!isRecord(opening)) return { ok: false, reason: "unexpected response shape: expected { result: { jobOpening: {...} } }" };
   return { ok: true, description: stringOrNull(opening.description) };
 }

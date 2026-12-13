@@ -1,12 +1,13 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { placeJob } from "../../ingest/parse/location.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(companyBoardId)}/jobs?content=true`);
   if (!res.ok) return res;
-  if (!isRecord(res.body) || !Array.isArray(res.body.jobs)) return unexpectedShape("{ jobs: [...] }");
+  if (!isRecord(res.body) || !Array.isArray(res.body.jobs))
+    return { ok: false, reason: "unexpected response shape: expected { jobs: [...] }" };
 
   const jobs = records(res.body.jobs).flatMap((job): AtsJob[] => {
     const valid = validJob(job.id, job.title);

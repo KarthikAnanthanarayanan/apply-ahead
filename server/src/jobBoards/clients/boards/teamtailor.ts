@@ -1,5 +1,5 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
@@ -20,7 +20,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     if (!origin || URL.parse(next)?.origin !== origin) return { ok: false, reason: `next_url leaves the board: ${next}` };
     const res = await request(next);
     if (!res.ok) return res;
-    if (!isRecord(res.body) || !Array.isArray(res.body.items)) return unexpectedShape("{ items: [...] }");
+    if (!isRecord(res.body) || !Array.isArray(res.body.items))
+      return { ok: false, reason: "unexpected response shape: expected { items: [...] }" };
     jobs.push(
       ...records(res.body.items).flatMap((item): AtsJob[] => {
         const valid = validJob(item.id, item.title);

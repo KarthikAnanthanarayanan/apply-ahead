@@ -1,5 +1,5 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
 
@@ -10,7 +10,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   // The whole list in one request: Jobgether's is 42MB, so Lever gets a longer timeout than other boards.
   const res = await request(`https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json`);
   if (!res.ok) return res;
-  if (!Array.isArray(res.body)) return unexpectedShape("an array of postings");
+  if (!Array.isArray(res.body)) return { ok: false, reason: "unexpected response shape: expected an array of postings" };
 
   const jobs = records(res.body).flatMap((job): AtsJob[] => {
     const valid = validJob(job.id, job.text);

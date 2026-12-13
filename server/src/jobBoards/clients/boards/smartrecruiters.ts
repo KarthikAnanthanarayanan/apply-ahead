@@ -1,5 +1,5 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, joinSections, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, jobDate, joinSections, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
@@ -15,7 +15,8 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       `${API}/${encodeURIComponent(companyBoardId)}/postings?country=au&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
     );
     if (!res.ok) return res;
-    if (!isRecord(res.body) || !Array.isArray(res.body.content)) return unexpectedShape("{ content: [...] }");
+    if (!isRecord(res.body) || !Array.isArray(res.body.content))
+      return { ok: false, reason: "unexpected response shape: expected { content: [...] }" };
     postings.push(...records(res.body.content));
     const total = typeof res.body.totalFound === "number" ? res.body.totalFound : 0;
     // Early break for discovery
@@ -51,7 +52,7 @@ const SECTIONS = ["jobDescription", "qualifications", "additionalInformation"];
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
   const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/postings/${encodeURIComponent(id)}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
-  if (!isRecord(res.body)) return unexpectedShape("{ jobAd: {...} }");
+  if (!isRecord(res.body)) return { ok: false, reason: "unexpected response shape: expected { jobAd: {...} }" };
   const sections = isRecord(res.body.jobAd) && isRecord(res.body.jobAd.sections) ? res.body.jobAd.sections : {};
   const parts = SECTIONS.map((key): [unknown, unknown] => {
     const section = isRecord(sections[key]) ? sections[key] : {};

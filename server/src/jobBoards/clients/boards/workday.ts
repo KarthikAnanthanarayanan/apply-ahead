@@ -1,5 +1,5 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
+import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { postedDaysAgo, withMetadata } from "../../ingest/parse/metadata.js";
 import { explicitlyAustralian, placeJob } from "../../ingest/parse/location.js";
@@ -125,7 +125,8 @@ export async function fetchDescription(companyBoardId: string, externalPath: str
   if (!board.ok) return board;
   const res = await request(`${board.origin}/wday/cxs/${board.host}/${board.site}${externalPath}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
-  if (!isRecord(res.body) || !isRecord(res.body.jobPostingInfo)) return unexpectedShape("{ jobPostingInfo: {...} }");
+  if (!isRecord(res.body) || !isRecord(res.body.jobPostingInfo))
+    return { ok: false, reason: "unexpected response shape: expected { jobPostingInfo: {...} }" };
   return { ok: true, description: stringOrNull(res.body.jobPostingInfo.jobDescription) };
 }
 
@@ -153,7 +154,8 @@ export function pathPlace(externalPath: string): string | null {
 async function fetchPage(url: string, appliedFacets: Facets, offset: number) {
   const res = await request(url, { limit: PAGE_SIZE, offset, appliedFacets });
   if (!res.ok) return res;
-  if (!isRecord(res.body) || !Array.isArray(res.body.jobPostings)) return unexpectedShape("{ jobPostings: [...] }");
+  if (!isRecord(res.body) || !Array.isArray(res.body.jobPostings))
+    return { ok: false as const, reason: "unexpected response shape: expected { jobPostings: [...] }" };
   return {
     ok: true as const,
     postings: records(res.body.jobPostings),
