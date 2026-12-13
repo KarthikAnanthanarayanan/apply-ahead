@@ -76,7 +76,7 @@ async function embedInBatches<T>(
 
 // Embeds the content of jobs still without a content embedding, of these content keys or of every job, once per key,
 // and gives each key's embedding to all its jobs. A job saved with another job's key took that one's as it was saved.
-// page: content keys loaded at once (each with its job's board data); batch: embed each page in one request
+// page: content keys loaded at once (each with its job's title and ad); batch: embed each page in one request
 // (embedByBatch) rather than in embedContent's.
 export async function embedJobContents(
   keys: string[] | null = null,

@@ -291,7 +291,7 @@ export default function App() {
   const [dialogClosing, setDialogClosing] = useState(false);
   const [tab, setTab] = useState<Tab>("more");
   const [query, setQueryText] = useState("");
-  const [q, setQ] = useState(""); // the keywords the lists are filtered by
+  const [words, setWords] = useState(""); // the keywords the lists are filtered by
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
   const [gone, setGone] = useState<Set<string>>(() => new Set()); // clicked while live scoring
@@ -484,17 +484,17 @@ export default function App() {
 
   useEffect(() => {
     // The rows already shown are filtered at once; the server is asked once typing pauses.
-    const timer = setTimeout(() => setQ(query.trim()), 300);
+    const timer = setTimeout(() => setWords(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
   const search = useMemo(
     () => ({
       query,
       setQuery: setQueryText,
-      runNow: () => setQ(query.trim()),
+      runNow: () => setWords(query.trim()),
       clear: () => {
         setQueryText("");
-        setQ("");
+        setWords("");
       },
     }),
     [query],
@@ -605,7 +605,6 @@ export default function App() {
     }
   }, []);
 
-  const words = q;
   const typed = query.trim();
   const baseKey = `${who}|${tab}|${fkey}|`;
   const base = lists[baseKey];
@@ -1264,7 +1263,7 @@ export default function App() {
         beginScoring(kind === "save" ? "resume" : "fresh", saving);
         setTab("yours");
         setQueryText("");
-        setQ("");
+        setWords("");
       });
       try {
         await saving;

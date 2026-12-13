@@ -36,7 +36,7 @@ export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null;
 export async function listMatches(
   userId: string,
   query: unknown,
-  filterQuery: Record<string, string[] | undefined> = {},
+  filterQuery: Record<string, string[] | undefined>,
   load: typeof loadMatchRows = loadMatchRows,
   countViews: typeof countMatchViews = countMatchViews,
   loadListed: typeof loadListedJobIds = loadListedJobIds,
