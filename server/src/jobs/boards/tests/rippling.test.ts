@@ -36,7 +36,7 @@ const remoteUs = {
 };
 
 describe("rippling fetchJobs", () => {
-  it("merges a job listed once per location, and places it in Australia when one location is", async () => {
+  it("makes each location's entry its own job, and names the company from a job's detail", async () => {
     globalThis.fetch = (async (url: string) =>
       String(url).includes("/jobs?")
         ? json({
@@ -52,8 +52,9 @@ describe("rippling fetchJobs", () => {
     assert.deepEqual(
       res.jobs.map((j) => [j.boardJobId, j.country, j.city, j.metadata.workMode === "remote"]),
       [
-        ["a", "Australia", "Port Melbourne", false],
-        ["b", null, null, true],
+        ["a/", null, null, true],
+        ["a/Port Melbourne", "Australia", "Port Melbourne", false],
+        ["b/", null, null, true],
       ],
     );
     assert.equal(res.jobs[0]!.updatedAt, null);

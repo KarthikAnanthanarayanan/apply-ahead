@@ -14,10 +14,9 @@ import {
 import { withMetadata } from "../metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
-const PAGE_SIZE = 1_000;
+const PAGE_SIZE = 1_000; // jobs per page
 const API = "https://api.rippling.com/platform/api/ats/v2/board";
 
-// The list has a job once per location: [{ id, name, url, locations: [one] }, { same id, another location }, ...].
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const items: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
@@ -30,32 +29,28 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     if (page + 1 >= totalPages || res.body.items.length === 0) break;
   }
 
-  const byId = new Map<string, { title: string; item: Record<string, unknown>; places: Record<string, unknown>[] }>();
-  for (const item of items) {
+  const jobs = items.flatMap((item): AtsJob[] => {
     const valid = validJob(item.id, item.name);
-    if (!valid) continue;
-    const entry = byId.get(valid.id) ?? { title: valid.title, item, places: [] };
-    entry.places.push(...records(item.locations));
-    byId.set(valid.id, entry);
-  }
-
-  const jobs = [...byId.entries()].map(
-    ([id, { title, item, places }]): AtsJob => ({
-      boardJobId: id,
-      title,
-      ...placeJob({
-        locations: places.map((place) => ({
-          address: joinAddress(place.city, place.state, place.country),
-          text: stringOrNull(place.name),
-        })),
-      }),
-      ...withMetadata("rippling", { locations: places }, title),
-      applyUrl: webUrlOrNull(item.url),
-      // The list gives no dates: a job is dated when first stored.
-      updatedAt: null,
-      raw: { ...item, locations: places },
-    }),
-  );
+    if (!valid) return [];
+    const places = records(item.locations);
+    return [
+      {
+        boardJobId: `${valid.id}/${stringOrNull(places[0]?.city) ?? ""}`,
+        title: valid.title,
+        ...placeJob({
+          locations: places.map((place) => ({
+            address: joinAddress(place.city, place.state, place.country),
+            text: stringOrNull(place.name),
+          })),
+        }),
+        ...withMetadata("rippling", { locations: places }, valid.title),
+        applyUrl: webUrlOrNull(item.url),
+        // The list gives no dates: a job is dated when first stored.
+        updatedAt: null,
+        raw: item,
+      },
+    ];
+  });
   // The list has no company name; a job's detail does. Looked up only in discovery, and only for an Australian board.
   const australian = !knownIds && jobs.find((job) => job.country !== null);
   if (!australian) return { ok: true, jobs };
@@ -76,7 +71,7 @@ async function fetchDetail(
   companyBoardId: string,
   id: string,
 ): Promise<{ ok: true; job: Record<string, unknown> } | { ok: false; reason: string; status?: number }> {
-  const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id)}`);
+  const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(id.split("/")[0])}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
   if (!isRecord(res.body)) return unexpectedShape("{ description: {...} }");
   return { ok: true, job: res.body };
