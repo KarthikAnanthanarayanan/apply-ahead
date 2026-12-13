@@ -120,17 +120,15 @@ No count got worse, so nothing was reverted. The three non-zero rows are pending
 **Types**
 - Un-exported `MatchView`. `filters` and `hooks` are now required, since every caller passes them.
 
-## Local-only migrations waiting for live
+## Migrations on live
 
-All three are applied locally and recorded in `migrations.schema_migrations`. None was run on live.
-1. **0125_drop_logos.sql**, from the earlier `cleanup` run: it rebuilds feed_jobs, list_matches and match_cards without logos, and
-   drops `companies.logo_path`.
-   - Deploy the code with it: the old code still selects `logo`.
-   - The `logos` storage bucket's files have to be deleted from the Supabase dashboard (storage refuses SQL deletes).
-2. **0126_unembedded_contents_ad_only.sql**: it changes the return type of `unembedded_job_contents` (drop and recreate).
-   - Apply it together with this branch's code. The old code reads `raw_data` from it, the new code reads `ad`.
-3. Live also has **0123** in effect but not recorded in `schema_migrations`, which stops at 0122 and then 0124. Insert the row by hand,
-   or the migration runner will try to apply 0123 again.
+Applied to live on 2026-12-14, after this branch was pushed to main:
+- **0123** was already in effect (no `Field:` summaries, every profile's summaries blanked). Its row was recorded without re-running it,
+  because re-running would null the content hashes that syncs have set since.
+- **0125_drop_logos.sql** and **0126_unembedded_contents_ad_only.sql** were applied.
+
+Live now records 0122 → 0126. A read-only check of the new code against live passed: the feed returns cards with no logo, and
+`unembedded_job_contents` returns `content_key, title, ad`.
 
 ## Skipped as risky or not worth it
 
@@ -148,12 +146,10 @@ All three are applied locally and recorded in `migrations.schema_migrations`. No
 
 ## Needs Karthik
 
-1. **Review and merge** `nightly-cleanup`, which sits on top of `cleanup`. Then apply 0125 and 0126 to live with the deploy, and record
-   0123 on live.
-2. **Delete the `logos` bucket's files** in the Supabase dashboard.
-3. **Revoke the GitHub token embedded in the `origin` remote URL** and switch to a credential helper. I didn't change it, because gh's
+1. **Delete the `logos` bucket's files** in the Supabase dashboard.
+2. **Revoke the GitHub token embedded in the `origin` remote URL** and switch to a credential helper. I didn't change it, because gh's
    active account is a different one.
-4. **`.env.production`'s `sslrootcert`** still points at the old `apply-smart/project/certs/prod-ca.crt` path.
-5. **privacy.html and terms.html were deleted** in the `cleanup` run (as asked). There is no Terms of Use page now, if you want one.
-6. **This report is a doc in the repo**, which your lean-repo rule normally forbids. You asked for it, so it's committed. Delete it
+3. **`.env.production`'s `sslrootcert`** still points at the old `apply-smart/project/certs/prod-ca.crt` path.
+4. **privacy.html and terms.html were deleted** in the `cleanup` run (as asked). There is no Terms of Use page now, if you want one.
+5. **This report is a doc in the repo**, which your lean-repo rule normally forbids. You asked for it, so it's committed. Delete it
    after reading if you like.
