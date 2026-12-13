@@ -118,6 +118,16 @@ describe("boardIdFrom", () => {
     );
   });
 
+  it("reads an Oracle careers site's pod and site, and nothing from Oracle's other apps", () => {
+    assert.deepEqual(
+      [
+        "https://ebuu.fa.ap1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/72523",
+        "https://ebuu.fa.ap1.oraclecloud.com/fscmUI/faces/FuseWelcome",
+      ].map((url) => boardIdFrom("oracle", url)),
+      ["ebuu.fa.ap1/CX", null],
+    );
+  });
+
   it("marks a Lever board on the EU instance", () => {
     assert.deepEqual(
       ["https://jobs.eu.lever.co/InnoGames/abc", "https://jobs.lever.co/acme"].map((url) => boardIdFrom("lever", url)),

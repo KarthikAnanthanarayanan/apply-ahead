@@ -32,6 +32,7 @@ const SOURCE_PREFIXES = (
     { query: "ats.rippling.com/*", jobBoard: "rippling" },
     { query: "clientapps.jobadder.com/*", jobBoard: "jobadder" },
     { query: "*.myworkdayjobs.com", jobBoard: "workday" },
+    { query: "*.oraclecloud.com", jobBoard: "oracle" },
   ] as const
 ).map(({ query, jobBoard }) => {
   const reversed = query.replace(/^\*\./, "").replace(/\/\*$/, "").split(".").reverse().join(",");
@@ -294,6 +295,13 @@ export function boardIdFrom(jobBoard: JobBoard, rawUrl: string): string | null {
     const site = /^[a-z]{2}(-[a-z]{2})?$/i.test(segments[0] ?? "") ? segments[1] : segments[0];
     if (!tenant || !site || !/^[A-Za-z0-9_-]+$/.test(site) || site.toLowerCase() === "wday") return null;
     return `${tenant}.${dataCentre}/${site}`;
+  }
+
+  if (jobBoard === "oracle") {
+    // Only careers sites, {pod}.oraclecloud.com/hcmUI/CandidateExperience/{lang}/sites/{site}: Oracle hosts its other apps here too
+    const [, pod] = host.match(/^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\.oraclecloud\.com$/) ?? [];
+    const [, site] = url.pathname.match(/^\/hcmUI\/CandidateExperience\/[a-z-]+\/sites\/([A-Za-z0-9_]+)(\/|$)/i) ?? [];
+    return pod && site ? `${pod}/${site}` : null;
   }
 
   let segment: string | undefined = segments[0];
