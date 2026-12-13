@@ -82,7 +82,7 @@ describe("rippling fetchJobs", () => {
     assert.deepEqual(res, { ok: false, reason: "HTTP 403 Forbidden", status: 403 });
     globalThis.fetch = (async () => new Response("<html>Sign in</html>", { headers: { "content-type": "text/html" } })) as typeof fetch;
     res = await fetchJobs("acme");
-    assert.deepEqual(res, { ok: false, reason: "response wasn't JSON" });
+    assert.deepEqual(res, { ok: false, reason: "unexpected response shape: expected { items: [...] }" });
   });
 
   it("says a board that doesn't exist isn't found", async () => {

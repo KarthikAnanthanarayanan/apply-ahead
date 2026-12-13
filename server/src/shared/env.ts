@@ -50,7 +50,7 @@ export const settings = {
   syncJobExpireMinutes: readPositiveInt("SYNC_JOB_EXPIRE_MINUTES") ?? 120,
   syncJobRetryDelayMinutes: readPositiveInt("SYNC_JOB_RETRY_DELAY_MINUTES") ?? 15,
   syncJobsKeptDays: readPositiveInt("SYNC_JOBS_KEPT_DAYS") ?? 2,
-  boardRequestTimeoutMs: readPositiveInt("BOARD_REQUEST_TIMEOUT_MS") ?? 15_000,
+  boardRequestTimeoutMs: readPositiveInt("BOARD_REQUEST_TIMEOUT_MS") ?? 120_000,
   boardRequestRetries: readPositiveInt("BOARD_REQUEST_RETRIES") ?? 5,
   prospleClientId,
   prospleClientSecret,

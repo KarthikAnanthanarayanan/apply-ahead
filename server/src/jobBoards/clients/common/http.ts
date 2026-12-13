@@ -3,27 +3,24 @@ import { errorMessage, oneLine } from "../../../shared/utils.js";
 import { tidyTitle } from "../../ingest/parse/titles.js";
 import { settings } from "../../../shared/env.js";
 
-const NOT_JSON = "response wasn't JSON";
 const TIMED_OUT = "timed out";
 const NETWORK_ERROR = "network error";
 
-// Function that sends external API reqs
+// Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
+// as text (JobAdder's HTML pages).
 export async function request(
   url: string,
-  {
-    post,
-    text,
-    headers,
-    timeoutMs = settings.boardRequestTimeoutMs,
-  }: { post?: unknown; text?: true; headers?: Record<string, string>; timeoutMs?: number } = {},
+  post?: unknown,
+  headers?: Record<string, string>,
 ): Promise<{ ok: true; body: unknown } | { ok: false; reason: string; status?: number }> {
+  const timeoutMs = settings.boardRequestTimeoutMs;
   let res: Response;
   for (let attempt = 0; ; attempt++) {
     try {
       res = await fetch(url, {
         method: post === undefined ? "GET" : "POST",
         headers: {
-          ...(!text && { Accept: "application/json" }),
+          Accept: "application/json",
           ...(post !== undefined && { "Content-Type": "application/json" }),
           ...headers,
         },
@@ -44,12 +41,6 @@ export async function request(
     await res.body?.cancel();
     return { ok: false, reason: res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${res.statusText}`, status: res.status };
   }
-  // "application/json", and Teamtailor's "application/feed+json".
-  if (!text && !/json/i.test(res.headers.get("content-type") ?? "")) {
-    await res.body?.cancel();
-    return { ok: false, reason: NOT_JSON };
-  }
-
   let body: string;
   try {
     // Postgres can't store a NUL character in text or jsonb, so a job with one in any field failed to save every night.
@@ -60,7 +51,8 @@ export async function request(
       return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s reading the response` };
     return { ok: false, reason: `${NETWORK_ERROR}: ${errorMessage(err)}` };
   }
-  if (text) return { ok: true, body };
+  // "application/json", and Teamtailor's "application/feed+json".
+  if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body };
   try {
     // JSON spells a NUL "\u0000", so it's dropped from each parsed string and key.
     return {

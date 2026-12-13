@@ -152,7 +152,7 @@ export function pathPlace(externalPath: string): string | null {
 
 // HTTP wrapper
 async function fetchPage(url: string, appliedFacets: Facets, offset: number): Promise<Page | Failure> {
-  const res = await request(url, { post: { limit: PAGE_SIZE, offset, searchText: "", appliedFacets } });
+  const res = await request(url, { limit: PAGE_SIZE, offset, appliedFacets });
   if (!res.ok) return res;
   if (!isRecord(res.body) || !Array.isArray(res.body.jobPostings)) return unexpectedShape("{ jobPostings: [...] }");
   return {

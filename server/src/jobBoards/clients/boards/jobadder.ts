@@ -7,7 +7,7 @@ import { statedDay } from "../../../shared/utils.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const boardUrl = `https://clientapps.jobadder.com/${companyBoardId}`;
-  const res = await request(boardUrl, { text: true });
+  const res = await request(boardUrl);
   if (!res.ok) return res;
   const $ = load(String(res.body));
   if ($("title").text().trim() === "clientapps.jobadder.com") return { ok: false, reason: "board not found (no careers page)" };
@@ -43,7 +43,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
 
 // HTML parsing
 export async function fetchDescription(companyBoardId: string, id: string): Promise<FetchDescriptionResult> {
-  const res = await request(`https://clientapps.jobadder.com/${companyBoardId}/${encodeURIComponent(id)}`, { text: true });
+  const res = await request(`https://clientapps.jobadder.com/${companyBoardId}/${encodeURIComponent(id)}`);
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
   const $ = load(String(res.body));
   const ad = $("h3:has(sub) + p.job_snippet");

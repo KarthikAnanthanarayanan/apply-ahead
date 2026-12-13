@@ -8,7 +8,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   const eu = companyBoardId.startsWith("eu/");
   const [api, slug] = eu ? ["api.eu.lever.co", companyBoardId.slice(3)] : ["api.lever.co", companyBoardId]; // slice 3 drops first few eu chars like: "eu/canva".slice(3) → "canva"
   // The whole list in one request: Jobgether's is 42MB, so Lever gets a longer timeout than other boards.
-  const res = await request(`https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json`, { timeoutMs: 120_000 });
+  const res = await request(`https://${api}/v0/postings/${encodeURIComponent(slug)}?mode=json`);
   if (!res.ok) return res;
   if (!Array.isArray(res.body)) return unexpectedShape("an array of postings");
 

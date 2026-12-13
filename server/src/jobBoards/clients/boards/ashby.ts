@@ -41,12 +41,10 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // If not, we need to look it up using a GRAPHQL approach
   await waitForBoardSlot(paceKey("ashby", companyBoardId));
   const org = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
-    post: {
-      operationName: "ApiOrganizationFromHostedJobsPageName",
-      variables: { organizationHostedJobsPageName: companyBoardId, searchContext: "JobBoard" },
-      query:
-        "query ApiOrganizationFromHostedJobsPageName($organizationHostedJobsPageName: String!, $searchContext: OrganizationSearchContext) { organization: organizationFromHostedJobsPageName(organizationHostedJobsPageName: $organizationHostedJobsPageName, searchContext: $searchContext) { name } }",
-    },
+    operationName: "ApiOrganizationFromHostedJobsPageName",
+    variables: { organizationHostedJobsPageName: companyBoardId, searchContext: "JobBoard" },
+    query:
+      "query ApiOrganizationFromHostedJobsPageName($organizationHostedJobsPageName: String!, $searchContext: OrganizationSearchContext) { organization: organizationFromHostedJobsPageName(organizationHostedJobsPageName: $organizationHostedJobsPageName, searchContext: $searchContext) { name } }",
   });
   const data = org.ok && isRecord(org.body) && isRecord(org.body.data) ? org.body.data : {};
   return { ok: true, jobs, companyName: isRecord(data.organization) ? stringOrNull(data.organization.name) : null };

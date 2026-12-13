@@ -14,6 +14,7 @@ describe("fetchJobs", () => {
     globalThis.fetch = (async () => ({
       ok: true,
       status: 200,
+      text: async () => "",
       headers: {
         get: () => {
           throw new Error("unreadable headers");

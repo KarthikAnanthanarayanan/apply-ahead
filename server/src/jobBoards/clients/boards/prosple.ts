@@ -54,10 +54,11 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       range: { limit: PAGE_SIZE, ...(after ? { searchAfter: after } : { offset: 0 }) },
       sortBy: { criteria: "NEWEST_OPPORTUNITIES", direction: "DESC" },
     };
-    const res = await request(API, {
-      post: { query: QUERY, variables: { parameters } },
-      headers: { "x-prosple-client-id": settings.prospleClientId, "x-prosple-client-secret": settings.prospleClientSecret },
-    });
+    const res = await request(
+      API,
+      { query: QUERY, variables: { parameters } },
+      { "x-prosple-client-id": settings.prospleClientId, "x-prosple-client-secret": settings.prospleClientSecret },
+    );
 
     if (!res.ok) return res;
     const body = isRecord(res.body) ? res.body : {};
