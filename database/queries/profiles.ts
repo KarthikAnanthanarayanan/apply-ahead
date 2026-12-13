@@ -13,10 +13,8 @@ export async function matchesStale(userId: string): Promise<boolean> {
   return data === true;
 }
 
-// The user's roles: wanted_roles, in the order the user gave them, and role_summaries, each role's summary (null while
-// it isn't worked out).
-export const loadProfile = (userId: string) =>
-  selectProfile(userId, "level, education, experience, projects, wanted_roles, role_summaries");
+// The profile the user confirmed, with wanted_roles in the order the user gave them.
+export const loadProfile = (userId: string) => selectProfile(userId, "level, education, experience, projects, wanted_roles");
 
 // The profile with the hash of the text its embedding was made from.
 export const loadProfileForScoring = (userId: string) =>

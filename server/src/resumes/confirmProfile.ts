@@ -5,7 +5,7 @@ import { normaliseTitle } from "../../../database/queries/titles.js";
 import { validationMessage } from "../shared/utils.js";
 import { loadLatestResumeProfile } from "./resumes.js";
 
-export type ConfirmResult = { ok: true; unmappedRoles: string[]; errors: string[] } | { ok: false; reason: string };
+export type ConfirmResult = { ok: true; errors: string[] } | { ok: false; reason: string };
 
 // What decides a profile's matches. A profile stored before it had details has them null.
 type MatchedFields = Pick<ConfirmedProfile, "wanted_roles" | "level"> & {
@@ -29,8 +29,7 @@ const detailsKey = (profile: MatchedFields) => JSON.stringify(normalisedContent(
 // Saves what the user confirmed, with what scoring compares (userRoles.ts: their roles' summaries and their profile's
 // embedding, each embedded only when new), then queues a scoring run when anything that decides their matches changed.
 // The run is SQL alone, so it starts at once. errors: what couldn't be embedded (the run scores without it, and the
-// next confirm tries again). unmappedRoles stays in the answer for the API's shape, always empty: every role is matched
-// by its summary.
+// next confirm tries again).
 export async function confirmProfile(scoring: ScoringQueue, userId: string, input: unknown): Promise<ConfirmResult> {
   const parsed = ConfirmedProfileSchema.safeParse(input); // checks user input (mostly Gemini suggestions + their edits)
   if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
@@ -59,7 +58,7 @@ export async function confirmProfile(scoring: ScoringQueue, userId: string, inpu
 
   // Any change rescores the user's whole list. A run that last failed is tried again on any save.
   if (changed || prepared.changed || (await scoring.lastRunFailed(userId))) await scoring.queue(userId);
-  return { ok: true, unmappedRoles: [], errors: prepared.errors };
+  return { ok: true, errors: prepared.errors };
 }
 
 // Every text in the value trimmed, with runs of whitespace as one space, so an edit that only moves spaces is none.

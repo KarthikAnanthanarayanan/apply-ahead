@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { type JobFilterArgs, countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
-import { validationMessage } from "../../shared/utils.js";
+import { errorMessage, validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/location.js";
 import { payLabel, readJobFacts } from "../ingest/parse/facts.js";
 
@@ -183,7 +183,7 @@ export function cachedFirstPage(): Promise<FeedPage> {
   rebuilding = true;
   page
     .then((built) => (firstPage = { at: Date.now(), page: Promise.resolve(built) }))
-    .catch((err: unknown) => console.warn(`Rebuilding the feed's first page failed: ${err instanceof Error ? err.message : String(err)}`))
+    .catch((err: unknown) => console.warn(`Rebuilding the feed's first page failed: ${errorMessage(err)}`))
     .finally(() => (rebuilding = false));
   return firstPage.page;
 }

@@ -19,7 +19,7 @@ function app(overrides: Partial<ApiDeps & PublicDeps> = {}, options: Parameters<
       userIdFromToken: async (token) => TOKENS[token] ?? null,
       loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
       uploadResume: async () => ({ ok: true, resumeId: "r-new", status: "parsing" }),
-      confirmProfile: async () => ({ ok: true, unmappedRoles: [], errors: [] }),
+      confirmProfile: async () => ({ ok: true, errors: [] }),
       listMatches: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       listOtherJobs: async () => ({ ok: true, jobs: [], nextCursor: null, total: null }),
       setApplied: async () => undefined,
@@ -215,7 +215,7 @@ describe("POST /api/v1/profile/confirm", () => {
     const res = await app({
       confirmProfile: async (userId, input) => {
         calls.push([userId, input]);
-        return { ok: true, unmappedRoles: ["Nurse"], errors: [] };
+        return { ok: true, errors: [] };
       },
     }).request("/api/v1/profile/confirm", {
       method: "POST",
@@ -223,7 +223,7 @@ describe("POST /api/v1/profile/confirm", () => {
       body: JSON.stringify(body),
     });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, unmappedRoles: ["Nurse"], errors: [] });
+    assert.deepEqual(await res.json(), { ok: true, unmappedRoles: [], errors: [] });
     assert.equal(calls[0]![0], "alice");
   });
 
@@ -241,7 +241,6 @@ describe("POST /api/v1/profile/confirm", () => {
     const res = await app({
       confirmProfile: async () => ({
         ok: true,
-        unmappedRoles: ["Nurse"],
         errors: ['Gemini batch 1: Gemini returned HTTP 503: {"error":"internal"}', "saving Gemini titles failed: relation x"],
       }),
     }).request("/api/v1/profile/confirm", {

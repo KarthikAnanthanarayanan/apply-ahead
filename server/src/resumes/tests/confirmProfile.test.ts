@@ -100,7 +100,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
 
   it("queues scoring on the user's first confirm, and nothing for the same profile again", async () => {
     const { confirm, queued } = await newUser();
-    assert.deepEqual(await confirm(PLAIN), { ok: true, unmappedRoles: [], errors: [] });
+    assert.deepEqual(await confirm(PLAIN), { ok: true, errors: [] });
     assert.equal(queued.length, 1);
     await confirm(PLAIN);
     assert.equal(queued.length, 1);

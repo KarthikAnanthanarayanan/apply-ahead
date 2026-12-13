@@ -127,7 +127,7 @@ describe("profiles' roles", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       ["Midwife", "Nurse"],
       [null, null],
     ]);
-    const profile = (await loadProfile(user)) as { wanted_roles: string[]; role_summaries: unknown[] };
+    const profile = (await loadProfileForScoring(user)) as { wanted_roles: string[]; role_summaries: unknown[] };
     assert.deepEqual(profile.wanted_roles, ["Midwife", "Nurse"]);
     assert.deepEqual(profile.role_summaries, [null, null]);
     assert.equal(((await loadProfileForScoring(user)) as { wanted_roles: string[] }).wanted_roles.length, 2);

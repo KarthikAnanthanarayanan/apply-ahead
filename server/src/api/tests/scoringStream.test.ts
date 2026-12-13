@@ -32,7 +32,7 @@ class Stream {
       userIdFromToken: async (token) => (token === "alice-token" ? "alice" : null),
       loadResumeStatus: async () => null,
       uploadResume: async () => ({ ok: true, resumeId: "r", status: "parsing" }),
-      confirmProfile: async () => ({ ok: true, unmappedRoles: [], errors: [] }),
+      confirmProfile: async () => ({ ok: true, errors: [] }),
       listMatches: async () => ({ ok: true, matches: [], nextCursor: null, counts: COUNTS }),
       listOtherJobs: async () => ({ ok: true, jobs: [], nextCursor: null, total: null }),
       setApplied: async () => undefined,

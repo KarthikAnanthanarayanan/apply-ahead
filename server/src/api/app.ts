@@ -207,7 +207,7 @@ function profileRoutes(deps: ApiDeps): Hono<ApiEnv> {
     for (const error of result.errors) console.warn(`${c.req.method} ${c.req.path}: ${error}`);
     return c.json({
       ok: true,
-      unmappedRoles: result.unmappedRoles,
+      unmappedRoles: [], // always empty: every role is matched by its summary
       errors: result.errors.length > 0 ? [ROLE_LOOKUP_FAILED] : [],
     });
   });
