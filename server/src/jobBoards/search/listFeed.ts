@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type JobFilterArgs, countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
+import { type FeedRow, type JobFilterArgs, countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
 import { errorMessage, validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/location.js";
 import { payLabel, readJobFacts } from "../ingest/parse/facts.js";
@@ -46,17 +46,38 @@ export function readJobFilters(
   return { ok: true, args, key: JSON.stringify(args) };
 }
 
-// What a job card shows besides its title, employer and tags: where it is and what it pays, from a listed job's row as
-// the feed and the match lists return it.
-export function cardDetails(row: {
+export interface FeedJob {
+  jobId: string;
+  title: string;
+  company: string | null;
   city: string | null;
   state: string | null;
-  work_mode: string | null;
-  pay: unknown; // raw_data.facts.pay
-}): { location: string | null; pay: string | null } {
+  location: string | null; // what the card shows; null shows nothing
+  pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
+  applyUrl: string | null;
+  workMode: string | null;
+  employmentType: string | null;
+  postedAt: string | null;
+  isFresh: boolean; // one of the 20 open jobs posted most recently
+  listing: boolean; // Apply opens the role's listing on a job site, not the employer's own page
+}
+
+// A job's card, from its row as the feed and the match lists return it.
+export function toJob(row: FeedRow, listing: boolean): FeedJob {
   return {
+    jobId: row.job_id,
+    title: row.title,
+    company: row.company,
+    city: row.city?.trim() || null,
+    state: row.state?.trim() || null,
     location: jobLocation(row.city, row.state, row.work_mode === "remote"),
     pay: payLabel(readJobFacts({ pay: row.pay }).pay),
+    applyUrl: row.apply_url,
+    workMode: row.work_mode,
+    employmentType: row.employment_type,
+    postedAt: row.posted_at,
+    isFresh: row.is_fresh,
+    listing,
   };
 }
 
@@ -84,21 +105,7 @@ const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 export type FeedPage =
   | {
       ok: true;
-      jobs: {
-        jobId: string;
-        title: string;
-        company: string | null;
-        city: string | null;
-        state: string | null;
-        location: string | null;
-        pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
-        applyUrl: string | null;
-        workMode: string | null;
-        employmentType: string | null;
-        postedAt: string | null;
-        isFresh: boolean; // one of the 20 open jobs posted most recently
-        listing: boolean; // Apply opens the role's listing on a job site, not the employer's own page
-      }[];
+      jobs: FeedJob[];
       nextCursor: string | null;
       total: number | null;
     }
@@ -139,20 +146,7 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
   const listed = await loadListedJobIds(page.map((row) => row.job_id));
   return {
     ok: true,
-    jobs: page.map((row) => ({
-      jobId: row.job_id,
-      title: row.title,
-      company: row.company,
-      city: row.city?.trim() || null,
-      state: row.state?.trim() || null,
-      ...cardDetails(row),
-      applyUrl: row.apply_url,
-      workMode: row.work_mode,
-      employmentType: row.employment_type,
-      postedAt: row.posted_at,
-      isFresh: row.is_fresh,
-      listing: listed.has(row.job_id),
-    })),
+    jobs: page.map((row) => toJob(row, listed.has(row.job_id))),
     nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify([last.posted_at, last.job_id])).toString("base64url") : null,
     total,
   };

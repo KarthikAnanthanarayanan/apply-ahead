@@ -1,22 +1,11 @@
 import { supabase } from "../client.js";
-import type { JobFilterArgs } from "./feed.js";
+import type { FeedRow, JobFilterArgs } from "./feed.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
-export interface MatchRow {
-  job_id: string;
-  title: string;
-  company: string | null;
-  city: string | null;
-  state: string | null;
-  apply_url: string | null;
+export interface MatchRow extends FeedRow {
   match_score: number | null; // null for a More roles job applied to before it was scored
   applied_at: string | null;
-  work_mode: string | null;
-  employment_type: string | null;
-  posted_at: string;
-  is_fresh: boolean;
-  pay: unknown; // raw_data.facts.pay
 }
 
 // open and yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the

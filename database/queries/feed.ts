@@ -10,7 +10,7 @@ export interface JobFilterArgs {
   p_types: string[] | null;
 }
 
-interface FeedRow {
+export interface FeedRow {
   job_id: string;
   title: string;
   company: string | null;

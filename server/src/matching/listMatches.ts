@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../database/queries/matches.js";
 import { validationMessage } from "../shared/utils.js";
-import { cardDetails, pageLimit, readJobFilters } from "../jobBoards/search/listFeed.js";
+import { type FeedJob, pageLimit, readJobFilters, toJob } from "../jobBoards/search/listFeed.js";
 import { loadListedJobIds } from "../../../database/queries/feed.js";
 
 const MatchQuerySchema = z.object({
@@ -16,22 +16,9 @@ const Timestamp = z.iso.datetime({ offset: true }).refine((at) => !at.startsWith
 const OpenCursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
 const AppliedCursorSchema = z.tuple([z.literal("applied"), Timestamp, z.uuid()]);
 
-export interface Match {
-  jobId: string;
-  title: string;
-  company: string | null;
-  city: string | null;
-  state: string | null;
-  location: string | null; // what the card shows; null shows nothing
-  pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
-  applyUrl: string | null;
+export interface Match extends FeedJob {
   matchScore: number | null; // null for a More roles job applied to before it was scored
   appliedAt: string | null;
-  workMode: string | null;
-  employmentType: string | null;
-  postedAt: string | null;
-  isFresh: boolean; // one of the 20 open jobs posted most recently
-  listing: boolean; // Apply opens the role's listing on a job site, not the employer's own page
 }
 
 export interface MatchCounts {
@@ -106,20 +93,5 @@ export async function matchCards(userId: string, jobIds: string[]): Promise<Matc
 }
 
 function toMatch(row: MatchRow, listing: boolean): Match {
-  return {
-    jobId: row.job_id,
-    title: row.title,
-    company: row.company,
-    city: row.city?.trim() || null,
-    state: row.state?.trim() || null,
-    ...cardDetails(row),
-    applyUrl: row.apply_url,
-    matchScore: row.match_score,
-    appliedAt: row.applied_at,
-    workMode: row.work_mode,
-    employmentType: row.employment_type,
-    postedAt: row.posted_at,
-    isFresh: row.is_fresh,
-    listing,
-  };
+  return { ...toJob(row, listing), matchScore: row.match_score, appliedAt: row.applied_at };
 }
