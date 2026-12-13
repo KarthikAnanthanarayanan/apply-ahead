@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { isTransientFailure, jobDate, request, webUrlOrNull } from "../http.js";
+import { jobDate, request, webUrlOrNull } from "../http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -51,20 +51,6 @@ describe("request", () => {
       })) as typeof fetch;
     const res = await request("https://example.test/jobs");
     assert.deepEqual(res, { ok: true, body: { title: "Nurse", raw: { ab: ["xy"] }, text: "keeps \\u0000 as written" } });
-  });
-});
-
-describe("isTransientFailure", () => {
-  it("is true for timeouts, network errors, rate limiting and server errors only", () => {
-    assert.equal(isTransientFailure({ reason: "timed out after 15s" }), true);
-    assert.equal(isTransientFailure({ reason: "timed out after 120s reading the response" }), true);
-    assert.equal(isTransientFailure({ reason: "network error: ECONNRESET" }), true);
-    assert.equal(isTransientFailure({ reason: "HTTP 429 Too Many Requests", status: 429 }), true);
-    assert.equal(isTransientFailure({ reason: "HTTP 502 Bad Gateway", status: 502 }), true);
-    assert.equal(isTransientFailure({ reason: "board not found (404)", status: 404 }), false);
-    assert.equal(isTransientFailure({ reason: "HTTP 403 Forbidden", status: 403 }), false);
-    assert.equal(isTransientFailure({ reason: "HTTP 403 Forbidden" }), false);
-    assert.equal(isTransientFailure({ reason: "unexpected response shape: expected jobs" }), false);
   });
 });
 

@@ -4,7 +4,6 @@ import { loadSavedBoards, upsertCompanies } from "../../../../database/queries/c
 import { crawlSearched, saveCrawlRun } from "../../../../database/queries/crawlRuns.js";
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
-import { isTransientFailure } from "../clients/common/http.js";
 import { withBoardTurn } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 
@@ -167,35 +166,24 @@ export async function readBlock(
 export async function verifyCandidates(candidates: { job_board: JobBoard; company_board_id: string }[]) {
   const kept: { job_board: JobBoard; company_board_id: string; name: string }[] = [];
   let skipped = 0;
-  let toFetch = candidates;
-  for (let pass = 1; pass <= 2 && toFetch.length > 0; pass++) {
-    if (pass === 2) {
-      console.log(`${toFetch.length} boards failed for a passing reason, trying them again`);
-      await sleep(60_000);
-    }
-
-    const retry: typeof candidates = [];
-    await Promise.all(
-      toFetch.map(async (candidate) => {
-        const { job_board, company_board_id } = candidate;
-        const result = await withBoardTurn(job_board, () => fetchJobs(job_board, company_board_id));
-        if (pass === 1 && !result.ok && isTransientFailure(result)) retry.push(candidate);
-        else if (!result.ok) skipped++;
-        else if (result.jobs.some((job) => job.country === "Australia")) {
-          // Named by the board, else by its board id tidied: "fulton_hogan" -> "Fulton Hogan",
-          // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia", "10107/team-rehab-solutions" -> "Team Rehab Solutions".
-          const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id.split("/").at(-1)!)
-            .replace(/[-_]+/g, " ")
-            .trim()
-            .split(/\s+/)
-            .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-            .join(" ");
-          kept.push({ ...candidate, name: result.companyName?.trim() || tidied });
-        }
-      }),
-    );
-    toFetch = retry;
-  }
+  await Promise.all(
+    candidates.map(async (candidate) => {
+      const { job_board, company_board_id } = candidate;
+      const result = await withBoardTurn(job_board, () => fetchJobs(job_board, company_board_id));
+      if (!result.ok) skipped++;
+      else if (result.jobs.some((job) => job.country === "Australia")) {
+        // Named by the board, else by its board id tidied: "fulton_hogan" -> "Fulton Hogan",
+        // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia", "10107/team-rehab-solutions" -> "Team Rehab Solutions".
+        const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id.split("/").at(-1)!)
+          .replace(/[-_]+/g, " ")
+          .trim()
+          .split(/\s+/)
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+          .join(" ");
+        kept.push({ ...candidate, name: result.companyName?.trim() || tidied });
+      }
+    }),
+  );
   return { kept, skipped };
 }
 

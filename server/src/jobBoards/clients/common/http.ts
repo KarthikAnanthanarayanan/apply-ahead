@@ -3,9 +3,6 @@ import { errorMessage, oneLine } from "../../../shared/utils.js";
 import { tidyTitle } from "../../ingest/parse/titles.js";
 import { settings } from "../../../shared/env.js";
 
-const TIMED_OUT = "timed out";
-const NETWORK_ERROR = "network error";
-
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
 // as text (JobAdder's HTML pages).
 export async function request(
@@ -28,8 +25,8 @@ export async function request(
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
-      if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s` };
-      return { ok: false, reason: `${NETWORK_ERROR}: ${errorMessage(err)}` };
+      if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `timed out after ${timeoutMs / 1000}s` };
+      return { ok: false, reason: `network error: ${errorMessage(err)}` };
     }
     if ((res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
@@ -48,8 +45,8 @@ export async function request(
   } catch (err) {
     // The timeout covers reading the body too: a big board can run out of time mid-download.
     if (err instanceof Error && err.name === "TimeoutError")
-      return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s reading the response` };
-    return { ok: false, reason: `${NETWORK_ERROR}: ${errorMessage(err)}` };
+      return { ok: false, reason: `timed out after ${timeoutMs / 1000}s reading the response` };
+    return { ok: false, reason: `network error: ${errorMessage(err)}` };
   }
   // "application/json", and Teamtailor's "application/feed+json".
   if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body };
@@ -79,12 +76,6 @@ export function webUrlOrNull(value: unknown): string | null {
   } catch {
     return null;
   }
-}
-
-// A failure that may well not happen again later: a timeout, a network error, rate limiting or a server error.
-export function isTransientFailure(failure: { reason: string; status?: number }): boolean {
-  if (failure.status !== undefined) return failure.status === 429 || failure.status >= 500;
-  return failure.reason.startsWith(TIMED_OUT) || failure.reason.startsWith(NETWORK_ERROR);
 }
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
