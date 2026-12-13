@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   fitChanceOfGood,
-  keepOnlyIfBetter,
+  whyNotBetter,
   keepSigns,
   learnWeights,
   limitEachMove,
@@ -74,9 +74,9 @@ describe("keeping learning safe", () => {
   });
 
   it("keeps new weights only when no check is worse, and never on a check with nothing to compare", () => {
-    assert.equal(keepOnlyIfBetter([{ name: "newest", next: 0.2, now: 0.2 }]).keep, true);
-    assert.equal(keepOnlyIfBetter([{ name: "newest", next: 0.21, now: 0.2 }]).keep, false);
-    assert.equal(keepOnlyIfBetter([{ name: "newest", next: NaN, now: 0.2 }]).keep, false);
+    assert.equal(whyNotBetter(0.2, 0.2), null);
+    assert.notEqual(whyNotBetter(0.21, 0.2), null);
+    assert.notEqual(whyNotBetter(NaN, 0.2), null);
   });
 });
 

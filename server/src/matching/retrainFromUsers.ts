@@ -2,11 +2,11 @@ import { supabase } from "../../../database/client.js";
 import { loadProfileForScoring } from "../../../database/queries/profiles.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
 import { query, queryInParallel } from "../shared/database.js";
-import { keepOnlyIfBetter, learnWeights, limitEachMove, mistakeScore, placesInList } from "./learnWeights.js";
-import { evidenceTotal, FEATURES, matchScore, MODEL, type Feature, type MatchFormula } from "./matchFormula.js";
+import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
+import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "./matchFormula.js";
 import { modelInUse, type MatchModelRow } from "./modelInUse.js";
 import { scoringArgs, scoringInputs } from "./scoreMatches.js";
-import { loadFeatures, type ScoredJob } from "./shortlist.js";
+import { featuresOf, loadFeatures, type ScoredJob } from "./shortlist.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./userFeedback.js";
 
 // Retrains the match model from what real users did, and saves the new weights as a new version in match_models.
@@ -38,22 +38,10 @@ const MAX_LESSONS_PER_USER = 25;
 const CHECK_SHARE = 0.2;
 
 interface UserForLearning {
-  userId: string;
   jobs: ScoredJob[];
   placeOfJob: Map<string, number>;
   lessons: Lesson[];
 }
-
-// A job's signals, in FEATURES' order, as the SQL works them out.
-const signalsOf = (job: ScoredJob) => {
-  const features: Record<Feature, number> = {
-    roleMatch: job.role_match,
-    titleMatch: job.title_match,
-    resumeFitVsYourAverage: job.resume_fit_vs_your_average,
-    notYourLevel: job.not_your_level ? 1 : 0,
-  };
-  return FEATURES.map((feature) => features[feature]);
-};
 
 const lessonKey = (lesson: Lesson) => `${lesson.userId}|${lesson.jobId}`;
 
@@ -67,9 +55,7 @@ function averageMistakes(users: UserForLearning[], formula: MatchFormula, includ
     // Their Yours list as these weights would make it: every job's score, best first, cut to the size rule (every job
     // scoring the cutoff or more, and at least minYours).
     const scored = user.jobs.map((job) => {
-      const signals = signalsOf(job);
-      const features = Object.fromEntries(FEATURES.map((feature, j) => [feature, signals[j]!])) as Record<Feature, number>;
-      const evidence = evidenceTotal(formula, features);
+      const evidence = evidenceTotal(formula, featuresOf(job));
       return { id: job.job_id, evidence, score: matchScore(evidence) };
     });
     scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
@@ -126,7 +112,7 @@ export async function retrainFromUsers(): Promise<{
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, MAX_LESSONS_PER_USER);
     if (usable.some((lesson) => lesson.label === "GOOD") && usable.some((lesson) => lesson.label === "BAD"))
-      users.push({ userId, jobs, placeOfJob, lessons: usable });
+      users.push({ jobs, placeOfJob, lessons: usable });
   }
   // 3. Every lesson split by time: the oldest 80% to learn from, the newest 20% to check the result on.
   const oldestFirst = users.flatMap((user) => user.lessons).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.jobId < b.jobId ? -1 : 1));
@@ -138,7 +124,10 @@ export async function retrainFromUsers(): Promise<{
   // Each user as learning sees them: every open job's signals, and only the lessons to learn from.
   const learned = learnWeights(
     users.map((user) => ({
-      signals: user.jobs.map(signalsOf),
+      signals: user.jobs.map((job) => {
+        const features = featuresOf(job);
+        return FEATURES.map((feature) => features[feature]);
+      }),
       labelled: user.lessons
         .filter((lesson) => forLearning.has(lessonKey(lesson)))
         .map((lesson) => ({ job: user.placeOfJob.get(lesson.jobId)!, label: lesson.label, weight: lesson.weight })),
@@ -148,17 +137,16 @@ export async function retrainFromUsers(): Promise<{
   const limited = limitEachMove({ ...inUse, ...learned }, inUse);
 
   const check = {
-    name: "newest 20% of feedback",
     next: averageMistakes(users, limited, (lesson) => !forLearning.has(lessonKey(lesson))),
     now: averageMistakes(users, inUse, (lesson) => !forLearning.has(lessonKey(lesson))),
   };
-  const decision = keepOnlyIfBetter([check]);
+  const whyNot = whyNotBetter(check.next, check.now);
   const details = [
     seen,
     `${learnFrom.length} lessons from ${users.length} users to learn from, the newest ${checkOn.length} kept back`,
     `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${current.version}'s`,
   ];
-  if (!decision.keep) return { outcome: "kept the current weights", details: [...details, ...decision.reasons] };
+  if (whyNot) return { outcome: "kept the current weights", details: [...details, `newest 20% of feedback: ${whyNot}`] };
 
   // A version already saved with this number is an error, so two runs can't both save it.
   const model: MatchModelRow = {

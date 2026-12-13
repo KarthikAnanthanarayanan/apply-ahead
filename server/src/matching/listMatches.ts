@@ -1,15 +1,8 @@
 import { z } from "zod";
-import {
-  countMatchViews,
-  loadMatchCards,
-  loadMatchRows,
-  type MatchCursor,
-  type MatchRow,
-  type MatchView,
-} from "../../../database/queries/matches.js";
+import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../database/queries/matches.js";
 import { validationMessage } from "../shared/utils.js";
 import { cardDetails, readJobFilters } from "../jobBoards/search/listFeed.js";
-import { loadListedJobIds, type JobFilterArgs } from "../../../database/queries/feed.js";
+import { loadListedJobIds } from "../../../database/queries/feed.js";
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
@@ -58,14 +51,6 @@ export interface MatchCounts {
 
 export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | { ok: false; reason: string };
 
-export type LoadMatchRows = (args: {
-  userId: string;
-  view: MatchView;
-  limit: number;
-  after: MatchCursor | null;
-  filters?: JobFilterArgs;
-}) => Promise<MatchRow[]>;
-
 // One page of one view of the user's matches with their jobs, and how many matches each view holds. query is the
 // request's query string: view ("open", the default, or "yours": every match not applied to, best score first; or
 // "applied": most recently applied first), limit (default 50, at most 100) and cursor (nextCursor from the page before,
@@ -73,10 +58,10 @@ export type LoadMatchRows = (args: {
 export async function listMatches(
   userId: string,
   query: unknown,
-  load: LoadMatchRows = loadMatchRows,
+  load: typeof loadMatchRows = loadMatchRows,
   filterQuery: Record<string, string[] | undefined> = {},
-  countViews: (userId: string, filters: Omit<JobFilterArgs, "p_words">) => Promise<MatchCounts> = countMatchViews,
-  loadListed: (jobIds: string[]) => Promise<Set<string>> = loadListedJobIds,
+  countViews: typeof countMatchViews = countMatchViews,
+  loadListed: typeof loadListedJobIds = loadListedJobIds,
 ): Promise<MatchPage> {
   const parsed = MatchQuerySchema.safeParse(query);
   if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
@@ -123,14 +108,9 @@ export async function listMatches(
 }
 
 // The user's matches of these jobs, best first: the cards the live scoring stream sends as a run saves them.
-export async function matchCards(
-  userId: string,
-  jobIds: string[],
-  load: (userId: string, jobIds: string[]) => Promise<MatchRow[]> = loadMatchCards,
-  loadListed: (jobIds: string[]) => Promise<Set<string>> = loadListedJobIds,
-): Promise<Match[]> {
-  const rows = await load(userId, jobIds);
-  const listed = await loadListed(rows.map((row) => row.job_id));
+export async function matchCards(userId: string, jobIds: string[]): Promise<Match[]> {
+  const rows = await loadMatchCards(userId, jobIds);
+  const listed = await loadListedJobIds(rows.map((row) => row.job_id));
   return rows.map((row) => toMatch(row, listed.has(row.job_id)));
 }
 

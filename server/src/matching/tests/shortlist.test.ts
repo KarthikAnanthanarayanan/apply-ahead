@@ -5,6 +5,7 @@ import "../../../../database/env.js";
 import pg from "pg";
 import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature } from "../matchFormula.js";
 import {
+  featuresOf,
   inParallel,
   loadFeatures,
   scoreAndSave,
@@ -42,14 +43,6 @@ function vec(parts: Record<number, number>, dimensions = 768): string {
 function title({ nurse = 0, midwife = 0.6 * nurse, astronaut = 0 }: { nurse?: number; midwife?: number; astronaut?: number }) {
   return { [NURSE]: nurse, [MIDWIFE_AXIS]: (midwife - 0.6 * nurse) / 0.8, [ASTRONAUT]: astronaut };
 }
-
-// The model's features for a job, as the SQL works them out.
-const featuresOf = (job: ScoredJob): Record<Feature, number> => ({
-  roleMatch: job.role_match,
-  titleMatch: job.title_match,
-  resumeFitVsYourAverage: job.resume_fit_vs_your_average,
-  notYourLevel: job.not_your_level ? 1 : 0,
-});
 
 const close = (actual: number | null | undefined, expected: number, message?: string, within = 1e-4) =>
   assert.ok(actual !== null && actual !== undefined && Math.abs(actual - expected) < within, `${message ?? ""} ${actual} ≈ ${expected}`);
@@ -231,7 +224,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     }
   });
 
-  it("works out the evidence and chance as the model does from the features, and the score as matchScore does from the evidence", async () => {
+  it("works out the evidence as the model does from the features, and the score as matchScore does from the evidence", async () => {
     await fourJobs();
     await job("senior", title({ nurse: 0.93 }), { [USER_PROFILE]: 0.6 }, { level: "senior" });
     await job("graduate", title({ nurse: 0.85 }), { [USER_PROFILE]: 0.4 }, { level: "entry", stage: "graduate" });
@@ -241,7 +234,6 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       assert.equal(jobs.size, 6);
       for (const [name, j] of jobs) {
         close(j.evidence, evidenceTotal(MODEL, featuresOf(j)), `${name} evidence at ${grade}`, 1e-9);
-        close(j.chance, 1 / (1 + Math.exp(-evidenceTotal(MODEL, featuresOf(j)))), `${name} at ${grade}`, 1e-12);
       }
       await score(["nurse", "midwife"], { ...over, formula: { ...MODEL, minYours: 6 } });
       for (const [name, saved] of await matches())
@@ -572,14 +564,6 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     };
     await assert.rejects(scoreAndSave(failing, args(["nurse"], { formula: BY_TITLE() }), { concurrency: 1 }), /connection lost/);
     assert.equal(inserts, 2, "no batch starts after the failure");
-  });
-
-  it("gives a chance of 0 or 1, not an error, however large the evidence total", async () => {
-    await fourJobs();
-    const huge = await features(["nurse"], { formula: { ...MODEL, startingPoint: 1e6 } });
-    assert.ok([...huge.values()].every((j) => j.chance > 0.999999));
-    const tiny = await features(["nurse"], { formula: { ...MODEL, startingPoint: -1e6 } });
-    assert.ok([...tiny.values()].every((j) => j.chance < 1e-6));
   });
 });
 

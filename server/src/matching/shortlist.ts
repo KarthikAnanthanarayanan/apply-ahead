@@ -5,9 +5,8 @@ import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
 // Every open job scored for one user in one statement against the database, and their matches saved: no vector leaves
 // it. Each open job is read once, its summary and title compared with each of the user's roles' and its ad with their
-// profile (there's no vector index, and the mean and spread of the user's ads need every job anyway), its evidence total and
-// chance of being a good match worked out with the model's weights (matchFormula.ts), then its score: SCORE_CURVE's for
-// that total. Yours is every job not applied to that scores the cutoff or more, topped up with the next best to
+// profile (there's no vector index, and the mean and spread of the user's ads need every job anyway), its evidence total
+// worked out with the model's weights (matchFormula.ts), then its score: SCORE_CURVE's for that total. Yours is every job not applied to that scores the cutoff or more, topped up with the next best to
 // minYours. Those and the jobs the user applied to are saved to job_matches (a row only when its score changes) and
 // every other match not applied to leaves Yours: its row is deleted, or loses its score when it holds what the user did
 // with the job (feedback). Sent as SQL from here, built for the number of roles, rather than kept as a database function.
@@ -23,7 +22,7 @@ export interface ScoringArgs {
   useProfile: boolean; // false while the profile's embedding is for text it no longer has: every resumeFitVsYourAverage is 0
   grade: number; // how senior the user is (personGrade), 0 to 5
   stage: PersonStage;
-  formula: Pick<MatchFormula, "startingPoint" | "weights" | "minYours" | "cutoff">;
+  formula: MatchFormula;
 }
 
 export interface ScoringStats {
@@ -42,13 +41,20 @@ export interface ScoringStats {
 export interface ScoredJob {
   job_id: string;
   evidence: number; // its evidence total (evidenceTotal)
-  chance: number; // of a good match: 1 / (1 + e^-evidence)
   role_match: number;
   title_match: number;
   resume_fit_vs_your_average: number;
   level_gap: number | null; // grades above the user's (below 0 by how far below it), null when the job states no level
   not_your_level: boolean;
 }
+
+// The model's features for a job, as the SQL works them out.
+export const featuresOf = (job: ScoredJob): Record<Feature, number> => ({
+  roleMatch: job.role_match,
+  titleMatch: job.title_match,
+  resumeFitVsYourAverage: job.resume_fit_vs_your_average,
+  notYourLevel: job.not_your_level ? 1 : 0,
+});
 
 interface Queryable {
   query: <R extends object>(text: string, values: unknown[]) => Promise<{ rows: R[] }>;
@@ -70,7 +76,7 @@ const fixedParam = (name: (typeof FIXED)[number]) => `$${FIXED.indexOf(name) + 1
 const FIRST_ROLE = FIXED.length + FEATURES.length + 1;
 // An incremental run's parameters after the roles' summaries and titles: since, resume_mean, resume_sd.
 const sinceParam = (roleCount: number, k: number) => `$${FIRST_ROLE + 2 * roleCount + k}`;
-const EVIDENCE_LIMIT = 50; // past this the chance is 0 or 1 to float precision, and e^x can't overflow
+const EVIDENCE_LIMIT = 50; // far past SCORE_CURVE's ends, so no score changes
 
 const weight = (feature: Feature) => `params.w_${feature}`;
 
@@ -84,8 +90,7 @@ const GRADES = `case when f.stage is not null then int4range(0, 0, '[]') when f.
 const eachRole = (roleCount: number, make: (i: number) => string, join = ",\n") =>
   Array.from({ length: roleCount }, (_, i) => make(i)).join(join);
 
-// The statement's common part: params, applied, then graded: every open job with its features, evidence, chance
-// and score.
+// The statement's common part: params, applied, then graded: every open job with its features, evidence and score.
 // Since: only the jobs changed after the last full run, graded against its averages (an incremental run).
 function scoredCtes(roleCount: number, since = false): string {
   const comma = roleCount > 0 ? "," : "";
@@ -144,8 +149,7 @@ scored as (
   from featured f cross join params
 ),
 graded as materialized (
-  select c.*, 1 / (1 + exp(-c.evidence)) as chance,
-         round(${curve}::numeric)::smallint as score
+  select c.*, round(${curve}::numeric)::smallint as score
   from scored c
 )`;
 }
@@ -374,11 +378,11 @@ select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
   };
 }
 
-// Every open job with its features, evidence, chance and score for the user, saving nothing: for checking the scoring.
+// Every open job with its features and evidence for the user, saving nothing: what retraining learns from.
 export async function loadFeatures(db: Queryable, args: ScoringArgs): Promise<ScoredJob[]> {
   const { rows } = await db.query<ScoredJob>(
     `${scoredCtes(args.roles.length)}
-     select g.id as job_id, g.evidence, g.chance, g.role_match, g.title_match, g.resume_fit_vs_your_average,
+     select g.id as job_id, g.evidence, g.role_match, g.title_match, g.resume_fit_vs_your_average,
             g.level_gap, g.not_your_level
      from graded g`,
     values(args),

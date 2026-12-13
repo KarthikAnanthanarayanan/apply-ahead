@@ -2,7 +2,6 @@ import { loadProfileForScoring } from "../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "../ai/embeddings.js";
 import { embedContent } from "../ai/embed.js";
-import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
 import { query } from "../shared/database.js";
 import { errorMessage } from "../shared/utils.js";
@@ -41,19 +40,11 @@ export async function prepareScoring(
   onDemand: boolean,
 ): Promise<{ changed: boolean; errors: string[] }> {
   const errors: string[] = [];
-  const parsed: ResumeProfile | null = await loadLatestResumeProfile(userId).catch((err) => {
+  const parsed = await loadLatestResumeProfile(userId).catch((err) => {
     errors.push(`loading their resume failed: ${errorMessage(err)}`);
     return null;
   });
-  const details = profileDetails(
-    {
-      level: profile.level,
-      education: profile.education ?? null,
-      experience: profile.experience ?? null,
-      projects: profile.projects ?? null,
-    },
-    parsed,
-  );
+  const details = profileDetails(profile, parsed);
   // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
   const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
   const grade = personGrade({ level: details.level, yearsExperience: details.years_experience }, normalised);

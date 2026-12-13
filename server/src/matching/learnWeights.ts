@@ -119,15 +119,11 @@ export function keepSigns<T extends Pick<MatchFormula, "weights">>(model: T): T 
   return { ...model, weights };
 }
 
-// Whether the new weights may replace the ones in use: on every check, their mistake score must be no higher than the
-// current weights'. A check with nothing to compare (no pairs) can't vouch for them, so it fails.
-export function keepOnlyIfBetter(checks: { name: string; next: number; now: number }[]): { keep: boolean; reasons: string[] } {
-  const reasons: string[] = [];
-  for (const { name, next, now } of checks) {
-    if (!Number.isFinite(next) || !Number.isFinite(now)) reasons.push(`${name}: nothing to compare on`);
-    else if (next > now) reasons.push(`${name}: ${next.toFixed(4)} mistakes against ${now.toFixed(4)} with the weights in use`);
-  }
-  return { keep: reasons.length === 0, reasons };
+// Why the new weights may not replace the ones in use, or null when they may: their mistake score must be no higher than
+// the current weights'. A check with nothing to compare (no pairs) can't vouch for them, so it fails.
+export function whyNotBetter(next: number, now: number): string | null {
+  if (!Number.isFinite(next) || !Number.isFinite(now)) return "nothing to compare on";
+  return next > now ? `${next.toFixed(4)} mistakes against ${now.toFixed(4)} with the weights in use` : null;
 }
 
 // ---- Learning

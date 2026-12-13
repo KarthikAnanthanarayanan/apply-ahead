@@ -33,7 +33,7 @@ type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "summar
 
 // The profile's confirmed details with the resume parse's summary and skills, which only a resume has.
 export function profileDetails(
-  profile: Pick<ScoringProfile, "level" | "education" | "experience" | "projects">,
+  profile: Pick<ScoringProfile, "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
   parsed: ResumeProfile | null,
 ): ProfileDetails {
   return {

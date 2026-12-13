@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { listMatches, type LoadMatchRows } from "../../matching/listMatches.js";
+import type { loadMatchRows } from "../../../../database/queries/matches.js";
+import { listMatches } from "../../matching/listMatches.js";
 import type { ResumeStatus } from "../../resumes/resumes.js";
 import { uploadResume } from "../../resumes/uploadResume.js";
 import { createApp, readCorsOrigins, type ApiDeps, type PublicDeps } from "../app.js";
@@ -283,7 +284,7 @@ const fresh = () => [
 ];
 let table = fresh();
 const asked: string[] = [];
-const load: LoadMatchRows = async ({ userId, view, limit, after }) => {
+const load: typeof loadMatchRows = async ({ userId, view, limit, after }) => {
   asked.push(userId);
   const mine = table.filter((r) => r.user === userId && (view === "applied") === (r.applied_at !== null));
   if (view === "applied")
