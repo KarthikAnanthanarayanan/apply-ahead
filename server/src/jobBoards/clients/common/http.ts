@@ -107,6 +107,16 @@ export function validJob(id: unknown, title: unknown, hidden = false): { id: str
   return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }
 
+// "<h3>Heading</h3>text" for each [heading, text] with text, one a line; null when none has any.
+export function joinSections(sections: [unknown, unknown][]): string | null {
+  const parts = sections.flatMap(([heading, value]) => {
+    const text = stringOrNull(value);
+    const title = stringOrNull(heading);
+    return text === null ? [] : [title ? `<h3>${title}</h3>${text}` : text];
+  });
+  return parts.join("\n") || null;
+}
+
 export function unexpectedShape(expected: string): { ok: false; reason: string } {
   return { ok: false, reason: `unexpected response shape: expected ${expected}` };
 }

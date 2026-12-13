@@ -1,5 +1,5 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, unexpectedShape, validJob, webUrlOrNull } from "../common/http.js";
+import { isRecord, records, request, stringOrNull, unexpectedShape, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { joinAddress, placeJob } from "../../ingest/parse/location.js";
@@ -34,7 +34,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
           })),
         }),
         ...withMetadata("rippling", { locations: places }, valid.title),
-        applyUrl: webUrlOrNull(item.url),
+        applyUrl: stringOrNull(item.url),
         updatedAt: null,
         raw: item,
       },

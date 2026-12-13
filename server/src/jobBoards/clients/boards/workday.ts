@@ -8,7 +8,6 @@ const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
 const MAX_POSTINGS = 2_000; // Workday's total stops here
 
 type Facets = Record<string, string[]>; // filter: value to match (e.g. location: AUS)
-type Page = { ok: true; postings: Record<string, unknown>[]; total: number; facets: Record<string, unknown>[] };
 type Failure = { ok: false; reason: string };
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
@@ -151,12 +150,12 @@ export function pathPlace(externalPath: string): string | null {
 }
 
 // HTTP wrapper
-async function fetchPage(url: string, appliedFacets: Facets, offset: number): Promise<Page | Failure> {
+async function fetchPage(url: string, appliedFacets: Facets, offset: number) {
   const res = await request(url, { limit: PAGE_SIZE, offset, appliedFacets });
   if (!res.ok) return res;
   if (!isRecord(res.body) || !Array.isArray(res.body.jobPostings)) return unexpectedShape("{ jobPostings: [...] }");
   return {
-    ok: true,
+    ok: true as const,
     postings: records(res.body.jobPostings),
     total: typeof res.body.total === "number" ? res.body.total : 0,
     facets: records(res.body.facets),

@@ -1,5 +1,5 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
+import { isRecord, joinSections, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/metadata.js";
 import { placeJob } from "../../ingest/parse/location.js";
@@ -75,15 +75,12 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
   if (!res.ok) return res;
   const detail = isRecord(res.body) ? records(res.body.items)[0] : undefined;
   if (!detail) return { ok: false, reason: "job not found", status: 404 };
-  const parts = (
-    [
+  return {
+    ok: true,
+    description: joinSections([
       [null, detail.ExternalDescriptionStr],
       ["Responsibilities", detail.ExternalResponsibilitiesStr],
       ["Qualifications", detail.ExternalQualificationsStr],
-    ] as const
-  ).flatMap(([heading, value]) => {
-    const text = stringOrNull(value);
-    return text === null ? [] : [heading ? `<h3>${heading}</h3>${text}` : text];
-  });
-  return { ok: true, description: parts.join("\n") || null };
+    ]),
+  };
 }
