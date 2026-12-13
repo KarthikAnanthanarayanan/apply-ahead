@@ -2,8 +2,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
 import { loadSavedBoards, upsertCompanies } from "../../../../database/queries/companies.js";
 import { crawlSearched, saveCrawlRun } from "../../../../database/queries/crawlRuns.js";
-import { fetchJobs } from "../boards/index.js";
-import { isTransientFailure, type JobBoard, withBoardTurn } from "../boards/http.js";
+import { fetchJobs } from "../clients/index.js";
+import { isTransientFailure, type JobBoard, withBoardTurn } from "../clients/http.js";
 import { errorMessage } from "../../shared/utils.js";
 
 // For getting latest snapshot

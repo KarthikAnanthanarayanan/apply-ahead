@@ -60,7 +60,7 @@ const sent: { at: number; count: number }[] = [];
 const usableLimit = (limit: number, onDemand: boolean) => (onDemand ? limit : Math.max(1, limit - Math.ceil(limit * 0.2)));
 
 // One embedding per text, in one request: paced under GEMINI_EMBED_TEXTS_PER_MINUTE (Google's per-minute limit, of which
-// background work leaves a share for users), then sent holding a slot (gate.ts), and retried with backoff while Gemini
+// background work leaves a share for users), then sent holding a slot (withGeminiSlot), and retried with backoff while Gemini
 // is busy.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {
   if (texts.length > MAX_EMBED_TEXTS) throw new Error(`At most ${MAX_EMBED_TEXTS} texts per embedding request`);
@@ -121,7 +121,7 @@ export function embedBatchSize(onDemand: boolean): number {
   return onDemand ? MAX_EMBED_TEXTS : Math.min(MAX_EMBED_TEXTS, usableLimit(settings.geminiEmbedTextsPerMinute, false));
 }
 
-// Embedding requests only: generation (the resume parse) waits in its own line (generate.ts, fairLine.ts).
+// Embedding requests only: generation (the resume parse) waits in its own line (generate.ts).
 
 export const MAX_IN_FLIGHT = 12; // embedding requests to the Gemini API at once
 export const RESERVED_FOR_ON_DEMAND = 2; // of which these are always open for on demand

@@ -8,7 +8,7 @@ import {
   type MatchView,
 } from "../../../database/queries/matches.js";
 import { validationMessage } from "../shared/utils.js";
-import { cardDetails, readJobFilters } from "../jobs/search/listFeed.js";
+import { cardDetails, readJobFilters } from "../jobBoards/search/listFeed.js";
 import { loadListedJobIds, type JobFilterArgs } from "../../../database/queries/feed.js";
 
 const DEFAULT_LIMIT = 50;

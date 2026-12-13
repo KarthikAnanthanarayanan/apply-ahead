@@ -24,7 +24,7 @@ export type UploadResult = { ok: true; resumeId: string; status: "parsing" | "re
 
 // Stores a resume and queues it for parseResume. A file the user uploaded before (the same bytes) reuses its parse; a new
 // one is a new row of theirs in resumes, and they may add DAILY_PARSES in 24 hours. Its file is stored under the name
-// they uploaded it under (fileName.ts), which stays the row's once the file is deleted.
+// they uploaded it under (resumes.ts), which stays the row's once the file is deleted.
 export async function uploadResume(
   queueParse: (data: ParseResumeData) => Promise<void>,
   userId: string,

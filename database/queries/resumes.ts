@@ -7,7 +7,7 @@ export type ParseStatus = "parsing" | "ready" | "failed";
 export interface ResumeRow {
   id: string;
   user_id: string;
-  file_path: string; // <user id>/<the name it was uploaded under> (server/src/resumes/fileName.ts), kept once the file is deleted
+  file_path: string; // <user id>/<the name it was uploaded under> (server/src/resumes/resumes.ts), kept once the file is deleted
   file_hash: string;
   uploaded_at: string;
   parse_status: ParseStatus;

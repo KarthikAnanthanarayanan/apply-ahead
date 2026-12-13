@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import type { AtsJob } from "../../boards/http.js";
+import type { AtsJob } from "../../clients/http.js";
 import { fillDescriptions, filterJobs, rowsToSave, type Company, type JobRow } from "../ingestJobs.js";
 import { settings } from "../../../shared/env.js";
 

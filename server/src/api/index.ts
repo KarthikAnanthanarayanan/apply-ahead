@@ -7,7 +7,7 @@ import { uploadResume } from "../resumes/uploadResume.js";
 import { API_BOSS_OPTIONS, isScoring, PARSE_RESUME, queueForUser, SCORE_MATCHES, scoreIfStale, startBoss } from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readJwks, userIdFromToken, addressReader } from "./middleware.js";
-import { cachedFirstPage, isFirstPage, listFeed } from "../jobs/search/listFeed.js";
+import { cachedFirstPage, isFirstPage, listFeed } from "../jobBoards/search/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
 import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";

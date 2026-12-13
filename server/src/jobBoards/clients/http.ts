@@ -149,7 +149,7 @@ export function stringOrNull(value: unknown): string | null {
 // Every fetcher skips invalid records with this check.
 export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
   const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
-  // On one line, without the shouting and calls to action (tidyTitle.ts).
+  // On one line, without the shouting and calls to action (titles.ts).
   const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
   return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }

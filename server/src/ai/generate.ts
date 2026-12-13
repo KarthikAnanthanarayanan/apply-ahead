@@ -101,7 +101,7 @@ const QUICK_RETRY_MS = 1_000; // the one quick retry of a refused (429) request,
 const MAX_QUICK_RETRY_MS = 5_000; // a 429 asking for a longer wait goes to the fallback model straight away
 const MAX_BUSY_ATTEMPTS = 4; // an overloaded model (503) is retried with backoff: 2s, 4s, 8s
 
-// Every generation request in this process waits its turn here (fairLine.ts): at most GEMINI_GENERATE_MAX_IN_FLIGHT at
+// Every generation request in this process waits its turn here (FairLine): at most GEMINI_GENERATE_MAX_IN_FLIGHT at
 // once and GEMINI_GENERATE_REQUESTS_PER_MINUTE a minute, one per user, first tries before retries.
 const line = new FairLine(() => ({ maxInFlight: settings.geminiGenerateMaxInFlight, perWindow: settings.geminiGenerateRequestsPerMinute }));
 
@@ -146,7 +146,7 @@ export async function generateContent(
       if (!(err instanceof GeminiDailyQuotaError || (err instanceof GeminiBusyError && err.status === 429))) throw err;
       refusals.push(err);
       const next = models[index + 1];
-      // A daily quota is logged once, when it's used up (dailyQuota.ts).
+      // A daily quota is logged once, when it's used up (gemini.ts).
       if (next && err instanceof GeminiBusyError) console.warn(`Gemini refused ${model} (HTTP 429), asking ${next}`);
     }
   }
@@ -162,7 +162,7 @@ export async function generateStructured<T extends z.ZodType>(
   schema: T,
   systemInstruction: string,
   contents: string,
-  { requester }: { requester?: Requester } = {}, // whose request it is, for its place in the line (fairLine.ts)
+  { requester }: { requester?: Requester } = {}, // whose request it is, for its place in the line (FairLine)
 ): Promise<z.infer<T>> {
   const response = await generateContent(
     {

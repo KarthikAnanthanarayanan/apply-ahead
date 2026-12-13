@@ -1,10 +1,10 @@
-import { syncConcurrency, withBoardTurn, type JobBoard } from "../jobs/boards/http.js";
-import { ingestCompany, type Company } from "../jobs/ingest/ingestJobs.js";
+import { syncConcurrency, withBoardTurn, type JobBoard } from "../jobBoards/clients/http.js";
+import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
 import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { DAY_MS } from "../shared/utils.js";
-import { discoverCompanies } from "../jobs/discovery/discoverCompanies.js";
+import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { scoreAndTell } from "../matching/scoringEvents.js";
 import { fillMissingSummaries } from "../matching/userRoles.js";
 import { retrainFromUsers } from "../matching/retrainFromUsers.js";
