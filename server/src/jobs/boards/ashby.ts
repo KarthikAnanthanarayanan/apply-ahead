@@ -19,10 +19,11 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   if (!isRecord(res.body) || !Array.isArray(res.body.jobs)) return unexpectedShape("{ jobs: [...] }");
 
   const jobs = records(res.body.jobs).flatMap((job): AtsJob[] => {
-    // isListed is false for privately listed jobs (internal hires etc.).
-    const valid = validJob(job.id, job.title, job.isListed === false);
+    const valid = validJob(job.id, job.title, job.isListed === false); // negate isListed to see if its private job or nah
     if (!valid) return [];
-    // The primary location, then the secondary ones: each { location, address: { postalAddress } }.
+    // primary location AND secondary location by itself
+    //   { address: "Sydney, NSW, Australia", text: "Sydney" },       // primary (from the job itself)
+    //   { address: "Melbourne, VIC, Australia", text: "Melbourne" }  // secondary
     const locations = [job, ...records(job.secondaryLocations)].map((entry) => {
       const address = isRecord(entry.address) && isRecord(entry.address.postalAddress) ? entry.address.postalAddress : {};
       return {
@@ -35,7 +36,6 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         boardJobId: valid.id,
         title: valid.title,
         ...placeJob({ locations }),
-        // isRemote is also true for hybrid jobs, so use workplaceType.
         ...withMetadata("ashby", job, valid.title),
         applyUrl: stringOrNull(job.jobUrl),
         // Ashby gives only publishedAt, the posting date.
@@ -44,8 +44,10 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       },
     ];
   });
-  // The posting API has no organisation name; the hosted board's GraphQL API names it.
+  // If company is already svaed (post-discovery), then return as we can backfill in injestJobs
   if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
+
+  // If not, we need to look it up using a GRAPHQL approach
   await waitForBoardSlot("ashby");
   const org = await request("https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiOrganizationFromHostedJobsPageName", {
     once: true,
