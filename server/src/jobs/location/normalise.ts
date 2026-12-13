@@ -89,7 +89,7 @@ export function placeJob({ locations: listed, offices = [] }: { locations: Locat
 }
 
 // Whether a place is clearly outside Australia ("Prato, Italy", "Kuala Lumpur, Malaysia").
-export function saysElsewhere(text: string | null): boolean {
+function saysElsewhere(text: string | null): boolean {
   return parseLocation(text) === ELSEWHERE;
 }
 
@@ -382,9 +382,17 @@ const MULTIWORD_STATE_AFTER =
 const UK_NATIONS = new Set(["england", "scotland", "wales", "northern ireland"]);
 
 // APAC left out: it may include Australia.
-const FOREIGN_WORLD_REGIONS = new Set(
-  ["europe", "emea", "latam", "latin america", "north america", "south america", "americas", "africa", "middle east"],
-);
+const FOREIGN_WORLD_REGIONS = new Set([
+  "europe",
+  "emea",
+  "latam",
+  "latin america",
+  "north america",
+  "south america",
+  "americas",
+  "africa",
+  "middle east",
+]);
 
 const require = createRequire(import.meta.url);
 

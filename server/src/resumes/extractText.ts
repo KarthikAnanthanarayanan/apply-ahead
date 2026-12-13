@@ -1,11 +1,10 @@
 import { once } from "node:events";
-import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
-import { Worker } from "node:worker_threads";
+import { parentPort, Worker, workerData } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
+import { errorMessage } from "../shared/errors.js";
 
 const PDF_MIME = "application/pdf";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -25,7 +24,7 @@ export function detectFormat(bytes: Uint8Array): ResumeFormat | null {
 
 const MAX_PDF_PAGES = 20; // a resume is a few pages; parseResume reads about 10 pages of text
 
-export async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
+async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
   let text: string;
   if (format.extension === "pdf") {
     const parser = new PDFParse({ data: bytes });
@@ -93,6 +92,7 @@ export function docxSizeProblem(bytes: Uint8Array): string | null {
   return null;
 }
 
+const READER = "reader"; // workerData of a reader thread, which runs this file
 const ISOLATED_TIMEOUT_MS = 30_000;
 const ISOLATED_HEAP_MB = 256;
 export const READERS = 8; // reader threads kept at once, each with its own capped heap
@@ -111,9 +111,8 @@ class ReaderPool {
   private files = new WeakMap<Worker, number>();
 
   private start(): Worker {
-    // .ts when run from source, .js once built.
-    const here = fileURLToPath(import.meta.url);
-    const reader = new Worker(new URL(`./extractTextWorker${path.extname(here)}`, import.meta.url), {
+    const reader = new Worker(new URL(import.meta.url), {
+      workerData: READER,
       resourceLimits: { maxOldGenerationSizeMb: ISOLATED_HEAP_MB },
     });
     reader.unref(); // an idle reader doesn't keep the process alive
@@ -193,3 +192,13 @@ class ReaderPool {
 }
 
 export const readers = new ReaderPool();
+
+// A reader thread: it reads one file per message and answers with its text or why it couldn't.
+if (workerData === READER) {
+  parentPort!.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
+    extractText(bytes, format).then(
+      (text) => parentPort!.postMessage({ ok: true, text }),
+      (err: unknown) => parentPort!.postMessage({ ok: false, reason: errorMessage(err) }),
+    );
+  });
+}
