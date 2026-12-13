@@ -2,11 +2,8 @@ import { ApiError, request } from "./client";
 import type { Education, Level, ProfileProject, ProfileRole } from "./profile";
 
 export interface ResumeProfile {
-  summary: string;
   level: Level;
-  years_experience: number | null;
   suggested_roles: string[]; // 3-5 distinct titles; a student's intern titles first
-  skills: string[];
   experience: ProfileRole[];
   education: Education[];
   projects: ProfileProject[];
