@@ -29,9 +29,9 @@ export const ScoringProfileSchema = z.object({
 });
 export type ScoringProfile = z.infer<typeof ScoringProfileSchema>;
 
-type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "summary" | "skills" | "experience" | "education" | "projects">;
+type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "skills" | "experience" | "education" | "projects">;
 
-// The profile's confirmed details with the resume parse's summary and skills, which only a resume has.
+// The profile's confirmed details with the resume parse's years and skills, which only a resume has.
 export function profileDetails(
   profile: Pick<ScoringProfile, "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
   parsed: ResumeProfile | null,
@@ -39,7 +39,6 @@ export function profileDetails(
   return {
     level: profile.level,
     years_experience: parsed?.years_experience ?? null,
-    summary: parsed?.summary ?? "",
     skills: parsed?.skills ?? [],
     experience: profile.experience ?? parsed?.experience ?? [],
     education: profile.education ?? parsed?.education ?? [],
