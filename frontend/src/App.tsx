@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
-import { ApiError, errorMessage, jsonBody, request } from "./api/client";
+import { errorMessage, jsonBody, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
@@ -1181,7 +1181,7 @@ export default function App() {
         }
         if (run !== uploadRun.current) return;
         if (!status || status.status === "parsing")
-          throw new ApiError("Reading your resume is taking longer than it should. Please try again.", 0);
+          throw new Error("Reading your resume is taking longer than it should. Please try again.");
         if (status.status === "failed" || !status.profile) {
           void closeDialog(() => showToast("We couldn’t read that resume. Try another file."));
           return;
@@ -1336,7 +1336,7 @@ export default function App() {
       const file = back.pending === "file" ? await takeStashedResume() : null;
       const work: Pending = file ? { kind: "file", file } : back.pending === "basics" ? { kind: "basics" } : null;
       const settled = !!session && !work;
-      if (session && !work) {
+      if (settled) {
         if (back.pending === "file") showToast("Signed in. Choose your resume again to upload it.");
         else showToast(`Signed in as ${session.user.email}.`);
       }

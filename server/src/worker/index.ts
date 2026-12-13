@@ -50,16 +50,8 @@ for (const [queue, cron] of Object.entries(SCHEDULES))
 await boss.work(DISPATCH_JOB_SYNCS, () =>
   logFailure(DISPATCH_JOB_SYNCS, async () => {
     const companies = await loadCompanies<Company>(settings.ingestLimit);
-
-    const byBoard = new Map<JobBoard, Company[]>();
-    for (const company of companies) {
-      const boardCompanies = byBoard.get(company.job_board) ?? [];
-      boardCompanies.push(company);
-      byBoard.set(company.job_board, boardCompanies);
-    }
-
     let queued = 0;
-    for (const [board, boardCompanies] of byBoard) {
+    for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
       for (let start = 0; start < boardCompanies.length; start += settings.syncInsertBatchSize) {
         const ids = await boss.insert(
           SYNC_JOBS_QUEUES[board],
@@ -92,9 +84,9 @@ for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, stri
   );
 }
 
-await boss.work(EMBED_JOBS, { includeMetadata: true }, async ([job]) => {
-  // Cleansing follows even when some contents, summaries or titles failed: they're tried again the next night.
-  await runStep(
+// Cleansing follows even when some contents, summaries or titles failed: they're tried again the next night.
+await boss.work(EMBED_JOBS, { includeMetadata: true }, ([job]) =>
+  runStep(
     job!,
     async () => {
       // Nightly, everything ingest saved is embedded through the Batch API at half the price (embedByBatch).
@@ -108,8 +100,8 @@ await boss.work(EMBED_JOBS, { includeMetadata: true }, async ([job]) => {
       if (errors.length > 0) throw new Error(errors.join("\n"));
     },
     () => queueNext(boss, CLEANSE_DATA),
-  );
-});
+  ),
+);
 
 // A company whose fetch failed this many nights in a row is deleted with its jobs. Until then its jobs are kept,
 // however old: ingestion keeps every job a board still lists.
@@ -146,9 +138,9 @@ try {
 // At most four users scored at once, sharing scoring's SCORING_CONNECTIONS; the queue runs one job a user at a time
 // (stately).
 const scoreOptions = { includeMetadata: true, localConcurrency: 4 } as const;
-await boss.work<{ userId: string; incremental?: boolean }, void, { includeMetadata: true }>(SCORE_MATCHES, scoreOptions, async ([job]) => {
+await boss.work<{ userId: string; incremental?: boolean }, void, { includeMetadata: true }>(SCORE_MATCHES, scoreOptions, ([job]) => {
   const { userId, incremental } = job!.data;
-  await logFailure(job!.name, () => scoreAndTell({ userId, incremental, runId: job!.id, lastAttempt: isLastAttempt(job!) }));
+  return logFailure(job!.name, () => scoreAndTell({ userId, incremental, runId: job!.id, lastAttempt: isLastAttempt(job!) }));
 });
 
 // A user is waiting on every parse, so its Gemini request goes ahead of nightly work; the resume readers start now, so
@@ -159,9 +151,9 @@ const parseOptions = {
   localConcurrency: settings.resumeParseConcurrency,
   notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS,
 } as const;
-await boss.work<ParseResumeData, void, { includeMetadata: true }>(PARSE_RESUME, parseOptions, async ([job]) => {
-  await logFailure(job!.name, () => parseResume((data) => queueForUser(boss, PARSE_RESUME, data), job!.data, isLastAttempt(job!)));
-});
+await boss.work<ParseResumeData, void, { includeMetadata: true }>(PARSE_RESUME, parseOptions, ([job]) =>
+  logFailure(job!.name, () => parseResume((data) => queueForUser(boss, PARSE_RESUME, data), job!.data, isLastAttempt(job!))),
+);
 
 await boss.work(DISCOVER_COMPANIES, () => logFailure(DISCOVER_COMPANIES, discoverCompanies));
 
