@@ -7,18 +7,15 @@ const NOT_JSON = "response wasn't JSON";
 const TIMED_OUT = "timed out";
 const NETWORK_ERROR = "network error";
 
-// One request, with every kind of failure returned as a reason instead of thrown, a 429 or 503 retried after 2s, 4s, 8s...
-// up to BOARD_REQUEST_RETRIES times unless once is set. Its body is read as JSON (POSTing post as JSON when it's given),
-// or as text when text is set.
+// Function that sends external API reqs
 export async function request(
   url: string,
   {
     post,
     text,
-    once,
     headers,
     timeoutMs = settings.boardRequestTimeoutMs,
-  }: { post?: unknown; text?: true; once?: true; headers?: Record<string, string>; timeoutMs?: number } = {},
+  }: { post?: unknown; text?: true; headers?: Record<string, string>; timeoutMs?: number } = {},
 ): Promise<{ ok: true; body: unknown } | { ok: false; reason: string; status?: number }> {
   let res: Response;
   for (let attempt = 0; ; attempt++) {
@@ -37,39 +34,46 @@ export async function request(
       if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s` };
       return { ok: false, reason: `${NETWORK_ERROR}: ${errorMessage(err)}` };
     }
-    if (once || (res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
+    if ((res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
-    await sleep(2_000 * 2 ** attempt);
+    await sleep(2_000 * 2 ** attempt); // expo backoff inc
   }
 
   // An unread body holds its connection until it's garbage collected.
-  if (!res.ok) await res.body?.cancel();
-  if (res.status === 404) return { ok: false, reason: text ? "not found (404)" : "board not found (404)", status: 404 };
-  if (!res.ok) return { ok: false, reason: `HTTP ${res.status} ${res.statusText}`, status: res.status };
+  if (!res.ok) {
+    await res.body?.cancel();
+    return { ok: false, reason: res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${res.statusText}`, status: res.status };
+  }
   // "application/json", and Teamtailor's "application/feed+json".
   if (!text && !/json/i.test(res.headers.get("content-type") ?? "")) {
     await res.body?.cancel();
     return { ok: false, reason: NOT_JSON };
   }
 
+  let body: string;
   try {
-    const body = await res.text();
     // Postgres can't store a NUL character in text or jsonb, so a job with one in any field failed to save every night.
-    if (text) return { ok: true, body: body.replaceAll("\0", "") };
+    body = (await res.text()).replaceAll("\0", "");
+  } catch (err) {
+    // The timeout covers reading the body too: a big board can run out of time mid-download.
+    if (err instanceof Error && err.name === "TimeoutError")
+      return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s reading the response` };
+    return { ok: false, reason: `${NETWORK_ERROR}: ${errorMessage(err)}` };
+  }
+  if (text) return { ok: true, body };
+  try {
+    // JSON spells a NUL "\u0000", so it's dropped from each parsed string and key.
     return {
       ok: true,
       body: JSON.parse(body, (_key, value: unknown) => {
-        if (typeof value === "string") return value.includes("\0") ? value.replaceAll("\0", "") : value;
+        if (typeof value === "string") return value.replaceAll("\0", "");
         if (isRecord(value) && Object.keys(value).some((key) => key.includes("\0")))
           return Object.fromEntries(Object.entries(value).map(([key, v]) => [key.replaceAll("\0", ""), v]));
         return value;
       }),
     };
   } catch (err) {
-    // The timeout covers reading the body too: a big board can run out of time mid-download.
-    if (err instanceof Error && err.name === "TimeoutError")
-      return { ok: false, reason: `${TIMED_OUT} after ${timeoutMs / 1000}s reading the response` };
-    return { ok: false, reason: `${text ? NETWORK_ERROR : "invalid JSON"}: ${errorMessage(err)}` };
+    return { ok: false, reason: `invalid JSON: ${errorMessage(err)}` };
   }
 }
 

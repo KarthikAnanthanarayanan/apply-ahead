@@ -47,7 +47,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
   // The careers company info names the company: { result: { name: "Hapana" } }.
   if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
   await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
-  const info = await request(`${base}/company-info`, { once: true });
+  const info = await request(`${base}/company-info`);
   const companyName = info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
   return { ok: true, jobs, companyName };
 }
