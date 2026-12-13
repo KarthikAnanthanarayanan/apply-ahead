@@ -15,7 +15,6 @@ import { withMetadata } from "../metadata.js";
 import { joinAddress, placeJob } from "../location/normalise.js";
 
 const PAGE_SIZE = 100;
-const MAX_PAGES = 100; // 10,000 postings
 const API = "https://api.smartrecruiters.com/v1/companies";
 
 // The posting API lists public postings only, here those in Australia (each posting has one location). A company that
@@ -23,7 +22,6 @@ const API = "https://api.smartrecruiters.com/v1/companies";
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const postings: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
-    if (page >= MAX_PAGES) return { ok: false, reason: `more than ${MAX_PAGES * PAGE_SIZE} jobs` }; // closing the rest would be wrong
     if (page > 0) await waitForBoardSlot("smartrecruiters");
     const res = await request(
       `${API}/${encodeURIComponent(companyBoardId)}/postings?country=au&limit=${PAGE_SIZE}&offset=${page * PAGE_SIZE}`,
