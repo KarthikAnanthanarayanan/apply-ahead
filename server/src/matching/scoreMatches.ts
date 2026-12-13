@@ -19,11 +19,9 @@ import {
   type ScoringStats,
 } from "./shortlist.js";
 
-// What a run tells as it goes (scoringEvents.ts sends it on to the API): progress (jobs scored of the open jobs, and
-// Yours matches saved), from 0 at its start, and the Yours matches each save saved, best first; the best 30 first.
+// What a run tells as it goes (scoringEvents.ts sends it on to the API).
 export type RunEvent = { kind: "progress"; scored: number; total: number; found: number } | { kind: "saved"; jobIds: string[] };
 
-// What a run scores the user with: their roles, what their profile shows, and whether their profile has an embedding.
 interface ScoringInputs {
   roles: Role[];
   candidate: CandidateFacts;
@@ -36,9 +34,9 @@ export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now
   if (!profile.success) return null;
   const details = profileDetails(profile.data, parsed);
   const saved = profile.data.profile_hash;
-  // The user's roles as scoring compares them: normalised, without blanks or repeats (the first wording of a role kept),
-  // each with its saved summary (role_summaries[i] is wanted_roles[i]'s, null while it isn't worked out).
-  const summaryOf = new Map<string, string | null>(); // normalised title -> its first wording's summary
+  // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
+  // wanted_roles[i]'s).
+  const summaryOf = new Map<string, string | null>();
   profile.data.wanted_roles.forEach((role, i) => {
     const title = normaliseTitle(role);
     if (title && !summaryOf.has(title)) summaryOf.set(title, profile.data.role_summaries[i] ?? null);
@@ -50,8 +48,6 @@ export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now
       yearsExperience: details.years_experience,
       stage: personStage(details.education, now, details.level),
     },
-    // The embedding of the text the profile had when it was last confirmed; without one no job's ad counts
-    // (resumeFitVsYourAverage 0).
     useProfile: saved !== null,
     staleProfile: saved !== null && saved !== profileHash(profileText(details)),
   };
@@ -69,11 +65,8 @@ const saveState = (userId: string, state: ScoredState | null) =>
 
 const n = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
-// Scores every open job for the user and saves their matches (shortlist.ts: Yours and the jobs they applied to; the
-// API tells their feed of each). Every profile change runs it again over the whole list. A run with
-// errors fails its queue job (worker/index.ts), so pg-boss tries it again.
-// A scoring run is SQL with the trained weights and calls no AI: confirming the profile embedded what it compares
-// (userRoles.ts). outcome, for the log: "nothing to score" is a user without a confirmed profile.
+// Scores every open job for the user and saves their matches (shortlist.ts). SQL only, no AI call: confirming the profile
+// embedded what it compares (userRoles.ts). A run with errors fails its queue job, so pg-boss tries it again.
 export async function scoreMatches(
   userId: string,
   { onEvent = async () => {}, incremental = false }: { onEvent?: (event: RunEvent) => unknown; incremental?: boolean } = {},
@@ -99,12 +92,11 @@ export async function scoreMatches(
   try {
     await onEvent({ kind: "progress", scored: 0, total, found: 0 });
     const run = { found: 0 }; // Yours matches saved so far
-    // The model in use, read once a run (modelInUse.ts), so every job in it is graded by one version.
+    // Read once a run, so every job in it is graded by one model version.
     const args = scoringArgs(userId, inputs, (await modelInUse()).formula);
-    // The scoring statement may use parallel workers; the saves after it share the pool.
     const db = { queryAll: queryInParallel, query };
-    // An incremental run (a stale user opening the app) whose inputs and model are those of the last full run grades
-    // only the jobs changed since; any other run scores every job and leaves its state for the incremental runs after it.
+    // An incremental run (a stale user opening the app) with the last full run's inputs and model grades only the jobs
+    // changed since; any other run scores every job.
     const state = incremental
       ? ((await query<{ s: ScoredState | null }>("select scored_state as s from profiles where id = $1", [userId])).rows[0]?.s ?? null)
       : null;

@@ -5,8 +5,8 @@ import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../resum
 import { experienceGrade } from "./factChecks.js";
 import { GRADE_WORDS } from "./signals.js";
 
-// A saved profile as scoring and the matches list read it. The education, experience and projects are the ones the user
-// confirmed or edited, used instead of the resume parse's; a profile saved before it had them has them null.
+// A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;
+// null on a profile saved before it had them.
 const orNull = <T extends z.ZodType>(schema: T) => schema.nullish().transform((value) => value ?? null);
 export const ScoringProfileSchema = z.object({
   wanted_roles: z.array(z.string()).min(1), // the user's roles, in their order
@@ -51,9 +51,8 @@ const PROJECT_CHARS = 150; // of each project's description
 // Contact details a resume line can carry: an email, a link, a phone number.
 const CONTACT = /\S+@\S+\.\S+|https?:\/\/\S+|www\.\S+|(?:\+\d{1,3}|\b0)[\d ()-]{7,}\d/g;
 
-// What the profile's embedding is made from, compared with job ads: its level, education, skills, the roles held and
-// where, and what its projects are about. The summary and role highlights are left out (sentences about the person,
-// which can name them), and so is anything that looks like contact details.
+// What the profile's embedding is made from, compared with job ads. The summary and role highlights are left out
+// (sentences about the person, which can name them), and so is anything that looks like contact details.
 export function profileText(details: ProfileDetails): string {
   const roles = details.experience.map((role) => (role.company ? `${role.title} at ${role.company}` : role.title));
   // "Bachelor of Nursing, Deakin University (2025)", or "(expected 2027)" while studying.
@@ -78,8 +77,8 @@ export function profileText(details: ProfileDetails): string {
     .join("\n");
 }
 
-// Saved as profiles.profile_hash with the embedding of the text. Of the text as it's embedded, task prefix included,
-// so a profile embedded for another task is embedded again.
+// profiles.profile_hash: of the text as embedded, task prefix included, so a profile embedded for another task is
+// embedded again.
 export function profileHash(text: string): string {
   return createHash("sha256").update(queryText(text)).digest("hex");
 }

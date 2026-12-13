@@ -1,16 +1,11 @@
 import { titleSeniority } from "../jobBoards/ingest/parse/facts.js";
 import type { Education, Level } from "../resumes/profile.js";
 
-// What a profile shows that jobs' facts (jobFacts) are compared with: its level and where it is in its studies.
-// Scoring (shortlist.ts) turns the comparison into the notYourLevel feature, and nothing shows them. Experience is never a requirement: a job asking for more years is only
-// graded lower, by its level.
+// What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
+// requirement: a job asking for more years is only graded lower, by its level.
 
-// Where the person is in their studies: early (a qualification in progress that they finish more than a year from
-// now), final-year (one they finish within a year) or graduated (none in progress). Students rank internships and
-// graduate programs differently (the match model's notYourLevel).
 export type PersonStage = "early" | "final" | "graduated";
 
-// What the profile shows, for comparing with jobs' facts.
 export interface CandidateFacts {
   level: Level;
   yearsExperience: number | null;

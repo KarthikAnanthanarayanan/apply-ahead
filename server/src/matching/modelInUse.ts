@@ -1,16 +1,12 @@
 import { supabase } from "../../../database/client.js";
 import { FEATURES, MATCH_FORMULA, MODEL, type MatchFormula, type Weights } from "./matchFormula.js";
 
-// The match model scoring uses: the newest version the nightly recalibration saved (match_models), when it's newer
-// than matchFormula.ts's MODEL and has a weight for exactly its signals; MODEL otherwise. A scoring run reads it once,
-// so every job in a run is graded by one version.
 interface ModelInUse {
   version: number;
   trainedAt: Date;
   formula: MatchFormula;
 }
 
-// A version of the match model the nightly recalibration saved (match_models).
 export interface MatchModelRow {
   version: number;
   trained_at: string;
@@ -24,8 +20,8 @@ export const CODE_MODEL: ModelInUse = {
   formula: MATCH_FORMULA,
 };
 
-// The model a saved row gives, or MODEL when the row is missing, no newer, or doesn't cover every signal (a signal
-// added to the code since it was saved, or one taken away) with a number.
+// The model a saved row gives, or MODEL when the row is missing, no newer, or doesn't have a number for exactly the
+// signals scored (one added to the code since it was saved, or taken away).
 export function modelFrom(row: MatchModelRow | null): ModelInUse {
   if (!row || row.version <= MODEL.version) return CODE_MODEL;
   const names = Object.keys(row.weights);

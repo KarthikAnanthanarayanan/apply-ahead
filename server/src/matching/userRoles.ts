@@ -10,12 +10,10 @@ import { profileDetails, profileHash, profileText, ScoringProfileSchema, type Sc
 import { GRADE_WORDS, summaryText } from "./signals.js";
 import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
-// What a scoring run compares, made when the user confirms their profile so the run itself is SQL and calls no AI:
-// each role's summary (signals.ts: the role and the user's grade) in role_summaries and its title (baseTitle) in
-// title_embeddings, each with its embedding, made once for every user with it; the user's roles with
-// their summaries on their profile, in their order; and the embedding of their profile's text.
+// What a scoring run compares, embedded when the user confirms their profile so the run itself calls no AI: each role's
+// summary (role_summaries) and title (title_embeddings), once for every user with it, and the profile's text.
 
-// What role_summaries or title_embeddings has after embedding: every error said, none of them on a failure.
+// What role_summaries or title_embeddings has after embedding: none of them on a failure.
 const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors: string[]; stored: Set<string> }>) =>
   embedding.then(
     (result) => {
@@ -28,11 +26,9 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
     },
   );
 
-// Makes what scoring compares for the user's confirmed profile, embedding only what's new: a summary role_summaries
-// doesn't have, a title title_embeddings doesn't, and the profile's text when its embedding is of other text. A role
-// whose summary or title couldn't be embedded is saved without a summary, and the next confirm tries again. changed: a
-// role's summary or the profile's embedding is new, so the user's matches change with it.
-// saved: the roles' summaries and the profile embedding's hash saved before. onDemand: the user is waiting on it.
+// Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
+// a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
+// saved: what the profile held before. onDemand: the user is waiting on it.
 export async function prepareScoring(
   userId: string,
   profile: Pick<ScoringProfile, "wanted_roles" | "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
@@ -55,14 +51,11 @@ export async function prepareScoring(
 
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
   const [stored, storedTitles, embeddedProfile] = await Promise.all([
-    // A summary is embedded only when it's new: the first user with it confirming their profile embeds it, once, as job
-    // summaries are, so the two compare.
     storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null, onDemand)),
     storedAfter(errors, "role titles", embedTitles(titles, null, onDemand)),
     hash === saved?.profile_hash
       ? false
-      : // The query job contents are compared with.
-        embedContent([queryText(text)], onDemand)
+      : embedContent([queryText(text)], onDemand)
           .then(([vector]) =>
             query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [userId, toVector(vector!), hash]),
           )
@@ -89,9 +82,7 @@ export async function prepareScoring(
   return { changed: embeddedProfile || summaryChanged, errors };
 }
 
-// Works out the summaries scoring is missing, at the worker's start, so no run scores a role without one for long: of the
-// users with a role whose summary isn't worked out, any whose embedding failed when they confirmed, or whose summaries
-// a migration cleared.
+// Embeds the missing role summaries at the worker's start: those whose embedding failed at confirm, or a migration cleared.
 export async function fillMissingSummaries(): Promise<{ users: number; errors: string[] }> {
   const { rows } = await query<{ id: string }>("select id from profiles where array_position(role_summaries, null) is not null", []);
   const users = rows.map((row) => row.id);

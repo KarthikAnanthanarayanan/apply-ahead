@@ -10,8 +10,7 @@ const MatchQuerySchema = z.object({
   view: z.enum(["open", "yours", "applied"], { message: 'view must be "open", "yours" or "applied".' }).default("open"),
 });
 
-// Where the next page starts: the last row of this one.
-// Bounded like job_matches' columns, so a forged cursor is refused here rather than failing in Postgres.
+// A cursor is the page's last row, bounded like job_matches' columns so a forged one is refused here, not in Postgres.
 const Timestamp = z.iso.datetime({ offset: true }).refine((at) => !at.startsWith("0000") && !/[+-](1[6-9]|[2-9]\d):?\d\d$/.test(at));
 const OpenCursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
 const AppliedCursorSchema = z.tuple([z.literal("applied"), Timestamp, z.uuid()]);
@@ -29,10 +28,8 @@ export interface MatchCounts {
 
 export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | { ok: false; reason: string };
 
-// One page of one view of the user's matches with their jobs, and how many matches each view holds. query is the
-// request's query string: view ("open", the default, or "yours": every match not applied to, best score first; or
-// "applied": most recently applied first), limit (default 50, at most 100) and cursor (nextCursor from the page before,
-// in the same view).
+// One page of one view of the user's matches with their jobs, and how many matches each view holds. view: "open" or
+// "yours" (every match not applied to, best score first) or "applied" (most recently applied first).
 export async function listMatches(
   userId: string,
   query: unknown,

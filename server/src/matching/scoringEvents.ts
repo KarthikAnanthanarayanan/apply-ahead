@@ -4,9 +4,8 @@ import { requireEnv } from "../../../database/env.js";
 import { errorMessage } from "../shared/utils.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
-// How a scoring run tells the API what it's doing, so the API can stream it to the user (GET /matches/stream): the
-// worker sends each event with Postgres's NOTIFY on CHANNEL, and the API LISTENs. An event names the user and the run
-// (its pg-boss job), so a retry or a new run starts afresh.
+// A scoring run's events reach the API (GET /matches/stream) by Postgres NOTIFY on CHANNEL. An event names the user and
+// the run (its pg-boss job), so a retry or a new run starts afresh.
 const CHANNEL = "scoring";
 
 export type ScoringEvent = { userId: string; runId: string } & (RunEvent | { kind: "done" } | { kind: "failed" });
@@ -52,9 +51,8 @@ function again(listener: Listener, next: pg.Client, err?: unknown) {
   setTimeout(() => void connect(listener), 2_000).unref();
 }
 
-// Listens for scoring events on its own connection for as long as the process runs, connecting again (after a pause)
-// whenever the connection drops. Events sent while it's away are lost: the stream checks pg-boss as well
-// (api/scoringStream.ts). stop() ends it.
+// Listens on its own connection, connecting again whenever it drops. Events sent while it's away are lost: the stream
+// checks pg-boss as well (api/scoringStream.ts).
 export function listenForScoring(onEvent: (event: ScoringEvent) => void): { ready: Promise<void>; stop: () => Promise<void> } {
   const [connectionString] = requireEnv("DATABASE_URL");
   let markReady!: () => void;
@@ -80,8 +78,8 @@ async function tell(userId: string, runId: string, event: RunEvent | { kind: "do
   );
 }
 
-// Runs a user's scoring run (a pg-boss job: runId is its id), telling the API each step, then done, or failed when
-// it fails its last attempt. It throws when the run fails, so pg-boss tries it again.
+// Runs a user's scoring run (runId: its pg-boss job), telling the API each step, then done, or failed on its last
+// attempt. It throws when the run fails, so pg-boss tries it again.
 export async function scoreAndTell({
   userId,
   runId,
