@@ -34,6 +34,5 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       },
     ];
   });
-  // The account's name is in the same response: { name: "Acme", jobs: [...] }.
   return { ok: true, jobs, companyName: stringOrNull(res.body.name) };
 }
