@@ -18,22 +18,22 @@ import { FEATURES, type Feature } from "../matchFormula.js";
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
 
 describe("judging a list", () => {
-  it("counts the share of GOOD jobs below a BAD or OKAY one, ties as half, a GOOD off the list double", () => {
+  it("counts the share of GOOD jobs below a BAD one, ties as half, a GOOD off the list double", () => {
     const places = placesInList([
       { id: "g1", score: 90 },
       { id: "b1", score: 80 },
       { id: "g2", score: 70 },
-      { id: "o1", score: 70 },
+      { id: "b2", score: 70 },
     ]);
-    // g1 > b1 right, g2 < b1 wrong: 1/2. g1 > o1 right, g2 ties o1: 0.5/2.
+    // g1 above both: right; g2 below b1: wrong; g2 ties b2: half.
     const labelled = [
       { id: "g1", label: "GOOD" as const },
       { id: "g2", label: "GOOD" as const },
       { id: "b1", label: "BAD" as const },
-      { id: "o1", label: "OKAY" as const },
+      { id: "b2", label: "BAD" as const },
     ];
-    assert.equal(mistakeScore(labelled, places), 0.5 + 0.25);
-    assert.equal(mistakeScore([...labelled, { id: "gone", label: "GOOD" }], places), (1 + 2) / 3 + (0.5 + 2) / 3);
+    assert.equal(mistakeScore(labelled, places), 1.5 / 4);
+    assert.equal(mistakeScore([...labelled, { id: "gone", label: "GOOD" }], places), (1.5 + 4) / 6);
   });
 
   it("weighs each kind of pair 1 in all for a person", () => {

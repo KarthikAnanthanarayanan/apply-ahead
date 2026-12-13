@@ -3,7 +3,7 @@ import { FEATURES, type Feature, type MatchFormula } from "./matchFormula.js";
 // How the match model learns its weights from labelled jobs, and how a set of weights is judged.
 //
 // In: people, each with every open job's signals (signalsOf in retrainFromUsers.ts) and some of those jobs labelled GOOD
-// or BAD (from real users' behaviour: userFeedback.ts), or OKAY as well in hand-labelled sets.
+// or BAD (from real users' behaviour: userFeedback.ts).
 // Out: a starting point and one weight per signal (matchFormula.ts's MODEL), and the "mistake score" of any set of
 // weights: the share of GOOD jobs a list ranks below a job that isn't GOOD.
 // Where it fits: signals -> score -> Yours -> learning from users. retrainFromUsers.ts calls learnWeights, then
@@ -26,7 +26,7 @@ import { FEATURES, type Feature, type MatchFormula } from "./matchFormula.js";
 // one, as the mistake is smoothed: how far B is ahead matters), and steps repeat until other signals that tell A and B
 // apart carry them into the right order, or the weight-restraint (below) stops the weight moving further.
 
-type Label = "GOOD" | "OKAY" | "BAD";
+type Label = "GOOD" | "BAD";
 
 export interface Person {
   signals: number[][]; // every open job's signals, in FEATURES order
@@ -45,7 +45,6 @@ export const SMALLEST_LIMITED_WEIGHT = 0.01;
 // How hard learning is pushed back when a sign-limited weight drifts the wrong way.
 const SIGN_PUSH_BACK = 1000;
 
-const OKAY_COUNTS_AS_GOOD = 0.5; // for the first guess, an OKAY job is half a good match and half not
 const FIRST_GUESS_RESTRAINT = 0.1;
 const CHANCE_FIT_RESTRAINT = 1e-6; // all but none: two numbers fitted on every label
 
@@ -74,28 +73,22 @@ export function placesInList(list: { id: string; score: number }[]): Map<string,
 const OFF_THE_LIST = Number.MAX_SAFE_INTEGER;
 
 // The mistake score of a list for one person's labelled jobs (lower is better, 0 is perfect): the share of GOOD-BAD
-// pairs in the wrong order, plus the share of GOOD-OKAY pairs in the wrong order. A tie counts half a mistake, and a
-// mistake whose GOOD job is off the list altogether counts double.
+// pairs in the wrong order. A tie counts half a mistake, and a mistake whose GOOD job is off the list altogether counts
+// double.
 export function mistakeScore(labelled: { id: string; label: Label }[], places: Map<string, number>): number {
   const goods = labelled.filter((job) => job.label === "GOOD");
-  let total = 0;
-  for (const other of ["BAD", "OKAY"] as const) {
-    const others = labelled.filter((job) => job.label === other);
-    let mistakes = 0;
-    let pairs = 0;
-    for (const good of goods) {
-      const goodPlace = places.get(good.id) ?? OFF_THE_LIST;
-      for (const job of others) {
-        pairs++;
-        const jobPlace = places.get(job.id) ?? OFF_THE_LIST;
-        const right = goodPlace < jobPlace ? 1 : goodPlace === jobPlace ? 0.5 : 0;
-        const offTheList = goodPlace === OFF_THE_LIST;
-        mistakes += (1 - right) * (offTheList ? 2 : 1);
-      }
+  const bads = labelled.filter((job) => job.label === "BAD");
+  let mistakes = 0;
+  for (const good of goods) {
+    const goodPlace = places.get(good.id) ?? OFF_THE_LIST;
+    for (const job of bads) {
+      const jobPlace = places.get(job.id) ?? OFF_THE_LIST;
+      const right = goodPlace < jobPlace ? 1 : goodPlace === jobPlace ? 0.5 : 0;
+      mistakes += (1 - right) * (goodPlace === OFF_THE_LIST ? 2 : 1);
     }
-    if (pairs > 0) total += mistakes / pairs;
   }
-  return total;
+  const pairs = goods.length * bads.length;
+  return pairs > 0 ? mistakes / pairs : 0;
 }
 
 // ---- Keeping learning safe
@@ -141,24 +134,18 @@ export function keepOnlyIfBetter(checks: { name: string; next: number; now: numb
 
 interface Pair {
   good: number; // a GOOD job's place in signals
-  other: number; // an OKAY or BAD job's place in signals
+  other: number; // a BAD job's place in signals
   weight: number;
 }
 
-// Every GOOD-BAD and GOOD-OKAY pair of one person's labelled jobs. Each kind of pair counts 1 in all for the person
-// (as mistakeScore counts them), shared out by the two jobs' own weights.
+// Every GOOD-BAD pair of one person's labelled jobs. They count 1 in all for the person (as mistakeScore counts them),
+// shared out by the two jobs' own weights.
 export function pairsToOrder(person: Person): Pair[] {
   const goods = person.labelled.filter((item) => item.label === "GOOD");
-  const pairs: Pair[] = [];
-  for (const kind of ["BAD", "OKAY"] as const) {
-    const others = person.labelled.filter((item) => item.label === kind);
-    const ofKind: Pair[] = [];
-    for (const good of goods)
-      for (const other of others) ofKind.push({ good: good.job, other: other.job, weight: good.weight * other.weight });
-    const total = ofKind.reduce((sum, pair) => sum + pair.weight, 0);
-    if (total > 0) for (const pair of ofKind) pairs.push({ ...pair, weight: pair.weight / total });
-  }
-  return pairs;
+  const bads = person.labelled.filter((item) => item.label === "BAD");
+  const pairs = goods.flatMap((good) => bads.map((bad) => ({ good: good.job, other: bad.job, weight: good.weight * bad.weight })));
+  const total = pairs.reduce((sum, pair) => sum + pair.weight, 0);
+  return total > 0 ? pairs.map((pair) => ({ ...pair, weight: pair.weight / total })) : [];
 }
 
 // Signals rescaled so each has an average of 0 and a typical spread of 1 over every job, so weights on signals of
@@ -243,8 +230,8 @@ export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { valu
   return weights;
 }
 
-// The first guess (step 0): the weights that best predict each label on its own, GOOD as 1 and BAD as 0 (OKAY half
-// of each), the standard way of fitting a chance (logistic regression), solved by Newton's method. Each signal is
+// The first guess (step 0): the weights that best predict each label on its own, GOOD as 1 and BAD as 0, the
+// standard way of fitting a chance (logistic regression), solved by Newton's method. Each signal is
 // rescaled first, so the restraint holds every weight back alike; the starting point isn't held back. Returns the
 // starting point and weights on the signals as they are.
 export function fitChanceOfGood(
@@ -296,19 +283,14 @@ export function fitChanceOfGood(
   return { startingPoint: fitted[0]! - weights.reduce((sum, w, j) => sum + w * average[j]!, 0), weights };
 }
 
-// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives: GOOD 1, BAD 0, and OKAY half of
-// each.
+// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives: GOOD 1, BAD 0.
 function buildTrainingExamples(people: Person[], signalsOf: (person: Person, job: number) => number[]) {
   return people.flatMap((person) =>
-    person.labelled.flatMap(({ job, label, weight }) => {
-      const signals = signalsOf(person, job);
-      if (label === "OKAY")
-        return [
-          { signals, good: 1 as const, weight: OKAY_COUNTS_AS_GOOD * weight },
-          { signals, good: 0 as const, weight: (1 - OKAY_COUNTS_AS_GOOD) * weight },
-        ];
-      return [{ signals, good: label === "GOOD" ? (1 as const) : (0 as const), weight }];
-    }),
+    person.labelled.map(({ job, label, weight }) => ({
+      signals: signalsOf(person, job),
+      good: label === "GOOD" ? (1 as const) : (0 as const),
+      weight,
+    })),
   );
 }
 
