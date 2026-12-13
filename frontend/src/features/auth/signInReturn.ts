@@ -34,7 +34,7 @@ export function takeSignInReturn(now = Date.now()): SignInReturn | null {
   writeStored("session", KEY, null);
   try {
     const back = JSON.parse(text) as Partial<SignInReturn> & { at?: unknown };
-    if (typeof back.at !== "number" || now - back.at > (30 * 60 * 1000)) return null;
+    if (typeof back.at !== "number" || now - back.at > 30 * 60 * 1000) return null;
     if (typeof back.draft !== "object" || back.draft === null || !Array.isArray(back.draft.roles)) return null;
     return {
       view: viewFromHash(`#${String(back.view)}`),
