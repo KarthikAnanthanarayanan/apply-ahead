@@ -47,15 +47,15 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
 }
 
 // One job for each content key without a content embedding (of these keys, or any), after the key after in key
-// order, at most limit: what its content text is rebuilt from.
+// order, at most limit, with its title and ad: what its content text is made from.
 export async function loadUnembeddedJobContents(
   keys: string[] | null,
   after: string | null,
   limit: number,
-): Promise<{ content_key: string; title: string; raw_data: unknown }[]> {
+): Promise<{ content_key: string; title: string; ad: string | null }[]> {
   const { data, error } = await supabase.rpc("unembedded_job_contents", { p_keys: keys, p_after: after, p_limit: limit });
   if (error) throw new Error(`Could not load unembedded job contents: ${error.message}`);
-  return data as { content_key: string; title: string; raw_data: unknown }[];
+  return data as { content_key: string; title: string; ad: string | null }[];
 }
 
 // The summaries of jobs without a summary embedding (of these summaries, or any), after the summary after in order, at

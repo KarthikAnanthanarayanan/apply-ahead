@@ -90,10 +90,7 @@ export async function embedJobContents(
     if (rows.length === 0) break;
     after = rows.at(-1)!.content_key;
     result.missing += rows.length;
-    const contents = rows.flatMap((row) => {
-      const ad = (row.raw_data as { ad?: unknown } | null)?.ad;
-      return ad && typeof ad === "string" ? [{ key: row.content_key, text: documentText(row.title, ad) }] : [];
-    });
+    const contents = rows.flatMap((row) => (row.ad ? [{ key: row.content_key, text: documentText(row.title, row.ad) }] : []));
     const done = await embedInBatches(
       contents,
       (content) => content.text,
