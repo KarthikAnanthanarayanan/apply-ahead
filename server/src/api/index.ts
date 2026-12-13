@@ -63,7 +63,7 @@ const app = createApp(
         userId,
         body,
       ),
-    listMatches: (userId, query, filterQuery) => listMatches(userId, query, undefined, filterQuery),
+    listMatches,
     setApplied: (userId, jobId, applied) => setApplied(userId, jobId, applied ? new Date().toISOString() : null),
     topUpYours: (userId) => queueForUser(boss, SCORE_MATCHES, { userId }),
     feedback: { seen: recordJobsSeen, applied: recordApply },

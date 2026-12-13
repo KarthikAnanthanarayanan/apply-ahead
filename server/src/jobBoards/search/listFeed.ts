@@ -63,13 +63,17 @@ export function cardDetails(row: {
 const DEFAULT_LIMIT = 30;
 const MAX_LIMIT = 100;
 
-const FeedQuerySchema = z.object({
-  limit: z.coerce
+// A page's limit query parameter: 1 to 100, fallback when absent. The match list shares it.
+export const pageLimit = (fallback: number) =>
+  z.coerce
     .number({ message: "limit must be a number." })
     .int({ message: "limit must be a whole number." })
     .min(1, { message: "limit must be at least 1." })
     .max(MAX_LIMIT, { message: `limit must be at most ${MAX_LIMIT}.` })
-    .default(DEFAULT_LIMIT),
+    .default(fallback);
+
+const FeedQuerySchema = z.object({
+  limit: pageLimit(DEFAULT_LIMIT),
   cursor: z.string().optional(),
 });
 

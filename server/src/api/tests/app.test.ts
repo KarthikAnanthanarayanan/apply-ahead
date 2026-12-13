@@ -308,7 +308,7 @@ const setApplied = async (userId: string, jobId: string, applied: boolean) => {
 };
 const matchesApp = () =>
   app({
-    listMatches: (userId, query, filterQuery) => listMatches(userId, query, load, filterQuery, counts, async () => new Set()),
+    listMatches: (userId, query, filterQuery) => listMatches(userId, query, filterQuery, load, counts, async () => new Set()),
     setApplied,
   });
 type Page = {
@@ -470,8 +470,8 @@ describe("GET /api/v1/matches", () => {
         listMatches(
           userId,
           query,
-          async () => [placed, unplaced, blank],
           {},
+          async () => [placed, unplaced, blank],
           counts,
           async () => new Set(),
         ),

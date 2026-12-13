@@ -1,19 +1,11 @@
 import { z } from "zod";
 import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../database/queries/matches.js";
 import { validationMessage } from "../shared/utils.js";
-import { cardDetails, readJobFilters } from "../jobBoards/search/listFeed.js";
+import { cardDetails, pageLimit, readJobFilters } from "../jobBoards/search/listFeed.js";
 import { loadListedJobIds } from "../../../database/queries/feed.js";
 
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
-
 const MatchQuerySchema = z.object({
-  limit: z.coerce
-    .number({ message: "limit must be a number." })
-    .int({ message: "limit must be a whole number." })
-    .min(1, { message: "limit must be at least 1." })
-    .max(MAX_LIMIT, { message: `limit must be at most ${MAX_LIMIT}.` })
-    .default(DEFAULT_LIMIT),
+  limit: pageLimit(50),
   cursor: z.string().optional(),
   view: z.enum(["open", "yours", "applied"], { message: 'view must be "open", "yours" or "applied".' }).default("open"),
 });
@@ -57,8 +49,8 @@ export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null;
 export async function listMatches(
   userId: string,
   query: unknown,
-  load: typeof loadMatchRows = loadMatchRows,
   filterQuery: Record<string, string[] | undefined> = {},
+  load: typeof loadMatchRows = loadMatchRows,
   countViews: typeof countMatchViews = countMatchViews,
   loadListed: typeof loadListedJobIds = loadListedJobIds,
 ): Promise<MatchPage> {
