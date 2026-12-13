@@ -1,26 +1,17 @@
 import { DAY_MS } from "../shared/utils.js";
 
-// What real users did with the jobs they were shown, turned into lessons the match model can learn from.
-//
-// In: job_matches' feedback rows (one per user and job: the best place it reached in their Yours list, how many sessions
-// they saw it in near the top, and whether they applied), with when each account was made.
-// Out: for each user, a list of labelled jobs: GOOD (they want jobs like this) or BAD (they don't), each with a weight
-// saying how much it should count.
-// Where it fits: signals -> score -> Yours -> learning from users. This file is the first step of learning: it decides
-// what each user's behaviour means (retrainFromUsers.ts decides whether there is enough of it, and runs the rest).
+// What real users did with the jobs they were shown (job_matches' feedback), turned into GOOD/BAD lessons, each weighted,
+// that the match model learns from (retrainFromUsers.ts).
 
 // Feedback from an account younger than this is ignored: a throwaway account can't push the weights around.
 const MIN_ACCOUNT_AGE_MS = DAY_MS;
 // More applies than BURST_APPLIES within BURST_MS is clicking, not choosing: those applies are ignored.
 const BURST_APPLIES = 3;
 const BURST_MS = 60_000;
-// A job seen near the top in this many sessions or more, and never applied to, is a mild "no"...
+// A job seen in the top SEEN_NEAR_TOP_PLACES of Yours in this many sessions, never applied to, is a mild "no".
 const SEEN_WITHOUT_APPLYING_SESSIONS = 2;
-// ...when "near the top" means within the first this-many places of Yours...
 const SEEN_NEAR_TOP_PLACES = 20;
-// ...and it counts a quarter as much as an apply at the top of the list.
 const SEEN_WITHOUT_APPLYING_WEIGHT = 0.25;
-// An apply found further down the list counts more (see lessonsByUser), up to this many times as much.
 const MOST_AN_APPLY_COUNTS = 3;
 
 export interface FeedbackRow {
@@ -65,11 +56,8 @@ export function lessonsByUser(rows: FeedbackRow[], now: Date): Map<string, Lesso
     const lessons: Lesson[] = [];
     for (const row of theirRows) {
       if (row.outcome === 1 && burst.has(row.job_id)) continue;
-      // Applied and kept: GOOD, weighted by how far down the list the user went to find it. Jobs at the very top get
-      // applied to partly just for being at the top, so an apply from the top counts least: at place 1 it counts 1 (log2
-      // of 2), at place 3 2 (log2 of 4), and from place 7 on (or from outside Yours) the most, 3. Seen in two sessions or
-      // more in the top 20 and never applied to: BAD, weight 0.25. Anything else (seen once, or only further down)
-      // teaches nothing.
+      // Jobs at the top get applied to partly for being there, so an apply counts more the further down it was found:
+      // log2(place + 1), at most MOST_AN_APPLY_COUNTS. Seen near the top often and never applied to: a mild BAD.
       const lesson = { userId: row.user_id, jobId: row.job_id, at: row.updated_at };
       const place = row.best_pos;
       const applyWeight = place === null ? MOST_AN_APPLY_COUNTS : Math.min(MOST_AN_APPLY_COUNTS, Math.log2(place + 1));

@@ -1,30 +1,8 @@
 import { FEATURES, type Feature, type MatchFormula } from "./matchFormula.js";
 
-// How the match model learns its weights from labelled jobs, and how a set of weights is judged.
-//
-// In: people, each with every open job's signals (featuresOf in shortlist.ts) and some of those jobs labelled GOOD
-// or BAD (from real users' behaviour: userFeedback.ts).
-// Out: a starting point and one weight per signal (matchFormula.ts's MODEL), and the "mistake score" of any set of
-// weights: the share of GOOD jobs a list ranks below a job that isn't GOOD.
-// Where it fits: signals -> score -> Yours -> learning from users. retrainFromUsers.ts calls learnWeights, then
-// mistakeScore to decide whether to keep the result.
-//
-// Learning, in steps:
-//   1. Predict: with the current weights, add up each job's evidence (each signal times its weight, plus the starting
-//      point) for every job a person was shown.
-//   2. Compare with what users did: for every pair of a GOOD job and a job that isn't, count a mistake when the
-//      GOOD job's evidence is lower. A GOOD job that falls out of Yours altogether counts double.
-//   3. Nudge each weight a little in the direction that makes fewer mistakes.
-//   4. Repeat until nudging no longer helps.
-//   5. Check the new weights on recent behaviour they never learned from (retrainFromUsers.ts), and keep them only if
-//      they make no more mistakes there than the weights in use now.
-//
-// A tiny worked example. One person, two jobs, one signal (titleMatch) with weight 1 and a starting point of 0:
-//   job A (they applied: GOOD) has titleMatch 0.5, so evidence 1 x 0.5 = 0.5
-//   job B (they took it back: BAD) has titleMatch 1.0, so evidence 1 x 1.0 = 1.0
-// B ranks above A: one mistake. The nudge lowers the weight (say to 0.8: A 0.4, B 0.8, still a mistake but a smaller
-// one, as the mistake is smoothed: how far B is ahead matters), and steps repeat until other signals that tell A and B
-// apart carry them into the right order, or the weight-restraint (below) stops the weight moving further.
+// How the match model learns its weights from people's GOOD/BAD labelled jobs (userFeedback.ts), and how a set of
+// weights is judged: its mistake score, the share of GOOD jobs ranked below a job that isn't GOOD. retrainFromUsers.ts
+// calls learnWeights, then keeps the result only when its mistake score on held-back feedback is no worse.
 
 type Label = "GOOD" | "BAD";
 
@@ -40,17 +18,13 @@ const SIGN_LIMITS: Partial<Record<Feature, "positive" | "negative">> = {
   titleMatch: "positive",
   notYourLevel: "negative",
 };
-// The least a sign-limited weight is allowed to be, in the right direction: "positive" means at least this.
 export const SMALLEST_LIMITED_WEIGHT = 0.01;
-// How hard learning is pushed back when a sign-limited weight drifts the wrong way.
 const SIGN_PUSH_BACK = 1000;
 
 const FIRST_GUESS_RESTRAINT = 0.1;
 const CHANCE_FIT_RESTRAINT = 1e-6; // all but none: two numbers fitted on every label
 
-// The chance a value is a "yes", from its evidence: squashes any total into a number between 0 and 1 (0 evidence is
-// 0.5, strong positive evidence is near 1, strong negative evidence near 0). Kept between -50 and 50, past which the
-// answer is 0 or 1 anyway.
+// The logistic function: evidence as a chance between 0 and 1. Clamped to ±50, past which it's 0 or 1 anyway.
 function squashToChance(evidence: number): number {
   const kept = Math.max(-50, Math.min(50, evidence));
   return 1 / (1 + Math.exp(-kept));
@@ -154,10 +128,8 @@ function rescaling(rows: number[][]): { average: number[]; spread: number[] } {
 
 const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
 
-// Steps 3 and 4: nudges the weights again and again in the direction that lowers f, until a nudge no longer helps
-// (every slope is nearly flat, or a step improves things by almost nothing) or after 300 nudges. Each nudge's direction
-// remembers the last 10 nudges, so it bends towards the bottom faster than plain downhill steps would (the method is
-// known as L-BFGS), and its length is tried and halved until it really lowers f (a "line search").
+// Minimises f from start by L-BFGS (the last 10 steps remembered) with a line search, until every slope is nearly flat,
+// a step barely helps, or after 300 steps.
 export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { value: number; slope: number[] }, start: number[]): number[] {
   let weights = [...start];
   let { value, slope } = f(weights);
@@ -191,8 +163,7 @@ export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { valu
       direction = slope.map((v) => -v);
       downhill = dot(slope, direction);
     }
-    // Step lengths along the direction are tried until one lowers f enough without overshooting (lengthening while the
-    // slope is still steep, halving after going too far); none may.
+    // Lengthened while the slope is still steep, halved after overshooting, until one lowers f enough; none may.
     let tooShort = 0;
     let tooLong = Infinity;
     let length = 1;
@@ -225,10 +196,8 @@ export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { valu
   return weights;
 }
 
-// The first guess (step 0): the weights that best predict each label on its own, GOOD as 1 and BAD as 0, the
-// standard way of fitting a chance (logistic regression), solved by Newton's method. Each signal is
-// rescaled first, so the restraint holds every weight back alike; the starting point isn't held back. Returns the
-// starting point and weights on the signals as they are.
+// Weighted logistic regression (GOOD 1, BAD 0) by Newton's method, on signals rescaled so the restraint holds every
+// weight back alike (the starting point isn't held back). Returns the starting point and weights on the signals as they are.
 export function fitChanceOfGood(
   examples: { signals: number[]; good: 0 | 1; weight: number }[],
   restraint: number,
@@ -277,7 +246,7 @@ export function fitChanceOfGood(
   return { startingPoint: fitted[0]! - weights.reduce((sum, w, j) => sum + w * average[j]!, 0), weights };
 }
 
-// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives: GOOD 1, BAD 0.
+// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives.
 function buildTrainingExamples(people: Person[], signalsOf: (person: Person, job: number) => number[]) {
   return people.flatMap((person) =>
     person.labelled.map(({ job, label, weight }) => ({
@@ -288,17 +257,11 @@ function buildTrainingExamples(people: Person[], signalsOf: (person: Person, job
   );
 }
 
-// Learns a starting point and weights from people's labelled jobs (the steps at the top of the file):
-//   0. a first guess, from each label on its own (fitChanceOfGood);
-//   1-4. nudged until the labelled jobs are ranked in as few wrong orders as possible, Yours's cut-off included, held
-//        near the first guess by the weight-restraint and with sign-limited weights kept on their side;
-//   finally, the size of the weights is set so each job's chance (squashToChance of its evidence) matches how often jobs
-//   like it are GOOD, since the chance picks how many jobs reach the cutoff for Yours.
-// settings: weightRestraint, how strongly each weight is held near the first guess (step 0): bigger keeps the weights
-// closer to it, 0 lets them go anywhere, picked by trying a few and keeping the one that does best on jobs it didn't learn
-// from; sharpness, how sharply a mistake is counted: a pair in the wrong order counts as a whole mistake once the GOOD
-// job's evidence is about this much below the other's, and as a fraction of one when they're nearly level (smaller is
-// sharper); yoursSize, how many jobs Yours holds: a GOOD job below that many others has fallen off the list.
+// Learns a starting point and weights: a first guess from each label on its own (fitChanceOfGood), nudged to put as few
+// labelled pairs in the wrong order as possible (a GOOD job falling out of Yours counts double), held near the first guess
+// by weightRestraint and with sign-limited weights kept on their side. Then one scale and the starting point are refitted
+// so evidence totals are sized as chances, which decides how many jobs reach Yours's cutoff. sharpness: how far below the
+// other job's evidence a GOOD job's must be to count a whole mistake (smaller is sharper). yoursSize: how many jobs Yours holds.
 export function learnWeights(
   people: Person[],
   { weightRestraint, sharpness, yoursSize }: { weightRestraint: number; sharpness: number; yoursSize: number },
@@ -311,7 +274,7 @@ export function learnWeights(
   }));
   const limits = FEATURES.map((feature) => SIGN_LIMITS[feature] ?? null);
 
-  // 0. The first guess, each example's weight scaled so they average 1.
+  // The first guess, each example's weight scaled so they average 1.
   const examples = buildTrainingExamples(people, (person, job) => person.signals[job]!);
   const averageWeight = examples.reduce((sum, e) => sum + e.weight, 0) / examples.length;
   const guess = fitChanceOfGood(
@@ -320,11 +283,9 @@ export function learnWeights(
   );
   const firstGuess = guess.weights.map((w, j) => w * spread[j]!);
 
-  // 1-4. Nudge, on how many mistakes these (rescaled) weights make, smoothed, and which way each weight should move to
-  // make fewer (its "slope": a positive slope means lowering the weight helps). Every pair adds how wrong its order is
-  // (squashToChance of the other job's evidence lead over the GOOD one, divided by the sharpness), doubled as the GOOD job
-  // slips out of Yours. Each person counts equally. On top: the restraint, weightRestraint times each weight's squared
-  // distance from the first guess, and a large push back on a sign-limited weight on the wrong side.
+  // The smoothed mistakes of these (rescaled) weights and their slope: each pair adds squashToChance of the other job's
+  // evidence lead over the GOOD one / sharpness, doubled as the GOOD job slips out of Yours, each person counting equally;
+  // plus weightRestraint times each weight's squared distance from the first guess, and a push back on a wrong sign.
   const nudged = nudgeWeightsTowardsWhatUsersDid((weights) => {
     const width = weights.length;
     const slope = new Array<number>(width).fill(0);
@@ -371,7 +332,6 @@ export function learnWeights(
         const wrongOrder = squashToChance((evidence[other]! - goodEvidence) / sharpness);
         const offTheList = belowYours.job === -1 ? 0 : squashToChance((belowYours.value - goodEvidence) / sharpness);
         value += weight * wrongOrder * (1 + offTheList);
-        // How each part changes as the weights do (the chain rule of calculus, spelled out per signal).
         const wrongOrderChange = (weight * (1 + offTheList) * wrongOrder * (1 - wrongOrder)) / sharpness;
         const offTheListChange = (weight * wrongOrder * offTheList * (1 - offTheList)) / sharpness;
         const goodSignals = person.rescaled[good]!;

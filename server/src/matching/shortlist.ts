@@ -3,13 +3,11 @@ import { FEATURES, SCORE_CURVE, SCORE_PIECES, type Feature, type MatchFormula } 
 import type { PersonStage } from "./factChecks.js";
 import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
 
-// Every open job scored for one user in one statement against the database, and their matches saved: no vector leaves
-// it. Each open job is read once, its summary and title compared with each of the user's roles' and its ad with their
-// profile (there's no vector index, and the mean and spread of the user's ads need every job anyway), its evidence total
-// worked out with the model's weights (matchFormula.ts), then its score: SCORE_CURVE's for that total. Yours is every job not applied to that scores the cutoff or more, topped up with the next best to
-// minYours. Those and the jobs the user applied to are saved to job_matches (a row only when its score changes) and
-// every other match not applied to leaves Yours: its row is deleted, or loses its score when it holds what the user did
-// with the job (feedback). Sent as SQL from here, built for the number of roles, rather than kept as a database function.
+// Every open job scored for one user in one statement, so no vector leaves the database. Each job's summary and title
+// are compared with each of the user's roles' and its ad with their profile (no vector index: the mean and spread of the
+// user's ad similarities need every job anyway), weighted into an evidence total (matchFormula.ts) and a SCORE_CURVE
+// score. Yours and the jobs applied to are saved to job_matches (a row only when its score changes); any other match
+// leaves Yours: deleted, or unscored when it holds feedback. Built here for the number of roles, not a database function.
 
 export interface Role {
   title: string; // normalised (normaliseTitle)
@@ -48,7 +46,6 @@ export interface ScoredJob {
   not_your_level: boolean;
 }
 
-// The model's features for a job, as the SQL works them out.
 export const featuresOf = (job: ScoredJob): Record<Feature, number> => ({
   roleMatch: job.role_match,
   titleMatch: job.title_match,
@@ -70,8 +67,7 @@ const FIXED_TYPES: Record<(typeof FIXED)[number], string> = {
   cutoff: "float8",
   starting_point: "float8",
 };
-// A fixed parameter, typed: read straight from the statement's parameters (not the params row), a subquery using it is
-// worked out once for the statement rather than once per job.
+// Read straight from the statement's parameters (not the params row), a subquery using it runs once, not once per job.
 const fixedParam = (name: (typeof FIXED)[number]) => `$${FIXED.indexOf(name) + 1}::${FIXED_TYPES[name]}`;
 const FIRST_ROLE = FIXED.length + FEATURES.length + 1;
 // An incremental run's parameters after the roles' summaries and titles: since, resume_mean, resume_sd.
@@ -202,8 +198,6 @@ interface Kept {
   inYours: boolean;
 }
 
-// What a run tells as it saves: matches saved (best first within each batch: the first batch is the best FIRST_SAVED of
-// Yours).
 export interface SavingProgress {
   scored: number; // open jobs the run scored
   saved: Kept[]; // this batch
@@ -212,23 +206,19 @@ export interface SavingProgress {
 const FIRST_SAVED = 30; // saved and told first, so the best cards show at once
 const BATCH = 100; // matches saved by each later statement
 
-// The database: queryAll runs the scoring statement, which reads every open job (queryInParallel lets it use parallel
-// workers); query runs the saves, up to concurrency at once (each on its own pooled connection).
+// queryAll runs the scoring statement (queryInParallel lets it use parallel workers); query runs the saves.
 interface ScoringDb extends Queryable {
   queryAll?: Queryable["query"];
 }
 
 // Scores every open job for the user and saves their matches: the best FIRST_SAVED of Yours first, then the rest in
-// batches, up to concurrency statements at once, while their matches no longer kept are deleted. onSaved hears of
-// each batch once it's saved. What it found and did.
+// batches, up to concurrency statements at once, while matches no longer kept are removed.
 export async function scoreAndSave(
   db: ScoringDb,
   args: ScoringArgs,
   { onSaved = async () => {}, concurrency = 1 }: { onSaved?: (progress: SavingProgress) => unknown; concurrency?: number } = {},
 ): Promise<ScoringStats> {
-  // The statement for this many roles: scores every open job, saving nothing, and gives the matches to save (kept:
-  // Yours, best first as the list shows a run's matches, then the jobs applied to) with what it found. Saving nothing,
-  // Postgres can scan the jobs with parallel workers.
+  // Saves nothing, so Postgres can scan the jobs with parallel workers. kept: Yours best first, then the jobs applied to.
   const { rows } = await (db.queryAll ?? db.query)<{
     stats: Omit<ScoringStats, "yours" | "applied" | "saved" | "removed"> & { scored: number };
     kept: [string, number, boolean][];
@@ -270,7 +260,6 @@ from own o`,
 
   saved += await saveMatches(db, args.userId, batches[0]!);
   await onSaved({ scored: stats.scored, saved: batches[0]! });
-  // The rest, and the deletion, share the pool: up to concurrency statements at once, each batch told as it's saved.
   let removed = 0;
   const tasks: (() => Promise<void>)[] = [
     async () => {
@@ -288,7 +277,7 @@ from own o`,
   return { ...fromStatement, yours, applied: kept.length - yours, saved, removed };
 }
 
-// Runs the tasks in order, up to limit at once. After a failure no more start, and it throws the first failure once the
+// Runs the tasks in order, up to limit at once. After a failure no more start, and the first failure is thrown once the
 // running ones have ended.
 export async function inParallel(tasks: (() => Promise<void>)[], limit: number): Promise<void> {
   let next = 0;
@@ -308,15 +297,14 @@ export async function inParallel(tasks: (() => Promise<void>)[], limit: number):
   if (rejected) throw rejected.reason;
 }
 
-// When a run read the jobs, as its state saves it: now(), or just before the oldest other transaction that has written
-// or is running a statement, when one is. A job saved by a transaction that started before the run but committed after
-// it is one the run didn't see, and its changed_at (that transaction's now()) is before the run's now(); this way it's
-// still changed since. A transaction idle without writing can't be one, so a long-open reader doesn't hold this back.
+// When a run read the jobs: now(), or just before the oldest other transaction that has written or is running a
+// statement. A job committed after the run by a transaction that started before it has a changed_at before the run's
+// now(), so this keeps it "changed since". An idle transaction that hasn't written can't be one, so it doesn't count.
 export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
   where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
 
-// What a full run leaves for the incremental runs after it (profiles.scored_state): the key of everything it scored with,
-// when it read the jobs, and its averages, so a run with the same key grades only the jobs changed since alike.
+// What a full run leaves for the incremental runs after it (profiles.scored_state), so a run with the same key grades
+// only the jobs changed since, alike.
 export interface ScoredState {
   key: string;
   at: string;
@@ -324,15 +312,13 @@ export interface ScoredState {
   resumeSd: number | null;
 }
 
-// The key of a run's inputs and model: a run with another key scores every job again.
 export const scoringKey = (args: ScoringArgs) =>
   createHash("sha256")
     .update(JSON.stringify(values(args)))
     .digest("hex");
 
-// Grades only the jobs changed since the state's run against its averages: a changed job is saved when it scores the
-// cutoff or more, was applied to, or is already a match (graded again in place). Nothing is removed: a full run does
-// that. Every other match stays as the full run left it.
+// Grades only the jobs changed since the state's run, against its averages: a changed job is saved when it scores the
+// cutoff or more, was applied to, or is already a match. Nothing is removed: a full run does that.
 export async function scoreChanged(
   db: ScoringDb,
   args: ScoringArgs,
@@ -374,7 +360,7 @@ select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
   };
 }
 
-// Every open job with its features and evidence for the user, saving nothing: what retraining learns from.
+// Every open job's features and evidence for the user, saving nothing: what retraining learns from.
 export async function loadFeatures(db: Queryable, args: ScoringArgs): Promise<ScoredJob[]> {
   const { rows } = await db.query<ScoredJob>(
     `${scoredCtes(args.roles.length)}
