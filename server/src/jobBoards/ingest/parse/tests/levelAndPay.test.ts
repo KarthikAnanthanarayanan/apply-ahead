@@ -144,7 +144,7 @@ describe("jobFacts seniority from title words", () => {
 
   for (const [title, ad, level, why] of [
     ["Marketing Manager", "", "mid", "a manager with no level word is at least one level above entry"],
-    ["Marketing Manager", years(6), "senior", "the years the ad asks for raise it"],
+    ["Marketing Manager", years(6), "mid", "the ad only lowers a title's level"],
     ["Marketing Manager", years(1), "entry", "the ad states a lower level"],
     ["Assistant Store Manager", "", "mid", "an assistant manager with no years asked is junior to mid"],
     ["Assistant Store Manager", noExperience, "entry", "the ad states a lower level"],
@@ -196,7 +196,7 @@ describe("titleSeniority", () => {
     ["APS 3 Service Officer", "entry"],
     ["EL1 Assistant Director", "lead"],
     ["Executive Assistant", null],
-    ["Assistant Store Manager", null],
+    ["Assistant Store Manager", "mid"],
     ["Software Engineer", null],
     ["Software Engineer - Mid Level", "mid"],
     ["Intermediate Accountant", "mid"],
@@ -230,7 +230,7 @@ describe("titleSeniority: student stages in real titles", () => {
     ["Graduate Program - Commercial Graduate", "graduate"],
     ["2027 Graduate Intake - Software Engineering", "graduate"],
     ["Grad Program 2027 - Technology", "graduate"],
-    ["Territory Manager - Joint Replacement", null],
+    ["Territory Manager - Joint Replacement", "mid"],
     ["Patient Services Clerk", null],
   ] as const) {
     it(`reads "${title}" as ${level ?? "no level"}`, () => assert.equal(titleSeniority(title), level));

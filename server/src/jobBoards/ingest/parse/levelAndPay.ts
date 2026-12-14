@@ -28,11 +28,10 @@ const TYPE_STAGE: Record<string, Stage> = { internship: "internship", cadetship:
 export function jobFacts(title: string, description: string, employmentType: string | null = null): JobFacts {
   const inAd = experienceSeniority(description);
   const inTitle = titleSeniority(title);
-  let seniority: Seniority | undefined;
-  if (inTitle) {
-    const adIsLower = inAd && inAd !== "senior" && SENIORITIES.indexOf(inAd) < SENIORITIES.indexOf(inTitle);
-    seniority = adIsLower ? inAd : inTitle;
-  } else seniority = /\bmanager\b/i.test(title) ? (inAd ?? "mid") : inAd;
+  let seniority = inTitle ?? inAd;
+  if (inTitle && inAd && inAd !== "senior" && SENIORITIES.indexOf(inAd) < SENIORITIES.indexOf(inTitle)) {
+    seniority = inAd; // the ad asks for less than the title says
+  }
   const stage = (seniority && SENIORITY_STAGE[seniority]) ?? (employmentType ? TYPE_STAGE[employmentType] : undefined);
   const facts: JobFacts = {};
   const level = seniority ? SENIORITY_LEVEL[seniority] : stage ? "entry" : undefined;
@@ -83,7 +82,8 @@ const TITLE_LEVELS: [RegExp, Seniority | null][] = [
   ],
   [/\b(art|creative|account|assistant|associate|technical|program|project|clinical) director\b/i, "lead"],
   [/\bdirector\b/i, "exec"],
-  [/\b(assistant (\w+ )?manager|(executive|personal|legal|administrative) assistant)\b/i, null],
+  [/\bassistant (\w+ )?manager\b/i, "mid"],
+  [/\b(executive|personal|legal|administrative) assistant\b/i, null],
   [
     /\b(team lead(er)?|tech(nical)? lead|lead|principal|supervisor|foreman|superintendent|(teacher|nurse|engineer) in charge|(engineering|team|people|nurse unit|unit|group|store|branch|area|regional|site|plant|warehouse|production|workshop|venue|restaurant|centre|center|department|operations|practice|delivery) manager|NUM|EL ?2)\b/i,
     "lead",
@@ -99,6 +99,7 @@ const TITLE_LEVELS: [RegExp, Seniority | null][] = [
   ],
   [/\b(intermediate|mid[- ]level|mid[- ]weight|(level|grade) (2|ii)|APS ?[4-6]|experienced)\b/i, "mid"],
   [/\bII\b/, "mid"], // "Engineer II": upper case only
+  [/\bmanager\b/i, "mid"], // a manager title with no level of its own
 ];
 
 // A normalised title without its stage and seniority words, as matching compares titles: "graduate software engineer"
