@@ -82,7 +82,6 @@ const db = { query: async (text: string, values: unknown[]) => q(text, values) a
 interface Facts {
   level?: string;
   stage?: string;
-  leads?: string;
   cleanTitle?: string;
 }
 // A job with this summary and ad (similarities as vec makes them) and facts.
@@ -94,7 +93,7 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     id,
     summary && vec(summary, 128),
     ad && vec(ad),
-    { facts: { level: facts.level, stage: facts.stage, leads: facts.leads }, clean_title: facts.cleanTitle },
+    { facts: { level: facts.level, stage: facts.stage }, clean_title: facts.cleanTitle },
   ]);
 }
 const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): ScoringArgs => ({
@@ -241,46 +240,26 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     }
   });
 
-  it("counts a job's grades above the user's from its level, stage and leads, -1 below it, null when it states no level", async () => {
+  it("counts a job's grades above the user's from its level and stage, -1 below it, null when it states no level", async () => {
     const kinds: [string, Facts][] = [
       ["internship", { level: "entry", stage: "internship" }],
       ["graduate", { level: "entry", stage: "graduate" }],
       ["entry", { level: "entry" }],
       ["mid", { level: "mid" }],
       ["senior", { level: "senior" }],
-      ["lead", { level: "senior", leads: "lead" }],
-      ["exec", { level: "senior", leads: "exec" }],
       ["none", {}],
     ];
     for (const [name, facts] of kinds) await job(name, title({ nurse: 0.9 }), null, facts);
     const none = null;
-    assert.deepEqual(await levelGaps(0), { internship: 0, graduate: 0, entry: 0, mid: 2, senior: 3, lead: 4, exec: 5, none });
+    assert.deepEqual(await levelGaps(0), { internship: 0, graduate: 0, entry: 0, mid: 2, senior: 3, none });
     // junior: an entry job takes them in, an internship or graduate program is below them
-    assert.deepEqual(await levelGaps(1), { internship: -1, graduate: -1, entry: 0, mid: 1, senior: 2, lead: 3, exec: 4, none });
-    // below them by how far: an executive is two above a senior job, five above an internship
-    assert.deepEqual(await levelGaps(2), { internship: -2, graduate: -2, entry: -1, mid: 0, senior: 1, lead: 2, exec: 3, none });
-    assert.deepEqual(await levelGaps(5), { internship: -5, graduate: -5, entry: -4, mid: -3, senior: -2, lead: -1, exec: 0, none });
+    assert.deepEqual(await levelGaps(1), { internship: -1, graduate: -1, entry: 0, mid: 1, senior: 2, none });
+    // below them by how far: a senior is three above an internship
+    assert.deepEqual(await levelGaps(2), { internship: -2, graduate: -2, entry: -1, mid: 0, senior: 1, none });
+    assert.deepEqual(await levelGaps(3), { internship: -3, graduate: -3, entry: -2, mid: -1, senior: 0, none });
     // notYourLevel: two or more grades above or below the user (an internship after study too)
-    assert.deepEqual(await stageFlags("graduated", 1), {
-      internship: 1,
-      graduate: 0,
-      entry: 0,
-      mid: 0,
-      senior: 1,
-      lead: 1,
-      exec: 1,
-      none: 0,
-    });
-    assert.deepEqual(await stageFlags("graduated", 3), {
-      internship: 1,
-      graduate: 1,
-      entry: 1,
-      mid: 0,
-      senior: 0,
-      lead: 0,
-      exec: 1,
-      none: 0,
-    });
+    assert.deepEqual(await stageFlags("graduated", 1), { internship: 1, graduate: 0, entry: 0, mid: 0, senior: 1, none: 0 });
+    assert.deepEqual(await stageFlags("graduated", 3), { internship: 1, graduate: 1, entry: 1, mid: 0, senior: 0, none: 0 });
   });
 
   it("marks as not their level a plain job (neither an internship nor a graduate program) for a student, an internship after study, and a graduate program for a student more than a year from finishing or anyone mid-level or above", async () => {

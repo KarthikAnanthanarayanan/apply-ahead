@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { queryText } from "../ai/embedAndSave.js";
 import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../resumes/profile.js";
-import { experienceGrade } from "./personStageAndGrade.js";
+import { personGrade } from "./personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
 
 // A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;
@@ -65,7 +65,7 @@ export function profileText(details: ProfileDetails): string {
       (project.tools.length > 0 ? ` (${project.tools.join(", ")})` : ""),
   );
   return [
-    `Level: ${GRADE_WORDS[experienceGrade(details.level, details.years_experience)]}`,
+    `Level: ${GRADE_WORDS[personGrade(details.level, details.years_experience)]}`,
     education.length > 0 ? `Education: ${education.join("; ")}` : "",
     details.skills.length > 0 ? `Skills: ${details.skills.join(", ")}` : "",
     roles.length > 0 ? `Experience: ${roles.join("; ")}` : "",

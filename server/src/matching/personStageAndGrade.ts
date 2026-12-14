@@ -1,4 +1,3 @@
-import { titleSeniority } from "../jobBoards/ingest/parse/levelAndPay.js";
 import type { Education, Level } from "../resumes/profile.js";
 
 // What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
@@ -37,16 +36,8 @@ export function academicYear(now: Date): number {
 }
 
 // How senior the person is on the finer scale scoring compares jobs on (shortlist.ts: JOB_GRADES): entry under a year of
-// experience 0 and from a year 1, mid 2, senior 3, and a senior whose roles lead a team or an organisation 4 or 5.
-export function personGrade(candidate: Pick<PersonFacts, "level" | "yearsExperience">, roleTitles: string[]): number {
-  const grade = experienceGrade(candidate.level, candidate.yearsExperience);
-  if (grade < 3) return grade;
-  const leads = roleTitles.map(titleSeniority);
-  return leads.includes("exec") ? 5 : leads.includes("lead") ? 4 : 3;
-}
-
-// The grade a level and years of experience give, before roles: a senior's is 3.
-export function experienceGrade(level: Level, yearsExperience: number | null): number {
+// experience 0 and from a year 1, mid 2, senior 3.
+export function personGrade(level: Level, yearsExperience: number | null): number {
   if (level === "entry") return (yearsExperience ?? 0) >= 1 ? 1 : 0;
   return level === "mid" ? 2 : 3;
 }

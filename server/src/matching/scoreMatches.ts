@@ -132,10 +132,7 @@ export function scoringArgs(userId: string, inputs: ScoringInputs, formula: Matc
     userId,
     roles,
     useProfile,
-    grade: personGrade(
-      candidate,
-      roles.map((role) => role.title),
-    ),
+    grade: personGrade(candidate.level, candidate.yearsExperience),
     stage: candidate.stage,
     formula,
   };

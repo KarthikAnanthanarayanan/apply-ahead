@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Education } from "../../resumes/profile.js";
-import { experienceGrade, personGrade, personStage } from "../personStageAndGrade.js";
+import { personGrade, personStage } from "../personStageAndGrade.js";
 
 const DEC_2026 = new Date("2026-12-04T00:00:00Z");
 const JUN_2026 = new Date("2026-06-04T00:00:00Z");
@@ -42,18 +42,10 @@ describe("personStage", () => {
 
 describe("personGrade", () => {
   it("splits entry by a year of experience", () => {
-    assert.equal(experienceGrade("entry", null), 0);
-    assert.equal(experienceGrade("entry", 0), 0);
-    assert.equal(experienceGrade("entry", 2), 1);
-    assert.equal(experienceGrade("mid", 4), 2);
-    assert.equal(experienceGrade("senior", 9), 3);
-  });
-
-  it("raises a senior to lead or executive by the roles they want, and nobody else", () => {
-    const senior = { level: "senior" as const, yearsExperience: 10 };
-    assert.equal(personGrade(senior, ["senior software engineer"]), 3);
-    assert.equal(personGrade(senior, ["team leader", "senior software engineer"]), 4);
-    assert.equal(personGrade(senior, ["head of engineering", "team leader"]), 5);
-    assert.equal(personGrade({ level: "mid", yearsExperience: 4 }, ["head of engineering"]), 2);
+    assert.equal(personGrade("entry", null), 0);
+    assert.equal(personGrade("entry", 0), 0);
+    assert.equal(personGrade("entry", 2), 1);
+    assert.equal(personGrade("mid", 4), 2);
+    assert.equal(personGrade("senior", 9), 3);
   });
 });
