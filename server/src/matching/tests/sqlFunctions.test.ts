@@ -5,6 +5,7 @@ import "../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
 import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
+import { areMatchesStale } from "../../../../database/queries/profiles.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -189,10 +190,6 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
   });
 });
 
-async function stale(client: pg.Client, user: string) {
-  return (await client.query<{ s: boolean }>("select matches_stale($1) as s", [user])).rows[0]!.s;
-}
-
 // The user's last run read the jobs this long after the newest job change or saved model.
 function scoredAfterNewest(client: pg.Client, user: string, interval: string) {
   return client.query(
@@ -203,8 +200,8 @@ function scoredAfterNewest(client: pg.Client, user: string, interval: string) {
   );
 }
 
-// matches_stale against the database, inside a transaction that is rolled back.
-describe("matches_stale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+// areMatchesStale against the database, inside a transaction that is rolled back.
+describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const client = new pg.Client({ connectionString: DATABASE_URL });
   const user = randomUUID();
 
@@ -221,8 +218,8 @@ describe("matches_stale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, (
   });
 
   it("is false for a user without a confirmed profile", async () => {
-    assert.equal(await stale(client, user), false);
-    assert.equal((await client.query("select matches_stale($1) as s", [randomUUID()])).rows[0].s, false);
+    assert.equal(await areMatchesStale(user, client), false);
+    assert.equal(await areMatchesStale(randomUUID(), client), false);
   });
 
   it("is true for a confirmed user never scored in full, or whose last full run failed", async () => {
@@ -230,14 +227,14 @@ describe("matches_stale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, (
       "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_state = null where id = $1",
       [user],
     );
-    assert.equal(await stale(client, user), true);
+    assert.equal(await areMatchesStale(user, client), true);
   });
 
   it("is false when nothing changed since their last run read the jobs, and true once a job did", async () => {
     await scoredAfterNewest(client, user, "1 second");
-    assert.equal(await stale(client, user), false);
+    assert.equal(await areMatchesStale(user, client), false);
     await scoredAfterNewest(client, user, "-1 second");
-    assert.equal(await stale(client, user), true);
+    assert.equal(await areMatchesStale(user, client), true);
   });
 
   it("is true once a newer match model is saved", async () => {
@@ -246,7 +243,7 @@ describe("matches_stale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, (
       `insert into match_models (version, trained_at, starting_point, weights)
        values ((select coalesce(max(version), 0) + 1 from match_models), now() + interval '1 hour', 0, '{}')`,
     );
-    assert.equal(await stale(client, user), true);
+    assert.equal(await areMatchesStale(user, client), true);
   });
 });
 

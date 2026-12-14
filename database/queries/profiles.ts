@@ -1,4 +1,4 @@
-import { supabase } from "../client.js";
+import { type Database, databasePool, supabase } from "../client.js";
 
 // resumes.user_id references profiles, so create profile first.
 export async function createProfileIfMissing(userId: string): Promise<void> {
@@ -6,11 +6,18 @@ export async function createProfileIfMissing(userId: string): Promise<void> {
   if (error) throw new Error(`Could not create profile: ${error.message}`);
 }
 
-// Whether a confirmed user's matches are out of date (see matches_stale): false without a confirmed profile.
-export async function areMatchesStale(userId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc("matches_stale", { p_user_id: userId });
-  if (error) throw new Error(`Could not check whether the matches are stale: ${error.message}`);
-  return data === true;
+// Whether a confirmed user's matches are out of date: never scored in full, or a job changed or a model was saved since
+// the last full run read them. False without a confirmed profile.
+export async function areMatchesStale(userId: string, db: Database = databasePool()): Promise<boolean> {
+  const { rows } = await db.query<{ stale: boolean | null }>(
+    `select p.scored_state is null
+              or exists (select 1 from jobs where changed_at > (p.scored_state ->> 'at')::timestamptz)
+              or exists (select 1 from match_models where trained_at > (p.scored_state ->> 'at')::timestamptz) as stale
+     from profiles p
+     where p.id = $1 and p.level is not null and p.wanted_roles <> '{}'`,
+    [userId],
+  );
+  return rows[0]?.stale === true;
 }
 
 // The profile the user confirmed, with wanted_roles in the order the user gave them.

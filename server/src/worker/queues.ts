@@ -128,7 +128,7 @@ export async function queueForUser<T extends { userId: string }>(boss: PgBoss, q
 }
 
 // Whether the user has a scoring run queued or going, queueing an incremental one first when their matches are stale
-// (matches_stale). Their matches already saved are shown meanwhile. However many tabs or reloads ask at once, the
+// (areMatchesStale). Their matches already saved are shown meanwhile. However many tabs or reloads ask at once, the
 // queue keeps one waiting run a user (stately, keyed by user).
 export async function scoreIfStale(
   boss: Pick<PgBoss, "getDb" | "send">,
