@@ -1,4 +1,4 @@
-import { supabase } from "../client.js";
+import { type Database, databasePool, supabase } from "../client.js";
 import { quotedList, requestSizedBatches } from "./quotedList.js";
 import { loadAllRows } from "./pages.js";
 
@@ -47,10 +47,20 @@ export async function loadUnembeddedJobContents(
   keys: string[] | null,
   after: string | null,
   limit: number,
+  db: Database = databasePool(),
 ): Promise<{ content_key: string; title: string; ad: string | null }[]> {
-  const { data, error } = await supabase.rpc("unembedded_job_contents", { p_keys: keys, p_after: after, p_limit: limit });
-  if (error) throw new Error(`Could not load unembedded job contents: ${error.message}`);
-  return data as { content_key: string; title: string; ad: string | null }[];
+  const { rows } = await db.query<{ content_key: string; title: string; ad: string | null }>(
+    `select distinct on (j.raw_data ->> 'content_key') j.raw_data ->> 'content_key' as content_key, j.title, j.raw_data ->> 'ad' as ad
+     from jobs j
+     where j.content_embedding is null
+       and j.raw_data ? 'content_key'
+       and ($1::text[] is null or j.raw_data ->> 'content_key' = any ($1))
+       and ($2::text is null or j.raw_data ->> 'content_key' > $2)
+     order by j.raw_data ->> 'content_key', j.id
+     limit $3`,
+    [keys, after, limit],
+  );
+  return rows;
 }
 
 // One job for each clean title and level without a summary embedding, with its title: what its summary is built from
