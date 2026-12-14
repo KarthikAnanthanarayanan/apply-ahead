@@ -9,6 +9,7 @@ import { errorMessage } from "../../shared/utils.js";
 import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
 import { jobDataToSave } from "./parse/savedJobData.js";
+import { readPay } from "./parse/levelAndPay.js";
 import { settings } from "../../shared/settings.js";
 
 export interface Company {
@@ -31,6 +32,7 @@ export interface JobRow {
   work_mode: string | null;
   employment_type: string | null;
   posted_at: string;
+  pay?: string | null; // "$90,000 - $110,000 + super", "$45/hr": as the board's API states it, else as the ad writes it
   content_hash?: string; // has this job's description changed since last time?
 }
 
@@ -80,8 +82,10 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     for (const job of employerRows) boilerplate.set(job, employerBoilerplate);
   }
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
-  for (const row of changedRows)
+  for (const row of changedRows) {
+    row.pay ??= readPay(jobDescription(company.job_board, row.raw_data));
     row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, row.employment_type, boilerplate.get(row)!);
+  }
 
   // Save in batches
   for (let start = 0; start < changedRows.length; start += settings.ingestSaveBatchSize) {
@@ -186,6 +190,7 @@ export function australianJobRows(companyId: string, jobs: FetchedJob[], now: nu
       employment_type: job.metadata.employmentType,
       // The board's posting date, else the one stored on an earlier night (Workday's "30+ Days Ago" is no longer exact),
       posted_at: job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? new Date(now).toISOString(),
+      pay: job.pay,
     });
   }
   return rows;

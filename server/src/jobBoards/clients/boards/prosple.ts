@@ -92,12 +92,11 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
   const addresses = records(opportunity.geoAddresses);
   const employer = isRecord(opportunity.parentEmployer) ? stringOrNull(opportunity.parentEmployer.title) : null;
   const overview = isRecord(opportunity.overview) ? stringOrNull(opportunity.overview.fullText) : null;
-  const pay = salaryLine(opportunity);
   const path = stringOrNull(opportunity.detailPageURL);
 
   const opened = latestDate(opportunity.applicationsOpenDate);
   const created = latestDate(Number(opportunity.created) * 1000 || opportunity.created); // epoch seconds, as text
-  const boardData = { ...opportunity, description: [overview, pay && `<p>${pay}</p>`].filter(Boolean).join("\n") || null };
+  const boardData = { ...opportunity, description: overview };
   return {
     boardJobId: valid.id,
     title: valid.title,
@@ -113,6 +112,7 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
     ]),
     ...withMetadata("prosple", boardData, valid.title),
     companyName: employer,
+    pay: statedPay(opportunity),
     applyUrl: (path && URL.parse(path, ORIGIN)?.href) ?? null,
     // until applications open, a role is dated when Prosple added it
     updatedAt: opened && Date.parse(opened) <= now ? opened : created,
@@ -120,15 +120,14 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
   };
 }
 
-// "Salary: $69,761 - $94,270 AUD per year", "Unpaid", or null
-function salaryLine(opportunity: Record<string, unknown>): string | null {
+// "$69,761 - $94,270 AUD per year", or null when Prosple gives no Australian pay
+function statedPay(opportunity: Record<string, unknown>): string | null {
   const salary = isRecord(opportunity.salary) ? opportunity.salary : {};
-  if (salary.type === "unpaid") return "Unpaid";
   const aud = isRecord(salary.currency) && salary.currency.label === "AUD";
   const rate = SALARY_RATES[String(salary.rate)];
   const amounts = [opportunity.minSalary, opportunity.maxSalary].flatMap((amount) =>
     typeof amount === "number" && amount > 0 ? `$${amount.toLocaleString("en-AU")}` : [],
   );
   if (!aud || !rate || opportunity.hideSalary === true || amounts.length === 0) return null;
-  return `Salary: ${[...new Set(amounts)].join(" - ")} AUD per ${rate}`;
+  return `${[...new Set(amounts)].join(" - ")} AUD per ${rate}`;
 }

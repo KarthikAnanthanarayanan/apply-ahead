@@ -86,7 +86,7 @@ describe("prosple fetchJobs", () => {
 const [graduate, internship] = fixture("page1").data.opportunitiesSearch.opportunities;
 
 function salaried(salary: object, more: object = {}) {
-  return opportunityToJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, NOW)!.raw.description;
+  return opportunityToJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, NOW)!.pay;
 }
 
 describe("prosple opportunityToJob", () => {
@@ -105,16 +105,13 @@ describe("prosple opportunityToJob", () => {
     assert.equal(job.raw.description, "<p>Rotate through three technology teams over two years.</p>");
   });
 
-  it("adds its Australian salary to the ad as a line the pay reader understands, and says when it's unpaid", () => {
-    const ad = "<p>Rotate through three technology teams over two years.</p>";
+  it("gives its Australian pay as the job's pay, not in the ad", () => {
     const aud = { label: "AUD" };
-    assert.equal(salaried({ type: "range", rate: "annually", currency: aud }), `${ad}\n<p>Salary: $69,761 - $94,270 AUD per year</p>`);
-    const hourly = salaried({ type: "fixed", rate: "hourly", currency: aud }, { minSalary: 32, maxSalary: 32 });
-    assert.equal(hourly, `${ad}\n<p>Salary: $32 AUD per hour</p>`);
-    const unpaid = salaried({ type: "unpaid", rate: null, currency: { label: null } }, { minSalary: 0, maxSalary: 0 });
-    assert.equal(unpaid, `${ad}\n<p>Unpaid</p>`);
-    assert.equal(salaried({ type: "range", rate: "annually", currency: aud }, { hideSalary: true }), ad);
-    assert.equal(salaried({ type: "range", rate: "monthly", currency: { label: "MYR" } }), ad);
+    assert.equal(salaried({ type: "range", rate: "annually", currency: aud }), "$69,761 - $94,270 AUD per year");
+    assert.equal(salaried({ type: "fixed", rate: "hourly", currency: aud }, { minSalary: 32, maxSalary: 32 }), "$32 AUD per hour");
+    assert.equal(salaried({ type: "unpaid", rate: null, currency: { label: null } }, { minSalary: 0, maxSalary: 0 }), null);
+    assert.equal(salaried({ type: "range", rate: "annually", currency: aud }, { hideSalary: true }), null);
+    assert.equal(salaried({ type: "range", rate: "monthly", currency: { label: "MYR" } }), null);
   });
 
   it("leaves a role whose page link is malformed without one, rather than failing the whole fetch", () => {

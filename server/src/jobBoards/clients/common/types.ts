@@ -27,6 +27,7 @@ export interface FetchedJob {
   raw: Record<string, unknown>;
   updatedAt: string | null; // the board's last-updated date, else its posting date (latestDate); ingest fills a missing one
   companyName?: string | null; // the employer, on a board that lists many (Prosple); null when it names none
+  pay?: string | null; // the pay the board's API states (Prosple); other boards' pay is read from the ad when the job is saved
 }
 
 export type FetchJobsResult =

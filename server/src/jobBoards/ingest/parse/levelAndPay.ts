@@ -6,7 +6,6 @@ type Seniority = (typeof SENIORITIES)[number];
 export interface JobFacts {
   level?: Level;
   stage?: Stage;
-  pay?: string; // as the ad writes it: "$90,000 - $110,000 + super", "$45/hr"
 }
 
 const SENIORITIES = ["intern", "graduate", "entry", "mid", "senior", "lead", "exec"] as const;
@@ -23,7 +22,7 @@ const SENIORITY_STAGE: Partial<Record<Seniority, Stage>> = { intern: "internship
 // The job types (workModeJobTypeAndDate.ts) that give a stage when the title doesn't.
 const TYPE_STAGE: Record<string, Stage> = { internship: "internship", cadetship: "internship", graduate: "graduate" };
 
-// Returns: { level: "entry", stage: "internship", pay: "$35/hr" } etc.
+// Returns: { level: "entry", stage: "internship" } etc.
 export function jobFacts(title: string, description: string, employmentType: string | null = null): JobFacts {
   const inAd = experienceSeniority(description);
   const inTitle = titleSeniority(title);
@@ -36,8 +35,6 @@ export function jobFacts(title: string, description: string, employmentType: str
   const level = seniority ? SENIORITY_LEVEL[seniority] : stage ? "entry" : undefined;
   if (level) facts.level = level;
   if (stage) facts.stage = stage;
-  const pay = readPay(description);
-  if (pay) facts.pay = pay;
   return facts;
 }
 
