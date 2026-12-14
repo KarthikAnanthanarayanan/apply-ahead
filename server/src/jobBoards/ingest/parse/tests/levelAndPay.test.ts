@@ -131,8 +131,8 @@ const LEVEL_FACTS = {
   entry: { level: "entry" },
   mid: { level: "mid" },
   senior: { level: "senior" },
-  lead: { level: "senior", leads: "lead" },
-  exec: { level: "senior", leads: "exec" },
+  lead: { level: "senior" },
+  exec: { level: "senior" },
 } as const;
 
 function years(n: number) {

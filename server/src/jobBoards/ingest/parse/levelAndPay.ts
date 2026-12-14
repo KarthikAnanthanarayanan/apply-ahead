@@ -6,7 +6,6 @@ type Seniority = (typeof SENIORITIES)[number];
 export interface JobFacts {
   level?: Level;
   stage?: Stage;
-  leads?: "lead" | "exec"; // a senior title over people: a team (lead) or a whole area (exec)
   pay?: string; // as the ad writes it: "$90,000 - $110,000 + super", "$45/hr"
 }
 
@@ -37,7 +36,6 @@ export function jobFacts(title: string, description: string, employmentType: str
   const level = seniority ? SENIORITY_LEVEL[seniority] : stage ? "entry" : undefined;
   if (level) facts.level = level;
   if (stage) facts.stage = stage;
-  if (seniority === "lead" || seniority === "exec") facts.leads = seniority;
   const pay = readPay(description);
   if (pay) facts.pay = pay;
   return facts;
