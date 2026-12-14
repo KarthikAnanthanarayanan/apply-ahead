@@ -269,7 +269,7 @@ const row = (user: string, job: string, score: number, appliedAt: string | null 
   employment_type: "graduate",
   posted_at: "2026-11-28T00:00:00+00:00",
   is_fresh: job === "1",
-  pay: job === "1" ? { min: 40, max: 40, unit: "hour" } : null,
+  pay: job === "1" ? "$40/hr" : null,
 });
 const fresh = () => [
   row("alice", "1", 90),

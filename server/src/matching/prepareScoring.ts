@@ -8,7 +8,7 @@ import { errorMessage } from "../shared/utils.js";
 import { personGrade } from "./personStageAndGrade.js";
 import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "./profileText.js";
 import { GRADE_WORDS, summaryText } from "./summaryText.js";
-import { baseTitle } from "../jobBoards/ingest/parse/titleWithoutLevel.js";
+import { baseTitle } from "../jobBoards/ingest/parse/levelAndPay.js";
 
 // What a scoring run compares, embedded when the user confirms their profile so the run itself calls no AI: each role's
 // summary (role_summaries) and title (title_embeddings), once for every user with it, and the profile's text.

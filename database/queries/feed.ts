@@ -21,7 +21,7 @@ export interface FeedRow {
   employment_type: string | null;
   posted_at: string;
   is_fresh: boolean;
-  pay: unknown; // raw_data.facts.pay
+  pay: string | null; // raw_data.facts.pay
 }
 
 // after: the last row of the page before, as [posted_at, job_id]. excludeUser: leave out the jobs graded

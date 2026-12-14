@@ -6,8 +6,7 @@ import { jobSummaryText } from "../../../matching/summaryText.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
 import { jobDescription } from "./descriptionText.js";
-import { jobFacts } from "./levelAndPay.js";
-import { baseTitle } from "./titleWithoutLevel.js";
+import { baseTitle, jobFacts } from "./levelAndPay.js";
 
 // description: read back for boards whose listing has none (DESCRIPTION_FETCHERS); every other board key is read fresh.
 const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key", "summary", "clean_title"]);

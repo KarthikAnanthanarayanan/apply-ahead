@@ -2,7 +2,6 @@ import { z } from "zod";
 import { type FeedRow, type JobFilters, countFeed, loadFeedRows, loadProspleJobIds } from "../../../../database/queries/feed.js";
 import { errorMessage, validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
-import { type Pay, payLabel } from "../ingest/parse/levelAndPay.js";
 
 const MAX_WORDS = 8;
 
@@ -25,7 +24,7 @@ export interface FeedJob {
   city: string | null;
   state: string | null;
   location: string | null; // what the card shows; null shows nothing
-  pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
+  pay: string | null; // as the ad writes it: "$78,000 - $85,000 + super", "$40/hr"; null when it doesn't say
   applyUrl: string | null;
   workMode: string | null;
   employmentType: string | null;
@@ -176,7 +175,7 @@ export function toFeedJob(row: FeedRow, listing: boolean): FeedJob {
     city: row.city?.trim() || null,
     state: row.state?.trim() || null,
     location: jobLocation(row.city, row.state, row.work_mode === "remote"),
-    pay: payLabel(row.pay as Pay | null),
+    pay: row.pay,
     applyUrl: row.apply_url,
     workMode: row.work_mode,
     employmentType: row.employment_type,

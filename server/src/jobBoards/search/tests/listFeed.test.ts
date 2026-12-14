@@ -89,7 +89,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
     const [acme, prosple] = companies.map((company) => company.id);
     // Newest first by posting date.
     for (const [n, companyId, city, state, workMode, type, postedAt, pay] of [
-      [1, acme, " Sydney ", "New South Wales", null, "internship", "2020-11-21", { min: 78_000, max: 85_000, unit: "year" }],
+      [1, acme, " Sydney ", "New South Wales", null, "internship", "2020-11-21", "$78,000 - $85,000 + super"],
       [2, prosple, null, null, "remote", null, "2020-11-20", null],
       [3, acme, null, null, null, null, "2020-11-19", null],
       [4, acme, null, null, null, null, "2020-11-18", null],
@@ -132,7 +132,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       city: "Sydney",
       state: "New South Wales",
       location: "Sydney NSW",
-      pay: "$78k–$85k",
+      pay: "$78,000 - $85,000 + super",
       applyUrl: "https://example.com/1",
       workMode: null,
       employmentType: "internship",
