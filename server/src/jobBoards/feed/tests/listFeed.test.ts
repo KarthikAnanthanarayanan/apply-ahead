@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it, after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { readJobFilters, listFeed } from "../listFeed.js";
+import { listFeed } from "../listFeed.js";
+import { readJobFilters } from "../shared.js";
 import "../../../../../database/env.js";
 
 describe("readJobFilters", () => {

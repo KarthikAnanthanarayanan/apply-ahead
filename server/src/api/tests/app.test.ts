@@ -286,11 +286,11 @@ const load: typeof loadMatchRows = async ({ userId, view, limit, after }) => {
   const mine = table.filter((r) => r.user === userId && (view === "applied") === (r.applied_at !== null));
   if (view === "applied")
     return mine
-      .filter((r) => !after || ("appliedAt" in after && r.applied_at! < after.appliedAt))
+      .filter((r) => !after || r.applied_at! < after[0])
       .sort((x, y) => y.applied_at!.localeCompare(x.applied_at!))
       .slice(0, limit);
   return mine
-    .filter((r) => !after || ("score" in after && r.match_score < after.score))
+    .filter((r) => !after || r.match_score < Number(after[0]))
     .sort((x, y) => y.match_score - x.match_score)
     .slice(0, limit);
 };

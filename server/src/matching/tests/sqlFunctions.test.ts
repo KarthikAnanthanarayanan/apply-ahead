@@ -18,16 +18,13 @@ let company: string;
 const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
 
 const list = (userId: string, limit: number, after: [number, string] | null = null) =>
-  loadMatchRows({ userId, view: "yours", limit, after: after && { score: after[0], jobId: after[1] }, filters: NO_FILTERS }, client);
+  loadMatchRows({ userId, view: "yours", limit, after, filters: NO_FILTERS }, client);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
 // Alice's matches in a view, applied ones paged by date. name may be no view at all.
 const appliedView = (name: string, limit = 10, after: [string, string] | null = null) =>
-  loadMatchRows(
-    { userId: alice, view: name as "applied", limit, after: after && { appliedAt: after[0], jobId: after[1] }, filters: NO_FILTERS },
-    client,
-  );
+  loadMatchRows({ userId: alice, view: name as "applied", limit, after, filters: NO_FILTERS }, client);
 
 // The job ids of Alice's matches in a view.
 async function viewIds(name: string) {

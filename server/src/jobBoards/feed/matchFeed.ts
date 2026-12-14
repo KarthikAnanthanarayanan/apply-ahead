@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../../database/queries/matches.js";
 import { validationMessage } from "../../shared/utils.js";
-import { type FeedJob, readJobFilters, toFeedJob } from "./listFeed.js";
-
-const PAGE_SIZE = 30;
+import { type FeedJob, PAGE_SIZE, type Query, type Refused, pageAndNextCursor, readCursor, readJobFilters, toFeedJob } from "./shared.js";
 
 const ViewSchema = z.enum(["yours", "applied"]).default("yours");
 
@@ -22,13 +20,13 @@ export interface MatchCounts {
   applied: number;
 }
 
-export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | { ok: false; reason: string };
+export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | Refused;
 
 // One page of one view of the user's matches with their jobs, and how many matches each view holds. view: "yours"
 // (every match not applied to, best score first) or "applied" (most recently applied first).
 export async function listMatches(
   userId: string,
-  query: Record<string, string[] | undefined>,
+  query: Query,
   load: typeof loadMatchRows = loadMatchRows,
   countViews: typeof countMatchViews = countMatchViews,
 ): Promise<MatchPage> {
@@ -36,39 +34,18 @@ export async function listMatches(
   if (!filters.ok) return filters;
   const view = ViewSchema.safeParse(query.view?.at(-1));
   if (!view.success) return { ok: false, reason: validationMessage(view.error) };
-
-  const cursor = query.cursor?.at(-1);
-  let after: MatchCursor | null = null;
-  if (cursor !== undefined) {
-    try {
-      const previousRow = JSON.parse(Buffer.from(cursor, "base64url").toString());
-      if (view.data === "applied") {
-        const [appliedAt, jobId] = AppliedCursorSchema.parse(previousRow);
-        after = { appliedAt, jobId };
-      } else {
-        const [score, jobId] = ScoreCursorSchema.parse(previousRow);
-        after = { score, jobId };
-      }
-    } catch {
-      return { ok: false, reason: "cursor isn't valid." };
-    }
-  }
+  const applied = view.data === "applied";
+  const cursor = readCursor<MatchCursor>(query, applied ? AppliedCursorSchema : ScoreCursorSchema);
+  if (!cursor.ok) return cursor;
 
   // The counts take the filters but not the words, so the tabs' counts hold still while the user types.
   const { p_words: _words, ...filtersWithoutWords } = filters.args;
   const [rows, counts] = await Promise.all([
-    load({ userId, view: view.data, limit: PAGE_SIZE + 1, after, filters: filters.args }),
+    load({ userId, view: view.data, limit: PAGE_SIZE + 1, after: cursor.after, filters: filters.args }),
     countViews(userId, filtersWithoutWords),
   ]);
-  const page = rows.slice(0, PAGE_SIZE);
-  const last = page.at(-1);
-  const next = last && (view.data === "applied" ? [last.applied_at, last.job_id] : [last.match_score, last.job_id]);
-  return {
-    ok: true,
-    matches: page.map(toMatch),
-    nextCursor: rows.length > PAGE_SIZE && next ? Buffer.from(JSON.stringify(next)).toString("base64url") : null,
-    counts,
-  };
+  const { page, nextCursor } = pageAndNextCursor(rows, (last) => [applied ? last.applied_at : last.match_score, last.job_id]);
+  return { ok: true, matches: page.map(toMatch), nextCursor, counts };
 }
 
 // The user's matches of these jobs, best first: the cards the live scoring stream sends as a run saves them.

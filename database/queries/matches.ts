@@ -12,8 +12,9 @@ export interface MatchRow extends FeedRow {
 // other jobs.
 type MatchView = "yours" | "applied";
 
-// Where a page starts: after this match in Yours (best score first) or Applied (most recently applied first).
-export type MatchCursor = { score: number; jobId: string } | { appliedAt: string; jobId: string };
+// Where a page starts: after this match in Yours, [match_score, job_id] (best score first), or in Applied,
+// [applied_at, job_id] (most recently applied first).
+export type MatchCursor = [score: number, jobId: string] | [appliedAt: string, jobId: string];
 
 // One page of a view: yours best score first, applied most recently applied first; any other view lists nothing.
 // Timestamps come back as ISO 8601 text to the microsecond (a Date keeps milliseconds), so a cursor finds its row again.
@@ -57,9 +58,9 @@ export async function loadMatchRows(
       userId,
       limit,
       view,
-      after && "score" in after ? after.score : null,
-      after && "appliedAt" in after ? after.appliedAt : null,
-      after?.jobId ?? null,
+      view === "yours" ? (after?.[0] ?? null) : null,
+      view === "applied" ? (after?.[0] ?? null) : null,
+      after?.[1] ?? null,
       filters.p_words,
       filters.p_states,
       filters.p_modes,
