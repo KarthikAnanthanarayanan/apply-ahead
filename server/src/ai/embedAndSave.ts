@@ -145,7 +145,7 @@ export async function embedJobSummaries(
     const rows = await loadUnembeddedJobSummaries(wanted, after, page);
     if (rows.length === 0) break;
     after = rows.at(-1)!.clean_title;
-    const summaries = Map.groupBy(rows, (row) => jobSummaryText(normaliseTitle(row.title), row.level ?? undefined, row.employment_type));
+    const summaries = Map.groupBy(rows, (row) => jobSummaryText(normaliseTitle(row.title), row.level ?? undefined));
     result.missing += summaries.size;
     const done = await embedInBatches(
       [...summaries.keys()],

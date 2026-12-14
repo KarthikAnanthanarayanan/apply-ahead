@@ -53,27 +53,24 @@ export async function loadUnembeddedJobContents(
   return data as { content_key: string; title: string; ad: string | null }[];
 }
 
-// One job for each clean title, level and employment_type without a summary embedding, with its title: what its summary
-// is built from (jobSummaryText). Every one of the first limit clean titles (of these, or any) after the clean title after.
+// One job for each clean title and level without a summary embedding, with its title: what its summary is built from
+// (jobSummaryText). Every one of the first limit clean titles (of these, or any) after the clean title after.
 export async function loadUnembeddedJobSummaries(
   cleanTitles: string[] | null,
   after: string | null,
   limit: number,
-): Promise<{ clean_title: string; level: string | null; employment_type: string | null; title: string }[]> {
+): Promise<{ clean_title: string; level: string | null; title: string }[]> {
   const { data, error } = await supabase.rpc("unembedded_job_summaries", { p_clean_titles: cleanTitles, p_after: after, p_limit: limit });
   if (error) throw new Error(`Could not load unembedded job summaries: ${error.message}`);
-  return data as { clean_title: string; level: string | null; employment_type: string | null; title: string }[];
+  return data as { clean_title: string; level: string | null; title: string }[];
 }
 
-// Gives every job without a summary embedding alike in clean title, level and employment_type to one of these its
-// embedding. How many jobs got one.
-export async function saveJobSummaryEmbeddings(
-  rows: { clean_title: string; level: string | null; employment_type: string | null; embedding: string }[],
-): Promise<number> {
+// Gives every job without a summary embedding alike in clean title and level to one of these its embedding. How many jobs
+// got one.
+export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<number> {
   const { data, error } = await supabase.rpc("save_job_summary_embeddings", {
     p_clean_titles: rows.map((row) => row.clean_title),
     p_levels: rows.map((row) => row.level),
-    p_types: rows.map((row) => row.employment_type),
     p_embeddings: rows.map((row) => row.embedding),
   });
   if (error) throw new Error(`Could not save job summary embeddings: ${error.message}`);

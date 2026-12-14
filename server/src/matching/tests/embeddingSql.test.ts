@@ -98,31 +98,28 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
-  it("shares one summary embedding among jobs alike in clean title, level and employment_type, keeping its first 128 dimensions", async () => {
+  it("shares one summary embedding among jobs alike in clean title and level, keeping its first 128 dimensions", async () => {
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
-    await q("update jobs set raw_data = $2, employment_type = 'graduate' where id = $1", [first, { clean_title: cleanTitle }]);
-    assert.deepEqual(
-      (await q("select clean_title, title, level, employment_type from unembedded_job_summaries($1)", [[cleanTitle]])).rows,
-      [{ clean_title: cleanTitle, title: `Summary ${tag}`, level: null, employment_type: "graduate" }],
-    );
+    await q("update jobs set raw_data = $2 where id = $1", [first, { clean_title: cleanTitle }]);
+    assert.deepEqual((await q("select clean_title, title, level from unembedded_job_summaries($1)", [[cleanTitle]])).rows, [
+      { clean_title: cleanTitle, title: `Summary ${tag}`, level: null },
+    ]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
-    const save = "select save_job_summary_embeddings($1, $2, $3, $4) as n";
-    assert.equal((await q(save, [[cleanTitle], [null], ["graduate"], [embedding]])).rows[0].n, 1);
+    assert.equal((await q("select save_job_summary_embeddings($1, $2, $3) as n", [[cleanTitle], [null], [embedding]])).rows[0].n, 1);
     assert.equal((await q("select count(*)::int as n from unembedded_job_summaries($1)", [[cleanTitle]])).rows[0].n, 0);
     assert.equal(await summaryOf(first), embedding);
 
-    // A job saved later alike in all three takes the embedding; one whose level or type changes loses it until it's embedded.
+    // A job saved later alike in both takes the embedding; one whose level changes loses it until it's embedded.
     const second = await job(`Graduate Summary ${tag}`);
-    await q("update jobs set raw_data = $2, employment_type = 'graduate' where id = $1", [second, { clean_title: cleanTitle }]);
+    await q("update jobs set raw_data = $2 where id = $1", [second, { clean_title: cleanTitle }]);
     assert.equal(await summaryOf(second), embedding);
     await q("update jobs set raw_data = $2 where id = $1", [second, { clean_title: cleanTitle, level: "mid" }]);
     assert.equal(await summaryOf(second), null);
-    await q("update jobs set employment_type = 'full_time' where id = $1", [first]);
-    assert.equal(await summaryOf(first), null);
-    await q("update jobs set employment_type = 'graduate' where id = $1", [first]);
-    await q(save, [[cleanTitle], [null], ["graduate"], [embedding]]);
-    await q("update jobs set raw_data = $2 where id = $1", [first, { clean_title: cleanTitle, ad: "Changed" }]);
-    assert.equal(await summaryOf(first), embedding, "a save that keeps all three keeps the embedding");
+    await q("update jobs set raw_data = $2, employment_type = 'graduate' where id = $1", [
+      first,
+      { clean_title: cleanTitle, ad: "Changed" },
+    ]);
+    assert.equal(await summaryOf(first), embedding, "a save that keeps both keeps the embedding");
   });
 });

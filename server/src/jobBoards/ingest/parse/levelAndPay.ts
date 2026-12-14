@@ -13,9 +13,14 @@ const SENIORITY_LEVEL: Record<Seniority, Level> = {
   exec: "senior",
 };
 
-// Returns: { level: "entry", employmentType: "internship" } etc. employmentType: the job type the title gives, over
-// whatever the board says ("2028 Technology Graduate Program" on a full-time listing is a graduate job).
-export function jobFacts(title: string, description: string): { level?: Level; employmentType?: "internship" | "graduate" } {
+// Returns: { level: "entry", employmentType: "internship" } etc. employmentType: the job type the title gives, over the
+// board's (employmentType): "2028 Technology Graduate Program" on a full-time listing is a graduate job. An internship or
+// graduate job whose title and ad name no level is entry level.
+export function jobFacts(
+  title: string,
+  description: string,
+  employmentType: string | null = null,
+): { level?: Level; employmentType?: "internship" | "graduate" } {
   const inAd = experienceSeniority(description);
   const inTitle = titleSeniority(title);
   let seniority = inTitle ?? inAd;
@@ -23,9 +28,11 @@ export function jobFacts(title: string, description: string): { level?: Level; e
     seniority = inAd; // the ad asks for less than the title says
   }
   const facts: { level?: Level; employmentType?: "internship" | "graduate" } = {};
-  if (seniority) facts.level = SENIORITY_LEVEL[seniority];
   if (inTitle === "intern") facts.employmentType = "internship";
   if (inTitle === "graduate") facts.employmentType = "graduate";
+  const type = facts.employmentType ?? employmentType;
+  if (seniority) facts.level = SENIORITY_LEVEL[seniority];
+  else if (type === "internship" || type === "graduate") facts.level = "entry";
   return facts;
 }
 

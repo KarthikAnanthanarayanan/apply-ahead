@@ -126,6 +126,13 @@ describe("jobFacts job type from the title", () => {
     assert.equal(jobFacts("Internal Auditor", "").employmentType, undefined);
     assert.equal(jobFacts("Postgraduate Research Officer", "").employmentType, undefined);
   });
+
+  it("gives an internship or graduate job type entry level when the title and ad name none", () => {
+    assert.deepEqual(jobFacts("Software Engineer", "", "internship"), { level: "entry" });
+    assert.deepEqual(jobFacts("Analyst", "", "graduate"), { level: "entry" });
+    assert.deepEqual(jobFacts("Analyst", years(3), "graduate"), { level: "mid" });
+    assert.deepEqual(jobFacts("Analyst", "", "full_time"), {});
+  });
 });
 
 const LEVEL_FACTS = {
