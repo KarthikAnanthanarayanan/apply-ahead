@@ -103,10 +103,29 @@ export async function countMatches(userId: string): Promise<number> {
 export async function countMatchViews(
   userId: string,
   filters?: Omit<JobFilters, "p_words">,
+  db: Database = databasePool(),
 ): Promise<{ yours: number; more: number; applied: number }> {
-  const { data, error } = await supabase.rpc("match_view_counts", { p_user_id: userId, ...filters }).single();
-  if (error) throw new Error(`Could not count matches: ${error.message}`);
-  const counts = data as { yours: number | string; more: number | string; applied: number | string };
+  const { rows } = await db.query<{ yours: string; more: string; applied: string }>(
+    `with mine as (
+       select m.applied_at
+       from job_matches m
+       join jobs j on j.id = m.job_id
+       where m.user_id = $1 and (m.match_score is not null or m.applied_at is not null)
+         and ($2::text[] is null or j.work_mode = 'remote' or j.state = any ($2))
+         and ($3::text[] is null or j.work_mode = any ($3))
+         and ($4::text[] is null or j.employment_type = any ($4))
+     )
+     select (select count(*) from mine where applied_at is null) as yours,
+            (select count(*)
+             from jobs j
+             where ($2::text[] is null or j.work_mode = 'remote' or j.state = any ($2))
+               and ($3::text[] is null or j.work_mode = any ($3))
+               and ($4::text[] is null or j.employment_type = any ($4)))
+              - (select count(*) from mine) as more,
+            (select count(*) from mine where applied_at is not null) as applied`,
+    [userId, filters?.p_states ?? null, filters?.p_modes ?? null, filters?.p_types ?? null],
+  );
+  const counts = rows[0]!;
   return { yours: Number(counts.yours), more: Number(counts.more), applied: Number(counts.applied) };
 }
 

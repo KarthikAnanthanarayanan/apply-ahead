@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
-import { loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
+import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -133,9 +133,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       );
       assert.ok(!(await viewIds("yours")).includes(jobs.unknown!));
       assert.ok(!(await viewIds("applied")).includes(jobs.unknown!));
-      const { rows } = await client.query("select yours::int, more::int, applied::int from match_view_counts($1)", [alice]);
       const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
-      assert.deepEqual(rows, [{ yours: 2, more: all - 2, applied: 0 }]);
+      assert.deepEqual(await countMatchViews(alice, undefined, client), { yours: 2, more: all - 2, applied: 0 });
       const more = await loadFeedRows(NO_FILTERS, 100000, null, alice, client);
       assert.ok(
         more.some((row) => row.job_id === jobs.unknown),
@@ -161,8 +160,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
           [alice],
         )
       ).rows[0]!.n;
-      const { rows } = await client.query("select yours::int, more::int, applied::int from match_view_counts($1)", [alice]);
-      assert.deepEqual(rows, [{ yours: 2, more: others, applied: 1 }]);
+      assert.deepEqual(await countMatchViews(alice, undefined, client), { yours: 2, more: others, applied: 1 });
     } finally {
       await client.query("rollback to savepoint bands");
     }

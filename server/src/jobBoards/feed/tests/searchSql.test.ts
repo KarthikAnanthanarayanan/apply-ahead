@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../../database/queries/feed.js";
-import { loadMatchCards, loadMatchRows } from "../../../../../database/queries/matches.js";
+import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -16,7 +16,6 @@ const user = randomUUID();
 const jobs: Record<string, string> = {};
 
 const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
-const named = (args: Record<string, unknown>, from: number) => Object.keys(args).map((name, i) => `${name} => $${i + from}`);
 
 const feed = async (filters: Partial<JobFilters>, limit = 10) =>
   (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
@@ -27,13 +26,9 @@ const list = async (filters: Partial<JobFilters>) => (await matches("yours", fil
 
 const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
 
-async function viewCounts(args: Record<string, unknown>) {
-  return (
-    await client.query(`select yours::int, applied::int from match_view_counts($1, ${named(args, 2).join(", ")})`, [
-      user,
-      ...Object.values(args),
-    ])
-  ).rows[0];
+async function viewCounts(filters: Partial<JobFilters>) {
+  const { yours, applied } = await countMatchViews(user, { ...NO_FILTERS, ...filters }, client);
+  return { yours, applied };
 }
 
 describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
