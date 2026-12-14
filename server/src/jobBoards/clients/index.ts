@@ -37,18 +37,3 @@ export async function fetchJobs(jobBoard: JobBoard, companyBoardId: string, know
     return { ok: false, reason: `the fetcher failed: ${errorMessage(err)}` };
   }
 }
-
-// Nested description fetchers
-export const DESCRIPTION_FETCHERS = {
-  workday: workday.fetchDescription,
-  bamboohr: bamboohr.fetchDescription,
-  jobadder: jobadder.fetchDescription,
-  rippling: rippling.fetchDescription,
-  smartrecruiters: smartrecruiters.fetchDescription,
-  oracle: oracle.fetchDescription,
-};
-export type DescriptionBoard = keyof typeof DESCRIPTION_FETCHERS;
-
-export function hasSeparateDescriptions(jobBoard: JobBoard): jobBoard is DescriptionBoard {
-  return Object.hasOwn(DESCRIPTION_FETCHERS, jobBoard);
-}

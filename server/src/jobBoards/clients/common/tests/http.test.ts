@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { jobDate, request, webUrlOrNull } from "../http.js";
+import { jobDate, request, tidyTitle } from "../http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -54,28 +54,39 @@ describe("request", () => {
   });
 });
 
-describe("webUrlOrNull", () => {
-  it("keeps http and https links and drops every other kind", () => {
-    assert.equal(webUrlOrNull("https://boards.greenhouse.io/acme/jobs/1"), "https://boards.greenhouse.io/acme/jobs/1");
-    assert.equal(webUrlOrNull("http://acme.bamboohr.com/careers/1"), "http://acme.bamboohr.com/careers/1");
-    for (const url of [
-      "javascript:alert(document.cookie)",
-      " JavaScript:alert(1)",
-      "data:text/html,<script>x</script>",
-      "/jobs/1",
-      "",
-      null,
-      5,
-    ]) {
-      assert.equal(webUrlOrNull(url), null, String(url));
-    }
-  });
-});
-
 describe("jobDate", () => {
   it("is the latest of the dates that parse, else null", () => {
     assert.equal(jobDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
     assert.equal(jobDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
     assert.equal(jobDate(null, undefined, "soon"), null);
+  });
+});
+
+describe("tidyTitle", () => {
+  const CASES: [string, string][] = [
+    ["*AI Technical Lead*", "AI Technical Lead"],
+    ["*Banking Platforms Consultant (all levels)*", "Banking Platforms Consultant (all levels)"],
+    ["Hiring Now - Chef 🔥", "Hiring Now - Chef"],
+    ["Retail Assistant - Immediate Start!", "Retail Assistant - Immediate Start"],
+    ["ASSOCIATE CREATIVE DIRECTOR, SOCIAL", "Associate Creative Director, Social"],
+    ["CENTER MANAGER / PTE TEST ADMINISTRATOR", "Center Manager / PTE Test Administrator"],
+    ["CASUAL AM SORTER", "Casual AM Sorter"],
+    ["REGISTERED NURSE - ICU", "Registered Nurse - ICU"],
+  ];
+  for (const [title, tidy] of CASES) it(`${title} -> ${tidy}`, () => assert.equal(tidyTitle(title), tidy));
+
+  it("keeps titles already tidy, and capitals that are acronyms", () => {
+    for (const title of [
+      "Veterinarian - Urgent Care",
+      "C++ Developer",
+      "Co-op Student",
+      "IT Support Officer",
+      "CRA II/ SCRA (NSW/ VIC/ QLD)",
+    ])
+      assert.equal(tidyTitle(title), title);
+  });
+
+  it("leaves a title of nothing but decoration as it was", () => {
+    assert.equal(tidyTitle("!!"), "!!");
   });
 });

@@ -1,6 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { errorMessage, oneLine } from "../../../shared/utils.js";
-import { tidyTitle } from "../../ingest/parse/titles.js";
 import { settings } from "../../../shared/env.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
@@ -66,18 +65,6 @@ export async function request(
   }
 }
 
-// Check if apply URL is valid
-export function webUrlOrNull(value: unknown): string | null {
-  const text = stringOrNull(value)?.trim();
-  if (!text) return null;
-  try {
-    const url = new URL(text);
-    return url.protocol === "https:" || url.protocol === "http:" ? text : null;
-  } catch {
-    return null;
-  }
-}
-
 // Check if valid input by seeing if its object as these endpoints almost always return object
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -92,6 +79,20 @@ export function records(value: unknown): Record<string, unknown>[] {
 // String validation
 export function stringOrNull(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
+}
+
+// A job title as employers type it, tidied once as the job is fetched: without stars, exclamation marks and emoji, and in
+// title case when it's all capitals.
+const DECORATION = /[*!\p{Extended_Pictographic}\uFE0F]+/gu;
+const DANGLING = /^[\s\-–—|:,/]+|[\s\-–—|:,/]+$/g;
+
+export function tidyTitle(title: string): string {
+  const tidy = title.replace(DECORATION, " ").replace(/\s+/g, " ").replace(DANGLING, "");
+  // All capitals, with a word long enough not to be an acronym ("CRA II/ SCRA" isn't shouting), goes in title case;
+  // words of up to three letters stay as written ("RN", "ICU", "HR").
+  const letters = tidy.replace(/[^\p{L}]/gu, "");
+  if (letters !== letters.toUpperCase() || letters === letters.toLowerCase() || !/\p{L}{5,}/u.test(tidy)) return tidy || title.trim();
+  return tidy.replace(/\p{L}[\p{L}']{3,}/gu, (word) => word[0] + word.slice(1).toLowerCase());
 }
 
 // Sees if job id, title and job isn't hidden (just job validation)

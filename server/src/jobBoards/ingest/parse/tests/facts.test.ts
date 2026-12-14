@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { htmlToText } from "../ad.js";
+import { htmlToText } from "../../ingestJobs.js";
 import { jobFacts, payLabel, readJobFacts, readPay, titleSeniority } from "../facts.js";
 
 // Ads written the way each industry's boards write them, as plain text or HTML.
