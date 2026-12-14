@@ -29,6 +29,14 @@ export interface JobRow {
   state: string | null;
   apply_url: string | null;
   raw_data: Record<string, unknown>;
+  // raw_data = {
+  //   description: "<p>Build APIs...</p>",   // only for boards whose listing has no ad (Workday, BambooHR...)
+  //   ad: "Build APIs in TypeScript...",
+  //   level: "entry",
+  //   content_key: "a3f9...",
+  //   clean_title: "software engineer",
+  // }
+
   work_mode: string | null;
   employment_type: string | null;
   posted_at: string;

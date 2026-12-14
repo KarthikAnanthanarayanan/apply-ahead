@@ -8,9 +8,7 @@ import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
 import { jobDescription } from "./descriptionText.js";
 import { baseTitle } from "./levelAndPay.js";
 
-// Rewrites the whole raw_data of a new or changed job: its ad (the description without its company's boilerplate), its
-// level, the key of its content text (content_key) and its title without stage words (clean_title, title_embeddings'
-// key), and the description itself when the board's listing has none (DESCRIPTION_FETCHERS reads it back).
+// Extra metadata
 export function jobDataToSave(
   jobBoard: JobBoard,
   title: string,

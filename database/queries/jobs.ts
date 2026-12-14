@@ -3,7 +3,7 @@ import { quotedList, requestSizedBatches } from "./quotedList.js";
 import { loadAllRows } from "./pages.js";
 
 export type StoredJobs = Map<
-  string,
+  string, // board_id
   {
     postedAt: string;
     description?: string | null;
