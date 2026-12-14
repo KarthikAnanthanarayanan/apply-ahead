@@ -18,50 +18,6 @@ type Run = {
 };
 type SetFrame = (frame: Pick<Run, "shown" | "mode" | "done">) => void;
 
-function paint(r: Run, setFrame: SetFrame) {
-  setFrame({ shown: r.shown, mode: r.mode, done: r.done });
-}
-
-function tick(r: Run, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTimeout> }) {
-  if (r.mode === "delete") {
-    const next = r.lines[r.index % r.lines.length] ?? "";
-    if (r.shown && !next.startsWith(r.shown)) r.shown = r.shown.slice(0, -1);
-    else {
-      r.mode = "type";
-      r.target = next;
-    }
-    paint(r, setFrame);
-    timer.id = setTimeout(() => tick(r, setFrame, timer), r.mode === "delete" ? 20 : 160);
-    return;
-  }
-  if (r.mode === "type") {
-    if (!r.target.startsWith(r.shown)) {
-      r.mode = "delete";
-      tick(r, setFrame, timer);
-      return;
-    }
-    if (r.shown.length < r.target.length) {
-      r.shown = r.target.slice(0, r.shown.length + 1);
-      paint(r, setFrame);
-      const typed = r.shown.slice(-1);
-      timer.id = setTimeout(() => tick(r, setFrame, timer), typed === "," ? 150 : typed === " " ? 50 : 28 + Math.random() * 26);
-      return;
-    }
-    r.mode = "hold";
-    r.done = r.settle && r.index === r.lines.length - 1;
-    paint(r, setFrame);
-    if (r.done) {
-      played.add(r.state);
-      return;
-    }
-    timer.id = setTimeout(() => tick(r, setFrame, timer), r.index % r.lines.length === 0 ? 2100 : 1800);
-    return;
-  }
-  r.index = (r.index + 1) % r.lines.length;
-  r.mode = "delete";
-  tick(r, setFrame, timer);
-}
-
 // A heading that types a line, holds it, deletes back to what the next line shares and types the rest. It plays a
 // state once and settles on its last line. It stays on one line: its size comes from the longest line, so nothing
 // under it moves as it types. Screen readers get one steady line (the last, or the first while it keeps going), and
@@ -188,4 +144,48 @@ export function Typewriter({
       <span className="tw-caret" aria-hidden="true" />
     </h1>
   );
+}
+
+function tick(r: Run, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTimeout> }) {
+  if (r.mode === "delete") {
+    const next = r.lines[r.index % r.lines.length] ?? "";
+    if (r.shown && !next.startsWith(r.shown)) r.shown = r.shown.slice(0, -1);
+    else {
+      r.mode = "type";
+      r.target = next;
+    }
+    paint(r, setFrame);
+    timer.id = setTimeout(() => tick(r, setFrame, timer), r.mode === "delete" ? 20 : 160);
+    return;
+  }
+  if (r.mode === "type") {
+    if (!r.target.startsWith(r.shown)) {
+      r.mode = "delete";
+      tick(r, setFrame, timer);
+      return;
+    }
+    if (r.shown.length < r.target.length) {
+      r.shown = r.target.slice(0, r.shown.length + 1);
+      paint(r, setFrame);
+      const typed = r.shown.slice(-1);
+      timer.id = setTimeout(() => tick(r, setFrame, timer), typed === "," ? 150 : typed === " " ? 50 : 28 + Math.random() * 26);
+      return;
+    }
+    r.mode = "hold";
+    r.done = r.settle && r.index === r.lines.length - 1;
+    paint(r, setFrame);
+    if (r.done) {
+      played.add(r.state);
+      return;
+    }
+    timer.id = setTimeout(() => tick(r, setFrame, timer), r.index % r.lines.length === 0 ? 2100 : 1800);
+    return;
+  }
+  r.index = (r.index + 1) % r.lines.length;
+  r.mode = "delete";
+  tick(r, setFrame, timer);
+}
+
+function paint(r: Run, setFrame: SetFrame) {
+  setFrame({ shown: r.shown, mode: r.mode, done: r.done });
 }

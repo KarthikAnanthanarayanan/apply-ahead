@@ -1,13 +1,5 @@
 type Kind = "local" | "session";
 
-function storageFor(kind: Kind): Storage | null {
-  try {
-    return kind === "local" ? window.localStorage : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 export function readStored(kind: Kind, key: string): string | null {
   return storageFor(kind)?.getItem(key) ?? null;
 }
@@ -18,4 +10,12 @@ export function writeStored(kind: Kind, key: string, value: string | null): void
     if (value === null) storage?.removeItem(key);
     else storage?.setItem(key, value);
   } catch {}
+}
+
+function storageFor(kind: Kind): Storage | null {
+  try {
+    return kind === "local" ? window.localStorage : window.sessionStorage;
+  } catch {
+    return null;
+  }
 }

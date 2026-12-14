@@ -44,28 +44,6 @@ export const blankDraft: Draft = {
   projects: [],
 };
 
-// "2026-07" reads "Jul 2026", "2026" reads "2026".
-function monthYear(value: string | null): string {
-  if (!value) return "";
-  const at = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
-  if (!at) return value;
-  const month = at[2] ? MONTHS[Number(at[2]) - 1] : undefined;
-  return month ? `${month} ${at[1]}` : at[1]!;
-}
-
-// One date as typed ("Jul 2026", "July 2026", "07/2026", "2026-07", "2026") into "YYYY-MM" or "YYYY"; null if it isn't one.
-function readDate(text: string): string | null {
-  const t = text.trim();
-  const iso = /^(\d{4})(?:-(\d{1,2}))?$/.exec(t);
-  if (iso) return iso[2] ? `${iso[1]}-${iso[2].padStart(2, "0")}` : iso[1]!;
-  const slash = /^(\d{1,2})\/(\d{4})$/.exec(t);
-  if (slash && Number(slash[1]) >= 1 && Number(slash[1]) <= 12) return `${slash[2]}-${slash[1]!.padStart(2, "0")}`;
-  const named = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/i.exec(t);
-  const month = named ? MONTHS.findIndex((m) => m.toLowerCase() === named[1]!.toLowerCase()) : -1;
-  if (named && month >= 0) return `${named[2]}-${String(month + 1).padStart(2, "0")}`;
-  return null;
-}
-
 function details(education: Education[], experience: ProfileRole[], projects: ProfileProject[]) {
   const [first, ...more] = education;
   return {
@@ -89,6 +67,15 @@ function details(education: Education[], experience: ProfileRole[], projects: Pr
   };
 }
 
+// "2026-07" reads "Jul 2026", "2026" reads "2026".
+function monthYear(value: string | null): string {
+  if (!value) return "";
+  const at = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
+  if (!at) return value;
+  const month = at[2] ? MONTHS[Number(at[2]) - 1] : undefined;
+  return month ? `${month} ${at[1]}` : at[1]!;
+}
+
 export function draftFromProfile(profile: ConfirmedProfile): Draft {
   return {
     roles: profile.wanted_roles,
@@ -103,6 +90,16 @@ export function draftFromResume(resume: ResumeProfile): Draft {
     level: resume.level,
     ...details(resume.education, resume.experience, resume.projects),
   };
+}
+
+export function draftChanged(draft: Draft, original: Draft): boolean {
+  return saved(draft) !== saved(original);
+}
+
+// What the profile would save, so blank rows and spacing don't count as a change.
+function saved(draft: Draft): string {
+  const profile = profileFromDraft(draft);
+  return JSON.stringify([profile.wanted_roles, profile.level, profile.education, profile.experience, profile.projects]);
 }
 
 export function profileFromDraft(draft: Draft): ConfirmedProfile {
@@ -141,12 +138,15 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
   };
 }
 
-// What the profile would save, so blank rows and spacing don't count as a change.
-function saved(draft: Draft): string {
-  const profile = profileFromDraft(draft);
-  return JSON.stringify([profile.wanted_roles, profile.level, profile.education, profile.experience, profile.projects]);
-}
-
-export function draftChanged(draft: Draft, original: Draft): boolean {
-  return saved(draft) !== saved(original);
+// One date as typed ("Jul 2026", "July 2026", "07/2026", "2026-07", "2026") into "YYYY-MM" or "YYYY"; null if it isn't one.
+function readDate(text: string): string | null {
+  const t = text.trim();
+  const iso = /^(\d{4})(?:-(\d{1,2}))?$/.exec(t);
+  if (iso) return iso[2] ? `${iso[1]}-${iso[2].padStart(2, "0")}` : iso[1]!;
+  const slash = /^(\d{1,2})\/(\d{4})$/.exec(t);
+  if (slash && Number(slash[1]) >= 1 && Number(slash[1]) <= 12) return `${slash[2]}-${slash[1]!.padStart(2, "0")}`;
+  const named = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/i.exec(t);
+  const month = named ? MONTHS.findIndex((m) => m.toLowerCase() === named[1]!.toLowerCase()) : -1;
+  if (named && month >= 0) return `${named[2]}-${String(month + 1).padStart(2, "0")}`;
+  return null;
 }

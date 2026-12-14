@@ -91,58 +91,6 @@ interface Stream {
   pending: Progress | null;
 }
 
-function push(stream: Stream, item: Item) {
-  stream.items.push(item);
-  stream.wake?.();
-}
-
-async function next(stream: Stream): Promise<Item> {
-  while (stream.items.length === 0) await new Promise<void>((resolve) => (stream.wake = resolve));
-  stream.wake = null;
-  return stream.items.shift()!;
-}
-
-async function send(stream: Stream, event: string, data: unknown) {
-  return stream.sse.writeSSE({ event, data: JSON.stringify(data) });
-}
-
-async function sendProgress(stream: Stream) {
-  if (!stream.pending) return;
-  const progress = stream.pending;
-  stream.pending = null;
-  stream.progressSentAt = Date.now();
-  await send(stream, "progress", progress);
-}
-
-async function progress(stream: Stream, latest: Progress) {
-  stream.pending = latest;
-  const wait = stream.progressSentAt + PROGRESS_MS - Date.now();
-  if (wait <= 0) await sendProgress(stream);
-  else stream.flushTimer ??= setTimeout(() => ((stream.flushTimer = undefined), push(stream, { kind: "flush" })), wait);
-}
-
-async function matches(stream: Stream, jobIds: string[]) {
-  const fresh = jobIds.filter((id) => !stream.sent.has(id));
-  if (fresh.length === 0) return;
-  for (const id of fresh) stream.sent.add(id);
-  const cards = await stream.deps.matchCards(stream.userId, fresh);
-  if (cards.length > 0) await send(stream, "matches", { matches: cards });
-}
-
-// The run's last progress goes first unless one was sent within PROGRESS_MS: done doesn't wait for it.
-async function finish(stream: Stream, failed: boolean) {
-  if (Date.now() - stream.progressSentAt >= PROGRESS_MS) await sendProgress(stream);
-  if (failed) await send(stream, "failed", { error: RUN_FAILED });
-  else await send(stream, "done", { counts: await stream.deps.countMatchViews(stream.userId) });
-}
-
-// Whether the run is over by pg-boss's account, finishing the stream if so.
-async function ended(stream: Stream) {
-  if (await stream.deps.isScoring(stream.userId)) return false;
-  await finish(stream, await stream.deps.lastRunFailed(stream.userId));
-  return true;
-}
-
 // Streams the user's run until it ends: progress, the matches saved so far (on joining a run already going), then each
 // batch of matches as it's saved, and done or failed. With no run going it sends done straight away.
 export async function streamScoring(sse: SSEStreamingApi, userId: string, deps: ScoringStreamDeps): Promise<void> {
@@ -185,4 +133,56 @@ export async function streamScoring(sse: SSEStreamingApi, userId: string, deps: 
     clearInterval(keepAlive);
     clearTimeout(stream.flushTimer);
   }
+}
+
+// Whether the run is over by pg-boss's account, finishing the stream if so.
+async function ended(stream: Stream) {
+  if (await stream.deps.isScoring(stream.userId)) return false;
+  await finish(stream, await stream.deps.lastRunFailed(stream.userId));
+  return true;
+}
+
+// The run's last progress goes first unless one was sent within PROGRESS_MS: done doesn't wait for it.
+async function finish(stream: Stream, failed: boolean) {
+  if (Date.now() - stream.progressSentAt >= PROGRESS_MS) await sendProgress(stream);
+  if (failed) await send(stream, "failed", { error: RUN_FAILED });
+  else await send(stream, "done", { counts: await stream.deps.countMatchViews(stream.userId) });
+}
+
+async function matches(stream: Stream, jobIds: string[]) {
+  const fresh = jobIds.filter((id) => !stream.sent.has(id));
+  if (fresh.length === 0) return;
+  for (const id of fresh) stream.sent.add(id);
+  const cards = await stream.deps.matchCards(stream.userId, fresh);
+  if (cards.length > 0) await send(stream, "matches", { matches: cards });
+}
+
+async function progress(stream: Stream, latest: Progress) {
+  stream.pending = latest;
+  const wait = stream.progressSentAt + PROGRESS_MS - Date.now();
+  if (wait <= 0) await sendProgress(stream);
+  else stream.flushTimer ??= setTimeout(() => ((stream.flushTimer = undefined), push(stream, { kind: "flush" })), wait);
+}
+
+async function sendProgress(stream: Stream) {
+  if (!stream.pending) return;
+  const progress = stream.pending;
+  stream.pending = null;
+  stream.progressSentAt = Date.now();
+  await send(stream, "progress", progress);
+}
+
+async function send(stream: Stream, event: string, data: unknown) {
+  return stream.sse.writeSSE({ event, data: JSON.stringify(data) });
+}
+
+async function next(stream: Stream): Promise<Item> {
+  while (stream.items.length === 0) await new Promise<void>((resolve) => (stream.wake = resolve));
+  stream.wake = null;
+  return stream.items.shift()!;
+}
+
+function push(stream: Stream, item: Item) {
+  stream.items.push(item);
+  stream.wake?.();
 }

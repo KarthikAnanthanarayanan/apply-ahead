@@ -10,10 +10,6 @@ export function inList(values: readonly string[]): string {
   return `(${values.map(quote).join(",")})`;
 }
 
-function quote(value: string): string {
-  return `"${value.replace(/[\\"]/g, "\\$&")}"`;
-}
-
 // values split into batches small enough for one request's in.(...) list: at most MAX_VALUES values, and at most
 // MAX_ENCODED_CHARS once URL-encoded (a single longer value goes alone).
 export function inListBatches(values: readonly string[]): string[][] {
@@ -32,4 +28,8 @@ export function inListBatches(values: readonly string[]): string[][] {
   }
   if (batch.length > 0) batches.push(batch);
   return batches;
+}
+
+function quote(value: string): string {
+  return `"${value.replace(/[\\"]/g, "\\$&")}"`;
 }

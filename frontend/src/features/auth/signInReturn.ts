@@ -52,6 +52,17 @@ export function forgetSignInReturn(): void {
   void takeStashedResume();
 }
 
+// The resume chosen before signing in, removed from the browser as it's read; null if there isn't one.
+export async function takeStashedResume(): Promise<File | null> {
+  try {
+    const file = await withStore<unknown>("readonly", (store) => store.get(RESUME));
+    await withStore("readwrite", (store) => store.delete(RESUME));
+    return file instanceof File ? file : null;
+  } catch {
+    return null;
+  }
+}
+
 function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
     const open = indexedDB.open("applyahead", 1);
@@ -65,15 +76,4 @@ function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => 
       request.transaction?.addEventListener("complete", () => db.close());
     };
   });
-}
-
-// The resume chosen before signing in, removed from the browser as it's read; null if there isn't one.
-export async function takeStashedResume(): Promise<File | null> {
-  try {
-    const file = await withStore<unknown>("readonly", (store) => store.get(RESUME));
-    await withStore("readwrite", (store) => store.delete(RESUME));
-    return file instanceof File ? file : null;
-  } catch {
-    return null;
-  }
 }

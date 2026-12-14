@@ -85,81 +85,12 @@ const GRADES = `case when f.stage is not null then int4range(0, 0, '[]') when f.
 const eachRole = (roleCount: number, make: (i: number) => string, join = ",\n") =>
   Array.from({ length: roleCount }, (_, i) => make(i)).join(join);
 
-// The statement's common part: params, applied, then graded: every open job with its features, evidence and score.
-// Since: only the jobs changed after the last full run, graded against its averages (an incremental run).
-function scoredCtes(roleCount: number, since = false): string {
-  const comma = roleCount > 0 ? "," : "";
-  const roleMatch = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.s${i}`, ", ")}), 0.0)`;
-  const titleMatch = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.t${i}`, ", ")}), 0.0)`;
-  const grade = fixedParam("grade");
-  // SCORE_CURVE's score for an evidence total, as matchScore works it out.
-  const pieces = SCORE_PIECES.toReversed().map(
-    ({ from, a, b, c, d }) =>
-      `when c.evidence >= ${from} then ${a} + (c.evidence - ${from}) * (${b} + (c.evidence - ${from}) * (${c} + (c.evidence - ${from}) * ${d}))`,
-  );
-  const curve = `(case when c.evidence >= ${SCORE_CURVE.at(-1)![0]} then ${SCORE_CURVE.at(-1)![1]} ${pieces.join(" ")} else ${SCORE_CURVE[0]![1]} end)`;
-  return `
-with params as (
-  select ${FIXED.map((name, i) => `$${i + 1}::${FIXED_TYPES[name]} as ${name}`).join(", ")},
-         ${FEATURES.map((feature, i) => `$${FIXED.length + 1 + i}::float8 as w_${feature}`).join(", ")}
-),
-applied as (
-  select m.job_id as id from job_matches m, params where m.user_id = params.user_id and m.applied_at is not null
-),
-sims as materialized (
-  select j.id, f.stage,
-         case when grades.g is null then null when lower(grades.g) > ${grade} then lower(grades.g) - ${grade}
-              when upper(grades.g) - 1 < ${grade} then upper(grades.g) - 1 - ${grade} else 0 end as level_gap,
-         ${eachRole(roleCount, (i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${FIRST_ROLE + i}::text)) as s${i}`)}${comma}
-         ${eachRole(roleCount, (i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${FIRST_ROLE + roleCount + i}::text)) as t${i}`)}${comma}
-         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = ${fixedParam("user_id")} and ${fixedParam("use_profile")})) as resume
-  from jobs j cross join lateral jsonb_to_record(j.raw_data->'facts') as f(level text, stage text, leads text)
-  cross join lateral (select ${GRADES} as g) grades
-  left join title_embeddings te on te.title = j.raw_data->>'clean_title'
-  where j.summary_embedding is not null${since ? ` and j.changed_at > ${sinceParam(roleCount, 0)}::timestamptz` : ""}
-),
-own as (
-  ${
-    since
-      ? `select ${sinceParam(roleCount, 1)}::float8 as resume_mean, ${sinceParam(roleCount, 2)}::float8 as resume_sd`
-      : `select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd${comma}
-         ${eachRole(roleCount, (i) => `max(s.s${i}) as best${i}`)}
-  from sims s`
-  }
-),
-featured as (
-  select s.id, s.level_gap, ${roleMatch} as role_match, ${titleMatch} as title_match,
-         case when s.resume is null or not (o.resume_sd > 0) then 0.0 else (s.resume - o.resume_mean) / o.resume_sd end as resume_fit_vs_your_average,
-         coalesce(s.level_gap >= 2 or s.level_gap <= -2, false)
-           or (s.stage is null and params.person_stage in ('early', 'final'))
-           or coalesce(s.stage = 'internship' and params.person_stage = 'graduated', false)
-           or coalesce(s.stage = 'graduate' and (params.person_stage = 'early' or params.grade >= 2), false) as not_your_level
-  from sims s cross join own o cross join params
-),
-scored as (
-  select f.*, least(${EVIDENCE_LIMIT}, greatest(-${EVIDENCE_LIMIT},
-           params.starting_point + ${weight("roleMatch")} * f.role_match + ${weight("titleMatch")} * f.title_match
-           + ${weight("resumeFitVsYourAverage")} * f.resume_fit_vs_your_average
-           + ${weight("notYourLevel")} * f.not_your_level::int)) as evidence
-  from featured f cross join params
-),
-graded as materialized (
-  select c.*, round(${curve}::numeric)::smallint as score
-  from scored c
-)`;
-}
-
 // Saves these matches of the user, each a row only when its score changes. How many rows it wrote.
 const SAVE_SQL = `insert into job_matches as m (user_id, job_id, match_score)
   select $1::uuid, k.id, k.score from unnest($2::uuid[], $3::smallint[]) as k (id, score)
   on conflict (user_id, job_id) do update
     set match_score = excluded.match_score
     where m.match_score is distinct from excluded.match_score`;
-
-async function saveMatches(db: Queryable, userId: string, batch: Kept[]): Promise<number> {
-  const result = (await db.query(SAVE_SQL, [userId, batch.map((k) => k.id), batch.map((k) => k.score)])) as { rowCount?: number | null };
-  return result.rowCount ?? 0;
-}
 
 // Takes the user's matches not applied to that this run doesn't keep out of Yours: a row with feedback keeps it and loses
 // its score, any other is deleted. How many left Yours.
@@ -173,24 +104,6 @@ const REMOVE_SQL = `with gone as (
     returning 1
   )
   select ((select count(*) from gone) + (select count(*) from unscored))::int as removed`;
-
-function values(args: ScoringArgs): unknown[] {
-  const fixed: Record<(typeof FIXED)[number], unknown> = {
-    user_id: args.userId,
-    use_profile: args.useProfile,
-    min_yours: args.formula.minYours,
-    grade: args.grade,
-    person_stage: args.stage,
-    cutoff: args.formula.cutoff,
-    starting_point: args.formula.startingPoint,
-  };
-  return [
-    ...FIXED.map((name) => fixed[name]),
-    ...FEATURES.map((feature) => args.formula.weights[feature]),
-    ...args.roles.map((role) => role.summary),
-    ...args.roles.map((role) => baseTitle(role.title)),
-  ];
-}
 
 interface Kept {
   id: string;
@@ -360,6 +273,11 @@ select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
   };
 }
 
+async function saveMatches(db: Queryable, userId: string, batch: Kept[]): Promise<number> {
+  const result = (await db.query(SAVE_SQL, [userId, batch.map((k) => k.id), batch.map((k) => k.score)])) as { rowCount?: number | null };
+  return result.rowCount ?? 0;
+}
+
 // Every open job's features and evidence for the user, saving nothing: what retraining learns from.
 export async function loadFeatures(db: Queryable, args: ScoringArgs): Promise<ScoredJob[]> {
   const { rows } = await db.query<ScoredJob>(
@@ -370,4 +288,86 @@ export async function loadFeatures(db: Queryable, args: ScoringArgs): Promise<Sc
     values(args),
   );
   return rows;
+}
+
+function values(args: ScoringArgs): unknown[] {
+  const fixed: Record<(typeof FIXED)[number], unknown> = {
+    user_id: args.userId,
+    use_profile: args.useProfile,
+    min_yours: args.formula.minYours,
+    grade: args.grade,
+    person_stage: args.stage,
+    cutoff: args.formula.cutoff,
+    starting_point: args.formula.startingPoint,
+  };
+  return [
+    ...FIXED.map((name) => fixed[name]),
+    ...FEATURES.map((feature) => args.formula.weights[feature]),
+    ...args.roles.map((role) => role.summary),
+    ...args.roles.map((role) => baseTitle(role.title)),
+  ];
+}
+
+// The statement's common part: params, applied, then graded: every open job with its features, evidence and score.
+// Since: only the jobs changed after the last full run, graded against its averages (an incremental run).
+function scoredCtes(roleCount: number, since = false): string {
+  const comma = roleCount > 0 ? "," : "";
+  const roleMatch = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.s${i}`, ", ")}), 0.0)`;
+  const titleMatch = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.t${i}`, ", ")}), 0.0)`;
+  const grade = fixedParam("grade");
+  // SCORE_CURVE's score for an evidence total, as matchScore works it out.
+  const pieces = SCORE_PIECES.toReversed().map(
+    ({ from, a, b, c, d }) =>
+      `when c.evidence >= ${from} then ${a} + (c.evidence - ${from}) * (${b} + (c.evidence - ${from}) * (${c} + (c.evidence - ${from}) * ${d}))`,
+  );
+  const curve = `(case when c.evidence >= ${SCORE_CURVE.at(-1)![0]} then ${SCORE_CURVE.at(-1)![1]} ${pieces.join(" ")} else ${SCORE_CURVE[0]![1]} end)`;
+  return `
+with params as (
+  select ${FIXED.map((name, i) => `$${i + 1}::${FIXED_TYPES[name]} as ${name}`).join(", ")},
+         ${FEATURES.map((feature, i) => `$${FIXED.length + 1 + i}::float8 as w_${feature}`).join(", ")}
+),
+applied as (
+  select m.job_id as id from job_matches m, params where m.user_id = params.user_id and m.applied_at is not null
+),
+sims as materialized (
+  select j.id, f.stage,
+         case when grades.g is null then null when lower(grades.g) > ${grade} then lower(grades.g) - ${grade}
+              when upper(grades.g) - 1 < ${grade} then upper(grades.g) - 1 - ${grade} else 0 end as level_gap,
+         ${eachRole(roleCount, (i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${FIRST_ROLE + i}::text)) as s${i}`)}${comma}
+         ${eachRole(roleCount, (i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${FIRST_ROLE + roleCount + i}::text)) as t${i}`)}${comma}
+         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = ${fixedParam("user_id")} and ${fixedParam("use_profile")})) as resume
+  from jobs j cross join lateral jsonb_to_record(j.raw_data->'facts') as f(level text, stage text, leads text)
+  cross join lateral (select ${GRADES} as g) grades
+  left join title_embeddings te on te.title = j.raw_data->>'clean_title'
+  where j.summary_embedding is not null${since ? ` and j.changed_at > ${sinceParam(roleCount, 0)}::timestamptz` : ""}
+),
+own as (
+  ${
+    since
+      ? `select ${sinceParam(roleCount, 1)}::float8 as resume_mean, ${sinceParam(roleCount, 2)}::float8 as resume_sd`
+      : `select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd${comma}
+         ${eachRole(roleCount, (i) => `max(s.s${i}) as best${i}`)}
+  from sims s`
+  }
+),
+featured as (
+  select s.id, s.level_gap, ${roleMatch} as role_match, ${titleMatch} as title_match,
+         case when s.resume is null or not (o.resume_sd > 0) then 0.0 else (s.resume - o.resume_mean) / o.resume_sd end as resume_fit_vs_your_average,
+         coalesce(s.level_gap >= 2 or s.level_gap <= -2, false)
+           or (s.stage is null and params.person_stage in ('early', 'final'))
+           or coalesce(s.stage = 'internship' and params.person_stage = 'graduated', false)
+           or coalesce(s.stage = 'graduate' and (params.person_stage = 'early' or params.grade >= 2), false) as not_your_level
+  from sims s cross join own o cross join params
+),
+scored as (
+  select f.*, least(${EVIDENCE_LIMIT}, greatest(-${EVIDENCE_LIMIT},
+           params.starting_point + ${weight("roleMatch")} * f.role_match + ${weight("titleMatch")} * f.title_match
+           + ${weight("resumeFitVsYourAverage")} * f.resume_fit_vs_your_average
+           + ${weight("notYourLevel")} * f.not_your_level::int)) as evidence
+  from featured f cross join params
+),
+graded as materialized (
+  select c.*, round(${curve}::numeric)::smallint as score
+  from scored c
+)`;
 }

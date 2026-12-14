@@ -7,10 +7,6 @@ import { placeJob } from "../../ingest/parse/australianLocation.js";
 const PAGE_SIZE = 100;
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;
 
-function api(pod: string): string {
-  return `https://${pod.toLowerCase()}.oraclecloud.com/hcmRestApi/resources/latest`;
-}
-
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const [, pod, site] = BOARD_ID.exec(companyBoardId) ?? [];
   if (!pod || !site) return { ok: false, reason: `invalid board id "${companyBoardId}", expected "pod/site"` }; // pod = company's server | site = which careers site
@@ -83,4 +79,8 @@ export async function fetchDescription(companyBoardId: string, id: string): Prom
       ["Qualifications", detail.ExternalQualificationsStr],
     ]),
   };
+}
+
+function api(pod: string): string {
+  return `https://${pod.toLowerCase()}.oraclecloud.com/hcmRestApi/resources/latest`;
 }

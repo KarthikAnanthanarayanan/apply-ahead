@@ -26,6 +26,20 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
     },
   );
 
+// Embeds the missing role summaries at the worker's start: those whose embedding failed at confirm, or a migration cleared.
+export async function fillMissingSummaries(): Promise<{ users: number; errors: string[] }> {
+  const { rows } = await query<{ id: string }>("select id from profiles where array_position(role_summaries, null) is not null", []);
+  const users = rows.map((row) => row.id);
+  const errors: string[] = [];
+  for (const userId of users) {
+    const profile = ScoringProfileSchema.safeParse(await loadProfileForScoring(userId));
+    if (!profile.success) continue;
+    const prepared = await prepareScoring(userId, profile.data, profile.data, false);
+    errors.push(...prepared.errors.map((error) => `user ${userId}: ${error}`));
+  }
+  return { users: users.length, errors };
+}
+
 // Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
 // a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
 // saved: what the profile held before. onDemand: the user is waiting on it.
@@ -80,18 +94,4 @@ export async function prepareScoring(
   const before = new Map((saved?.wanted_roles ?? []).map((title, i) => [title, saved?.role_summaries?.[i] ?? null]));
   const summaryChanged = roles.some((role) => before.get(role.title) !== role.summary);
   return { changed: embeddedProfile || summaryChanged, errors };
-}
-
-// Embeds the missing role summaries at the worker's start: those whose embedding failed at confirm, or a migration cleared.
-export async function fillMissingSummaries(): Promise<{ users: number; errors: string[] }> {
-  const { rows } = await query<{ id: string }>("select id from profiles where array_position(role_summaries, null) is not null", []);
-  const users = rows.map((row) => row.id);
-  const errors: string[] = [];
-  for (const userId of users) {
-    const profile = ScoringProfileSchema.safeParse(await loadProfileForScoring(userId));
-    if (!profile.success) continue;
-    const prepared = await prepareScoring(userId, profile.data, profile.data, false);
-    errors.push(...prepared.errors.map((error) => `user ${userId}: ${error}`));
-  }
-  return { users: users.length, errors };
 }

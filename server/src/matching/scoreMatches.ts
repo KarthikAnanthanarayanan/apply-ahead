@@ -29,37 +29,6 @@ interface ScoringInputs {
   staleProfile: boolean; // its embedding is of text the profile no longer has (a resume parsed since they confirmed)
 }
 
-export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now: Date): ScoringInputs | null {
-  const profile = ScoringProfileSchema.safeParse(loaded);
-  if (!profile.success) return null;
-  const details = profileDetails(profile.data, parsed);
-  const saved = profile.data.profile_hash;
-  // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
-  // wanted_roles[i]'s).
-  const summaryOf = new Map<string, string | null>();
-  profile.data.wanted_roles.forEach((role, i) => {
-    const title = normaliseTitle(role);
-    if (title && !summaryOf.has(title)) summaryOf.set(title, profile.data.role_summaries[i] ?? null);
-  });
-  return {
-    roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
-    candidate: {
-      level: details.level,
-      yearsExperience: details.years_experience,
-      stage: personStage(details.education, now, details.level),
-    },
-    useProfile: saved !== null,
-    staleProfile: saved !== null && saved !== profileHash(profileText(details)),
-  };
-}
-
-async function tellSaved(onEvent: (event: RunEvent) => unknown, run: { found: number }, progress: SavingProgress) {
-  const yours = progress.saved.filter((match) => match.inYours).map((match) => match.id);
-  run.found += yours.length;
-  if (yours.length > 0) await onEvent({ kind: "saved", jobIds: yours });
-  await onEvent({ kind: "progress", scored: progress.scored, total: progress.scored, found: run.found });
-}
-
 const saveState = (userId: string, state: ScoredState | null) =>
   query("update profiles set scored_state = $2 where id = $1", [userId, state]);
 
@@ -124,6 +93,37 @@ export async function scoreMatches(
     errors.push(`scoring failed: ${errorMessage(err)}`);
     return { outcome: "scored", stats: null, errors };
   }
+}
+
+async function tellSaved(onEvent: (event: RunEvent) => unknown, run: { found: number }, progress: SavingProgress) {
+  const yours = progress.saved.filter((match) => match.inYours).map((match) => match.id);
+  run.found += yours.length;
+  if (yours.length > 0) await onEvent({ kind: "saved", jobIds: yours });
+  await onEvent({ kind: "progress", scored: progress.scored, total: progress.scored, found: run.found });
+}
+
+export function scoringInputs(loaded: unknown, parsed: ResumeProfile | null, now: Date): ScoringInputs | null {
+  const profile = ScoringProfileSchema.safeParse(loaded);
+  if (!profile.success) return null;
+  const details = profileDetails(profile.data, parsed);
+  const saved = profile.data.profile_hash;
+  // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
+  // wanted_roles[i]'s).
+  const summaryOf = new Map<string, string | null>();
+  profile.data.wanted_roles.forEach((role, i) => {
+    const title = normaliseTitle(role);
+    if (title && !summaryOf.has(title)) summaryOf.set(title, profile.data.role_summaries[i] ?? null);
+  });
+  return {
+    roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
+    candidate: {
+      level: details.level,
+      yearsExperience: details.years_experience,
+      stage: personStage(details.education, now, details.level),
+    },
+    useProfile: saved !== null,
+    staleProfile: saved !== null && saved !== profileHash(profileText(details)),
+  };
 }
 
 export function scoringArgs(userId: string, inputs: ScoringInputs, formula: MatchFormula): ScoringArgs {

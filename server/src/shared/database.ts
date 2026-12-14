@@ -11,16 +11,6 @@ let pool: pg.Pool | undefined;
 // connections (these, pg-boss's, the API's LISTEN) share.
 export const SCORING_CONNECTIONS = 6;
 
-function databasePool(): pg.Pool {
-  if (!pool) {
-    pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: SCORING_CONNECTIONS, allowExitOnIdle: true });
-    // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
-    // has already let that connection go; the next query opens another.
-    pool.on("error", (err) => console.error(`Database connection lost: ${err.message}`));
-  }
-  return pool;
-}
-
 // Runs one statement with the planner told parallel workers cost nothing to start, so it reads a big table with every
 // worker the database allows instead of judging the table too small.
 export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }> {
@@ -41,6 +31,16 @@ export async function queryInParallel<R extends object>(text: string, values: un
 
 export async function query<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }> {
   return databasePool().query<R>(text, values);
+}
+
+function databasePool(): pg.Pool {
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: SCORING_CONNECTIONS, allowExitOnIdle: true });
+    // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
+    // has already let that connection go; the next query opens another.
+    pool.on("error", (err) => console.error(`Database connection lost: ${err.message}`));
+  }
+  return pool;
 }
 
 export async function closeDatabasePool(): Promise<void> {

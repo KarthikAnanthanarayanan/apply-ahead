@@ -62,10 +62,6 @@ export function cardOf(jobId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`article.job[data-id="${jobId.replace(/["\\]/g, "\\$&")}"]`);
 }
 
-function rows(): HTMLElement[] {
-  return [...document.querySelectorAll<HTMLElement>("article.job[data-id]")];
-}
-
 // Takes a row out of the list (update, run at once) and lets the rows below glide up into their new places (FLIP).
 export function closeUp(update: () => void): void {
   const before = new Map(rows().map((row) => [row.dataset.id!, row.getBoundingClientRect().top]));
@@ -80,4 +76,8 @@ export function closeUp(update: () => void): void {
         easing: "cubic-bezier(.22,1,.36,1)",
       });
   }
+}
+
+function rows(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("article.job[data-id]")];
 }

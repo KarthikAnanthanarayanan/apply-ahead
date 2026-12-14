@@ -5,14 +5,6 @@ import { LEVEL_CHOICES, MAX_ROLES, type Draft } from "./draft";
 
 type SetDraft = (patch: Partial<Draft>) => void;
 
-function addRole(text: string, draft: Draft, setDraft: SetDraft, setText: (text: string) => void) {
-  const role = text.trim();
-  if (!role) return;
-  const kept = draft.roles.length >= MAX_ROLES || draft.roles.some((r) => r.toLowerCase() === role.toLowerCase());
-  setDraft({ roles: kept ? draft.roles : [...draft.roles, role] });
-  setText("");
-}
-
 // The roles someone wants, as removable chips. Enter adds what's typed, as does leaving the field; Backspace in an
 // empty field removes the last chip. On the profile the input opens from "+ Add" and closes on Escape or when left empty.
 export function RolesField({
@@ -102,6 +94,14 @@ export function RolesField({
       </div>
     </div>
   );
+}
+
+function addRole(text: string, draft: Draft, setDraft: SetDraft, setText: (text: string) => void) {
+  const role = text.trim();
+  if (!role) return;
+  const kept = draft.roles.length >= MAX_ROLES || draft.roles.some((r) => r.toLowerCase() === role.toLowerCase());
+  setDraft({ roles: kept ? draft.roles : [...draft.roles, role] });
+  setText("");
 }
 
 // One Tab stop: the arrow keys move the choice along, as in any radio group.

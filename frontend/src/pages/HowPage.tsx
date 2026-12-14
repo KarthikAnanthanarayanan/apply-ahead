@@ -16,60 +16,6 @@ const STEP_ICONS = [
   `<circle cx="28" cy="16" r="12" fill="none" class="m-track"/><circle class="m-ring" cx="28" cy="16" r="12" fill="none" transform="rotate(-90 28 16)"/><text class="m-num" x="28" y="19.5" text-anchor="middle">94</text>`,
 ];
 
-function countUp(now: number, start: number, to: number, setShown: (n: number) => void, raf: { id: number }) {
-  const k = Math.min(1, Math.max(0, (now - start) / 900));
-  setShown(Math.round(to * (1 - Math.pow(1 - k, 3))));
-  if (k < 1) raf.id = requestAnimationFrame((t) => countUp(t, start, to, setShown, raf));
-}
-
-// A stat that counts up from 0 once its number is known.
-function CountUp({ to, delay }: { to: number | null; delay: number }) {
-  const [shown, setShown] = useState<number | null>(() => (to === null ? null : stillMotion() ? to : 0));
-  useEffect(() => {
-    if (to === null) return;
-    if (stillMotion()) {
-      setShown(to);
-      return;
-    }
-    const start = performance.now() + delay;
-    const raf = { id: 0 };
-    raf.id = requestAnimationFrame((now) => countUp(now, start, to, setShown, raf));
-    return () => cancelAnimationFrame(raf.id);
-  }, [to, delay]);
-  return <b>{shown === null ? "—" : number(shown)}</b>;
-}
-
-function visitStep(
-  i: number,
-  stepList: RefObject<HTMLOListElement | null>,
-  timers: ReturnType<typeof setTimeout>[],
-  setActive: (i: number | null) => void,
-) {
-  setActive(i);
-  const step = stepList.current?.children[i];
-  if (step && !cine.user) step.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  // The Shortlisted funnel: each ball falls in, bounces off the wall, rolls down and drops out of the spout.
-  step?.querySelectorAll<SVGElement>(".m-ball").forEach((ball) => {
-    timers.push(
-      setTimeout(
-        () =>
-          ball.querySelectorAll<SVGAnimationElement>("animateMotion, animate").forEach((animation) => {
-            try {
-              animation.beginElement();
-            } catch {}
-          }),
-        Number(ball.dataset.delay) || 0,
-      ),
-    );
-  });
-  timers.push(
-    setTimeout(() => {
-      if (i + 1 < TOUR_MS.length) visitStep(i + 1, stepList, timers, setActive);
-      else setActive(null);
-    }, TOUR_MS[i]! + 160),
-  );
-}
-
 // The steps rise in; once the hero's pipeline has given its last badge (and the cinematic intro has settled), a tour
 // lights up each step in turn and plays its icon, once, then the page rests. Nothing moves with reduced motion.
 export function HowPage({
@@ -171,4 +117,58 @@ export function HowPage({
       </div>
     </section>
   );
+}
+
+function visitStep(
+  i: number,
+  stepList: RefObject<HTMLOListElement | null>,
+  timers: ReturnType<typeof setTimeout>[],
+  setActive: (i: number | null) => void,
+) {
+  setActive(i);
+  const step = stepList.current?.children[i];
+  if (step && !cine.user) step.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  // The Shortlisted funnel: each ball falls in, bounces off the wall, rolls down and drops out of the spout.
+  step?.querySelectorAll<SVGElement>(".m-ball").forEach((ball) => {
+    timers.push(
+      setTimeout(
+        () =>
+          ball.querySelectorAll<SVGAnimationElement>("animateMotion, animate").forEach((animation) => {
+            try {
+              animation.beginElement();
+            } catch {}
+          }),
+        Number(ball.dataset.delay) || 0,
+      ),
+    );
+  });
+  timers.push(
+    setTimeout(() => {
+      if (i + 1 < TOUR_MS.length) visitStep(i + 1, stepList, timers, setActive);
+      else setActive(null);
+    }, TOUR_MS[i]! + 160),
+  );
+}
+
+// A stat that counts up from 0 once its number is known.
+function CountUp({ to, delay }: { to: number | null; delay: number }) {
+  const [shown, setShown] = useState<number | null>(() => (to === null ? null : stillMotion() ? to : 0));
+  useEffect(() => {
+    if (to === null) return;
+    if (stillMotion()) {
+      setShown(to);
+      return;
+    }
+    const start = performance.now() + delay;
+    const raf = { id: 0 };
+    raf.id = requestAnimationFrame((now) => countUp(now, start, to, setShown, raf));
+    return () => cancelAnimationFrame(raf.id);
+  }, [to, delay]);
+  return <b>{shown === null ? "—" : number(shown)}</b>;
+}
+
+function countUp(now: number, start: number, to: number, setShown: (n: number) => void, raf: { id: number }) {
+  const k = Math.min(1, Math.max(0, (now - start) / 900));
+  setShown(Math.round(to * (1 - Math.pow(1 - k, 3))));
+  if (k < 1) raf.id = requestAnimationFrame((t) => countUp(t, start, to, setShown, raf));
 }

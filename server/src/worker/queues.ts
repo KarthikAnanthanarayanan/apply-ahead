@@ -174,10 +174,6 @@ export async function queueNext(boss: PgBoss, queue: string): Promise<boolean> {
   return id !== null;
 }
 
-export function isLastAttempt(job: JobWithMetadata<unknown>): boolean {
-  return job.retryCount >= job.retryLimit;
-}
-
 // Runs a nightly step, then queues the one after it, unless the step failed and will be retried. queueFollowing gets
 // the step's error, or null when it succeeded.
 export async function runStep(
@@ -202,6 +198,10 @@ export async function runStep(
   }
 }
 
+export function isLastAttempt(job: JobWithMetadata<unknown>): boolean {
+  return job.retryCount >= job.retryLimit;
+}
+
 // Logs a failed job under its queue's name, then rethrows it so pg-boss retries it.
 export async function logFailure(name: string, run: () => Promise<unknown>): Promise<void> {
   try {
@@ -213,6 +213,11 @@ export async function logFailure(name: string, run: () => Promise<unknown>): Pro
 }
 
 let stopping = false;
+
+// Stops pg-boss gracefully, once, on SIGINT or SIGTERM: before runs first, after once pg-boss has stopped.
+export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }): void {
+  for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, what, hooks, signal));
+}
 
 async function shutdown(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }, signal: NodeJS.Signals) {
   if (stopping) return;
@@ -226,9 +231,4 @@ async function shutdown(boss: PgBoss, what: string, hooks: { before?: () => unkn
     process.exitCode = 1;
   }
   await hooks.after?.();
-}
-
-// Stops pg-boss gracefully, once, on SIGINT or SIGTERM: before runs first, after once pg-boss has stopped.
-export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }): void {
-  for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, what, hooks, signal));
 }

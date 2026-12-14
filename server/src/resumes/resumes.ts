@@ -30,13 +30,6 @@ export function resumeFilePath(userId: string, fileName: string | null, extensio
   return `${userId}/${/^\.*$/.test(encoded) ? `resume.${extension}` : encoded}`;
 }
 
-// The name a resume was uploaded under, from its file's path; null when it had none.
-export function fileNameOf(filePath: string): string | null {
-  const name = filePath.slice(filePath.indexOf("/") + 1);
-  if (!name) return null;
-  return name.replace(/(?:=[0-9A-F]{2})+/g, (run) => Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"));
-}
-
 export interface ParseResumeData {
   userId: string;
   resumeId: string;
@@ -63,6 +56,13 @@ export async function loadResumeStatus(userId: string): Promise<ResumeStatus | n
     profile: latest.parse_status === "ready" ? asProfile(await loadParsedProfile(latest.id)) : null,
     fileName: fileNameOf(latest.file_path),
   };
+}
+
+// The name a resume was uploaded under, from its file's path; null when it had none.
+export function fileNameOf(filePath: string): string | null {
+  const name = filePath.slice(filePath.indexOf("/") + 1);
+  if (!name) return null;
+  return name.replace(/(?:=[0-9A-F]{2})+/g, (run) => Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"));
 }
 
 const STALE_PARSE_MS = 60 * 60_000;

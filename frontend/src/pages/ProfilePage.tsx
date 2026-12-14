@@ -45,69 +45,6 @@ const ROLE_INPUTS = [
   { key: "dates", id: "d", label: "Dates", placeholder: "e.g. Feb 2024 – present" },
 ] as const;
 
-function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, i: number, patch: Partial<RoleDraft>) {
-  setDraft({ experience: roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
-}
-
-function removeItem(
-  key: "experience" | "projects",
-  draft: Draft,
-  setDraft: (patch: Partial<Draft>) => void,
-  setEditing: (i: number | null) => void,
-  i: number,
-) {
-  setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
-  setEditing(null);
-}
-
-// An open item's footer: remove it, or close it.
-function DoneRow({ onRemove, onDone }: { onRemove: () => void; onDone: () => void }) {
-  return (
-    <div className="row-end">
-      <button type="button" className="ibtn" onClick={onRemove}>
-        <BinIcon />
-        Remove
-      </button>
-      <button type="button" className="choose sm" onClick={onDone}>
-        Done
-      </button>
-    </div>
-  );
-}
-
-// A closed item's buttons: open it, or remove it.
-function RowButtons({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
-  return (
-    <div className="row-btns">
-      <button type="button" className="ibtn" aria-label={`Edit ${label}`} onClick={onEdit}>
-        <EditIcon />
-      </button>
-      <button type="button" className="ibtn" aria-label={`Remove ${label}`} onClick={onRemove}>
-        <BinIcon />
-      </button>
-    </div>
-  );
-}
-
-// One section of the profile: its name and icon on the left, its content on the right.
-function Section({ title, children }: { title: keyof typeof SECTION_ICONS; children: ReactNode }) {
-  return (
-    <section className="pcard">
-      <h2>
-        <span className="sec-ic" aria-hidden="true">
-          {SECTION_ICONS[title]}
-        </span>
-        {title}
-      </h2>
-      <div className="sec-b">{children}</div>
-    </section>
-  );
-}
-
-function focusSoon(id: string) {
-  setTimeout(() => document.getElementById(id)?.focus(), 20);
-}
-
 export function ProfilePage({
   draft,
   setDraft,
@@ -328,4 +265,67 @@ export function ProfilePage({
       <div style={{ height: barShown ? 90 : 20 }} />
     </section>
   );
+}
+
+function focusSoon(id: string) {
+  setTimeout(() => document.getElementById(id)?.focus(), 20);
+}
+
+// One section of the profile: its name and icon on the left, its content on the right.
+function Section({ title, children }: { title: keyof typeof SECTION_ICONS; children: ReactNode }) {
+  return (
+    <section className="pcard">
+      <h2>
+        <span className="sec-ic" aria-hidden="true">
+          {SECTION_ICONS[title]}
+        </span>
+        {title}
+      </h2>
+      <div className="sec-b">{children}</div>
+    </section>
+  );
+}
+
+// A closed item's buttons: open it, or remove it.
+function RowButtons({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
+  return (
+    <div className="row-btns">
+      <button type="button" className="ibtn" aria-label={`Edit ${label}`} onClick={onEdit}>
+        <EditIcon />
+      </button>
+      <button type="button" className="ibtn" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <BinIcon />
+      </button>
+    </div>
+  );
+}
+
+// An open item's footer: remove it, or close it.
+function DoneRow({ onRemove, onDone }: { onRemove: () => void; onDone: () => void }) {
+  return (
+    <div className="row-end">
+      <button type="button" className="ibtn" onClick={onRemove}>
+        <BinIcon />
+        Remove
+      </button>
+      <button type="button" className="choose sm" onClick={onDone}>
+        Done
+      </button>
+    </div>
+  );
+}
+
+function removeItem(
+  key: "experience" | "projects",
+  draft: Draft,
+  setDraft: (patch: Partial<Draft>) => void,
+  setEditing: (i: number | null) => void,
+  i: number,
+) {
+  setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
+  setEditing(null);
+}
+
+function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, i: number, patch: Partial<RoleDraft>) {
+  setDraft({ experience: roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 }

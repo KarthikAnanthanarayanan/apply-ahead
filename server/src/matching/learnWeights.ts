@@ -24,12 +24,6 @@ const SIGN_PUSH_BACK = 1000;
 const FIRST_GUESS_RESTRAINT = 0.1;
 const CHANCE_FIT_RESTRAINT = 1e-6; // all but none: two numbers fitted on every label
 
-// The logistic function: evidence as a chance between 0 and 1. Clamped to ±50, past which it's 0 or 1 anyway.
-function squashToChance(evidence: number): number {
-  const kept = Math.max(-50, Math.min(50, evidence));
-  return 1 / (1 + Math.exp(-kept));
-}
-
 // ---- Judging a set of weights
 
 // Each listed job's place, 0 at the top. Jobs with the same score share the place of the first of them: the list
@@ -67,11 +61,6 @@ export function mistakeScore(labelled: { id: string; label: Label }[], places: M
 
 // ---- Keeping learning safe
 
-function withinReach(value: number, current: number) {
-  const reach = Math.abs(current) * 0.2;
-  return Math.min(current + reach, Math.max(current - reach, value));
-}
-
 // The new weights with each number kept within 20% of the weights in use now, so one retrain can only change the
 // ranking a little. A weight in use now of 0 can't move. A sign-limited weight keeps its sign.
 export function limitEachMove<T extends Pick<MatchFormula, "startingPoint" | "weights">>(
@@ -83,13 +72,9 @@ export function limitEachMove<T extends Pick<MatchFormula, "startingPoint" | "we
   return keepSigns({ ...next, startingPoint: withinReach(next.startingPoint, now.startingPoint), weights });
 }
 
-export function keepSigns<T extends Pick<MatchFormula, "weights">>(model: T): T {
-  const weights = { ...model.weights };
-  for (const [feature, sign] of Object.entries(SIGN_LIMITS) as [Feature, "positive" | "negative"][]) {
-    if (sign === "positive") weights[feature] = Math.max(SMALLEST_LIMITED_WEIGHT, weights[feature]);
-    else weights[feature] = Math.min(-SMALLEST_LIMITED_WEIGHT, weights[feature]);
-  }
-  return { ...model, weights };
+function withinReach(value: number, current: number) {
+  const reach = Math.abs(current) * 0.2;
+  return Math.min(current + reach, Math.max(current - reach, value));
 }
 
 // Why the new weights may not replace the ones in use, or null when they may: their mistake score must be no higher than
@@ -107,155 +92,7 @@ interface Pair {
   weight: number;
 }
 
-// Every GOOD-BAD pair of one person's labelled jobs. They count 1 in all for the person (as mistakeScore counts them),
-// shared out by the two jobs' own weights.
-export function pairsToOrder(person: Person): Pair[] {
-  const goods = person.labelled.filter((item) => item.label === "GOOD");
-  const bads = person.labelled.filter((item) => item.label === "BAD");
-  const pairs = goods.flatMap((good) => bads.map((bad) => ({ good: good.job, other: bad.job, weight: good.weight * bad.weight })));
-  const total = pairs.reduce((sum, pair) => sum + pair.weight, 0);
-  return total > 0 ? pairs.map((pair) => ({ ...pair, weight: pair.weight / total })) : [];
-}
-
-// Signals rescaled so each has an average of 0 and a typical spread of 1 over every job, so weights on signals of
-// different sizes (a 0-or-1 flag, a similarity near 0.8) can be held back alike.
-function rescaling(rows: number[][]): { average: number[]; spread: number[] } {
-  const width = rows[0]!.length;
-  const average = Array.from({ length: width }, (_, j) => rows.reduce((sum, row) => sum + row[j]!, 0) / rows.length);
-  const spread = average.map((mean, j) => Math.sqrt(rows.reduce((sum, row) => sum + (row[j]! - mean) ** 2, 0) / rows.length) || 1);
-  return { average, spread };
-}
-
 const dot = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
-
-// Minimises f from start by L-BFGS (the last 10 steps remembered) with a line search, until every slope is nearly flat,
-// a step barely helps, or after 300 steps.
-export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { value: number; slope: number[] }, start: number[]): number[] {
-  let weights = [...start];
-  let { value, slope } = f(weights);
-  const history: { moved: number[]; slopeChange: number[]; scale: number }[] = [];
-  for (let step = 0; step < 300; step++) {
-    if (Math.max(...slope.map(Math.abs)) < 1e-5) break;
-    // The direction of the next nudge: downhill, bent by how the slope changed over the remembered nudges.
-    const q = [...slope];
-    const amounts: number[] = [];
-    for (let k = history.length - 1; k >= 0; k--) {
-      const { moved, slopeChange, scale } = history[k]!;
-      const amount = scale * dot(moved, q);
-      amounts[k] = amount;
-      for (let i = 0; i < q.length; i++) q[i]! -= amount * slopeChange[i]!;
-    }
-    const last = history.at(-1);
-    const size = last
-      ? dot(last.moved, last.slopeChange) / dot(last.slopeChange, last.slopeChange)
-      : 1 / Math.max(1, Math.sqrt(dot(slope, slope)));
-    for (let i = 0; i < q.length; i++) q[i]! *= size;
-    for (let k = 0; k < history.length; k++) {
-      const { moved, slopeChange, scale } = history[k]!;
-      const back = scale * dot(slopeChange, q);
-      for (let i = 0; i < q.length; i++) q[i]! += moved[i]! * (amounts[k]! - back);
-    }
-    let direction = q.map((v) => -v);
-    let downhill = dot(slope, direction);
-    if (!(downhill < 0)) {
-      // The remembered nudges point uphill: forget them and go straight downhill.
-      history.length = 0;
-      direction = slope.map((v) => -v);
-      downhill = dot(slope, direction);
-    }
-    // Lengthened while the slope is still steep, halved after overshooting, until one lowers f enough; none may.
-    let tooShort = 0;
-    let tooLong = Infinity;
-    let length = 1;
-    let next: { weights: number[]; value: number; slope: number[] } | null = null;
-    for (let tries = 0; tries < 50; tries++) {
-      const candidate = weights.map((v, i) => v + length * direction[i]!);
-      const result = f(candidate);
-      if (!(result.value <= value + 1e-4 * length * downhill && Number.isFinite(result.value))) tooLong = length;
-      else {
-        next = { weights: candidate, ...result };
-        if (dot(result.slope, direction) >= 0.9 * downhill) break;
-        tooShort = length; // still steeply downhill: a longer step would do better
-      }
-      length = tooLong === Infinity ? 2 * tooShort : (tooShort + tooLong) / 2;
-    }
-    if (!next) break;
-    const moved = next.weights.map((v, i) => v - weights[i]!);
-    const slopeChange = next.slope.map((v, i) => v - slope[i]!);
-    const curvature = dot(moved, slopeChange);
-    if (curvature > 1e-12) {
-      history.push({ moved, slopeChange, scale: 1 / curvature });
-      if (history.length > 10) history.shift();
-    }
-    const improvement = value - next.value;
-    weights = next.weights;
-    value = next.value;
-    slope = next.slope;
-    if (improvement <= 2.2e-9 * Math.max(Math.abs(value), Math.abs(value + improvement), 1)) break;
-  }
-  return weights;
-}
-
-// Weighted logistic regression (GOOD 1, BAD 0) by Newton's method, on signals rescaled so the restraint holds every
-// weight back alike (the starting point isn't held back). Returns the starting point and weights on the signals as they are.
-export function fitChanceOfGood(
-  examples: { signals: number[]; good: 0 | 1; weight: number }[],
-  restraint: number,
-): { startingPoint: number; weights: number[] } {
-  const { average, spread } = rescaling(examples.map((e) => e.signals));
-  const rows = examples.map((e) => [1, ...e.signals.map((v, j) => (v - average[j]!) / spread[j]!)]);
-  const size = average.length + 1;
-  const holdBack = Array.from({ length: size }, (_, j) => (j === 0 ? 0 : restraint));
-  const fitted = new Array<number>(size).fill(0);
-  for (let step = 0; step < 100; step++) {
-    const slope = fitted.map((b, j) => holdBack[j]! * b);
-    const curve = Array.from({ length: size }, (_, j) => Array.from({ length: size }, (_, k) => (j === k ? holdBack[j]! : 0)));
-    examples.forEach((example, i) => {
-      const row = rows[i]!;
-      const chance = squashToChance(dot(row, fitted));
-      const miss = example.weight * (chance - example.good);
-      const certainty = example.weight * chance * (1 - chance);
-      for (let j = 0; j < size; j++) {
-        slope[j]! += miss * row[j]!;
-        for (let k = 0; k <= j; k++) curve[j]![k]! += certainty * row[j]! * row[k]!;
-      }
-    });
-    for (let j = 0; j < size; j++) for (let k = j + 1; k < size; k++) curve[j]![k] = curve[k]![j]!;
-    // The change solves curve · change = slope (Gaussian elimination, largest pivot first).
-    const m = curve.map((row, i) => [...row, slope[i]!]);
-    for (let col = 0; col < size; col++) {
-      let pivot = col;
-      for (let row = col + 1; row < size; row++) if (Math.abs(m[row]![col]!) > Math.abs(m[pivot]![col]!)) pivot = row;
-      if (Math.abs(m[pivot]![col]!) < 1e-300) throw new Error("can't solve: give a restraint above 0");
-      [m[col], m[pivot]] = [m[pivot]!, m[col]!];
-      for (let row = col + 1; row < size; row++) {
-        const factor = m[row]![col]! / m[col]![col]!;
-        for (let k = col; k <= size; k++) m[row]![k]! -= factor * m[col]![k]!;
-      }
-    }
-    const change = new Array<number>(size).fill(0);
-    for (let row = size - 1; row >= 0; row--) {
-      let sum = m[row]![size]!;
-      for (let k = row + 1; k < size; k++) sum -= m[row]![k]! * change[k]!;
-      change[row] = sum / m[row]![row]!;
-    }
-    change.forEach((c, j) => (fitted[j]! -= c));
-    if (Math.max(...change.map(Math.abs)) < 1e-10) break;
-  }
-  const weights = fitted.slice(1).map((b, j) => b / spread[j]!);
-  return { startingPoint: fitted[0]! - weights.reduce((sum, w, j) => sum + w * average[j]!, 0), weights };
-}
-
-// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives.
-function buildTrainingExamples(people: Person[], signalsOf: (person: Person, job: number) => number[]) {
-  return people.flatMap((person) =>
-    person.labelled.map(({ job, label, weight }) => ({
-      signals: signalsOf(person, job),
-      good: label === "GOOD" ? (1 as const) : (0 as const),
-      weight,
-    })),
-  );
-}
 
 // Learns a starting point and weights: a first guess from each label on its own (fitChanceOfGood), nudged to put as few
 // labelled pairs in the wrong order as possible (a GOOD job falling out of Yours counts double), held near the first guess
@@ -362,4 +199,167 @@ export function learnWeights(
   const scale = sizing.weights[0]!;
   const weights = Object.fromEntries(FEATURES.map((feature, j) => [feature, direction[j]! * scale])) as Record<Feature, number>;
   return keepSigns({ startingPoint: sizing.startingPoint, weights });
+}
+
+// The labelled jobs as examples for fitChanceOfGood, on the signals signalsOf gives.
+function buildTrainingExamples(people: Person[], signalsOf: (person: Person, job: number) => number[]) {
+  return people.flatMap((person) =>
+    person.labelled.map(({ job, label, weight }) => ({
+      signals: signalsOf(person, job),
+      good: label === "GOOD" ? (1 as const) : (0 as const),
+      weight,
+    })),
+  );
+}
+
+// Weighted logistic regression (GOOD 1, BAD 0) by Newton's method, on signals rescaled so the restraint holds every
+// weight back alike (the starting point isn't held back). Returns the starting point and weights on the signals as they are.
+export function fitChanceOfGood(
+  examples: { signals: number[]; good: 0 | 1; weight: number }[],
+  restraint: number,
+): { startingPoint: number; weights: number[] } {
+  const { average, spread } = rescaling(examples.map((e) => e.signals));
+  const rows = examples.map((e) => [1, ...e.signals.map((v, j) => (v - average[j]!) / spread[j]!)]);
+  const size = average.length + 1;
+  const holdBack = Array.from({ length: size }, (_, j) => (j === 0 ? 0 : restraint));
+  const fitted = new Array<number>(size).fill(0);
+  for (let step = 0; step < 100; step++) {
+    const slope = fitted.map((b, j) => holdBack[j]! * b);
+    const curve = Array.from({ length: size }, (_, j) => Array.from({ length: size }, (_, k) => (j === k ? holdBack[j]! : 0)));
+    examples.forEach((example, i) => {
+      const row = rows[i]!;
+      const chance = squashToChance(dot(row, fitted));
+      const miss = example.weight * (chance - example.good);
+      const certainty = example.weight * chance * (1 - chance);
+      for (let j = 0; j < size; j++) {
+        slope[j]! += miss * row[j]!;
+        for (let k = 0; k <= j; k++) curve[j]![k]! += certainty * row[j]! * row[k]!;
+      }
+    });
+    for (let j = 0; j < size; j++) for (let k = j + 1; k < size; k++) curve[j]![k] = curve[k]![j]!;
+    // The change solves curve · change = slope (Gaussian elimination, largest pivot first).
+    const m = curve.map((row, i) => [...row, slope[i]!]);
+    for (let col = 0; col < size; col++) {
+      let pivot = col;
+      for (let row = col + 1; row < size; row++) if (Math.abs(m[row]![col]!) > Math.abs(m[pivot]![col]!)) pivot = row;
+      if (Math.abs(m[pivot]![col]!) < 1e-300) throw new Error("can't solve: give a restraint above 0");
+      [m[col], m[pivot]] = [m[pivot]!, m[col]!];
+      for (let row = col + 1; row < size; row++) {
+        const factor = m[row]![col]! / m[col]![col]!;
+        for (let k = col; k <= size; k++) m[row]![k]! -= factor * m[col]![k]!;
+      }
+    }
+    const change = new Array<number>(size).fill(0);
+    for (let row = size - 1; row >= 0; row--) {
+      let sum = m[row]![size]!;
+      for (let k = row + 1; k < size; k++) sum -= m[row]![k]! * change[k]!;
+      change[row] = sum / m[row]![row]!;
+    }
+    change.forEach((c, j) => (fitted[j]! -= c));
+    if (Math.max(...change.map(Math.abs)) < 1e-10) break;
+  }
+  const weights = fitted.slice(1).map((b, j) => b / spread[j]!);
+  return { startingPoint: fitted[0]! - weights.reduce((sum, w, j) => sum + w * average[j]!, 0), weights };
+}
+
+// Minimises f from start by L-BFGS (the last 10 steps remembered) with a line search, until every slope is nearly flat,
+// a step barely helps, or after 300 steps.
+export function nudgeWeightsTowardsWhatUsersDid(f: (weights: number[]) => { value: number; slope: number[] }, start: number[]): number[] {
+  let weights = [...start];
+  let { value, slope } = f(weights);
+  const history: { moved: number[]; slopeChange: number[]; scale: number }[] = [];
+  for (let step = 0; step < 300; step++) {
+    if (Math.max(...slope.map(Math.abs)) < 1e-5) break;
+    // The direction of the next nudge: downhill, bent by how the slope changed over the remembered nudges.
+    const q = [...slope];
+    const amounts: number[] = [];
+    for (let k = history.length - 1; k >= 0; k--) {
+      const { moved, slopeChange, scale } = history[k]!;
+      const amount = scale * dot(moved, q);
+      amounts[k] = amount;
+      for (let i = 0; i < q.length; i++) q[i]! -= amount * slopeChange[i]!;
+    }
+    const last = history.at(-1);
+    const size = last
+      ? dot(last.moved, last.slopeChange) / dot(last.slopeChange, last.slopeChange)
+      : 1 / Math.max(1, Math.sqrt(dot(slope, slope)));
+    for (let i = 0; i < q.length; i++) q[i]! *= size;
+    for (let k = 0; k < history.length; k++) {
+      const { moved, slopeChange, scale } = history[k]!;
+      const back = scale * dot(slopeChange, q);
+      for (let i = 0; i < q.length; i++) q[i]! += moved[i]! * (amounts[k]! - back);
+    }
+    let direction = q.map((v) => -v);
+    let downhill = dot(slope, direction);
+    if (!(downhill < 0)) {
+      // The remembered nudges point uphill: forget them and go straight downhill.
+      history.length = 0;
+      direction = slope.map((v) => -v);
+      downhill = dot(slope, direction);
+    }
+    // Lengthened while the slope is still steep, halved after overshooting, until one lowers f enough; none may.
+    let tooShort = 0;
+    let tooLong = Infinity;
+    let length = 1;
+    let next: { weights: number[]; value: number; slope: number[] } | null = null;
+    for (let tries = 0; tries < 50; tries++) {
+      const candidate = weights.map((v, i) => v + length * direction[i]!);
+      const result = f(candidate);
+      if (!(result.value <= value + 1e-4 * length * downhill && Number.isFinite(result.value))) tooLong = length;
+      else {
+        next = { weights: candidate, ...result };
+        if (dot(result.slope, direction) >= 0.9 * downhill) break;
+        tooShort = length; // still steeply downhill: a longer step would do better
+      }
+      length = tooLong === Infinity ? 2 * tooShort : (tooShort + tooLong) / 2;
+    }
+    if (!next) break;
+    const moved = next.weights.map((v, i) => v - weights[i]!);
+    const slopeChange = next.slope.map((v, i) => v - slope[i]!);
+    const curvature = dot(moved, slopeChange);
+    if (curvature > 1e-12) {
+      history.push({ moved, slopeChange, scale: 1 / curvature });
+      if (history.length > 10) history.shift();
+    }
+    const improvement = value - next.value;
+    weights = next.weights;
+    value = next.value;
+    slope = next.slope;
+    if (improvement <= 2.2e-9 * Math.max(Math.abs(value), Math.abs(value + improvement), 1)) break;
+  }
+  return weights;
+}
+
+// Signals rescaled so each has an average of 0 and a typical spread of 1 over every job, so weights on signals of
+// different sizes (a 0-or-1 flag, a similarity near 0.8) can be held back alike.
+function rescaling(rows: number[][]): { average: number[]; spread: number[] } {
+  const width = rows[0]!.length;
+  const average = Array.from({ length: width }, (_, j) => rows.reduce((sum, row) => sum + row[j]!, 0) / rows.length);
+  const spread = average.map((mean, j) => Math.sqrt(rows.reduce((sum, row) => sum + (row[j]! - mean) ** 2, 0) / rows.length) || 1);
+  return { average, spread };
+}
+
+// Every GOOD-BAD pair of one person's labelled jobs. They count 1 in all for the person (as mistakeScore counts them),
+// shared out by the two jobs' own weights.
+export function pairsToOrder(person: Person): Pair[] {
+  const goods = person.labelled.filter((item) => item.label === "GOOD");
+  const bads = person.labelled.filter((item) => item.label === "BAD");
+  const pairs = goods.flatMap((good) => bads.map((bad) => ({ good: good.job, other: bad.job, weight: good.weight * bad.weight })));
+  const total = pairs.reduce((sum, pair) => sum + pair.weight, 0);
+  return total > 0 ? pairs.map((pair) => ({ ...pair, weight: pair.weight / total })) : [];
+}
+
+export function keepSigns<T extends Pick<MatchFormula, "weights">>(model: T): T {
+  const weights = { ...model.weights };
+  for (const [feature, sign] of Object.entries(SIGN_LIMITS) as [Feature, "positive" | "negative"][]) {
+    if (sign === "positive") weights[feature] = Math.max(SMALLEST_LIMITED_WEIGHT, weights[feature]);
+    else weights[feature] = Math.min(-SMALLEST_LIMITED_WEIGHT, weights[feature]);
+  }
+  return { ...model, weights };
+}
+
+// The logistic function: evidence as a chance between 0 and 1. Clamped to ±50, past which it's 0 or 1 anyway.
+function squashToChance(evidence: number): number {
+  const kept = Math.max(-50, Math.min(50, evidence));
+  return 1 / (1 + Math.exp(-kept));
 }

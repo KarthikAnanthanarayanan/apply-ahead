@@ -70,78 +70,6 @@ const FOREIGN = /\b(USD|US\$|NZD|NZ\$|CAD|SGD|S\$|GBP|EUR|HKD|INR|JPY|annuali[sz
 
 const ALTERNATIVE = /\bor\b|\s\/\s|;|\b(level|grade|band|classification)\b/i;
 
-export function readPay(text: string): Pay | null {
-  for (const line of text.split("\n")) {
-    if (!/\$|\bAUD\b/.test(line) || FOREIGN.test(line)) continue;
-    // Every amount in the line that reads as pay, with where it starts and ends.
-    const found: { pay: Pay; start: number; end: number }[] = [];
-    AMOUNT.lastIndex = 0;
-    for (let match; (match = AMOUNT.exec(line)); ) {
-      const before = line.slice(Math.max(0, match.index - 60), match.index);
-      let first = amount(match[1]!, match[2], match[3]);
-      let end = match.index + match[0].length;
-      let second: number | null = null;
-      const join = RANGE_JOIN.exec(line.slice(end));
-      if (join) {
-        second = amount(join[1]!, join[2], join[3]);
-        // "$78-85k", "$85-95,000": the bottom is in thousands too.
-        if (first < 1_000 && second >= 1_000 && first * 1_000 <= second) first *= 1_000;
-        end += join[0].length;
-        AMOUNT.lastIndex = end;
-      }
-      const after = line.slice(end, end + 60);
-      const clause = before.split(/[.;|•]\s|\)\s/).pop()!;
-      if (OTHER_BEFORE.test(clause) || OTHER_AFTER.test(after) || OTHER_NAMED_AFTER.test(after) || WEEK_OR_MONTH_AFTER.test(after)) {
-        continue;
-      }
-      // The unit the words say, or the one an amount's size makes plain: thousands a year, under $150 an hour. A week's,
-      // a month's or a bonus's size is never a year's or an hour's.
-      const top = Math.max(first, second ?? 0);
-      let unit = UNIT_AFTER.find(([pattern]) => pattern.test(after))?.[1] ?? null;
-      if (!unit && !(top >= 1_000 && top < 20_000)) {
-        const named = UNIT_BEFORE.find(([pattern]) => pattern.test(before))?.[1];
-        unit = named ? (named === "year" && top < 1_000 ? "hour" : named) : top >= LIMITS.year[0] ? "year" : top <= 150 ? "hour" : null;
-      }
-      if (!unit) continue;
-      if (!PAY_BEFORE.test(before) && !PAY_AFTER.test(after) && !UNIT_AFTER.some(([pattern]) => pattern.test(after))) continue;
-      const [low, high] = LIMITS[unit];
-      if ([first, second ?? first].some((value) => value < low || value > high)) continue;
-      let pay: Pay;
-      if (second !== null) {
-        if (second < first || second > first * MAX_SPREAD) continue;
-        pay = { min: first, max: second, unit };
-      } else if (/\bup to\s*$/i.test(before.slice(-12))) pay = { max: first, unit };
-      else if (
-        /\b(from|starting (at|from)|starts at|min(imum)?( of)?)( (approximately|approx\.?|around|about))?\s*$/i.test(before.slice(-40)) ||
-        /\bminimum (salary|pay|rate|wage|base)\b[^$]{0,40}$/i.test(before) ||
-        /^\+(?!\s*super)/i.test(after)
-      )
-        pay = { min: first, unit };
-      else pay = { min: first, max: first, unit };
-      found.push({ pay, start: match.index, end });
-    }
-    if (found.length === 0) continue;
-
-    // The line's pay: its first, widened by any alternatives it lists beside it in the same unit ("Level B $129k–$153k
-    // or Level C $158k–$182k", "OT/SW ($107k–$123k); RPN ($121k–$131k)").
-    let { pay, end } = found[0]!;
-    for (const next of found.slice(1)) {
-      const gap = line.slice(end, next.start);
-      if (next.pay.unit !== pay.unit || !ALTERNATIVE.test(gap) || gap.length > 80) break;
-      if (pay.min === undefined || pay.max === undefined || next.pay.min === undefined || next.pay.max === undefined) break;
-      pay = { min: Math.min(pay.min, next.pay.min), max: Math.max(pay.max, next.pay.max), unit: pay.unit };
-      end = next.end;
-    }
-    return pay;
-  }
-  return null;
-}
-
-function amount(whole: string, cents: string | undefined, thousands: string | undefined): number {
-  const value = Number(whole.replace(/, ?/g, "")) + (cents ? Math.round(Number(`0.${cents}`) * 100) / 100 : 0);
-  return thousands ? value * 1_000 : value;
-}
-
 // How a card shows pay: "$78k–$85k", "$95k", "Up to $120k", "From $90k", "$40/hr", "$36–$42/hr", "$650/day".
 export function payLabel(pay: Pay | null | undefined): string | null {
   if (!pay || (pay.min === undefined && pay.max === undefined)) return null;
@@ -290,6 +218,78 @@ export function jobFacts(title: string, description: string, employmentType: str
     leads: graded === "lead" || graded === "exec" ? graded : undefined,
     pay: readPay(description) ?? undefined,
   });
+}
+
+export function readPay(text: string): Pay | null {
+  for (const line of text.split("\n")) {
+    if (!/\$|\bAUD\b/.test(line) || FOREIGN.test(line)) continue;
+    // Every amount in the line that reads as pay, with where it starts and ends.
+    const found: { pay: Pay; start: number; end: number }[] = [];
+    AMOUNT.lastIndex = 0;
+    for (let match; (match = AMOUNT.exec(line)); ) {
+      const before = line.slice(Math.max(0, match.index - 60), match.index);
+      let first = amount(match[1]!, match[2], match[3]);
+      let end = match.index + match[0].length;
+      let second: number | null = null;
+      const join = RANGE_JOIN.exec(line.slice(end));
+      if (join) {
+        second = amount(join[1]!, join[2], join[3]);
+        // "$78-85k", "$85-95,000": the bottom is in thousands too.
+        if (first < 1_000 && second >= 1_000 && first * 1_000 <= second) first *= 1_000;
+        end += join[0].length;
+        AMOUNT.lastIndex = end;
+      }
+      const after = line.slice(end, end + 60);
+      const clause = before.split(/[.;|•]\s|\)\s/).pop()!;
+      if (OTHER_BEFORE.test(clause) || OTHER_AFTER.test(after) || OTHER_NAMED_AFTER.test(after) || WEEK_OR_MONTH_AFTER.test(after)) {
+        continue;
+      }
+      // The unit the words say, or the one an amount's size makes plain: thousands a year, under $150 an hour. A week's,
+      // a month's or a bonus's size is never a year's or an hour's.
+      const top = Math.max(first, second ?? 0);
+      let unit = UNIT_AFTER.find(([pattern]) => pattern.test(after))?.[1] ?? null;
+      if (!unit && !(top >= 1_000 && top < 20_000)) {
+        const named = UNIT_BEFORE.find(([pattern]) => pattern.test(before))?.[1];
+        unit = named ? (named === "year" && top < 1_000 ? "hour" : named) : top >= LIMITS.year[0] ? "year" : top <= 150 ? "hour" : null;
+      }
+      if (!unit) continue;
+      if (!PAY_BEFORE.test(before) && !PAY_AFTER.test(after) && !UNIT_AFTER.some(([pattern]) => pattern.test(after))) continue;
+      const [low, high] = LIMITS[unit];
+      if ([first, second ?? first].some((value) => value < low || value > high)) continue;
+      let pay: Pay;
+      if (second !== null) {
+        if (second < first || second > first * MAX_SPREAD) continue;
+        pay = { min: first, max: second, unit };
+      } else if (/\bup to\s*$/i.test(before.slice(-12))) pay = { max: first, unit };
+      else if (
+        /\b(from|starting (at|from)|starts at|min(imum)?( of)?)( (approximately|approx\.?|around|about))?\s*$/i.test(before.slice(-40)) ||
+        /\bminimum (salary|pay|rate|wage|base)\b[^$]{0,40}$/i.test(before) ||
+        /^\+(?!\s*super)/i.test(after)
+      )
+        pay = { min: first, unit };
+      else pay = { min: first, max: first, unit };
+      found.push({ pay, start: match.index, end });
+    }
+    if (found.length === 0) continue;
+
+    // The line's pay: its first, widened by any alternatives it lists beside it in the same unit ("Level B $129k–$153k
+    // or Level C $158k–$182k", "OT/SW ($107k–$123k); RPN ($121k–$131k)").
+    let { pay, end } = found[0]!;
+    for (const next of found.slice(1)) {
+      const gap = line.slice(end, next.start);
+      if (next.pay.unit !== pay.unit || !ALTERNATIVE.test(gap) || gap.length > 80) break;
+      if (pay.min === undefined || pay.max === undefined || next.pay.min === undefined || next.pay.max === undefined) break;
+      pay = { min: Math.min(pay.min, next.pay.min), max: Math.max(pay.max, next.pay.max), unit: pay.unit };
+      end = next.end;
+    }
+    return pay;
+  }
+  return null;
+}
+
+function amount(whole: string, cents: string | undefined, thousands: string | undefined): number {
+  const value = Number(whole.replace(/, ?/g, "")) + (cents ? Math.round(Number(`0.${cents}`) * 100) / 100 : 0);
+  return thousands ? value * 1_000 : value;
 }
 
 function compact<T extends object>(facts: T): T {

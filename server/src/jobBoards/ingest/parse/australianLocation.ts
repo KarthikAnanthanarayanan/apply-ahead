@@ -129,20 +129,6 @@ const NAMESAKE = "namesake"; // Australian name that's bigger overseas ("York")
 
 type Parsed = AustralianPlace | typeof ELSEWHERE | typeof UNCONFIRMED | typeof NAMESAKE | null;
 
-function isPlace(parsed: Parsed): parsed is AustralianPlace {
-  return typeof parsed === "object" && parsed !== null;
-}
-
-// The locations a text lists ("Singapore / Sydney" -> two), untrimmed, from its first 500 characters: longer than any
-// real location. Some patterns below backtrack in time quadratic to the text, so a board's 100,000 character location
-// ("Sydney", 100,000 spaces, "NSW") blocked the worker for minutes.
-function pieces(text: string): string[] {
-  return text
-    .slice(0, 500)
-    .split(/[/|;]|\s+or\s+/i)
-    .filter((piece) => piece.trim() !== "");
-}
-
 function parseLocation(text: string | null): Parsed {
   if (!text) return null;
   const locations = pieces(text).map((location) => location.trim());
@@ -155,6 +141,20 @@ function parseLocation(text: string | null): Parsed {
   if (australian) return australian; // any Australian location wins
   if (results.includes(ELSEWHERE) || results.includes(UNCONFIRMED)) return ELSEWHERE;
   return results.includes(NAMESAKE) ? NAMESAKE : null;
+}
+
+// The locations a text lists ("Singapore / Sydney" -> two), untrimmed, from its first 500 characters: longer than any
+// real location. Some patterns below backtrack in time quadratic to the text, so a board's 100,000 character location
+// ("Sydney", 100,000 spaces, "NSW") blocked the worker for minutes.
+function pieces(text: string): string[] {
+  return text
+    .slice(0, 500)
+    .split(/[/|;]|\s+or\s+/i)
+    .filter((piece) => piece.trim() !== "");
+}
+
+function isPlace(parsed: Parsed): parsed is AustralianPlace {
+  return typeof parsed === "object" && parsed !== null;
 }
 
 function parseOneLocation(

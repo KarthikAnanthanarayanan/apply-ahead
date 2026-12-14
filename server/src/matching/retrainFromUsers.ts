@@ -29,25 +29,6 @@ interface UserForLearning {
 
 const lessonKey = (lesson: Lesson) => `${lesson.userId}|${lesson.jobId}`;
 
-// The average mistake score of these weights over the users with GOOD and BAD lessons the filter lets through.
-function averageMistakes(users: UserForLearning[], formula: MatchFormula, include: (lesson: Lesson) => boolean): number {
-  const scores: number[] = [];
-  for (const user of users) {
-    const labelled = user.lessons.filter(include).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
-    if (!labelled.some((job) => job.label === "GOOD") || labelled.every((job) => job.label === "GOOD")) continue;
-    // Their Yours list as these weights would make it.
-    const scored = user.jobs.map((job) => {
-      const evidence = evidenceTotal(formula, featuresOf(job));
-      return { id: job.job_id, evidence, score: matchScore(evidence) };
-    });
-    scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
-    const overCutoff = scored.filter((job) => job.score >= formula.cutoff).length;
-    const list = scored.slice(0, Math.max(formula.minYours, overCutoff));
-    scores.push(mistakeScore(labelled, placesInList(list)));
-  }
-  return scores.length === 0 ? NaN : scores.reduce((sum, score) => sum + score, 0) / scores.length;
-}
-
 export async function retrainFromUsers(): Promise<{
   outcome: "not enough feedback" | "no usable lessons" | "kept the current weights" | "saved new weights";
   details: string[];
@@ -132,4 +113,23 @@ export async function retrainFromUsers(): Promise<{
   const { error } = await supabase.from("match_models").insert(model);
   if (error) throw new Error(`Could not save match model version ${model.version}: ${error.message}`);
   return { outcome: "saved new weights", details: [...details, `saved as version ${current.version + 1}`] };
+}
+
+// The average mistake score of these weights over the users with GOOD and BAD lessons the filter lets through.
+function averageMistakes(users: UserForLearning[], formula: MatchFormula, include: (lesson: Lesson) => boolean): number {
+  const scores: number[] = [];
+  for (const user of users) {
+    const labelled = user.lessons.filter(include).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
+    if (!labelled.some((job) => job.label === "GOOD") || labelled.every((job) => job.label === "GOOD")) continue;
+    // Their Yours list as these weights would make it.
+    const scored = user.jobs.map((job) => {
+      const evidence = evidenceTotal(formula, featuresOf(job));
+      return { id: job.job_id, evidence, score: matchScore(evidence) };
+    });
+    scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
+    const overCutoff = scored.filter((job) => job.score >= formula.cutoff).length;
+    const list = scored.slice(0, Math.max(formula.minYours, overCutoff));
+    scores.push(mistakeScore(labelled, placesInList(list)));
+  }
+  return scores.length === 0 ? NaN : scores.reduce((sum, score) => sum + score, 0) / scores.length;
 }

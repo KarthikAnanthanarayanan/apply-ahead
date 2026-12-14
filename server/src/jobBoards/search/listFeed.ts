@@ -18,34 +18,6 @@ const FiltersSchema = z.object({
   type: z.array(z.enum(TYPES, { message: `type must be one of ${TYPES.join(", ")}.` })).max(TYPES.length),
 });
 
-// The keyword filter in ?q= (every word must start a word of the job's title or company name), and the job filters in ?state=,
-// ?mode= and ?type=, each repeated for each value on: any value of one passes, and every filter given must pass.
-export function readJobFilters(
-  query: Record<string, string[] | undefined>,
-): { ok: true; args: JobFilterArgs; key: string } | { ok: false; reason: string } {
-  const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state ?? [], mode: query.mode ?? [], type: query.type ?? [] });
-  if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
-  // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
-  const words = [
-    ...new Set(
-      (parsed.data.q ?? "")
-        .toLowerCase()
-        .split(/[^\p{L}\p{N}+#.&'-]+/u)
-        .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
-        .filter((word) => word.length > 0),
-    ),
-  ].slice(0, MAX_WORDS);
-  const { state, mode, type } = parsed.data;
-  const args: JobFilterArgs = {
-    // Each word at the start of a word: "art" finds "Art Director", not "Partner".
-    p_words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
-    p_states: state.length ? [...new Set(state)].sort().map((code) => STATE_NAMES[code]) : null,
-    p_modes: mode.length ? [...new Set(mode)].sort() : null,
-    p_types: type.length ? [...new Set(type)].sort() : null,
-  };
-  return { ok: true, args, key: JSON.stringify(args) };
-}
-
 export interface FeedJob {
   jobId: string;
   title: string;
@@ -60,25 +32,6 @@ export interface FeedJob {
   postedAt: string | null;
   isFresh: boolean; // one of the 20 open jobs posted most recently
   listing: boolean; // Apply opens the role's listing on a job site, not the employer's own page
-}
-
-// A job's card, from its row as the feed and the match lists return it.
-export function toJob(row: FeedRow, listing: boolean): FeedJob {
-  return {
-    jobId: row.job_id,
-    title: row.title,
-    company: row.company,
-    city: row.city?.trim() || null,
-    state: row.state?.trim() || null,
-    location: jobLocation(row.city, row.state, row.work_mode === "remote"),
-    pay: payLabel(readJobFacts({ pay: row.pay }).pay),
-    applyUrl: row.apply_url,
-    workMode: row.work_mode,
-    employmentType: row.employment_type,
-    postedAt: row.posted_at,
-    isFresh: row.is_fresh,
-    listing,
-  };
 }
 
 const DEFAULT_LIMIT = 30;
@@ -112,6 +65,40 @@ export type FeedPage =
   | { ok: false; reason: string };
 
 const counts = new Map<string, { at: number; total: number }>();
+
+// Whether a request asks for the visitor feed's first page as the frontend first asks for it: no keywords, no cursor and
+// the default limit. That page is the same for every visitor, so it's served from cachedFirstPage.
+export function isFirstPage(query: Record<string, string[] | undefined>): boolean {
+  return Object.entries(query).every(([key, values]) => {
+    const value = values?.at(-1);
+    if (value === undefined) return true;
+    if (key === "q") return value.trim() === "";
+    return key === "limit" && Number(value) === DEFAULT_LIMIT;
+  });
+}
+
+let firstPage: { at: number; page: Promise<FeedPage> } | null = null;
+let rebuilding = false;
+
+// The visitor feed's first page, built once and kept: after a minute the page kept is still served while a new one is
+// built in the background, so a visitor never waits on the database for it. A build that fails isn't kept.
+export function cachedFirstPage(): Promise<FeedPage> {
+  if (firstPage && (Date.now() - firstPage.at <= 60_000 || rebuilding)) return firstPage.page;
+  const page = listFeed({});
+  if (!firstPage) {
+    firstPage = { at: Date.now(), page };
+    page.catch(() => {
+      if (firstPage?.page === page) firstPage = null;
+    });
+    return page;
+  }
+  rebuilding = true;
+  page
+    .then((built) => (firstPage = { at: Date.now(), page: Promise.resolve(built) }))
+    .catch((err: unknown) => console.warn(`Rebuilding the feed's first page failed: ${errorMessage(err)}`))
+    .finally(() => (rebuilding = false));
+  return firstPage.page;
+}
 
 // excludeUser: list the jobs not graded for this user, their More roles, instead of every job.
 export async function listFeed(query: Record<string, string[] | undefined>, excludeUser: string | null = null): Promise<FeedPage> {
@@ -152,36 +139,49 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
   };
 }
 
-// Whether a request asks for the visitor feed's first page as the frontend first asks for it: no keywords, no cursor and
-// the default limit. That page is the same for every visitor, so it's served from cachedFirstPage.
-export function isFirstPage(query: Record<string, string[] | undefined>): boolean {
-  return Object.entries(query).every(([key, values]) => {
-    const value = values?.at(-1);
-    if (value === undefined) return true;
-    if (key === "q") return value.trim() === "";
-    return key === "limit" && Number(value) === DEFAULT_LIMIT;
-  });
+// The keyword filter in ?q= (every word must start a word of the job's title or company name), and the job filters in ?state=,
+// ?mode= and ?type=, each repeated for each value on: any value of one passes, and every filter given must pass.
+export function readJobFilters(
+  query: Record<string, string[] | undefined>,
+): { ok: true; args: JobFilterArgs; key: string } | { ok: false; reason: string } {
+  const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state ?? [], mode: query.mode ?? [], type: query.type ?? [] });
+  if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
+  // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
+  const words = [
+    ...new Set(
+      (parsed.data.q ?? "")
+        .toLowerCase()
+        .split(/[^\p{L}\p{N}+#.&'-]+/u)
+        .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
+        .filter((word) => word.length > 0),
+    ),
+  ].slice(0, MAX_WORDS);
+  const { state, mode, type } = parsed.data;
+  const args: JobFilterArgs = {
+    // Each word at the start of a word: "art" finds "Art Director", not "Partner".
+    p_words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
+    p_states: state.length ? [...new Set(state)].sort().map((code) => STATE_NAMES[code]) : null,
+    p_modes: mode.length ? [...new Set(mode)].sort() : null,
+    p_types: type.length ? [...new Set(type)].sort() : null,
+  };
+  return { ok: true, args, key: JSON.stringify(args) };
 }
 
-let firstPage: { at: number; page: Promise<FeedPage> } | null = null;
-let rebuilding = false;
-
-// The visitor feed's first page, built once and kept: after a minute the page kept is still served while a new one is
-// built in the background, so a visitor never waits on the database for it. A build that fails isn't kept.
-export function cachedFirstPage(): Promise<FeedPage> {
-  if (firstPage && (Date.now() - firstPage.at <= 60_000 || rebuilding)) return firstPage.page;
-  const page = listFeed({});
-  if (!firstPage) {
-    firstPage = { at: Date.now(), page };
-    page.catch(() => {
-      if (firstPage?.page === page) firstPage = null;
-    });
-    return page;
-  }
-  rebuilding = true;
-  page
-    .then((built) => (firstPage = { at: Date.now(), page: Promise.resolve(built) }))
-    .catch((err: unknown) => console.warn(`Rebuilding the feed's first page failed: ${errorMessage(err)}`))
-    .finally(() => (rebuilding = false));
-  return firstPage.page;
+// A job's card, from its row as the feed and the match lists return it.
+export function toJob(row: FeedRow, listing: boolean): FeedJob {
+  return {
+    jobId: row.job_id,
+    title: row.title,
+    company: row.company,
+    city: row.city?.trim() || null,
+    state: row.state?.trim() || null,
+    location: jobLocation(row.city, row.state, row.work_mode === "remote"),
+    pay: payLabel(readJobFacts({ pay: row.pay }).pay),
+    applyUrl: row.apply_url,
+    workMode: row.work_mode,
+    employmentType: row.employment_type,
+    postedAt: row.posted_at,
+    isFresh: row.is_fresh,
+    listing,
+  };
 }

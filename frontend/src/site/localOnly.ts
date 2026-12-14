@@ -1,14 +1,6 @@
 // Outside --mode production the frontend, and the e2e tests that drive it, may only talk to the local Supabase and the
 // local API. The Vite config and the e2e setup call this before anything connects; it mirrors database/env.ts.
 
-export function isLocalUrl(value: string): boolean {
-  try {
-    return new Set(["127.0.0.1", "localhost"]).has(new URL(value.trim()).hostname.toLowerCase());
-  } catch {
-    return false;
-  }
-}
-
 // Names each setting that's set and not local, plus any in `required` that's unset, and throws naming them all.
 export function assertLocalUrls(
   settings: Record<string, string | undefined>,
@@ -28,4 +20,12 @@ export function assertLocalUrls(
       "used: point it at the local stack in the .env.local it came from (or unset it in your shell). Only --mode " +
       "production may use the production URL.",
   );
+}
+
+export function isLocalUrl(value: string): boolean {
+  try {
+    return new Set(["127.0.0.1", "localhost"]).has(new URL(value.trim()).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }

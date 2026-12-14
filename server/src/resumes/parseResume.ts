@@ -114,14 +114,6 @@ export async function parseResume(
   console.log(`user ${userId}: resume ${resume.id} parsed`);
 }
 
-// A resume's file is needed only while it parses: it's deleted as soon as the parse is saved, or the resume fails for
-// good, is replaced by a newer upload or is deleted. Only the parse is kept, and the file's path for its name.
-async function deleteFile(resume: ResumeRow): Promise<void> {
-  await retrySave(() => deleteResumeFile(resume)).catch((err) =>
-    console.error(`resume ${resume.id}: deleting its file failed: ${errorMessage(err)}`),
-  );
-}
-
 // Asks Gemini once more when the summary names the candidate (behind first tries, as a retry). If that one does too,
 // the sentences that do are dropped.
 export async function readProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
@@ -184,6 +176,14 @@ async function supersede(queueParse: (data: ParseResumeData) => Promise<void>, r
   await deleteFile(resume);
   if (latest.parse_status === "parsing") await queueParse({ userId: resume.user_id, resumeId: latest.id });
   return true;
+}
+
+// A resume's file is needed only while it parses: it's deleted as soon as the parse is saved, or the resume fails for
+// good, is replaced by a newer upload or is deleted. Only the parse is kept, and the file's path for its name.
+async function deleteFile(resume: ResumeRow): Promise<void> {
+  await retrySave(() => deleteResumeFile(resume)).catch((err) =>
+    console.error(`resume ${resume.id}: deleting its file failed: ${errorMessage(err)}`),
+  );
 }
 
 const READER_REASONS = [/^reading it took longer than/, /^it needed too much memory$/, /^the reader stopped/, /^The file/];

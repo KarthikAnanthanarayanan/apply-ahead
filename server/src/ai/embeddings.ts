@@ -11,20 +11,8 @@ import { GeminiDailyQuotaError } from "./gemini.js";
 import { errorMessage } from "../shared/utils.js";
 import { query } from "../shared/database.js";
 
-// converts number from embedding LLM to store in DB
-export function toVector(values: number[]): string {
-  return `[${values.join(",")}]`;
-}
-
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.
-
-// SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
-// users want (role_summaries), each a one-line summary (signals.ts).
-//   "task: sentence similarity | query: Role: backend engineer. Level: senior."
-function similarityText(text: string): string {
-  return `task: sentence similarity | query: ${text}`;
-}
 
 // RETRIEVAL_QUERY: a profile (profiles.profile_embedding), the query that finds the ads of the jobs it suits.
 //   "task: search result | query: Level: entry ..."
@@ -32,46 +20,10 @@ export function queryText(query: string): string {
   return `task: search result | query: ${query}`;
 }
 
-// RETRIEVAL_DOCUMENT: a job's ad (jobs.content_embedding), its title with its cleaned ad.
-//   "title: Graduate Nurse | text: About the role ..."
-export function documentText(title: string, text: string): string {
-  return `title: ${title} | text: ${text}`;
-}
-
 interface EmbedResult {
   embedded: number;
   errors: string[];
   quotaReached: boolean; // Gemini's daily quota ran out and the rest will be embedded tmrw (429)
-}
-
-// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: as many as one
-// embedContent request takes.
-async function embedInBatches<T>(
-  items: T[],
-  toText: (item: T) => string,
-  save: (items: T[], vectors: number[][]) => Promise<void>,
-  label: string,
-  batchSize: number | null,
-  onDemand: boolean,
-): Promise<EmbedResult> {
-  const result: EmbedResult = { embedded: 0, errors: [], quotaReached: false };
-  const size = batchSize ?? embedBatchSize(onDemand);
-  for (let start = 0; start < items.length; start += size) {
-    const batch = items.slice(start, start + size);
-    try {
-      const texts = batch.map(toText);
-      await save(batch, await (batchSize === null ? embedContent(texts, onDemand) : embedByBatch(texts)));
-      result.embedded += batch.length;
-    } catch (err) {
-      // avoids error being saved over and over again to errors across batches
-      if (err instanceof GeminiDailyQuotaError) {
-        result.quotaReached = true;
-        break;
-      }
-      result.errors.push(`${label} ${start + 1}-${start + batch.length}: ${errorMessage(err)}`);
-    }
-  }
-  return result;
 }
 
 // Embeds the content of jobs still without a content embedding (of these content keys, or every job's), once per key,
@@ -104,6 +56,17 @@ export async function embedJobContents(
     if (rows.length < page) break;
   }
   return result;
+}
+
+// RETRIEVAL_DOCUMENT: a job's ad (jobs.content_embedding), its title with its cleaned ad.
+//   "title: Graduate Nurse | text: About the role ..."
+export function documentText(title: string, text: string): string {
+  return `title: ${title} | text: ${text}`;
+}
+
+// converts number from embedding LLM to store in DB
+export function toVector(values: number[]): string {
+  return `[${values.join(",")}]`;
 }
 
 // What's kept of a summary's embedding (jobs.summary_embedding, role_summaries): its first dimensions, which rank jobs
@@ -191,4 +154,41 @@ export async function embedJobSummaries(
     if (rows.length < page) break;
   }
   return result;
+}
+
+// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: as many as one
+// embedContent request takes.
+async function embedInBatches<T>(
+  items: T[],
+  toText: (item: T) => string,
+  save: (items: T[], vectors: number[][]) => Promise<void>,
+  label: string,
+  batchSize: number | null,
+  onDemand: boolean,
+): Promise<EmbedResult> {
+  const result: EmbedResult = { embedded: 0, errors: [], quotaReached: false };
+  const size = batchSize ?? embedBatchSize(onDemand);
+  for (let start = 0; start < items.length; start += size) {
+    const batch = items.slice(start, start + size);
+    try {
+      const texts = batch.map(toText);
+      await save(batch, await (batchSize === null ? embedContent(texts, onDemand) : embedByBatch(texts)));
+      result.embedded += batch.length;
+    } catch (err) {
+      // avoids error being saved over and over again to errors across batches
+      if (err instanceof GeminiDailyQuotaError) {
+        result.quotaReached = true;
+        break;
+      }
+      result.errors.push(`${label} ${start + 1}-${start + batch.length}: ${errorMessage(err)}`);
+    }
+  }
+  return result;
+}
+
+// SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
+// users want (role_summaries), each a one-line summary (signals.ts).
+//   "task: sentence similarity | query: Role: backend engineer. Level: senior."
+function similarityText(text: string): string {
+  return `task: sentence similarity | query: ${text}`;
 }

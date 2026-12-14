@@ -25,248 +25,6 @@ interface Search {
 
 let statRuns = 0;
 
-function statFrame(
-  now: number,
-  wait: number,
-  el: RefObject<HTMLElement | null>,
-  setShown: (n: number) => void,
-  count: { start: number; raf: number },
-) {
-  const node = el.current;
-  if (!node) return;
-  if (!count.start) {
-    const box = node.getBoundingClientRect();
-    if (now < wait || document.hidden || box.bottom < 0 || box.top > window.innerHeight) {
-      count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
-      return;
-    }
-    count.start = now;
-  }
-  const k = Math.min(1, (now - count.start) / 1700);
-  setShown(Math.round(STAT * (1 - Math.pow(1 - k, 3))));
-  if (k < 1) count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
-  else
-    node.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
-      duration: 560,
-      easing: "cubic-bezier(.22,1,.36,1)",
-    });
-}
-
-// The one number in the pitch counts up from 0 each time the Jobs page opens, once it's on screen (and, the first
-// time, once the intro has finished), then lands with a small pop.
-function StatPop() {
-  const el = useRef<HTMLElement>(null);
-  const [shown, setShown] = useState(STAT);
-  useEffect(() => {
-    if (stillMotion()) return;
-    // On the first visit it waits for the intro to finish, so it isn't missed.
-    const wait = performance.now() + (statRuns++ === 0 ? 2400 : 600);
-    const count = { start: 0, raf: 0 };
-    count.raf = requestAnimationFrame((now) => statFrame(now, wait, el, setShown, count));
-    return () => cancelAnimationFrame(count.raf);
-  }, []);
-  return (
-    <strong ref={el} className="stat-pop">
-      {shown}%
-    </strong>
-  );
-}
-
-function setPanelOpen(
-  next: boolean,
-  timer: RefObject<ReturnType<typeof setTimeout> | undefined>,
-  setPanel: (panel: "closed" | "opening" | "open" | "closing") => void,
-) {
-  clearTimeout(timer.current);
-  if (stillMotion()) return setPanel(next ? "open" : "closed");
-  setPanel(next ? "opening" : "closing");
-  // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
-  timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);
-}
-
-// The search box, with the filter button inside it and the filter panel opening under it. Escape closes the panel and
-// puts focus back on its button.
-function SearchBox({
-  id,
-  search,
-  prompt,
-  box,
-}: {
-  id: string;
-  search: Search;
-  prompt: string;
-  // The job filters, the button that opens them and what the live region last said about them.
-  box: {
-    filters: Filters;
-    onFilters: (filters: Filters) => void;
-    kinds: Stats | null; // the work modes and employment types some job has; null while unknown, which offers them all
-    button: RefObject<HTMLButtonElement | null>;
-    status: string;
-  };
-}) {
-  const input = useRef<HTMLInputElement>(null);
-  const [panel, setPanel] = useState<"closed" | "opening" | "open" | "closing">("closed");
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  const open = panel === "opening" || panel === "open";
-  const { filters, onFilters, kinds } = box;
-  const n = filterCount(filters);
-  // Location always offers every state; work mode and job type only what some job has.
-  const options: Record<keyof Filters, readonly string[]> = {
-    where: STATES,
-    mode: kinds ? MODES.filter((mode) => kinds.workModes.includes(mode)) : MODES,
-    type: kinds ? TYPES.filter((type) => kinds.employmentTypes.includes(type)) : TYPES,
-  };
-  return (
-    <div
-      className="sf"
-      onKeyDown={(e) => {
-        if (e.key !== "Escape" || !open) return;
-        e.preventDefault();
-        setPanelOpen(false, timer, setPanel);
-        box.button.current?.focus();
-      }}
-    >
-      <div className="search" role="search">
-        <SearchIcon />
-        <label htmlFor={id} className="sr">
-          {prompt} Search by role or company
-        </label>
-        <input
-          ref={input}
-          id={id}
-          type="search"
-          placeholder={prompt}
-          value={search.query}
-          onChange={(e) => search.setQuery(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key !== "Enter") return;
-            e.preventDefault();
-            search.runNow();
-          }}
-        />
-        {/* The quiet filter button: brand blue with a count while any filter is on. */}
-        <button
-          ref={box.button}
-          type="button"
-          className="ibtn fbtn"
-          data-on={n > 0}
-          aria-expanded={open}
-          aria-controls="filters"
-          aria-label={`Filters${n ? `, ${n} on` : ""}`}
-          onClick={() => setPanelOpen(!open, timer, setPanel)}
-        >
-          <FilterIcon />
-          {n > 0 && (
-            <span className="fbtn-n" aria-hidden="true">
-              {n}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          className="ask"
-          aria-label="Search"
-          onClick={() => {
-            search.runNow();
-            input.current?.focus();
-          }}
-        >
-          <ArrowIcon />
-        </button>
-      </div>
-      <div
-        id="filters"
-        className={`filters${panel === "opening" ? " opening" : panel === "closing" ? " closing" : ""}`}
-        role="group"
-        aria-label="Filter jobs"
-        hidden={panel === "closed"}
-      >
-        {(Object.keys(options) as (keyof Filters)[])
-          .filter((group) => options[group].length > 0)
-          .map((group) => (
-            <div key={group} className="fgroup">
-              <span className="flabel" id={`fl-${group}`}>
-                {{ where: "Location", mode: "Work mode", type: "Job type" }[group]}
-              </span>
-              <div className="fchips" role="group" aria-labelledby={`fl-${group}`}>
-                {options[group].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="fchip"
-                    aria-pressed={(filters[group] as string[]).includes(value)}
-                    onClick={() => {
-                      const values = filters[group] as string[];
-                      onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
-                    }}
-                  >
-                    {group === "mode" ? WORK_MODE[value as WorkMode] : group === "type" ? EMPLOYMENT[value as EmploymentType] : value}
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        {n > 0 && (
-          <div className="ffoot">
-            <button
-              type="button"
-              className="textbtn"
-              onClick={() => {
-                onFilters(NO_FILTERS);
-                box.button.current?.focus({ preventScroll: true });
-              }}
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-        <span className="sr" role="status">
-          {box.status}
-        </span>
-      </div>
-    </div>
-  );
-}
-
-function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObject<HTMLDivElement | null>) {
-  if (next === tab) return;
-  const forward = TABS.indexOf(next) > TABS.indexOf(tab);
-  onTab(next);
-  if (stillMotion()) return;
-  requestAnimationFrame(() =>
-    panel.current?.animate(
-      [
-        { opacity: 0, transform: `translateX(${forward ? 12 : -12}px)` },
-        { opacity: 1, transform: "none" },
-      ],
-      { duration: 320, easing: "cubic-bezier(.22,1,.36,1)" },
-    ),
-  );
-}
-
-// Puts the pill under the selected tab, sliding there from where it was when slide is set.
-function placePill(
-  ind: HTMLSpanElement | null,
-  tabList: HTMLDivElement | null,
-  was: RefObject<{ x: number; w: number } | null>,
-  slide: boolean,
-) {
-  const selected = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
-  if (!ind || !selected) return;
-  const to = { x: selected.offsetLeft, w: selected.offsetWidth };
-  const from = (slide && was.current) || to;
-  ind.style.width = `${to.w}px`;
-  ind.style.transition = "none";
-  ind.style.transform = `translateX(${from.x}px)`;
-  if (from.x !== to.x) {
-    void ind.offsetWidth;
-    ind.style.transition = "";
-    ind.style.transform = `translateX(${to.x}px)`;
-  }
-  was.current = to;
-}
-
 export function JobsPage(props: {
   ready: boolean; // a confirmed profile
   name: string;
@@ -550,4 +308,246 @@ export function JobsPage(props: {
       </section>
     </>
   );
+}
+
+// Puts the pill under the selected tab, sliding there from where it was when slide is set.
+function placePill(
+  ind: HTMLSpanElement | null,
+  tabList: HTMLDivElement | null,
+  was: RefObject<{ x: number; w: number } | null>,
+  slide: boolean,
+) {
+  const selected = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
+  if (!ind || !selected) return;
+  const to = { x: selected.offsetLeft, w: selected.offsetWidth };
+  const from = (slide && was.current) || to;
+  ind.style.width = `${to.w}px`;
+  ind.style.transition = "none";
+  ind.style.transform = `translateX(${from.x}px)`;
+  if (from.x !== to.x) {
+    void ind.offsetWidth;
+    ind.style.transition = "";
+    ind.style.transform = `translateX(${to.x}px)`;
+  }
+  was.current = to;
+}
+
+function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObject<HTMLDivElement | null>) {
+  if (next === tab) return;
+  const forward = TABS.indexOf(next) > TABS.indexOf(tab);
+  onTab(next);
+  if (stillMotion()) return;
+  requestAnimationFrame(() =>
+    panel.current?.animate(
+      [
+        { opacity: 0, transform: `translateX(${forward ? 12 : -12}px)` },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 320, easing: "cubic-bezier(.22,1,.36,1)" },
+    ),
+  );
+}
+
+// The search box, with the filter button inside it and the filter panel opening under it. Escape closes the panel and
+// puts focus back on its button.
+function SearchBox({
+  id,
+  search,
+  prompt,
+  box,
+}: {
+  id: string;
+  search: Search;
+  prompt: string;
+  // The job filters, the button that opens them and what the live region last said about them.
+  box: {
+    filters: Filters;
+    onFilters: (filters: Filters) => void;
+    kinds: Stats | null; // the work modes and employment types some job has; null while unknown, which offers them all
+    button: RefObject<HTMLButtonElement | null>;
+    status: string;
+  };
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [panel, setPanel] = useState<"closed" | "opening" | "open" | "closing">("closed");
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const open = panel === "opening" || panel === "open";
+  const { filters, onFilters, kinds } = box;
+  const n = filterCount(filters);
+  // Location always offers every state; work mode and job type only what some job has.
+  const options: Record<keyof Filters, readonly string[]> = {
+    where: STATES,
+    mode: kinds ? MODES.filter((mode) => kinds.workModes.includes(mode)) : MODES,
+    type: kinds ? TYPES.filter((type) => kinds.employmentTypes.includes(type)) : TYPES,
+  };
+  return (
+    <div
+      className="sf"
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !open) return;
+        e.preventDefault();
+        setPanelOpen(false, timer, setPanel);
+        box.button.current?.focus();
+      }}
+    >
+      <div className="search" role="search">
+        <SearchIcon />
+        <label htmlFor={id} className="sr">
+          {prompt} Search by role or company
+        </label>
+        <input
+          ref={input}
+          id={id}
+          type="search"
+          placeholder={prompt}
+          value={search.query}
+          onChange={(e) => search.setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter") return;
+            e.preventDefault();
+            search.runNow();
+          }}
+        />
+        {/* The quiet filter button: brand blue with a count while any filter is on. */}
+        <button
+          ref={box.button}
+          type="button"
+          className="ibtn fbtn"
+          data-on={n > 0}
+          aria-expanded={open}
+          aria-controls="filters"
+          aria-label={`Filters${n ? `, ${n} on` : ""}`}
+          onClick={() => setPanelOpen(!open, timer, setPanel)}
+        >
+          <FilterIcon />
+          {n > 0 && (
+            <span className="fbtn-n" aria-hidden="true">
+              {n}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          className="ask"
+          aria-label="Search"
+          onClick={() => {
+            search.runNow();
+            input.current?.focus();
+          }}
+        >
+          <ArrowIcon />
+        </button>
+      </div>
+      <div
+        id="filters"
+        className={`filters${panel === "opening" ? " opening" : panel === "closing" ? " closing" : ""}`}
+        role="group"
+        aria-label="Filter jobs"
+        hidden={panel === "closed"}
+      >
+        {(Object.keys(options) as (keyof Filters)[])
+          .filter((group) => options[group].length > 0)
+          .map((group) => (
+            <div key={group} className="fgroup">
+              <span className="flabel" id={`fl-${group}`}>
+                {{ where: "Location", mode: "Work mode", type: "Job type" }[group]}
+              </span>
+              <div className="fchips" role="group" aria-labelledby={`fl-${group}`}>
+                {options[group].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className="fchip"
+                    aria-pressed={(filters[group] as string[]).includes(value)}
+                    onClick={() => {
+                      const values = filters[group] as string[];
+                      onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
+                    }}
+                  >
+                    {group === "mode" ? WORK_MODE[value as WorkMode] : group === "type" ? EMPLOYMENT[value as EmploymentType] : value}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
+        {n > 0 && (
+          <div className="ffoot">
+            <button
+              type="button"
+              className="textbtn"
+              onClick={() => {
+                onFilters(NO_FILTERS);
+                box.button.current?.focus({ preventScroll: true });
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
+        <span className="sr" role="status">
+          {box.status}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function setPanelOpen(
+  next: boolean,
+  timer: RefObject<ReturnType<typeof setTimeout> | undefined>,
+  setPanel: (panel: "closed" | "opening" | "open" | "closing") => void,
+) {
+  clearTimeout(timer.current);
+  if (stillMotion()) return setPanel(next ? "open" : "closed");
+  setPanel(next ? "opening" : "closing");
+  // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
+  timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);
+}
+
+// The one number in the pitch counts up from 0 each time the Jobs page opens, once it's on screen (and, the first
+// time, once the intro has finished), then lands with a small pop.
+function StatPop() {
+  const el = useRef<HTMLElement>(null);
+  const [shown, setShown] = useState(STAT);
+  useEffect(() => {
+    if (stillMotion()) return;
+    // On the first visit it waits for the intro to finish, so it isn't missed.
+    const wait = performance.now() + (statRuns++ === 0 ? 2400 : 600);
+    const count = { start: 0, raf: 0 };
+    count.raf = requestAnimationFrame((now) => statFrame(now, wait, el, setShown, count));
+    return () => cancelAnimationFrame(count.raf);
+  }, []);
+  return (
+    <strong ref={el} className="stat-pop">
+      {shown}%
+    </strong>
+  );
+}
+
+function statFrame(
+  now: number,
+  wait: number,
+  el: RefObject<HTMLElement | null>,
+  setShown: (n: number) => void,
+  count: { start: number; raf: number },
+) {
+  const node = el.current;
+  if (!node) return;
+  if (!count.start) {
+    const box = node.getBoundingClientRect();
+    if (now < wait || document.hidden || box.bottom < 0 || box.top > window.innerHeight) {
+      count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
+      return;
+    }
+    count.start = now;
+  }
+  const k = Math.min(1, (now - count.start) / 1700);
+  setShown(Math.round(STAT * (1 - Math.pow(1 - k, 3))));
+  if (k < 1) count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
+  else
+    node.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
+      duration: 560,
+      easing: "cubic-bezier(.22,1,.36,1)",
+    });
 }

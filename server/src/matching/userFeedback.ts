@@ -32,18 +32,6 @@ export interface Lesson {
   at: Date; // when it happened: the newest lessons are kept back to check the new weights on
 }
 
-export function appliesInABurst(rows: FeedbackRow[]): Set<string> {
-  const applies = rows.filter((row) => row.outcome === 1).sort((a, b) => a.updated_at.getTime() - b.updated_at.getTime());
-  const inBurst = new Set<string>();
-  let windowStart = 0;
-  for (let windowEnd = 0; windowEnd < applies.length; windowEnd++) {
-    const endTime = applies[windowEnd]!.updated_at.getTime();
-    while (endTime - applies[windowStart]!.updated_at.getTime() > BURST_MS) windowStart++;
-    if (windowEnd - windowStart + 1 > BURST_APPLIES) for (let i = windowStart; i <= windowEnd; i++) inBurst.add(applies[i]!.job_id);
-  }
-  return inBurst;
-}
-
 // Each user's lessons, after the safety guards: accounts under a day old are skipped, and applies made in a burst are
 // dropped. A user is kept only with at least one GOOD and one BAD lesson, since learning compares the two.
 export function lessonsByUser(rows: FeedbackRow[], now: Date): Map<string, Lesson[]> {
@@ -68,4 +56,16 @@ export function lessonsByUser(rows: FeedbackRow[], now: Date): Map<string, Lesso
     if (lessons.some((lesson) => lesson.label === "GOOD") && lessons.some((lesson) => lesson.label === "BAD")) result.set(userId, lessons);
   }
   return result;
+}
+
+export function appliesInABurst(rows: FeedbackRow[]): Set<string> {
+  const applies = rows.filter((row) => row.outcome === 1).sort((a, b) => a.updated_at.getTime() - b.updated_at.getTime());
+  const inBurst = new Set<string>();
+  let windowStart = 0;
+  for (let windowEnd = 0; windowEnd < applies.length; windowEnd++) {
+    const endTime = applies[windowEnd]!.updated_at.getTime();
+    while (endTime - applies[windowStart]!.updated_at.getTime() > BURST_MS) windowStart++;
+    if (windowEnd - windowStart + 1 > BURST_APPLIES) for (let i = windowStart; i <= windowEnd; i++) inBurst.add(applies[i]!.job_id);
+  }
+  return inBurst;
 }

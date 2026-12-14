@@ -77,26 +77,28 @@ export function webUrlOrNull(value: unknown): string | null {
   }
 }
 
-// Check if valid input by seeing if its object as these endpoints almost always return object
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 // Keeps only the objects: [{ id: 1, title: "Engineer" }, "junk"] -> [{ id: 1, title: "Engineer" }]
 export function records(value: unknown): Record<string, unknown>[] {
   if (Array.isArray(value)) return value.filter(isRecord);
   return isRecord(value) ? [value] : []; // sees whether the overall is an object
 }
 
-// String validation
-export function stringOrNull(value: unknown): string | null {
-  return typeof value === "string" && value.trim() !== "" ? value : null;
+// Check if valid input by seeing if its object as these endpoints almost always return object
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 // A job title as employers type it, tidied once as the job is fetched: without stars, exclamation marks and emoji, and in
 // title case when it's all capitals.
 const DECORATION = /[*!\p{Extended_Pictographic}\uFE0F]+/gu;
 const DANGLING = /^[\s\-–—|:,/]+|[\s\-–—|:,/]+$/g;
+
+// Sees if job id, title and job isn't hidden (just job validation)
+export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
+  const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
+  const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
+  return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
+}
 
 export function tidyTitle(title: string): string {
   const tidy = title.replace(DECORATION, " ").replace(/\s+/g, " ").replace(DANGLING, "");
@@ -105,13 +107,6 @@ export function tidyTitle(title: string): string {
   const letters = tidy.replace(/[^\p{L}]/gu, "");
   if (letters !== letters.toUpperCase() || letters === letters.toLowerCase() || !/\p{L}{5,}/u.test(tidy)) return tidy || title.trim();
   return tidy.replace(/\p{L}[\p{L}']{3,}/gu, (word) => word[0] + word.slice(1).toLowerCase());
-}
-
-// Sees if job id, title and job isn't hidden (just job validation)
-export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
-  const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
-  const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
-  return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }
 
 // "<h3>Heading</h3>text" for each [heading, text] with text, one a line; null when none has any.
@@ -130,4 +125,9 @@ export function jobDate(...dates: unknown[]): string | null {
     .flatMap((date) => (typeof date === "number" || stringOrNull(date) !== null ? new Date(date as string | number).getTime() : []))
     .filter((time) => !Number.isNaN(time));
   return times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
+}
+
+// String validation
+export function stringOrNull(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value : null;
 }

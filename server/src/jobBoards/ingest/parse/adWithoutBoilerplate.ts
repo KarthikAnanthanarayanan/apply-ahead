@@ -1,24 +1,6 @@
-// A job's ad as matching reads it: its lines without the paragraphs its company repeats in other ads (who the company is,
-// benefits, how to apply). Built at ingest.
 export const MIN_AD_CHARS = 300; // fewer left than this and the job counts as having no ad
 export const MAX_AD_CHARS = 6_000;
-// A paragraph in this many of a company's ads is the company's, not the job's.
-const REPEATED_IN_ADS = 3;
-
-function adLines(description: string): string[] {
-  return description
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
-// A paragraph as it's compared across a company's ads: its words, in lower case.
-export function paragraphKey(text: string): string {
-  return text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
+const REPEATED_IN_ADS = 3; // A paragraph in this many of a company's ads is the company's, not the job's.
 
 // The paragraphs found in at least REPEATED_IN_ADS of these ads (jobDescription), one company's, by paragraphKey. An ad
 // listed more than once (the same text for several places) counts once.
@@ -44,6 +26,22 @@ export function cleanAd(description: string, repeated: ReadonlySet<string> = new
   const unrepeated = lines.filter((line) => !repeated.has(paragraphKey(line)));
   const kept = length(unrepeated) >= MIN_AD_CHARS ? unrepeated : lines;
   return length(kept) >= MIN_AD_CHARS ? capped(kept) : null;
+}
+
+// Clean a chunk of text (para) within ad description
+export function paragraphKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+// Clean ad description
+function adLines(description: string): string[] {
+  return description
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
 }
 
 function length(lines: string[]): number {

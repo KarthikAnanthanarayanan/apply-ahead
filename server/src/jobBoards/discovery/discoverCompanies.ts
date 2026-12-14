@@ -95,98 +95,6 @@ const NON_COMPANY_SEGMENTS = new Set([
 
 let lastCcRequestEndedAt = 0; // global variable for timing for rate-limits
 
-// Sends a GET request to CC with ratelimits: a second between requests, and up to 5 attempts
-async function ccGet(url: string, range?: string): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }> {
-  let reason = "not tried";
-  for (let attempt = 1; attempt <= 5; attempt++) {
-    if (attempt > 1) {
-      console.warn(`Common Crawl ${reason}, retrying: ${url}`);
-      await sleep(5_000 * 2 ** (attempt - 2)); // expo backoff in case it takes too long (latency not an issue here)
-    }
-    const wait = lastCcRequestEndedAt + 1_000 - Date.now();
-    if (wait > 0) await sleep(wait);
-
-    try {
-      const res = await fetch(url, {
-        headers: range ? { Range: `bytes=${range}` } : {},
-        signal: AbortSignal.timeout(120_000),
-      });
-      if (res.ok) return { ok: true, body: Buffer.from(await res.arrayBuffer()) };
-      await res.body?.cancel();
-      reason = `HTTP ${res.status} ${res.statusText}`;
-      // Only for non-busy / rate-limit errors do u return error
-      if (res.status !== 429 && res.status < 500) return { ok: false, reason };
-    } catch (err) {
-      reason = errorMessage(err);
-    } finally {
-      lastCcRequestEndedAt = Date.now();
-    }
-  }
-  return { ok: false, reason };
-}
-
-// Returns URls from a block (a chunk of the index holding many URLs) that start with any source's prefix, with that
-// source's job board
-export async function readBlock(
-  indexId: string,
-  block: { file: string; offset: number; length: number },
-): Promise<{ jobBoard: JobBoard; url: string }[] | null> {
-  const res = await ccGet(`${CC_INDEXES_URL}/${indexId}/indexes/${block.file}`, `${block.offset}-${block.offset + block.length - 1}`);
-  if (!res.ok) {
-    console.warn(`${indexId} ${block.file}@${block.offset}: ${res.reason}, skipped`);
-    return null;
-  }
-
-  // Converts URLs from bytes to strings
-  let lines: string[];
-  try {
-    lines = gunzipSync(res.body).toString().split("\n");
-  } catch (err) {
-    console.warn(`${indexId} ${block.file}@${block.offset}: ${errorMessage(err)}, skipped`);
-    return null;
-  }
-
-  // Each line: <key> <timestamp> {json with url}
-  // Keeps only job board URLs and parses using JSON
-  const found: { jobBoard: JobBoard; url: string }[] = [];
-  for (const line of lines) {
-    const source = SOURCE_PREFIXES.find((s) => line.startsWith(s.prefix));
-    if (!source) continue;
-    try {
-      const url: unknown = JSON.parse(line.slice(line.indexOf("{"))).url;
-      if (typeof url === "string") found.push({ jobBoard: source.jobBoard, url });
-    } catch {
-      continue;
-    }
-  }
-  return found;
-}
-
-// Verify every candidate board (job_board, company_board_id).
-export async function verifyCandidates(candidates: { job_board: JobBoard; company_board_id: string }[]) {
-  const kept: { job_board: JobBoard; company_board_id: string; name: string }[] = [];
-  let skipped = 0;
-  await Promise.all(
-    candidates.map(async (candidate) => {
-      const { job_board, company_board_id } = candidate;
-      const result = await withBoardTurn(job_board, () => fetchJobs(job_board, company_board_id));
-      if (!result.ok) skipped++;
-      else if (result.jobs.some((job) => job.country === "Australia")) {
-        // Named by the board, else by its board id tidied: "fulton_hogan" -> "Fulton Hogan",
-        // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia", "10107/team-rehab-solutions" -> "Team Rehab Solutions".
-        const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id.split("/").at(-1)!)
-          .replace(/[-_]+/g, " ")
-          .trim()
-          .split(/\s+/)
-          .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
-          .join(" ");
-        kept.push({ ...candidate, name: result.companyName?.trim() || tidied });
-      }
-    }),
-  );
-  return { kept, skipped };
-}
-
 // Discovers new companies and saves to db
 export async function discoverCompanies(): Promise<void> {
   // The id of Common Crawl's newest snapshot (e.g. last time the bot had scraped the web)
@@ -264,6 +172,98 @@ export async function discoverCompanies(): Promise<void> {
 
   await saveCrawlRun(indexId);
   console.log(`${indexId}: ${candidates.size} discovered, ${kept.length} with an Australian job, ${skipped} skipped, ${inserted} new`);
+}
+
+// Verify every candidate board (job_board, company_board_id).
+export async function verifyCandidates(candidates: { job_board: JobBoard; company_board_id: string }[]) {
+  const kept: { job_board: JobBoard; company_board_id: string; name: string }[] = [];
+  let skipped = 0;
+  await Promise.all(
+    candidates.map(async (candidate) => {
+      const { job_board, company_board_id } = candidate;
+      const result = await withBoardTurn(job_board, () => fetchJobs(job_board, company_board_id));
+      if (!result.ok) skipped++;
+      else if (result.jobs.some((job) => job.country === "Australia")) {
+        // Named by the board, else by its board id tidied: "fulton_hogan" -> "Fulton Hogan",
+        // "nvidia.wd5/NVIDIAExternalCareerSite" -> "Nvidia", "10107/team-rehab-solutions" -> "Team Rehab Solutions".
+        const tidied = (job_board === "workday" ? company_board_id.split(".")[0]! : company_board_id.split("/").at(-1)!)
+          .replace(/[-_]+/g, " ")
+          .trim()
+          .split(/\s+/)
+          .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+          .join(" ");
+        kept.push({ ...candidate, name: result.companyName?.trim() || tidied });
+      }
+    }),
+  );
+  return { kept, skipped };
+}
+
+// Returns URls from a block (a chunk of the index holding many URLs) that start with any source's prefix, with that
+// source's job board
+export async function readBlock(
+  indexId: string,
+  block: { file: string; offset: number; length: number },
+): Promise<{ jobBoard: JobBoard; url: string }[] | null> {
+  const res = await ccGet(`${CC_INDEXES_URL}/${indexId}/indexes/${block.file}`, `${block.offset}-${block.offset + block.length - 1}`);
+  if (!res.ok) {
+    console.warn(`${indexId} ${block.file}@${block.offset}: ${res.reason}, skipped`);
+    return null;
+  }
+
+  // Converts URLs from bytes to strings
+  let lines: string[];
+  try {
+    lines = gunzipSync(res.body).toString().split("\n");
+  } catch (err) {
+    console.warn(`${indexId} ${block.file}@${block.offset}: ${errorMessage(err)}, skipped`);
+    return null;
+  }
+
+  // Each line: <key> <timestamp> {json with url}
+  // Keeps only job board URLs and parses using JSON
+  const found: { jobBoard: JobBoard; url: string }[] = [];
+  for (const line of lines) {
+    const source = SOURCE_PREFIXES.find((s) => line.startsWith(s.prefix));
+    if (!source) continue;
+    try {
+      const url: unknown = JSON.parse(line.slice(line.indexOf("{"))).url;
+      if (typeof url === "string") found.push({ jobBoard: source.jobBoard, url });
+    } catch {
+      continue;
+    }
+  }
+  return found;
+}
+
+// Sends a GET request to CC with ratelimits: a second between requests, and up to 5 attempts
+async function ccGet(url: string, range?: string): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }> {
+  let reason = "not tried";
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    if (attempt > 1) {
+      console.warn(`Common Crawl ${reason}, retrying: ${url}`);
+      await sleep(5_000 * 2 ** (attempt - 2)); // expo backoff in case it takes too long (latency not an issue here)
+    }
+    const wait = lastCcRequestEndedAt + 1_000 - Date.now();
+    if (wait > 0) await sleep(wait);
+
+    try {
+      const res = await fetch(url, {
+        headers: range ? { Range: `bytes=${range}` } : {},
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (res.ok) return { ok: true, body: Buffer.from(await res.arrayBuffer()) };
+      await res.body?.cancel();
+      reason = `HTTP ${res.status} ${res.statusText}`;
+      // Only for non-busy / rate-limit errors do u return error
+      if (res.status !== 429 && res.status < 500) return { ok: false, reason };
+    } catch (err) {
+      reason = errorMessage(err);
+    } finally {
+      lastCcRequestEndedAt = Date.now();
+    }
+  }
+  return { ok: false, reason };
 }
 
 // Gets board id (i.e. name of company) from a URL readBlock found under one of jobBoard's sources

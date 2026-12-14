@@ -48,139 +48,6 @@ const watchRows = watcher({ threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
 const watchRings = watcher({ threshold: 0.6 });
 const watchTeasers = watcher({ threshold: 0.9 });
 
-function countRing(now: number, start: number, score: { current: number }, setCounted: (n: number) => void, raf: { id: number }) {
-  const k = Math.min(1, Math.max(0, (now - start - 120) / 900)); // the arc starts sweeping first
-  setCounted(Math.round(score.current * (1 - Math.pow(1 - k, 4))));
-  if (k < 1) raf.id = requestAnimationFrame((t) => countRing(t, start, score, setCounted, raf));
-}
-
-// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band, the server's SCORE_CURVE), slate below, faded under 50.
-// The first time it comes into view in a visit, its arc sweeps round from empty to the score (the .sweep animation in
-// app.css: 1400ms after 100ms) while the number counts up with it (quartic, 900ms, after 120ms). After that the ring is
-// full and still: scrolling back, switching tabs, redrawing and new scores never replay it. With reduced motion it's
-// still from the start.
-function ScoreRing({ jobId, score }: { jobId: string; score: number }) {
-  const ring = useRef<HTMLSpanElement>(null);
-  const [phase, setPhase] = useState<"waiting" | "sweeping" | "still">(() =>
-    stillMotion() || sweptRings.has(jobId) ? "still" : "waiting",
-  );
-  const [counted, setCounted] = useState(0);
-  const latestScore = useRef(score);
-  useLayoutEffect(() => {
-    latestScore.current = score;
-  }, [score]);
-
-  useEffect(() => {
-    if (phase !== "waiting" || !ring.current) return;
-    const stop = watchRings(ring.current, (entry) => {
-      if (!entry.isIntersecting) return;
-      stop();
-      sweptRings.add(jobId);
-      setPhase("sweeping");
-    });
-    return stop;
-  }, [phase, jobId]);
-
-  useEffect(() => {
-    if (phase !== "sweeping") return;
-    const start = performance.now();
-    const raf = { id: 0 };
-    raf.id = requestAnimationFrame((now) => countRing(now, start, latestScore, setCounted, raf));
-    // Still once the arc has finished too, so a later score shows at once rather than counting up again.
-    const done = setTimeout(() => setPhase("still"), 1500); // app.css: .tile .ring.sweep .arc
-    return () => {
-      cancelAnimationFrame(raf.id);
-      clearTimeout(done);
-    };
-  }, [phase]);
-
-  const offset = (CIRCUMFERENCE * (1 - score / 100)).toFixed(1);
-  const colour = score >= 70 ? "var(--brand)" : "var(--slate)";
-  return (
-    <div className="tile">
-      <span ref={ring} className={`ring${phase !== "waiting" ? " sweep" : ""}${phase === "still" ? " instant" : ""}`}>
-        <svg viewBox="0 0 72 72" role="img" aria-label={`Match score ${score} out of 100`}>
-          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
-          <circle
-            className="arc"
-            cx="36"
-            cy="36"
-            r="30"
-            fill="none"
-            style={{ stroke: colour, strokeOpacity: score < 50 ? 0.4 : 1, "--off": offset } as CSSProperties}
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-            strokeDashoffset={offset}
-            transform="rotate(-90 36 36)"
-          />
-        </svg>
-        <span className="num" aria-hidden="true">
-          {phase === "still" ? score : phase === "sweeping" ? Math.min(counted, score) : 0}
-        </span>
-      </span>
-    </div>
-  );
-}
-
-// Visitors: where the score will be, the same ring holds a question mark, with "See score" under it. It's one button
-// that opens Add your profile. The pill pulses twice as its row arrives on screen, and again whenever it scrolls back
-// into view; rows arriving together pulse a beat apart. Nothing loops on its own, and nothing moves with reduced motion.
-function Teaser({ title, onClick }: { title: string; onClick: () => void }) {
-  const button = useRef<HTMLButtonElement>(null);
-  const [beat, setBeat] = useState(0); // 0: resting; each new number restarts the pulse
-  useEffect(() => {
-    if (stillMotion() || !button.current) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = watchTeasers(button.current, (entry) => {
-      clearTimeout(timer);
-      if (!entry.isIntersecting) {
-        setBeat(0);
-        return;
-      }
-      const delay = 500 + Math.min(wave++, 5) * 180;
-      clearTimeout(waveTimer);
-      waveTimer = setTimeout(() => (wave = 0), 400);
-      timer = setTimeout(() => setBeat((n) => n + 1), delay);
-    });
-    return () => {
-      stop();
-      clearTimeout(timer);
-    };
-  }, []);
-  return (
-    <button
-      ref={button}
-      type="button"
-      className="tease"
-      title="Add your profile to see your score"
-      aria-label={`See score for ${title}. Add your profile to see it.`}
-      onClick={onClick}
-    >
-      <span className="ring">
-        <svg viewBox="0 0 72 72" aria-hidden="true">
-          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
-        </svg>
-        <span className="t-num" aria-hidden="true" data-n="?" />
-      </span>
-      <span key={beat} className={`tease-t${beat ? " beat" : ""}`}>
-        See score
-      </span>
-    </button>
-  );
-}
-
-function appliedChip(place: "applied-d" | "applied-m", appliedOn: string | null) {
-  return (
-    appliedOn !== null && (
-      <span className={`mc ${place}`} data-c="done">
-        <TickIcon />
-        Applied {appliedOn}
-      </span>
-    )
-  );
-}
-
 // Two zones. Left: what the job is: a title held to two lines, the employer and location held to one, and one line of
 // facts (pay, type, mode, posted) where anything unknown is simply left out. Right: the action. The same in every tab,
 // however messy the data.
@@ -334,3 +201,136 @@ export const JobCard = memo(function JobCard({
     </article>
   );
 });
+
+// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band, the server's SCORE_CURVE), slate below, faded under 50.
+// The first time it comes into view in a visit, its arc sweeps round from empty to the score (the .sweep animation in
+// app.css: 1400ms after 100ms) while the number counts up with it (quartic, 900ms, after 120ms). After that the ring is
+// full and still: scrolling back, switching tabs, redrawing and new scores never replay it. With reduced motion it's
+// still from the start.
+function ScoreRing({ jobId, score }: { jobId: string; score: number }) {
+  const ring = useRef<HTMLSpanElement>(null);
+  const [phase, setPhase] = useState<"waiting" | "sweeping" | "still">(() =>
+    stillMotion() || sweptRings.has(jobId) ? "still" : "waiting",
+  );
+  const [counted, setCounted] = useState(0);
+  const latestScore = useRef(score);
+  useLayoutEffect(() => {
+    latestScore.current = score;
+  }, [score]);
+
+  useEffect(() => {
+    if (phase !== "waiting" || !ring.current) return;
+    const stop = watchRings(ring.current, (entry) => {
+      if (!entry.isIntersecting) return;
+      stop();
+      sweptRings.add(jobId);
+      setPhase("sweeping");
+    });
+    return stop;
+  }, [phase, jobId]);
+
+  useEffect(() => {
+    if (phase !== "sweeping") return;
+    const start = performance.now();
+    const raf = { id: 0 };
+    raf.id = requestAnimationFrame((now) => countRing(now, start, latestScore, setCounted, raf));
+    // Still once the arc has finished too, so a later score shows at once rather than counting up again.
+    const done = setTimeout(() => setPhase("still"), 1500); // app.css: .tile .ring.sweep .arc
+    return () => {
+      cancelAnimationFrame(raf.id);
+      clearTimeout(done);
+    };
+  }, [phase]);
+
+  const offset = (CIRCUMFERENCE * (1 - score / 100)).toFixed(1);
+  const colour = score >= 70 ? "var(--brand)" : "var(--slate)";
+  return (
+    <div className="tile">
+      <span ref={ring} className={`ring${phase !== "waiting" ? " sweep" : ""}${phase === "still" ? " instant" : ""}`}>
+        <svg viewBox="0 0 72 72" role="img" aria-label={`Match score ${score} out of 100`}>
+          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
+          <circle
+            className="arc"
+            cx="36"
+            cy="36"
+            r="30"
+            fill="none"
+            style={{ stroke: colour, strokeOpacity: score < 50 ? 0.4 : 1, "--off": offset } as CSSProperties}
+            strokeWidth="8"
+            strokeLinecap="round"
+            strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
+            strokeDashoffset={offset}
+            transform="rotate(-90 36 36)"
+          />
+        </svg>
+        <span className="num" aria-hidden="true">
+          {phase === "still" ? score : phase === "sweeping" ? Math.min(counted, score) : 0}
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function countRing(now: number, start: number, score: { current: number }, setCounted: (n: number) => void, raf: { id: number }) {
+  const k = Math.min(1, Math.max(0, (now - start - 120) / 900)); // the arc starts sweeping first
+  setCounted(Math.round(score.current * (1 - Math.pow(1 - k, 4))));
+  if (k < 1) raf.id = requestAnimationFrame((t) => countRing(t, start, score, setCounted, raf));
+}
+
+// Visitors: where the score will be, the same ring holds a question mark, with "See score" under it. It's one button
+// that opens Add your profile. The pill pulses twice as its row arrives on screen, and again whenever it scrolls back
+// into view; rows arriving together pulse a beat apart. Nothing loops on its own, and nothing moves with reduced motion.
+function Teaser({ title, onClick }: { title: string; onClick: () => void }) {
+  const button = useRef<HTMLButtonElement>(null);
+  const [beat, setBeat] = useState(0); // 0: resting; each new number restarts the pulse
+  useEffect(() => {
+    if (stillMotion() || !button.current) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = watchTeasers(button.current, (entry) => {
+      clearTimeout(timer);
+      if (!entry.isIntersecting) {
+        setBeat(0);
+        return;
+      }
+      const delay = 500 + Math.min(wave++, 5) * 180;
+      clearTimeout(waveTimer);
+      waveTimer = setTimeout(() => (wave = 0), 400);
+      timer = setTimeout(() => setBeat((n) => n + 1), delay);
+    });
+    return () => {
+      stop();
+      clearTimeout(timer);
+    };
+  }, []);
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="tease"
+      title="Add your profile to see your score"
+      aria-label={`See score for ${title}. Add your profile to see it.`}
+      onClick={onClick}
+    >
+      <span className="ring">
+        <svg viewBox="0 0 72 72" aria-hidden="true">
+          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
+        </svg>
+        <span className="t-num" aria-hidden="true" data-n="?" />
+      </span>
+      <span key={beat} className={`tease-t${beat ? " beat" : ""}`}>
+        See score
+      </span>
+    </button>
+  );
+}
+
+function appliedChip(place: "applied-d" | "applied-m", appliedOn: string | null) {
+  return (
+    appliedOn !== null && (
+      <span className={`mc ${place}`} data-c="done">
+        <TickIcon />
+        Applied {appliedOn}
+      </span>
+    )
+  );
+}

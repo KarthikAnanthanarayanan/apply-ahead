@@ -20,6 +20,19 @@ export const CODE_MODEL: ModelInUse = {
   formula: MATCH_FORMULA,
 };
 
+// MODEL when it can't be read: supabase-js returns a failed request, network errors included, as error.
+export async function modelInUse(): Promise<ModelInUse> {
+  const { data, error } = await supabase
+    .from("match_models")
+    .select("version, trained_at, starting_point, weights")
+    .order("version", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!error) return modelFrom(data as MatchModelRow | null);
+  console.error(`Reading the match model failed, using version ${MODEL.version}: ${error.message}`);
+  return CODE_MODEL;
+}
+
 // The model a saved row gives, or MODEL when the row is missing, no newer, or doesn't have a number for exactly the
 // signals scored (one added to the code since it was saved, or taken away).
 export function modelFrom(row: MatchModelRow | null): ModelInUse {
@@ -41,17 +54,4 @@ export function modelFrom(row: MatchModelRow | null): ModelInUse {
     trainedAt: new Date(row.trained_at),
     formula: { ...MATCH_FORMULA, startingPoint: row.starting_point, weights },
   };
-}
-
-// MODEL when it can't be read: supabase-js returns a failed request, network errors included, as error.
-export async function modelInUse(): Promise<ModelInUse> {
-  const { data, error } = await supabase
-    .from("match_models")
-    .select("version, trained_at, starting_point, weights")
-    .order("version", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (!error) return modelFrom(data as MatchModelRow | null);
-  console.error(`Reading the match model failed, using version ${MODEL.version}: ${error.message}`);
-  return CODE_MODEL;
 }
