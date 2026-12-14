@@ -2,7 +2,7 @@ import { z } from "zod";
 import { type FeedRow, type JobFilters, countFeed, loadFeedRows, loadProspleJobIds } from "../../../../database/queries/feed.js";
 import { errorMessage, validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
-import { payLabel, readJobFacts } from "../ingest/parse/levelAndPay.js";
+import { type Pay, payLabel } from "../ingest/parse/levelAndPay.js";
 
 const MAX_WORDS = 8;
 
@@ -176,7 +176,7 @@ export function toFeedJob(row: FeedRow, listing: boolean): FeedJob {
     city: row.city?.trim() || null,
     state: row.state?.trim() || null,
     location: jobLocation(row.city, row.state, row.work_mode === "remote"),
-    pay: payLabel(readJobFacts({ pay: row.pay }).pay),
+    pay: payLabel(row.pay as Pay | null),
     applyUrl: row.apply_url,
     workMode: row.work_mode,
     employmentType: row.employment_type,

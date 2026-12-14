@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { htmlToText } from "../descriptionText.js";
-import { jobFacts, payLabel, readJobFacts, readPay, titleSeniority } from "../levelAndPay.js";
+import { jobFacts, payLabel, readPay, titleSeniority } from "../levelAndPay.js";
 
 // Ads written the way each industry's boards write them, as plain text or HTML.
 const plain = (text: string) => text;
@@ -269,26 +269,6 @@ describe("titleSeniority: student stages in real titles", () => {
   ] as const) {
     it(`reads "${title}" as ${level ?? "no level"}`, () => assert.equal(titleSeniority(title), level));
   }
-});
-
-describe("readJobFacts", () => {
-  it("keeps what it knows and drops what it doesn't, credentials and a citizenship saved before they stopped counting included", () => {
-    assert.deepEqual(
-      readJobFacts({
-        level: "senior",
-        leads: "boss",
-        credentials: ["ahpra"],
-        graduation: { from: "soon" },
-        citizenship: "citizen",
-      }),
-      { level: "senior" },
-    );
-  });
-
-  it("reads missing or broken facts as none", () => {
-    assert.deepEqual(readJobFacts(null), {});
-    assert.deepEqual(readJobFacts("facts"), {});
-  });
 });
 
 const label = (text: string) => payLabel(readPay(text));
