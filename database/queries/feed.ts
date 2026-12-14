@@ -67,10 +67,11 @@ export async function countFeed(filters: JobFilters, db: Database = databasePool
 
 // The work modes and employment types some job has.
 export async function loadJobKinds(): Promise<{ workModes: string[]; employmentTypes: string[] }> {
-  const { data, error } = await supabase.rpc("job_kinds").single();
-  if (error) throw new Error(`Could not load job kinds: ${error.message}`);
-  const kinds = data as { work_modes: string[]; employment_types: string[] };
-  return { workModes: kinds.work_modes, employmentTypes: kinds.employment_types };
+  const { rows } = await databasePool().query<{ workModes: string[]; employmentTypes: string[] }>(
+    `select array(select distinct work_mode from jobs where work_mode is not null) as "workModes",
+            array(select distinct employment_type from jobs where employment_type is not null) as "employmentTypes"`,
+  );
+  return rows[0]!;
 }
 
 export async function countJobs(): Promise<number> {
