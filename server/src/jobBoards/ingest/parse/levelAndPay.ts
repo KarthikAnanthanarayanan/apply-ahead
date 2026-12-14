@@ -100,8 +100,7 @@ const TITLE_LEVELS: [RegExp, Seniority | null][] = [
   [/\bmanager\b/i, "mid"], // a manager title with no level of its own
 ];
 
-// A normalised title without its stage and seniority words, as matching compares titles: "graduate software engineer"
-// and "senior software engineer" are both "software engineer". A title of nothing but such words is kept whole.
+// Normalise title before/for embedding
 export function baseTitle(normalised: string): string {
   const base = normalised
     .replace(/\b(graduates?|grads?|interns?|internships?|junior|senior|trainees?)\b/g, " ")
@@ -111,32 +110,13 @@ export function baseTitle(normalised: string): string {
   return /\p{L}/u.test(base) ? base : normalised;
 }
 
-// The first $ amount or range that reads as the job's pay, as the ad writes it: one with a unit ("$45/hr", "$90k p.a.")
-// or a salary- or hourly-sized one on a line naming pay. Lines naming another currency are skipped.
+// The first $ amount on a line that mentions pay, as the ad writes it: "$90,000 - $110,000 + super", "$45/hr".
 export function readPay(text: string): string | null {
   for (const line of text.split("\n")) {
-    if (/\b(USD|NZD|CAD|SGD|GBP|EUR)\b|US\$|NZ\$|[£€]/.test(line)) continue;
     const match = PAY.exec(line);
-    if (!match) continue;
-    const after = line.slice(match.index + match[0].length);
-    if (/^\s*(?:a|per|\/)\s*(?:week|fortnight|month)|^\s*(?:weekly|fortnightly|monthly)/i.test(after)) continue; // "$60 a month"
-    const top = Math.max(...match[0].match(/\d[\d, .]*k?/gi)!.map(amount));
-    const unit = match[1];
-    const believable = !unit
-      ? /\b(salary|pay|rate|remuneration|wage|package|compensation|base|OTE|super\w*|hourly|casual)\b/i.test(line) &&
-        ((top >= 30_000 && top <= 600_000) || (top >= 15 && top <= 150))
-      : /h/i.test(unit)
-        ? top >= 15 && top <= 250
-        : /d/i.test(unit)
-          ? top >= 150 && top <= 3_000
-          : top >= 30_000 && top <= 600_000;
-    if (believable) return match[0].replace(/\s+/g, " ").trim();
+    if (match && (match[1] || PAY_WORDS.test(line))) return match[0].replace(/\s+/g, " ").trim();
   }
   return null;
-}
-
-function amount(text: string): number {
-  return Number.parseFloat(text.replace(/[, ]/g, "")) * (/k/i.test(text) ? 1_000 : 1);
 }
 
 // "$78,000", "$85k"; not "$20 million"
@@ -146,3 +126,4 @@ const PAY = new RegExp(
   String.raw`(?:(?:up to|from)\s+)?\$\s?${AMOUNT}(?:\s*(?:-|–|−|—|to)\s*(?:AU)?\$?\s?${AMOUNT})?(?:\s?\+\s?super\w*)?(?:\s?\+?\s?(?:AUD\s?)?(per hour|p\/?hr?|\/\s?h(?:ou)?r|hourly|per day|p\/?d|\/\s?day|day rate|daily|per annum|p\.?a\.?|per year|\/\s?y(?:ea)?r|annually)(?![a-z]))?`,
   "i",
 );
+const PAY_WORDS = /\b(salary|pay|rate|remuneration|wage|package|compensation|base|OTE|super\w*|hourly|casual)\b/i;
