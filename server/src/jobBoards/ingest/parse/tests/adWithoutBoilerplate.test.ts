@@ -57,15 +57,14 @@ describe("adWithoutCompanyBoilerplate", () => {
     assert.equal(adWithoutCompanyBoilerplate(long), long.slice(0, MAX_AD_CHARS));
   });
 
-  it("reads a Lever ad's description, lists and closing section", () => {
+  it("reads a Lever ad's description and lists", () => {
     const raw = {
       descriptionPlain: para("Company"),
-      lists: [{ text: "What you'll do", content: `<li>${para("Duty")}</li>` }],
-      additionalPlain: para("Closing"),
+      lists: [{ text: "What you'll do", content: `<li>${para("Duty")}</li><li>${para("Task")}</li>` }],
     };
     assert.equal(
       adWithoutCompanyBoilerplate(jobDescription("lever", raw)),
-      [para("Company"), "What you'll do", `- ${para("Duty")}`, para("Closing")].join("\n"),
+      [para("Company"), "What you'll do", `- ${para("Duty")}`, `- ${para("Task")}`].join("\n"),
     );
   });
 });

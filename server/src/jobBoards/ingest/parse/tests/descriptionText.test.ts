@@ -24,17 +24,6 @@ describe("jobDescription", () => {
     );
   });
 
-  it("adds Lever's closing section after the lists", () => {
-    assert.equal(
-      jobDescription("lever", {
-        descriptionPlain: "About the role.",
-        lists: [{ text: "Requirements", content: "<li>AWS</li>" }],
-        additionalPlain: "Must hold Australian working rights.",
-      }),
-      "About the role.\nRequirements\n- AWS\nMust hold Australian working rights.",
-    );
-  });
-
   it("is empty when the board's listing has no description", () => {
     assert.equal(jobDescription("workday", { title: "Engineer", externalPath: "/job/1" }), "");
   });

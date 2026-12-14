@@ -14,9 +14,9 @@ export function jobDescription(jobBoard: JobBoard, boardData: Record<string, unk
       // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }]
       const lists = records(boardData.lists).map((list) => {
         const content = stringOrNull(list.content);
-        return [stringOrNull(list.text), content && htmlToText(content)].filter(Boolean).join("\n");
+        return [stringOrNull(list.text), content && htmlToText(content)].filter(Boolean).join("\n"); // add \n between lines
       });
-      return [stringOrNull(boardData.descriptionPlain), ...lists, stringOrNull(boardData.additionalPlain)].filter(Boolean).join("\n");
+      return [stringOrNull(boardData.descriptionPlain), ...lists].filter(Boolean).join("\n");
     }
     case "greenhouse":
       html = boardData.content;
@@ -35,40 +35,45 @@ export function jobDescription(jobBoard: JobBoard, boardData: Record<string, unk
       html = boardData.description;
   }
   const text = stringOrNull(html);
-  // Greenhouse and some Workday sites escape their HTML once more ("&lt;p&gt;", "&amp;#xa;"), so entities are decoded
-  // before tags are removed.
   return text ? htmlToText(decodeHTMLStrict(text)) : "";
 }
 
-// Read up to 200 KB of a description: htmlparser2 slows quadratically on deeply nested unclosed tags, so a huge one would
-// stall ingest.
+// Cut up to this amount
 const MAX_HTML_CHARS = 200_000;
 const LINE_ENDS = new Set(["br", "p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol"]);
 
-// The text, read in one walk over the parsed page: cheerio's text() recurses once per level (a few thousand nested tags
-// overflow the stack), and editing the tree first (.after on every <p>) takes time quadratic in the number of tags.
+// "<h3>About the role</h3><p>Build  APIs &amp; tools.</p><ul><li>SQL</li><li>Python</li></ul><script>track()</script>"
+// "About the role\nBuild APIs & tools.\n- SQL\n- Python"
 export function htmlToText(html: string): string {
   let text = "";
   let node = load(html.slice(0, MAX_HTML_CHARS)).root()[0]!.firstChild;
   while (node) {
-    if (node.type === "text") text += node.data;
-    if (node.type === "script" || node.type === "style") text += " ";
-    else if ("name" in node && node.name === "li") text += "\n- ";
+    if (node.type === "text")
+      text += node.data; // can't traverse through text as its just text
+    else if (node.type === "script" || node.type === "style")
+      text += " "; // skip going through script as it is code
+    else if ("name" in node && node.name === "li") text += "\n- "; // add newline for list and traverse below
+
+    // traverse through tags as they have nested stuff
     if (node.type === "tag" && node.firstChild) {
       node = node.firstChild;
       continue;
     }
-    // Leave this node, and every parent it's the last child of.
-    for (;;) {
-      if ("name" in node && LINE_ENDS.has(node.name)) text += "\n";
+
+    // Which child next to go to after you finsih traversing a node
+    // if its empty climb to parent and in next iteration if its a tag and nested then exit if not climb to that parent and keep repeating this process until u get a another root ot go dow
+    while (true) {
+      if ("name" in node && LINE_ENDS.has(node.name)) text += "\n"; // add newline for any tag
       if (node.next) {
-        node = node.next;
+        // if there is something nested, go to it
+        node = node.next; // a next sibling: carry on from there
         break;
       }
-      node = node.parent as typeof node;
-      if (!node) break;
+      node = node.parent as typeof node; // go up and walk down
+      if (!node) break; // climbed past the top: the walk is done
     }
   }
+
   return text
     .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ *\n[ \n]*/g, "\n")
