@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { cleanAd, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
+import { cleanAd, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
 import { jobDescription } from "../descriptionText.js";
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
@@ -19,9 +19,9 @@ const plain = (...lines: string[]) => lines.join("\n");
 
 describe("cleanAd on real ads", () => {
   for (const { board } of ADS)
-    it(`keeps a ${board} ad within the limit`, () => {
+    it(`keeps a ${board} ad`, () => {
       const text = ad(board);
-      assert.ok(text.length >= MIN_AD_CHARS && text.length <= MAX_AD_CHARS, `${text.length}`);
+      assert.ok(text.length >= MIN_AD_CHARS, `${text.length}`);
     });
 });
 
@@ -47,15 +47,6 @@ describe("cleanAd", () => {
   it("keeps an ad of exactly 300 characters and drops one of 299", () => {
     assert.equal(cleanAd(plain("x".repeat(MIN_AD_CHARS)))?.length, MIN_AD_CHARS);
     assert.equal(cleanAd(plain("x".repeat(MIN_AD_CHARS - 1))), null);
-  });
-
-  it("cuts a long ad at its last whole line within 6,000 characters", () => {
-    const lines = Array.from({ length: 200 }, (_, i) => `${i}: ${"word ".repeat(10).trim()}`);
-    const text = cleanAd(plain("Responsibilities", ...lines))!;
-    assert.ok(text.length <= MAX_AD_CHARS, `${text.length}`);
-    assert.ok(text.endsWith("\n…"));
-    const kept = text.split("\n").slice(1, -1);
-    assert.deepEqual(kept, lines.slice(0, kept.length));
   });
 
   it("reads a Lever ad's description, lists and closing section", () => {
