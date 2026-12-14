@@ -81,10 +81,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   }
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
   for (const row of changed)
-    row.raw_data = storedRaw(company.job_board, row.title, row.raw_data, {
-      employmentType: row.employment_type,
-      repeated: boilerplate.get(row),
-    });
+    row.raw_data = storedRaw(company.job_board, row.title, row.raw_data, row.employment_type, boilerplate.get(row)!);
 
   // Save in batches
   for (let start = 0; start < changed.length; start += settings.ingestSaveBatchSize) {

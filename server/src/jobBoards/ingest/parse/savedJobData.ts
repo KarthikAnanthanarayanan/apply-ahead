@@ -17,7 +17,8 @@ export function storedRaw(
   jobBoard: JobBoard,
   title: string,
   raw: Record<string, unknown>,
-  { employmentType = null, repeated }: { employmentType?: string | null; repeated?: ReadonlySet<string> } = {},
+  employmentType: string | null,
+  repeated: ReadonlySet<string>, // the company's boilerplate paragraphs (repeatedParagraphs)
 ): Record<string, unknown> {
   const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...board } = raw;
   const description = jobDescription(jobBoard, board);
