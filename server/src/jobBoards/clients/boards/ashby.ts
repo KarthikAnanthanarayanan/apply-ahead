@@ -28,7 +28,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
         boardJobId: valid.id,
         title: valid.title,
         ...placeJob(places),
-        ...withMetadata("ashby", job, valid.title),
+        ...withMetadata("ashby", job),
         applyUrl: stringOrNull(job.jobUrl),
         // Ashby gives only publishedAt, the posting date.
         updatedAt: latestDate(job.publishedAt),

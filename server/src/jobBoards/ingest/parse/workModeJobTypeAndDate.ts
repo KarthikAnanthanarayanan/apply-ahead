@@ -12,15 +12,8 @@ export interface JobMetadata {
   postedAt: string | null; // when the employer published the ad, not when we fetched it
 }
 
-// A job's metadata from its board's fields, null where they don't say: Ashby's { workplaceType: "Hybrid", employmentType:
-// "FullTime", publishedAt: "2026-11-27T03:24:50Z" } -> hybrid, full_time, 2026-11-27T03:24:50.000Z.
-// postedOnText: Workday's "Posted 3 Days Ago", which its fetcher keeps out of raw_data.
-export function withMetadata(
-  board: JobBoard,
-  boardData: Record<string, unknown>,
-  title: string,
-  postedOnText?: string | null,
-): { metadata: JobMetadata } {
+// Outputs metadata from job based on input fields
+export function withMetadata(board: JobBoard, boardData: Record<string, unknown>, postedOnText?: string | null): { metadata: JobMetadata } {
   let workMode: WorkMode | null = null;
   let employment: EmploymentType | null = null;
   let posted: string | null = null;
@@ -121,10 +114,6 @@ export function withMetadata(
   // Ashby's, Greenhouse's, JobAdder's and Workday's location text can say hybrid or remote: "Remote - Australia".
   const locationMode = workModeFromText(locationText);
   if (workMode === null && locationMode !== "on_site") workMode = locationMode;
-  // A title says intern or graduate even when the board says full-time: "2028 Technology Graduate Program".
-  const titleWords = spaced(title) ?? "";
-  if (/\bintern(ship)?s?\b/.test(titleWords)) employment = "internship";
-  else if (/\bgraduate\b|\bgrads?\b/.test(titleWords)) employment = "graduate";
   return { metadata: { workMode, employmentType: employment, postedAt: posted } };
 }
 
@@ -135,8 +124,7 @@ export function postedDaysAgo(postedOn: string | null | undefined): string | nul
   return day === null ? null : new Date(day).toISOString();
 }
 
-// A board's words or codes for a job type: "FULL_TIME" -> full_time. Null when they name none, or two that disagree:
-// "Permanent Part-Time / Casual" -> null.
+// A board's words or codes for a job type: "FULL_TIME" -> full_time. Null when they name none, or two that disagree: "Permanent Part-Time / Casual" -> null.
 export function employmentFromText(value: unknown): EmploymentType | null {
   const words = spaced(value);
   if (!words) return null;

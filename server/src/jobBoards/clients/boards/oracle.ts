@@ -61,7 +61,7 @@ export function requisitionToJob(requisition: Record<string, unknown>, pod: stri
         country: stringOrNull(place.CountryCode),
       })),
     ]),
-    ...withMetadata("oracle", boardData, valid.title),
+    ...withMetadata("oracle", boardData),
     applyUrl: `https://${pod.toLowerCase()}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${site}/job/${valid.id}`,
     updatedAt: boardData.posted_date ? `${boardData.posted_date}T00:00:00.000Z` : null,
     raw: boardData,

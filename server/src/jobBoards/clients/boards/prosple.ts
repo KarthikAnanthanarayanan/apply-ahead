@@ -110,7 +110,7 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
       })),
       ...records(opportunity.remoteCountries).map((remote) => ({ country: stringOrNull(remote.country) })),
     ]),
-    ...withMetadata("prosple", boardData, valid.title),
+    ...withMetadata("prosple", boardData),
     companyName: employer,
     pay: statedPay(opportunity),
     applyUrl: (path && URL.parse(path, ORIGIN)?.href) ?? null,

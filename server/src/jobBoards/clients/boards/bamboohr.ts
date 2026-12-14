@@ -38,7 +38,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       boardJobId: valid.id,
       title: valid.title,
       ...placeJob([{ country: stringOrNull(place.addressCountry), state: stringOrNull(place.state), city: stringOrNull(place.city) }]),
-      ...withMetadata("bamboohr", boardData, valid.title),
+      ...withMetadata("bamboohr", boardData),
       applyUrl: `${careersPage}/${encodeURIComponent(valid.id)}`,
       // BambooHR's list gives no dates.
       updatedAt: null,

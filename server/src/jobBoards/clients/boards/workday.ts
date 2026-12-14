@@ -59,7 +59,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
               { text: placeFromPath(valid.id) }, // "/job/Sydney-NSW-Australia/..." -> "Sydney NSW Australia"
               ...(australiaFilter ? [{ country: "Australia" }] : []), // every job under the Australian facet is in Australia
             ]),
-            ...withMetadata("workday", posting, valid.title, postedOn),
+            ...withMetadata("workday", posting, postedOn),
             applyUrl: `${origin}/${site}${valid.id}`,
             // if it has + in itand if the company has known job ids, then say null becuase its already stored, if not guess its plus 1
             updatedAt: postedOverDays

@@ -36,7 +36,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
             city: stringOrNull(place.city),
           })),
         ),
-        ...withMetadata("rippling", { locations: places }, valid.title),
+        ...withMetadata("rippling", { locations: places }),
         applyUrl: stringOrNull(item.url),
         updatedAt: null,
         raw: item,

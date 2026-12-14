@@ -15,7 +15,7 @@ const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", imp
 function metadataOf(title: string) {
   const fixture = fixtures.find((f) => f.title === title);
   assert.ok(fixture, `no fixture titled "${title}"`);
-  const { workMode, employmentType, postedAt } = withMetadata(fixture.board, fixture.raw, fixture.title).metadata;
+  const { workMode, employmentType, postedAt } = withMetadata(fixture.board, fixture.raw).metadata;
   return [workMode, employmentType, postedAt];
 }
 
@@ -59,28 +59,20 @@ describe("withMetadata on real raw_data", () => {
 });
 
 function workdayPostedAt(text: string) {
-  return withMetadata("workday", {}, "Nurse", text).metadata.postedAt;
+  return withMetadata("workday", {}, text).metadata.postedAt;
 }
 
 function ashbyPostedAt(publishedAt: string) {
-  return withMetadata("ashby", { publishedAt }, "x").metadata.postedAt;
+  return withMetadata("ashby", { publishedAt }).metadata.postedAt;
 }
 
 describe("withMetadata fallbacks", () => {
-  it("takes intern or graduate from the title over the board's type", () => {
-    const graduate = withMetadata("ashby", { employmentType: "FullTime" }, "2028 Technology Graduate Program").metadata;
-    assert.equal(graduate.employmentType, "graduate");
-    const intern = withMetadata("lever", { categories: { commitment: "Contract" } }, "Summer Internship").metadata;
-    assert.equal(intern.employmentType, "internship");
-    assert.equal(withMetadata("lever", {}, "International Sales Manager").metadata.employmentType, null);
-  });
-
   it("reads hybrid or remote from location text, never on-site", () => {
-    const remote = withMetadata("greenhouse", { location: { name: "Remote - Australia" } }, "Engineer").metadata;
+    const remote = withMetadata("greenhouse", { location: { name: "Remote - Australia" } }).metadata;
     assert.equal(remote.workMode, "remote");
-    const office = withMetadata("greenhouse", { location: { name: "On-site, Sydney" } }, "Engineer").metadata;
+    const office = withMetadata("greenhouse", { location: { name: "On-site, Sydney" } }).metadata;
     assert.equal(office.workMode, null);
-    const both = withMetadata("greenhouse", { location: { name: "Hybrid or Remote" } }, "Engineer").metadata;
+    const both = withMetadata("greenhouse", { location: { name: "Hybrid or Remote" } }).metadata;
     assert.equal(both.workMode, null);
   });
 
@@ -104,11 +96,7 @@ describe("withMetadata fallbacks", () => {
   });
 
   it("never reads the job type or work mode from the ad", () => {
-    const fromAd = withMetadata(
-      "workday",
-      { description: "A permanent full-time position. Our hybrid working model." },
-      "Technician",
-    ).metadata;
+    const fromAd = withMetadata("workday", { description: "A permanent full-time position. Our hybrid working model." }).metadata;
     assert.equal(fromAd.employmentType, null);
     assert.equal(fromAd.workMode, null);
   });
@@ -159,19 +147,5 @@ describe("workModeFromText", () => {
       ["Yes", null],
     ];
     for (const [text, expected] of cases) assert.equal(workModeFromText(text), expected, text);
-  });
-});
-
-function titleType(title: string) {
-  return withMetadata("greenhouse", {}, title).metadata.employmentType;
-}
-
-describe("a job type from the title", () => {
-  it("finds intern and graduate titles only", () => {
-    assert.equal(titleType("Data Engineering Intern"), "internship");
-    assert.equal(titleType("Graduate Registered Nurse 2027"), "graduate");
-    assert.equal(titleType("Grad Software Engineer"), "graduate");
-    assert.equal(titleType("Internal Auditor"), null);
-    assert.equal(titleType("Postgraduate Research Officer"), null);
   });
 });

@@ -31,7 +31,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
           boardJobId: id,
           title,
           ...placeJob([{ text: details.at(-2) ?? null }]),
-          ...withMetadata("jobadder", { date, details }, title),
+          ...withMetadata("jobadder", { date, details }),
           applyUrl: `${boardUrl}/${id}`,
           updatedAt: date,
           raw: { id, title, date, details },

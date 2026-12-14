@@ -40,7 +40,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
               })),
               ...records(posting.applicantLocationRequirements).map((country) => ({ country: stringOrNull(country.name) })),
             ]),
-            ...withMetadata("teamtailor", item, valid.title),
+            ...withMetadata("teamtailor", item),
             applyUrl: stringOrNull(item.url),
             updatedAt: latestDate(item.date_modified, item.date_published),
             raw: item,

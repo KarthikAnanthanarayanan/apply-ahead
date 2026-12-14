@@ -20,7 +20,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         // An office's address and its name as a fallback: { name: "Remote Australia" } has no address.
         ...placeJob([{ text: location }]),
         // How workmode is worked out for greenhouse: Greenhouse has no remote field AND is in the only the location's text: "Remote - Australia".
-        ...withMetadata("greenhouse", job, valid.title),
+        ...withMetadata("greenhouse", job),
         applyUrl: stringOrNull(job.absolute_url),
         // updated_at moves when the job is edited or reposted and first_published is the original posting date.
         updatedAt: latestDate(job.updated_at, job.first_published),

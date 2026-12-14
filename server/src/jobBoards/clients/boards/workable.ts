@@ -18,7 +18,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         boardJobId: `${valid.id}/${stringOrNull(job.city) ?? ""}`,
         title: valid.title,
         ...placeJob([{ country: stringOrNull(job.country), state: stringOrNull(job.state), city: stringOrNull(job.city) }]),
-        ...withMetadata("workable", job, valid.title),
+        ...withMetadata("workable", job),
         applyUrl: stringOrNull(job.url),
         // Workable gives posting dates only.
         updatedAt: latestDate(job.published_on, job.created_at),

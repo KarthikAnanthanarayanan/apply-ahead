@@ -25,7 +25,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
           { text: location, country: stringOrNull(job.country) },
           ...[categories.allLocations ?? []].flat().map((text) => ({ text: stringOrNull(text) })),
         ]),
-        ...withMetadata("lever", job, valid.title),
+        ...withMetadata("lever", job),
         applyUrl: stringOrNull(job.hostedUrl),
         updatedAt: latestDate(job.createdAt),
         raw: job,

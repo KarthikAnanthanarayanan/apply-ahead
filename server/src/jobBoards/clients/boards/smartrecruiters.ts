@@ -42,7 +42,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
             city: stringOrNull(place.city),
           },
         ]),
-        ...withMetadata("smartrecruiters", posting, valid.title),
+        ...withMetadata("smartrecruiters", posting),
         applyUrl: `https://jobs.smartrecruiters.com/${encodeURIComponent(stringOrNull(company.identifier) ?? companyBoardId)}/${encodeURIComponent(valid.id)}`,
         updatedAt: latestDate(posting.releasedDate),
         raw: posting,
