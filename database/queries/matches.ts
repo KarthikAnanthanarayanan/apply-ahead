@@ -1,4 +1,4 @@
-import { supabase } from "../client.js";
+import { type Database, databasePool, supabase } from "../client.js";
 import type { FeedRow, JobFilters } from "./feed.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
@@ -15,33 +15,64 @@ type MatchView = "open" | "yours" | "applied";
 // Where a page starts: after this open match (best score first) or applied one (most recently applied first).
 export type MatchCursor = { score: number; jobId: string } | { appliedAt: string; jobId: string };
 
-export async function loadMatchRows({
-  userId,
-  view,
-  limit,
-  after,
-  filters,
-}: {
-  userId: string;
-  view: MatchView;
-  limit: number;
-  after: MatchCursor | null;
-  filters: JobFilters;
-}): Promise<MatchRow[]> {
-  const { data, error } = await supabase.rpc("list_matches", {
-    p_user_id: userId,
-    p_limit: limit,
-    p_view: view,
-    p_after_score: after && "score" in after ? after.score : null,
-    p_after_applied_at: after && "appliedAt" in after ? after.appliedAt : null,
-    p_after_job_id: after?.jobId ?? null,
-    ...filters,
-  });
-  if (error) throw new Error(`Could not load matches: ${error.message}`);
-  return data as MatchRow[];
+// One page of a view: open and yours best score first, applied most recently applied first; any other view lists nothing.
+// Timestamps come back as ISO 8601 text to the microsecond (a Date keeps milliseconds), so a cursor finds its row again.
+export async function loadMatchRows(
+  {
+    userId,
+    view,
+    limit,
+    after,
+    filters,
+  }: {
+    userId: string;
+    view: MatchView;
+    limit: number;
+    after: MatchCursor | null;
+    filters: JobFilters;
+  },
+  db: Database = databasePool(),
+): Promise<MatchRow[]> {
+  const { rows } = await db.query<MatchRow>(
+    `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url,
+            m.match_score, to_json(m.applied_at) #>> '{}' as applied_at,
+            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay
+     from job_matches m
+     join jobs j on j.id = m.job_id
+     where m.user_id = $1
+       and case $3::text
+             when 'applied' then m.applied_at is not null
+               and ($6::uuid is null or (m.applied_at, m.job_id) < ($5::timestamptz, $6))
+             when 'open' then m.applied_at is null and m.match_score is not null
+             when 'yours' then m.applied_at is null and m.match_score is not null
+             else false
+           end
+       and ($3 = 'applied' or $6::uuid is null or (m.match_score, m.job_id) < ($4::smallint, $6))
+       and ($7::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($7))
+       and ($8::text[] is null or j.work_mode = 'remote' or j.state = any ($8))
+       and ($9::text[] is null or j.work_mode = any ($9))
+       and ($10::text[] is null or j.employment_type = any ($10))
+     order by case when $3 = 'applied' then m.applied_at end desc,
+              case when $3 <> 'applied' then m.match_score end desc,
+              m.job_id desc
+     limit $2`,
+    [
+      userId,
+      limit,
+      view,
+      after && "score" in after ? after.score : null,
+      after && "appliedAt" in after ? after.appliedAt : null,
+      after?.jobId ?? null,
+      filters.p_words,
+      filters.p_states,
+      filters.p_modes,
+      filters.p_types,
+    ],
+  );
+  return rows;
 }
 
-// The user's matches of these jobs, as list_matches gives each, best first.
+// The user's matches of these jobs, as loadMatchRows gives each, best first.
 export async function loadMatchCards(userId: string, jobIds: string[]): Promise<MatchRow[]> {
   const { data, error } = await supabase.rpc("match_cards", { p_user_id: userId, p_job_ids: jobIds });
   if (error) throw new Error(`Could not load matches: ${error.message}`);

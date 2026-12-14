@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
+import { loadMatchRows } from "../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -15,29 +16,21 @@ const jobs: Record<string, string> = {};
 let company: string;
 const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
 
-const list = async (userId: string, limit: number, after: [number, string] | null = null) =>
-  (
-    await client.query<{ job_id: string; match_score: number }>(
-      "select * from list_matches($1, $2, p_after_score => $3, p_after_job_id => $4)",
-      [userId, limit, after?.[0] ?? null, after?.[1] ?? null],
-    )
-  ).rows;
+const list = (userId: string, limit: number, after: [number, string] | null = null) =>
+  loadMatchRows({ userId, view: "open", limit, after: after && { score: after[0], jobId: after[1] }, filters: NO_FILTERS }, client);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
-// Alice's matches in a view, applied ones paged by date.
-async function appliedView(name: string, limit = 10, after: [string, string] | null = null) {
-  return (
-    await client.query<{ job_id: string; applied_at: Date | null }>(
-      "select job_id, applied_at from list_matches($1, $2, $3, p_after_applied_at => $4, p_after_job_id => $5)",
-      [alice, limit, name, after?.[0] ?? null, after?.[1] ?? null],
-    )
-  ).rows;
-}
+// Alice's matches in a view, applied ones paged by date. name may be no view at all.
+const appliedView = (name: string, limit = 10, after: [string, string] | null = null) =>
+  loadMatchRows(
+    { userId: alice, view: name as "applied", limit, after: after && { appliedAt: after[0], jobId: after[1] }, filters: NO_FILTERS },
+    client,
+  );
 
 // The job ids of Alice's matches in a view.
 async function viewIds(name: string) {
-  return (await client.query<{ job_id: string }>("select job_id from list_matches($1, 10, $2)", [alice, name])).rows.map((r) => r.job_id);
+  return (await appliedView(name)).map((r) => r.job_id);
 }
 
 // The test's jobs in the feed, leaving out those graded for exclude.
@@ -45,7 +38,7 @@ async function feedIds(exclude: string | null) {
   return (await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${title}`] }, 100000, null, exclude, client)).map((r) => r.job_id).sort();
 }
 
-// Runs list_matches and the feed's functions against the database inside a transaction that is rolled back.
+// Runs the match and feed queries against the database inside a transaction that is rolled back.
 describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
@@ -98,13 +91,13 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
 
   it("pages from a row without repeating or skipping one, through tied scores", async () => {
     const [first] = await list(alice, 1);
-    const [second] = await list(alice, 1, [first!.match_score, first!.job_id]);
-    const [third] = await list(alice, 1, [second!.match_score, second!.job_id]);
+    const [second] = await list(alice, 1, [first!.match_score!, first!.job_id]);
+    const [third] = await list(alice, 1, [second!.match_score!, second!.job_id]);
     assert.deepEqual(
       [first, second, third].map((r) => r!.job_id),
       [jobs.inState, ...tied()],
     );
-    assert.deepEqual(await list(alice, 1, [third!.match_score, third!.job_id]), []);
+    assert.deepEqual(await list(alice, 1, [third!.match_score!, third!.job_id]), []);
   });
 
   it("splits matches into open and applied views, keeps applied ones out of the open view, and pages applied by date", async () => {
@@ -122,7 +115,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       );
       const [first] = await appliedView("applied", 1);
       assert.deepEqual(
-        (await appliedView("applied", 10, [first!.applied_at!.toISOString(), first!.job_id])).map((r) => r.job_id),
+        (await appliedView("applied", 10, [first!.applied_at!, first!.job_id])).map((r) => r.job_id),
         [jobs.inState],
       );
       assert.deepEqual(await appliedView("anything else"), []);

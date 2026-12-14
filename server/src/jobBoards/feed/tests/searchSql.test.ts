@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../../database/queries/feed.js";
+import { loadMatchRows } from "../../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -20,10 +21,9 @@ const named = (args: Record<string, unknown>, from: number) => Object.keys(args)
 const feed = async (filters: Partial<JobFilters>, limit = 10) =>
   (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
 const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters }, client);
-const list = async (args: Record<string, unknown>) => {
-  const sql = `select job_id from list_matches(${["$1", "10", ...named(args, 2)].join(", ")})`;
-  return (await client.query<{ job_id: string }>(sql, [user, ...Object.values(args)])).rows.map((r) => r.job_id);
-};
+const matches = (view: "yours" | "applied", filters: Partial<JobFilters> = {}) =>
+  loadMatchRows({ userId: user, view, limit: 10, after: null, filters: { ...NO_FILTERS, ...filters } }, client);
+const list = async (filters: Partial<JobFilters>) => (await matches("yours", filters)).map((r) => r.job_id);
 
 const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
 
@@ -121,10 +121,10 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     try {
       // Yours, then Applied, once it's matched.
       await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, 85)", [user, jobs.agencyGrad]);
-      assert.equal(agencyCard((await client.query("select * from list_matches($1, 10, 'yours')", [user])).rows)?.company, agency);
+      assert.equal(agencyCard(await matches("yours"))?.company, agency);
       assert.equal(agencyCard((await client.query("select * from match_cards($1, $2)", [user, [jobs.agencyGrad]])).rows)?.company, agency);
       await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, jobs.agencyGrad]);
-      assert.equal(agencyCard((await client.query("select * from list_matches($1, 10, 'applied')", [user])).rows)?.company, agency);
+      assert.equal(agencyCard(await matches("applied"))?.company, agency);
     } finally {
       await client.query("rollback to savepoint agency");
     }

@@ -254,7 +254,7 @@ describe("POST /api/v1/profile/confirm", () => {
   });
 });
 
-// Both users' matches in one table, as in job_matches; the fakes filter by user as list_matches and appliedRoute do.
+// Both users' matches in one table, as in job_matches; the fakes filter by user as loadMatchRows and appliedRoute do.
 const row = (user: string, job: string, score: number, appliedAt: string | null = null) => ({
   user,
   job_id: `00000000-0000-4000-8000-00000000000${job}`,
