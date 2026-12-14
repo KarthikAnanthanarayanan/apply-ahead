@@ -41,7 +41,9 @@ export async function embedJobContents(
     if (rows.length === 0) break;
     after = rows.at(-1)!.content_key;
     result.missing += rows.length;
-    const contents = rows.flatMap((row) => (row.ad ? [{ key: row.content_key, text: documentText(row.title, row.ad) }] : []));
+    const contents = rows.flatMap((row) =>
+      row.ad ? [{ key: row.content_key, text: embeddingText({ title: row.title, ad: row.ad }) }] : [],
+    );
     const done = await embedInBatches(
       contents,
       (content) => content.text,
@@ -62,10 +64,11 @@ export async function embedJobContents(
   return result;
 }
 
-// RETRIEVAL_DOCUMENT: a job's ad (jobs.content_embedding), its title with its cleaned ad.
+// RETRIEVAL_DOCUMENT: what a job's content embedding (jobs.content_embedding) is of, built from its row: its title with its
+// ad (raw_data.ad). Its hash is the job's content_key, so jobs alike in both share one embedding.
 //   "title: Graduate Nurse | text: About the role ..."
-export function documentText(title: string, text: string): string {
-  return `title: ${title} | text: ${text}`;
+export function embeddingText(job: { title: string; ad: string }): string {
+  return `title: ${job.title} | text: ${job.ad}`;
 }
 
 // converts number from embedding LLM to store in DB

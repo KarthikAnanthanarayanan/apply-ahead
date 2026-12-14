@@ -1,7 +1,7 @@
 // Builds what's saved for a job (raw_data): only what has no column of its own.
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import { documentText } from "../../../ai/embedAndSave.js";
+import { embeddingText } from "../../../ai/embedAndSave.js";
 import type { Level } from "../../../resumes/profile.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
@@ -23,7 +23,7 @@ export function jobDataToSave(
     description: rawData.description,
     ad,
     level,
-    content_key: ad ? createHash("sha256").update(documentText(title, ad)).digest("hex") : undefined,
+    content_key: ad ? createHash("sha256").update(embeddingText({ title, ad })).digest("hex") : undefined,
     clean_title: baseTitle(normaliseTitle(title)),
   };
   return Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== undefined));

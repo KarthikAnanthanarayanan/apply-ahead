@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { documentText } from "../../../../ai/embedAndSave.js";
+import { embeddingText } from "../../../../ai/embedAndSave.js";
 import type { JobBoard } from "../../../clients/common/types.js";
 import { paragraphKey } from "../adWithoutBoilerplate.js";
 import { jobDataToSave } from "../savedJobData.js";
@@ -29,7 +29,7 @@ describe("jobDataToSave", () => {
     assert.equal(
       read.content_key,
       createHash("sha256")
-        .update(documentText("Delivery Driver", read.ad as string))
+        .update(embeddingText({ title: "Delivery Driver", ad: read.ad as string }))
         .digest("hex"),
     );
     assert.equal(jobDataToSave("ashby", "Delivery Driver", { ...raw }, undefined, NONE).content_key, read.content_key);
