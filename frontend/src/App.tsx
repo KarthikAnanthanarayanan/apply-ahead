@@ -546,7 +546,7 @@ export default function App() {
       const params = new URLSearchParams();
       if (words) params.set("q", words);
       if (cursor) params.set("cursor", cursor);
-      // The filters, as the server reads them (server/src/jobBoards/search/listFeed.ts).
+      // The filters, as the server reads them (server/src/jobBoards/feed/listFeed.ts).
       for (const code of listFilters.where) params.append("state", code);
       for (const mode of listFilters.mode) params.append("mode", mode);
       for (const type of listFilters.type) params.append("type", type);

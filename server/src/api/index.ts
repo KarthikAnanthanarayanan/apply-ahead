@@ -1,5 +1,5 @@
 import { serve } from "@hono/node-server";
-import { listMatches, matchCards } from "../matching/listMatches.js";
+import { listMatches, matchCards } from "../jobBoards/feed/matchFeed.js";
 import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
@@ -16,7 +16,7 @@ import {
 } from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
-import { listFeed } from "../jobBoards/search/listFeed.js";
+import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
 import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";

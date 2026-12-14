@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../database/queries/matches.js";
-import { validationMessage } from "../shared/utils.js";
-import { type FeedJob, readJobFilters, toFeedJob } from "../jobBoards/search/listFeed.js";
+import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../../database/queries/matches.js";
+import { validationMessage } from "../../shared/utils.js";
+import { type FeedJob, readJobFilters, toFeedJob } from "./listFeed.js";
 
 const MatchQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),

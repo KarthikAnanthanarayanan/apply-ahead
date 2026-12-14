@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { loadMatchRows } from "../../../../database/queries/matches.js";
-import { listMatches } from "../../matching/listMatches.js";
+import { listMatches } from "../../jobBoards/feed/matchFeed.js";
 import type { ResumeStatus } from "../../resumes/resumes.js";
 import { uploadResume } from "../../resumes/uploadResume.js";
 import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
