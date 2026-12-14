@@ -29,10 +29,26 @@ export async function recordJobsSeen(userId: string, jobIds: string[]): Promise<
   return rows[0]!.recorded;
 }
 
-// The user applied to the job: records the best place it reached in Yours.
+// The user applied to the job: records the best place it reached in Yours, its place now if it has a score. Nothing
+// when the user has no profile or the job doesn't exist.
 export async function recordApply(userId: string, jobId: string): Promise<void> {
-  const { error } = await supabase.rpc("record_apply", { p_user_id: userId, p_job_id: jobId });
-  if (error) throw new Error(`Could not record the apply: ${error.message}`);
+  await databasePool().query(
+    `insert into job_matches as m (user_id, job_id, best_pos, feedback_at)
+     select $1::uuid, $2::uuid,
+            (select (1 + (select count(*)
+                          from job_matches o
+                          where o.user_id = s.user_id and o.applied_at is null and o.match_score is not null
+                            and o.job_id <> s.job_id
+                            and (o.match_score, o.job_id) > (s.match_score, s.job_id)))::smallint
+             from job_matches s
+             where s.user_id = $1 and s.job_id = $2 and s.match_score is not null),
+            now()
+     where exists (select 1 from profiles where id = $1) and exists (select 1 from jobs where id = $2)
+     on conflict (user_id, job_id) do update
+       set best_pos = least(m.best_pos, excluded.best_pos),
+           feedback_at = now()`,
+    [userId, jobId],
+  );
 }
 
 // Forgets the feedback not updated since before: a row held only for it is deleted, any other loses it. The number of
