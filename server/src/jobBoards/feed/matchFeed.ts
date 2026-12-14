@@ -5,7 +5,7 @@ import { type FeedJob, readJobFilters, toFeedJob } from "./listFeed.js";
 
 const PAGE_SIZE = 30;
 
-const ViewSchema = z.enum(["open", "yours", "applied"]).default("open");
+const ViewSchema = z.enum(["yours", "applied"]).default("yours");
 
 // The last row of a page: [match_score, job_id], best first, or in the applied view [applied_at, job_id], newest first.
 const ScoreCursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
@@ -24,8 +24,8 @@ export interface MatchCounts {
 
 export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | { ok: false; reason: string };
 
-// One page of one view of the user's matches with their jobs, and how many matches each view holds. view: "open" or
-// "yours" (every match not applied to, best score first) or "applied" (most recently applied first).
+// One page of one view of the user's matches with their jobs, and how many matches each view holds. view: "yours"
+// (every match not applied to, best score first) or "applied" (most recently applied first).
 export async function listMatches(
   userId: string,
   query: Record<string, string[] | undefined>,

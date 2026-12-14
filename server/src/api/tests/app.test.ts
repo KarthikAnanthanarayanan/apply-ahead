@@ -343,7 +343,7 @@ describe("GET /api/v1/matches", () => {
     assert.deepEqual(asked, ["alice"]);
   });
 
-  it("lists open matches by default, best score first, with both views' counts", async () => {
+  it("lists Yours by default, best score first, with both views' counts", async () => {
     table = fresh();
     const page = await get("/api/v1/matches");
     assert.deepEqual(
@@ -355,7 +355,6 @@ describe("GET /api/v1/matches", () => {
       ],
     );
     assert.deepEqual(page.counts, { yours: 3, more: 0, applied: 2 });
-    assert.deepEqual((await get("/api/v1/matches?view=open")).matches.length, 3);
   });
 
   it("lists every graded match in Yours whatever its score, and no longer serves More roles as matches", async () => {
@@ -483,6 +482,7 @@ describe("GET /api/v1/matches", () => {
   for (const query of [
     "cursor=nope",
     "view=all",
+    "view=open",
     // Forged cursors: a score past 100, a job that isn't a uuid, a row with a field too many.
     cursor([999999, job]),
     cursor([50, "1"]),

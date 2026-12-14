@@ -8,14 +8,14 @@ export interface MatchRow extends FeedRow {
   applied_at: string | null;
 }
 
-// open and yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the
-// feed's other jobs.
-type MatchView = "open" | "yours" | "applied";
+// yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the feed's
+// other jobs.
+type MatchView = "yours" | "applied";
 
-// Where a page starts: after this open match (best score first) or applied one (most recently applied first).
+// Where a page starts: after this match in Yours (best score first) or Applied (most recently applied first).
 export type MatchCursor = { score: number; jobId: string } | { appliedAt: string; jobId: string };
 
-// One page of a view: open and yours best score first, applied most recently applied first; any other view lists nothing.
+// One page of a view: yours best score first, applied most recently applied first; any other view lists nothing.
 // Timestamps come back as ISO 8601 text to the microsecond (a Date keeps milliseconds), so a cursor finds its row again.
 export async function loadMatchRows(
   {
@@ -40,20 +40,17 @@ export async function loadMatchRows(
      from job_matches m
      join jobs j on j.id = m.job_id
      where m.user_id = $1
-       and case $3::text
-             when 'applied' then m.applied_at is not null
-               and ($6::uuid is null or (m.applied_at, m.job_id) < ($5::timestamptz, $6))
-             when 'open' then m.applied_at is null and m.match_score is not null
-             when 'yours' then m.applied_at is null and m.match_score is not null
-             else false
-           end
-       and ($3 = 'applied' or $6::uuid is null or (m.match_score, m.job_id) < ($4::smallint, $6))
+       and (($3 = 'yours' and m.applied_at is null and m.match_score is not null)
+            or ($3 = 'applied' and m.applied_at is not null))
+       and ($6::uuid is null
+            or ($3 = 'yours' and (m.match_score, m.job_id) < ($4::smallint, $6))
+            or ($3 = 'applied' and (m.applied_at, m.job_id) < ($5::timestamptz, $6)))
        and ($7::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($7))
        and ($8::text[] is null or j.work_mode = 'remote' or j.state = any ($8))
        and ($9::text[] is null or j.work_mode = any ($9))
        and ($10::text[] is null or j.employment_type = any ($10))
      order by case when $3 = 'applied' then m.applied_at end desc,
-              case when $3 <> 'applied' then m.match_score end desc,
+              case when $3 = 'yours' then m.match_score end desc,
               m.job_id desc
      limit $2`,
     [

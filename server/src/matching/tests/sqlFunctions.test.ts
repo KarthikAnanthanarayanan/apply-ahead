@@ -18,7 +18,7 @@ let company: string;
 const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
 
 const list = (userId: string, limit: number, after: [number, string] | null = null) =>
-  loadMatchRows({ userId, view: "open", limit, after: after && { score: after[0], jobId: after[1] }, filters: NO_FILTERS }, client);
+  loadMatchRows({ userId, view: "yours", limit, after: after && { score: after[0], jobId: after[1] }, filters: NO_FILTERS }, client);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
@@ -101,13 +101,13 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.deepEqual(await list(alice, 1, [third!.match_score!, third!.job_id]), []);
   });
 
-  it("splits matches into open and applied views, keeps applied ones out of the open view, and pages applied by date", async () => {
+  it("splits matches into Yours and Applied, keeps applied ones out of Yours, and pages Applied by date", async () => {
     await client.query("savepoint views");
     try {
       await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.inState, "2026-12-01"]);
       await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.remote, "2026-12-02"]);
       assert.deepEqual(
-        (await appliedView("open")).map((r) => r.job_id),
+        (await appliedView("yours")).map((r) => r.job_id),
         [jobs.unknown],
       );
       assert.deepEqual(
