@@ -1,4 +1,5 @@
 export const MIN_AD_CHARS = 300; // fewer left than this and the job counts as having no ad
+export const MAX_AD_CHARS = 6_000; // longer ads are trimmed to this
 const REPEATED_IN_ADS = 3; // A paragraph in this many of a company's ads is the company's, not the job's.
 
 // Paragraphs found in at least REPEATED_IN_ADS of these ads (jobDescription)
@@ -26,7 +27,7 @@ export function adWithoutCompanyBoilerplate(description: string, boilerplate: Re
   const withoutBoilerplate = lines.filter((line) => !boilerplate.has(paragraphKey(line)));
   const kept = withoutBoilerplate.join("\n").length >= MIN_AD_CHARS ? withoutBoilerplate : lines;
   const ad = kept.join("\n");
-  return ad.length >= MIN_AD_CHARS ? ad : null;
+  return ad.length >= MIN_AD_CHARS ? ad.slice(0, MAX_AD_CHARS) : null;
 }
 
 // turns a paragraph into a matching key (lowercase, letters and numbers only) so repeated paragraphs match across ads.

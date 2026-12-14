@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { adWithoutCompanyBoilerplate, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
+import { adWithoutCompanyBoilerplate, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
 import { jobDescription } from "../descriptionText.js";
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
@@ -50,6 +50,11 @@ describe("adWithoutCompanyBoilerplate", () => {
   it("keeps an ad of exactly 300 characters and drops one of 299", () => {
     assert.equal(adWithoutCompanyBoilerplate(plain("x".repeat(MIN_AD_CHARS)))?.length, MIN_AD_CHARS);
     assert.equal(adWithoutCompanyBoilerplate(plain("x".repeat(MIN_AD_CHARS - 1))), null);
+  });
+
+  it("trims an ad over 6,000 characters to 6,000", () => {
+    const long = "x".repeat(MAX_AD_CHARS + 500);
+    assert.equal(adWithoutCompanyBoilerplate(long), long.slice(0, MAX_AD_CHARS));
   });
 
   it("reads a Lever ad's description, lists and closing section", () => {
