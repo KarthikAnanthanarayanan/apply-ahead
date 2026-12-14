@@ -4,13 +4,7 @@ import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows }
 import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { fetchJobs } from "../clients/index.js";
-import * as bamboohr from "../clients/boards/bamboohr.js";
-import * as jobadder from "../clients/boards/jobadder.js";
-import * as oracle from "../clients/boards/oracle.js";
-import * as rippling from "../clients/boards/rippling.js";
-import * as smartrecruiters from "../clients/boards/smartrecruiters.js";
-import * as workday from "../clients/boards/workday.js";
+import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { AtsJob, JobBoard } from "../clients/common/types.js";
 import { records, stringOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
@@ -142,21 +136,6 @@ async function addFetchFailure(companyId: string): Promise<string | null> {
   } catch (err) {
     return errorMessage(err);
   }
-}
-
-// Nested description fetchers
-export const DESCRIPTION_FETCHERS = {
-  workday: workday.fetchDescription,
-  bamboohr: bamboohr.fetchDescription,
-  jobadder: jobadder.fetchDescription,
-  rippling: rippling.fetchDescription,
-  smartrecruiters: smartrecruiters.fetchDescription,
-  oracle: oracle.fetchDescription,
-};
-export type DescriptionBoard = keyof typeof DESCRIPTION_FETCHERS;
-
-export function hasSeparateDescriptions(jobBoard: JobBoard): jobBoard is DescriptionBoard {
-  return Object.hasOwn(DESCRIPTION_FETCHERS, jobBoard);
 }
 
 const MAX_LIMITED_IN_A_ROW = 5;
