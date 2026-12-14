@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
+import { type JobFilters, loadFeedRows } from "../../../../../database/queries/feed.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -13,12 +14,11 @@ const agency = `Pearl Recruitment ${tag}`; // a recruitment agency: its jobs are
 const user = randomUUID();
 const jobs: Record<string, string> = {};
 
+const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
 const named = (args: Record<string, unknown>, from: number) => Object.keys(args).map((name, i) => `${name} => $${i + from}`);
 
-const feed = async (args: Record<string, unknown>, limit = 10) => {
-  const sql = `select job_id from feed_jobs(${["$1", ...named(args, 2)].join(", ")})`;
-  return (await client.query<{ job_id: string }>(sql, [limit, ...Object.values(args)])).rows.map((r) => r.job_id);
-};
+const feed = async (filters: Partial<JobFilters>, limit = 10) =>
+  (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
 const count = async (args: Record<string, unknown>) => {
   const sql = `select feed_count(${named(args, 1).join(", ")}) as n`;
   return Number((await client.query(sql, Object.values(args))).rows[0].n);
@@ -28,9 +28,7 @@ const list = async (args: Record<string, unknown>) => {
   return (await client.query<{ job_id: string }>(sql, [user, ...Object.values(args)])).rows.map((r) => r.job_id);
 };
 
-async function agencyCard(sql: string, params: unknown[]) {
-  return (await client.query<{ job_id: string; company: string }>(sql, params)).rows.find((r) => r.job_id === jobs.agencyGrad);
-}
+const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
 
 async function viewCounts(args: Record<string, unknown>) {
   return (
@@ -104,15 +102,12 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     const all = [jobs.freshGrad, jobs.agencyGrad, jobs.freshGrad2, jobs.welder, jobs.grad, jobs.loose, jobs.remote, jobs.part];
     assert.deepEqual(await feed({ p_words: [`(^|\\W)${tag}`] }), all);
     const paged: string[] = [];
-    let cursor: { posted_at: string; job_id: string } | null = null;
+    let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const sql = `select job_id, posted_at from feed_jobs(2, p_after_posted => $1, p_after_id => $2, p_words => $3)`;
-      const result: { job_id: string; posted_at: string }[] = (
-        await client.query(sql, [cursor?.posted_at ?? null, cursor?.job_id ?? null, [`(^|\\W)${tag}`]])
-      ).rows;
+      const result = await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${tag}`] }, 2, cursor, null, client);
       paged.push(...result.map((r) => r.job_id));
       if (result.length === 0) break;
-      cursor = result.at(-1)!;
+      cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
     }
     assert.deepEqual(paged, all);
     assert.equal(await count({ p_words: [`(^|\\W)${tag}`] }), 8);
@@ -121,33 +116,31 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   it("shows a recruitment agency's job in every feed, the visitor's included, under the name it's attributed to", async () => {
     const words = [`(^|\\W)${tag}`];
     // The visitor feed, and its count, found by the agency's name as well as the title.
-    assert.equal((await agencyCard("select * from feed_jobs(10, p_words => $1)", [words]))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, p_words: words }, 10, null, null, client))?.company, agency);
     assert.equal(await count({ p_words: ["(^|\\W)pearl recruitment", `(^|\\W)${tag}`] }), 1);
     // A signed-in user's More roles: the jobs not graded for them.
-    assert.equal((await agencyCard("select * from feed_jobs(10, p_words => $1, p_exclude_user => $2)", [words, user]))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, p_words: words }, 10, null, user, client))?.company, agency);
     await client.query("savepoint agency");
     try {
       // Yours, then Applied, once it's matched.
       await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, 85)", [user, jobs.agencyGrad]);
-      assert.equal((await agencyCard("select * from list_matches($1, 10, 'yours')", [user]))?.company, agency);
-      assert.equal((await agencyCard("select * from match_cards($1, $2)", [user, [jobs.agencyGrad]]))?.company, agency);
+      assert.equal(agencyCard((await client.query("select * from list_matches($1, 10, 'yours')", [user])).rows)?.company, agency);
+      assert.equal(agencyCard((await client.query("select * from match_cards($1, $2)", [user, [jobs.agencyGrad]])).rows)?.company, agency);
       await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, jobs.agencyGrad]);
-      assert.equal((await agencyCard("select * from list_matches($1, 10, 'applied')", [user]))?.company, agency);
+      assert.equal(agencyCard((await client.query("select * from list_matches($1, 10, 'applied')", [user])).rows)?.company, agency);
     } finally {
       await client.query("rollback to savepoint agency");
     }
   });
 
   it("pages through the whole unfiltered feed in posting order without repeats", async () => {
-    const rows = (await client.query("select job_id from feed_jobs(60)")).rows.map((r) => r.job_id);
+    const rows = (await loadFeedRows(NO_FILTERS, 60, null, null, client)).map((r) => r.job_id);
     const paged: string[] = [];
-    let cursor: { posted_at: string; job_id: string } | null = null;
+    let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const sql = "select job_id, posted_at from feed_jobs(15, p_after_posted => $1, p_after_id => $2)";
-      const result: { job_id: string; posted_at: string }[] = (await client.query(sql, [cursor?.posted_at ?? null, cursor?.job_id ?? null]))
-        .rows;
+      const result = await loadFeedRows(NO_FILTERS, 15, cursor, null, client);
       paged.push(...result.map((r) => r.job_id));
-      cursor = result.at(-1)!;
+      cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
     }
     assert.deepEqual(paged, rows);
   });

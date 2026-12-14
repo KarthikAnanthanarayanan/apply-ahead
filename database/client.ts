@@ -16,6 +16,9 @@ export const DATABASE_CONNECTIONS = 6;
 
 let pool: pg.Pool | undefined;
 
+// Where a query in database/queries runs: the pool, or a test's own connection inside the transaction it rolls back.
+export type Database = Pick<pg.Pool, "query">;
+
 // The direct connection to the database (DATABASE_URL) every SQL query shares. Opened on first use; idle connections don't
 // keep a script running.
 export function databasePool(): pg.Pool {

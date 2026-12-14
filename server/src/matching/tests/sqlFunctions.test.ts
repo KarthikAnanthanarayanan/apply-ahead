@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
+import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -12,6 +13,7 @@ const bob = randomUUID();
 const title = `test title ${alice}`;
 const jobs: Record<string, string> = {};
 let company: string;
+const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
 
 const list = async (userId: string, limit: number, after: [number, string] | null = null) =>
   (
@@ -40,14 +42,7 @@ async function viewIds(name: string) {
 
 // The test's jobs in the feed, leaving out those graded for exclude.
 async function feedIds(exclude: string | null) {
-  return (
-    await client.query<{ job_id: string }>("select job_id from feed_jobs(100000, p_words => $1, p_exclude_user => $2)", [
-      [`(^|\\W)${title}`],
-      exclude,
-    ])
-  ).rows
-    .map((r) => r.job_id)
-    .sort();
+  return (await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${title}`] }, 100000, null, exclude, client)).map((r) => r.job_id).sort();
 }
 
 // Runs list_matches and the feed's functions against the database inside a transaction that is rolled back.
@@ -148,11 +143,11 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       const { rows } = await client.query("select yours::int, more::int, applied::int from match_view_counts($1)", [alice]);
       const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
       assert.deepEqual(rows, [{ yours: 2, more: all - 2, applied: 0 }]);
-      const more = await client.query("select job_id from feed_jobs(100000, p_exclude_user => $1) where job_id = $2", [
-        alice,
-        jobs.unknown,
-      ]);
-      assert.equal(more.rowCount, 1, "its job is in More roles");
+      const more = await loadFeedRows(NO_FILTERS, 100000, null, alice, client);
+      assert.ok(
+        more.some((row) => row.job_id === jobs.unknown),
+        "its job is in More roles",
+      );
       const cards = await client.query("select job_id from match_cards($1, $2)", [alice, [jobs.unknown]]);
       assert.equal(cards.rowCount, 0);
     } finally {
