@@ -18,13 +18,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         boardJobId: valid.id,
         title: valid.title,
         // An office's address and its name as a fallback: { name: "Remote Australia" } has no address.
-        ...placeJob({
-          locations: [{ text: location }],
-          offices: records(job.offices).map((office) => ({
-            address: stringOrNull(office.location),
-            text: stringOrNull(office.name),
-          })),
-        }),
+        ...placeJob([{ text: location }]),
         // How workmode is worked out for greenhouse: Greenhouse has no remote field AND is in the only the location's text: "Remote - Australia".
         ...withMetadata("greenhouse", job, valid.title),
         applyUrl: stringOrNull(job.absolute_url),

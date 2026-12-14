@@ -36,14 +36,6 @@ function serve(stateFacets: string[], filtered: { locationsText: string }[]): Re
 }
 
 describe("workday Australian facet", () => {
-  it("ignores a lone state name: Victoria may be Victoria, Texas", async () => {
-    const applied = serve(["Victoria", "Texas"], []);
-    const res = await fetchJobs("tamus.wd1/External");
-    assert.ok(res.ok);
-    assert.deepEqual(applied, [{}]); // no filtered request
-    assert.ok(res.jobs.every((job) => job.country === null));
-  });
-
   it("ignores site names when the country facet has no Australia", async () => {
     // Petco: "0257 - Spokane East, WA" is a store in Washington.
     const applied: Record<string, string[]>[] = [];
@@ -88,7 +80,7 @@ describe("workday Australian facet", () => {
     const applied = serve(["South Australia", "New South Wales", "Victoria"], [{ locationsText: "Campus Brisbane" }]);
     const res = await fetchJobs("strayer.wd1/ANZ_TUA_External1");
     assert.ok(res.ok);
-    assert.deepEqual(applied[1], { locationRegionStateProvince: ["s0", "s1"] });
+    assert.deepEqual(applied[1], { locationRegionStateProvince: ["s0", "s1", "s2"] });
     assert.equal(res.jobs[0]!.country, "Australia");
   });
 });

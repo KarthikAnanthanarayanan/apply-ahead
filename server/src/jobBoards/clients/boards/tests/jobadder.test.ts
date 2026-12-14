@@ -68,7 +68,7 @@ describe("jobadder fetchJobs", () => {
       html(
         page(
           card(1, "Fitter", "1st May, 2026", ["Trades", "Maintenance", "Melbourne", "Contract"]),
-          card(2, "Accountant", "1st May, 2026", ["Accounting", "Fully Remote, AUS", "Permanent / Full Time"]),
+          card(2, "Accountant", "1st May, 2026", ["Accounting", "Fully Remote, Australia", "Permanent / Full Time"]),
           card(3, "Carpenter", "1st May, 2026", ["Trades", "Bay of Plenty", "Permanent / Full Time"]),
           card(4, "Labourer", "1st May, 2026", []),
         ),

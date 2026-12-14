@@ -2,7 +2,7 @@ import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../com
 import { isRecord, latestDate, joinSections, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 100;
 const API = "https://api.smartrecruiters.com/v1/companies";
@@ -30,12 +30,18 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     const company = isRecord(posting.company) ? posting.company : {};
     boardName ??= stringOrNull(company.name);
     const place = isRecord(posting.location) ? posting.location : {};
-    const country = stringOrNull(place.country)?.toUpperCase();
     return [
       {
         boardJobId: valid.id,
         title: valid.title,
-        ...placeJob({ locations: [{ address: joinAddress(place.city, place.region, country), text: stringOrNull(place.fullLocation) }] }),
+        ...placeJob([
+          {
+            text: stringOrNull(place.fullLocation),
+            country: stringOrNull(place.country),
+            state: stringOrNull(place.region),
+            city: stringOrNull(place.city),
+          },
+        ]),
         ...withMetadata("smartrecruiters", posting, valid.title),
         applyUrl: `https://jobs.smartrecruiters.com/${encodeURIComponent(stringOrNull(company.identifier) ?? companyBoardId)}/${encodeURIComponent(valid.id)}`,
         updatedAt: latestDate(posting.releasedDate),

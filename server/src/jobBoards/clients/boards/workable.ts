@@ -1,7 +1,7 @@
 import type { FetchedJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   const res = await request(`https://apply.workable.com/api/v1/widget/accounts/${encodeURIComponent(companyBoardId)}?details=true`);
@@ -17,7 +17,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       {
         boardJobId: `${valid.id}/${stringOrNull(job.city) ?? ""}`,
         title: valid.title,
-        ...placeJob({ locations: [{ address: joinAddress(job.city, job.state, job.country) }] }),
+        ...placeJob([{ country: stringOrNull(job.country), state: stringOrNull(job.state), city: stringOrNull(job.city) }]),
         ...withMetadata("workable", job, valid.title),
         applyUrl: stringOrNull(job.url),
         // Workable gives posting dates only.

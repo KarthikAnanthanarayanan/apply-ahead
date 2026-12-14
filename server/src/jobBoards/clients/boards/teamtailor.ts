@@ -2,7 +2,7 @@ import type { FetchedJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   // A JSON Feed of 100 jobs a page and stop when next_url isn't there
@@ -32,16 +32,14 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
           {
             boardJobId: valid.id,
             title: valid.title,
-            ...placeJob({
-              locations: [
-                ...addresses.map((address) => ({
-                  address: joinAddress(address.addressLocality, address.addressRegion, address.addressCountry),
-                })),
-                ...records(posting.applicantLocationRequirements).map((country) => ({
-                  address: stringOrNull(country.name),
-                })),
-              ],
-            }),
+            ...placeJob([
+              ...addresses.map((address) => ({
+                country: stringOrNull(address.addressCountry),
+                state: stringOrNull(address.addressRegion),
+                city: stringOrNull(address.addressLocality),
+              })),
+              ...records(posting.applicantLocationRequirements).map((country) => ({ country: stringOrNull(country.name) })),
+            ]),
             ...withMetadata("teamtailor", item, valid.title),
             applyUrl: stringOrNull(item.url),
             updatedAt: latestDate(item.date_modified, item.date_published),

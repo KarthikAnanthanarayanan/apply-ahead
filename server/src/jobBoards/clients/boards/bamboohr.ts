@@ -2,7 +2,7 @@ import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../com
 import { isRecord, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
 
@@ -37,7 +37,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     jobs.push({
       boardJobId: valid.id,
       title: valid.title,
-      ...placeJob({ locations: [{ address: joinAddress(place.city, place.state, place.postalCode, place.addressCountry) }] }),
+      ...placeJob([{ country: stringOrNull(place.addressCountry), state: stringOrNull(place.state), city: stringOrNull(place.city) }]),
       ...withMetadata("bamboohr", boardData, valid.title),
       applyUrl: `${careersPage}/${encodeURIComponent(valid.id)}`,
       // BambooHR's list gives no dates.

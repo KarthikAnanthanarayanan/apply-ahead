@@ -2,7 +2,7 @@ import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../com
 import { isRecord, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { postedDaysAgo, withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { explicitlyAustralian, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob, textPlace } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
 const MAX_POSTINGS = 2_000; // Workday's total stops here
@@ -26,7 +26,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
   //   { parameter: "locationCountry", id: "au",  descriptor: "Australia" },
   //   { parameter: "locations",       id: "syd", descriptor: "Sydney, Australia" }
   // ]
-  const australianFacets = locationFacets.filter((value) => explicitlyAustralian(value.descriptor)); // only get AUS facet as seen above
+  const australianFacets = locationFacets.filter((value) => textPlace(value.descriptor)?.named); // only get AUS facet as seen above
   const parameter = australianFacets[0]?.parameter; // keep only the first param
   const australiaFilter: AppliedFacets | null = parameter
     ? { [parameter]: australianFacets.filter((value) => value.parameter === parameter).map((value) => value.id) }
@@ -54,13 +54,11 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
             boardJobId: valid.id,
             title: valid.title,
             // locationsText is one place ("Sydney, Australia") or a count ("3 Locations"). When its a count,
-            ...placeJob({
-              locations: [
-                { text: locationText }, // "Sydney, Australia", or only a count: "3 Locations"
-                { text: placeFromPath(valid.id) }, // "/job/Sydney-NSW-Australia/..." -> "Sydney NSW Australia"
-                { address: australiaFilter ? "Australia" : null }, // every job under the Australian facet is in Australia
-              ],
-            }),
+            ...placeJob([
+              { text: locationText }, // "Sydney, Australia", or only a count: "3 Locations"
+              { text: placeFromPath(valid.id) }, // "/job/Sydney-NSW-Australia/..." -> "Sydney NSW Australia"
+              ...(australiaFilter ? [{ country: "Australia" }] : []), // every job under the Australian facet is in Australia
+            ]),
             ...withMetadata("workday", posting, valid.title, postedOn),
             applyUrl: `${origin}/${site}${valid.id}`,
             // if it has + in itand if the company has known job ids, then say null becuase its already stored, if not guess its plus 1

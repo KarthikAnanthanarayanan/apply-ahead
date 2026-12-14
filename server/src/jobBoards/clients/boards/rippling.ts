@@ -2,7 +2,7 @@ import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../com
 import { isRecord, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 1_000; // jobs per page
 const API = "https://api.rippling.com/platform/api/ats/v2/board";
@@ -28,12 +28,14 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       {
         boardJobId: `${valid.id}/${stringOrNull(places[0]?.city) ?? ""}`,
         title: valid.title,
-        ...placeJob({
-          locations: places.map((place) => ({
-            address: joinAddress(place.city, place.state, place.country),
+        ...placeJob(
+          places.map((place) => ({
             text: stringOrNull(place.name),
+            country: stringOrNull(place.country),
+            state: stringOrNull(place.state),
+            city: stringOrNull(place.city),
           })),
-        }),
+        ),
         ...withMetadata("rippling", { locations: places }, valid.title),
         applyUrl: stringOrNull(item.url),
         updatedAt: null,

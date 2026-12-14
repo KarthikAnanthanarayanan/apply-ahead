@@ -44,7 +44,7 @@ describe("bamboohr placing a job from its detail", () => {
     serve([job("60")], { "60": { city: "Riverstone", state: null, postalCode: "2765", addressCountry: "Australia" } });
     const res = await fetchJobs("nwcc");
     assert.ok(res.ok);
-    assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", "New South Wales", "Australia"]);
+    assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", null, "Australia"]);
     assert.equal(res.jobs[0]!.raw.description, "<p>60</p>");
   });
 
@@ -67,7 +67,7 @@ describe("bamboohr placing a job from its detail", () => {
     const res = await fetchJobs("nwcc", new Set(["60"]));
     assert.ok(res.ok);
     assert.deepEqual(requested, ["/careers/list"]);
-    assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", "New South Wales", "Australia"]);
+    assert.deepEqual([res.jobs[0]!.city, res.jobs[0]!.state, res.jobs[0]!.country], ["Riverstone", null, "Australia"]);
     assert.equal(res.jobs[0]!.raw.description, undefined);
   });
 

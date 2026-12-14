@@ -1,7 +1,7 @@
 import type { FetchedJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   // Handle eu and normal lever lookups
@@ -21,12 +21,10 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       {
         boardJobId: valid.id,
         title: valid.title,
-        ...placeJob({
-          locations: [
-            { address: joinAddress(location, job.country), text: location },
-            ...[categories.allLocations ?? []].flat().map((text) => ({ text: stringOrNull(text) })),
-          ],
-        }),
+        ...placeJob([
+          { text: location, country: stringOrNull(job.country) },
+          ...[categories.allLocations ?? []].flat().map((text) => ({ text: stringOrNull(text) })),
+        ]),
         ...withMetadata("lever", job, valid.title),
         applyUrl: stringOrNull(job.hostedUrl),
         updatedAt: latestDate(job.createdAt),

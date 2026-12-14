@@ -89,11 +89,7 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
   const closesAt = latestDate(opportunity.applicationsCloseDate);
   if (!valid || opportunity.expired === true || (closesAt && Date.parse(closesAt) < now)) return null;
 
-  const locations = records(opportunity.geoAddresses).flatMap(
-    (address) =>
-      [address.locality, address.region, address.country].map(stringOrNull).filter(Boolean).join(", ") || stringOrNull(address.label) || [],
-  );
-  const remoteCountries = records(opportunity.remoteCountries).flatMap((c) => stringOrNull(c.country) ?? []);
+  const addresses = records(opportunity.geoAddresses);
   const employer = isRecord(opportunity.parentEmployer) ? stringOrNull(opportunity.parentEmployer.title) : null;
   const overview = isRecord(opportunity.overview) ? stringOrNull(opportunity.overview.fullText) : null;
   const pay = salaryLine(opportunity);
@@ -106,7 +102,15 @@ export function opportunityToJob(opportunity: Record<string, unknown>, now: numb
     boardJobId: valid.id,
     title: valid.title,
     // a remote role open to people in Australia counts as Australia's, with no city
-    ...placeJob({ locations: [...locations, ...remoteCountries].map((text) => ({ text })) }),
+    ...placeJob([
+      ...addresses.map((address) => ({
+        text: stringOrNull(address.label),
+        country: stringOrNull(address.country),
+        state: stringOrNull(address.region),
+        city: stringOrNull(address.locality),
+      })),
+      ...records(opportunity.remoteCountries).map((remote) => ({ country: stringOrNull(remote.country) })),
+    ]),
     ...withMetadata("prosple", boardData, valid.title),
     companyName: employer,
     applyUrl: (path && URL.parse(path, ORIGIN)?.href) ?? null,

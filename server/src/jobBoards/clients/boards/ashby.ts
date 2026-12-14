@@ -2,7 +2,7 @@ import type { FetchedJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
-import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   const res = await request(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(companyBoardId)}`);
@@ -13,21 +13,21 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
   const jobs = records(res.body.jobs).flatMap((job): FetchedJob[] => {
     const valid = validIdAndTitle(job.id, job.title, job.isListed === false); // negate isListed to see if its private job or nah
     if (!valid) return [];
-    // primary location AND secondary location by itself
-    //   { address: "Sydney, NSW, Australia", text: "Sydney" },       // primary (from the job itself)
-    //   { address: "Melbourne, VIC, Australia", text: "Melbourne" }  // secondary
-    const locations = [job, ...records(job.secondaryLocations)].map((entry) => {
+    // the primary location, then each secondary one
+    const places = [job, ...records(job.secondaryLocations)].map((entry) => {
       const address = isRecord(entry.address) && isRecord(entry.address.postalAddress) ? entry.address.postalAddress : {};
       return {
-        address: joinAddress(address.addressLocality, address.addressRegion, address.addressCountry),
         text: stringOrNull(entry.location),
+        country: stringOrNull(address.addressCountry),
+        state: stringOrNull(address.addressRegion),
+        city: stringOrNull(address.addressLocality),
       };
     });
     return [
       {
         boardJobId: valid.id,
         title: valid.title,
-        ...placeJob({ locations }),
+        ...placeJob(places),
         ...withMetadata("ashby", job, valid.title),
         applyUrl: stringOrNull(job.jobUrl),
         // Ashby gives only publishedAt, the posting date.
