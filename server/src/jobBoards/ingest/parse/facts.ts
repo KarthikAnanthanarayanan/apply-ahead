@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { type Level, LEVELS } from "../../../resumes/profile.js";
-import { jobDescription } from "./ad.js";
 
 // What a job pays, read from its ad by rules: the first amount the ad states as the job's pay, as a range, an "up to" or
 // a "from", per year, hour or day. An amount counts only when the words around it make it pay (a unit after it, a pay
@@ -213,9 +212,7 @@ export function readJobFacts(stored: unknown): JobFacts {
 
 // The facts of a job with this title, stored board data and job type (metadata.ts). Its stage is its title's or, when
 // the title names none, its job type's; a job with a stage is entry level unless its title says otherwise.
-export function jobFacts(title: string, raw: Record<string, unknown>, employmentType: string | null = null): JobFacts {
-  const description = jobDescription(raw);
-
+export function jobFacts(title: string, description: string, employmentType: string | null = null): JobFacts {
   // The ad as statements: each sentence of it.
   const statements: string[] = [];
   for (const line of description.split("\n")) {

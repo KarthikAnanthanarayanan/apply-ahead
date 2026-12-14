@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { htmlToText } from "../ad.js";
 import { jobFacts, payLabel, readJobFacts, readPay, titleSeniority } from "../facts.js";
 
-// Ads written the way each industry's boards write them, as Lever (plain text) or Greenhouse (HTML) send them.
-const plain = (text: string) => ({ descriptionPlain: text });
-const html = (text: string) => ({ content: text });
+// Ads written the way each industry's boards write them, as plain text or HTML.
+const plain = (text: string) => text;
+const html = (text: string) => htmlToText(text);
 
 const TECH_GRADUATE = plain(`About the role
 Join our 2027 graduate program and rotate through three engineering teams.
@@ -123,16 +124,16 @@ describe("jobFacts", () => {
   });
 
   it("reads nothing from a job without a description", () => {
-    assert.deepEqual(jobFacts("Software Engineer", { key_skills: ["React"] }), {});
+    assert.deepEqual(jobFacts("Software Engineer", ""), {});
   });
 });
 
 describe("jobFacts stage from the job type", () => {
   it("gives a job its type's stage when its title names none, at entry level", () => {
-    assert.deepEqual(jobFacts("Software Engineer", {}, "internship"), { level: "entry", stage: "internship" });
-    assert.deepEqual(jobFacts("Cadet Surveyor", {}, "cadetship"), { level: "entry", stage: "internship" });
-    assert.deepEqual(jobFacts("Analyst", {}, "graduate"), { level: "entry", stage: "graduate" });
-    assert.deepEqual(jobFacts("Analyst", {}, "full_time"), {});
+    assert.deepEqual(jobFacts("Software Engineer", "", "internship"), { level: "entry", stage: "internship" });
+    assert.deepEqual(jobFacts("Cadet Surveyor", "", "cadetship"), { level: "entry", stage: "internship" });
+    assert.deepEqual(jobFacts("Analyst", "", "graduate"), { level: "entry", stage: "graduate" });
+    assert.deepEqual(jobFacts("Analyst", "", "full_time"), {});
   });
 });
 
@@ -154,20 +155,20 @@ describe("jobFacts seniority from title words", () => {
   const noExperience = plain(`About you\n- No experience necessary, full training provided`);
 
   for (const [title, ad, level, why] of [
-    ["Marketing Manager", {}, "mid", "a manager with no level word is at least one level above entry"],
+    ["Marketing Manager", "", "mid", "a manager with no level word is at least one level above entry"],
     ["Marketing Manager", years(6), "senior", "the years the ad asks for raise it"],
     ["Marketing Manager", years(1), "entry", "the ad states a lower level"],
-    ["Assistant Store Manager", {}, "mid", "an assistant manager with no years asked is junior to mid"],
+    ["Assistant Store Manager", "", "mid", "an assistant manager with no years asked is junior to mid"],
     ["Assistant Store Manager", noExperience, "entry", "the ad states a lower level"],
     ["Senior Software Engineer", years(3), "mid", "the ad states a lower level"],
     ["Senior Software Engineer", years(8), "senior", "the title's level"],
-    ["Leading Hand Electrician", {}, "senior", "the title's level"],
+    ["Leading Hand Electrician", "", "senior", "the title's level"],
     ["Team Leader", years(6), "lead", "years asked go no higher than senior, so they don't lower a lead"],
     ["Head of Engineering", years(5), "exec", "nor an executive"],
     ["Warehouse Supervisor", noExperience, "entry", "the ad states a lower level"],
-    ["Graduate Recruitment Manager", {}, "mid", "a manager, not a graduate job"],
+    ["Graduate Recruitment Manager", "", "mid", "a manager, not a graduate job"],
     ["Junior Developer", years(5), "entry", "an entry title stays entry"],
-    ["Apprentice Electrician", {}, "entry", "the title's level"],
+    ["Apprentice Electrician", "", "entry", "the title's level"],
     [
       "Drainage Engineer",
       plain("This position would likely suit an engineer with 3 - 7 years’ post-graduate experience."),

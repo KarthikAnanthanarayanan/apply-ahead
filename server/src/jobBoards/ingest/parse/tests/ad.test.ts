@@ -2,22 +2,23 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { cleanAd, htmlToText, jobDescription, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../ad.js";
 import { readFileSync } from "node:fs";
+import type { JobBoard } from "../../../clients/common/types.js";
 
 describe("jobDescription", () => {
   it("prefers the plain text description", () => {
-    assert.equal(jobDescription({ descriptionPlain: "Build APIs.", descriptionHtml: "<p>ignored</p>" }), "Build APIs.");
+    assert.equal(jobDescription("ashby", { descriptionPlain: "Build APIs.", descriptionHtml: "<p>ignored</p>" }), "Build APIs.");
   });
 
   it("decodes Greenhouse's escaped HTML before removing tags", () => {
     assert.equal(
-      jobDescription({ content: "&lt;p&gt;Ship &amp;amp; scale&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Node.js&lt;/li&gt;&lt;/ul&gt;" }),
+      jobDescription("greenhouse", { content: "&lt;p&gt;Ship &amp;amp; scale&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Node.js&lt;/li&gt;&lt;/ul&gt;" }),
       "Ship & scale\n- Node.js",
     );
   });
 
   it("adds Lever's requirement lists", () => {
     assert.equal(
-      jobDescription({
+      jobDescription("lever", {
         descriptionPlain: "About the role.",
         lists: [{ text: "Requirements", content: "<li>5 years TypeScript</li><li>AWS</li>" }],
       }),
@@ -27,7 +28,7 @@ describe("jobDescription", () => {
 
   it("adds Lever's closing section after the lists", () => {
     assert.equal(
-      jobDescription({
+      jobDescription("lever", {
         descriptionPlain: "About the role.",
         lists: [{ text: "Requirements", content: "<li>AWS</li>" }],
         additionalPlain: "Must hold Australian working rights.",
@@ -37,7 +38,7 @@ describe("jobDescription", () => {
   });
 
   it("is empty when the board's listing has no description", () => {
-    assert.equal(jobDescription({ title: "Engineer", externalPath: "/job/1" }), "");
+    assert.equal(jobDescription("workday", { title: "Engineer", externalPath: "/job/1" }), "");
   });
 });
 
@@ -48,7 +49,7 @@ describe("htmlToText", () => {
 
   it("decodes typographic entities, even when Greenhouse escaped them twice", () => {
     assert.equal(
-      jobDescription({
+      jobDescription("greenhouse", {
         content: "&lt;p&gt;$133,488 &amp;mdash; $183,546 AUD. Display&amp;rsquo;s &amp;ldquo;care&amp;rdquo;&amp;hellip;&lt;/p&gt;",
       }),
       "$133,488 \u2014 $183,546 AUD. Display\u2019s \u201ccare\u201d\u2026",
@@ -85,15 +86,15 @@ describe("entities", () => {
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
 const ADS = JSON.parse(readFileSync(new URL("./fixtures/ads.json", import.meta.url), "utf8")) as {
-  board: string;
+  board: JobBoard;
   title: string;
   raw: Record<string, unknown>;
 }[];
-const ad = (board: string) => cleanAd(ADS.find((a) => a.board === board)!.raw) ?? "";
+const ad = (board: JobBoard) => cleanAd(jobDescription(board, ADS.find((a) => a.board === board)!.raw)) ?? "";
 
 // A paragraph of about 120 characters about the subject.
 const para = (subject: string) => `${subject}: ${"this sentence is here to make the paragraph long enough to count. ".repeat(2).trim()}`;
-const plain = (...lines: string[]) => ({ descriptionPlain: lines.join("\n") });
+const plain = (...lines: string[]) => lines.join("\n");
 
 describe("cleanAd on real ads", () => {
   for (const { board } of ADS)
@@ -119,7 +120,7 @@ describe("cleanAd", () => {
   it("is null when the ad is under 300 characters: the job has no ad", () => {
     assert.equal(cleanAd(plain("About the role", para("Duties"))), null);
     assert.equal(cleanAd(plain("Barista wanted.")), null);
-    assert.equal(cleanAd({}), null);
+    assert.equal(cleanAd(""), null);
   });
 
   it("keeps an ad of exactly 300 characters and drops one of 299", () => {
@@ -142,7 +143,10 @@ describe("cleanAd", () => {
       lists: [{ text: "What you'll do", content: `<li>${para("Duty")}</li>` }],
       additionalPlain: para("Closing"),
     };
-    assert.equal(cleanAd(raw), [para("Company"), "What you'll do", `- ${para("Duty")}`, para("Closing")].join("\n"));
+    assert.equal(
+      cleanAd(jobDescription("lever", raw)),
+      [para("Company"), "What you'll do", `- ${para("Duty")}`, para("Closing")].join("\n"),
+    );
   });
 });
 

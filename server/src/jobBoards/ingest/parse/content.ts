@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { documentText } from "../../../ai/embeddings.js";
 import { jobSummaryText } from "../../../matching/signals.js";
-import { cleanAd } from "./ad.js";
+import { cleanAd, jobDescription } from "./ad.js";
+import type { JobBoard } from "../../clients/common/types.js";
 import { jobFacts } from "./facts.js";
 import { baseTitle } from "./titles.js";
 
@@ -11,13 +12,15 @@ const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key"
 
 // Basically rewrites the whole raw_data JSON blob for new and changed jobs
 export function storedRaw(
+  jobBoard: JobBoard,
   title: string,
   raw: Record<string, unknown>,
   { employmentType = null, repeated }: { employmentType?: string | null; repeated?: ReadonlySet<string> } = {},
 ): Record<string, unknown> {
   const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...board } = raw;
-  const ad = cleanAd(board, repeated); // takes away boilerplate info
-  const facts = jobFacts(title, board, employmentType);
+  const description = jobDescription(jobBoard, board);
+  const ad = cleanAd(description, repeated); // takes away boilerplate info
+  const facts = jobFacts(title, description, employmentType);
   const normalised = normaliseTitle(title);
   const read = {
     ...board,

@@ -5,6 +5,7 @@ import { describe, it } from "node:test";
 import { paragraphKey } from "../ad.js";
 import { documentText } from "../../../../ai/embeddings.js";
 import { storedRaw } from "../content.js";
+import type { JobBoard } from "../../../clients/common/types.js";
 
 // An ad long enough to keep: its duties and requirements, then the company's pitch.
 const DRIVER_AD = [
@@ -20,7 +21,7 @@ const DRIVER_AD = [
 describe("storedRaw", () => {
   it("adds the ad's facts, its cleaned ad and the key of its content, which jobs with the same content share", () => {
     const raw = { descriptionPlain: DRIVER_AD };
-    const read = storedRaw("Delivery Driver", raw);
+    const read = storedRaw("ashby", "Delivery Driver", raw);
     assert.deepEqual(read.facts, { level: "mid" });
     assert.equal(typeof read.ad, "string");
     assert.equal(
@@ -29,40 +30,40 @@ describe("storedRaw", () => {
         .update(documentText("Delivery Driver", read.ad as string))
         .digest("hex"),
     );
-    assert.equal(storedRaw("Delivery Driver", { ...raw }).content_key, read.content_key);
-    assert.notEqual(storedRaw("Courier", raw).content_key, read.content_key);
+    assert.equal(storedRaw("ashby", "Delivery Driver", { ...raw }).content_key, read.content_key);
+    assert.notEqual(storedRaw("ashby", "Courier", raw).content_key, read.content_key);
   });
 
   it("leaves out the paragraphs its company repeats in other ads", () => {
     const repeated = new Set([paragraphKey("We are a family business that has delivered for local shops for thirty years.")]);
     const raw = { descriptionPlain: DRIVER_AD.replace("About us\n", "") };
-    assert.match(storedRaw("Delivery Driver", raw).ad as string, /family business/);
-    assert.doesNotMatch(storedRaw("Delivery Driver", raw, { repeated }).ad as string, /family business/);
+    assert.match(storedRaw("ashby", "Delivery Driver", raw).ad as string, /family business/);
+    assert.doesNotMatch(storedRaw("ashby", "Delivery Driver", raw, { repeated }).ad as string, /family business/);
   });
 
   it("saves a job with too little ad as having none: a null ad and no key, its facts still read", () => {
-    const read = storedRaw("Delivery Driver", { descriptionPlain: "You must have 2+ years of experience driving." });
+    const read = storedRaw("ashby", "Delivery Driver", { descriptionPlain: "You must have 2+ years of experience driving." });
     assert.equal(read.ad, null);
     assert.equal(read.content_key, undefined);
     assert.deepEqual(read.facts, { level: "mid" });
   });
 
   it("reads again what a job saved before had, and leaves no key on a job with no content", () => {
-    const saved = storedRaw("Delivery Driver", { descriptionPlain: DRIVER_AD });
-    const edited = storedRaw("Delivery Driver", { ...saved, descriptionPlain: "" });
+    const saved = storedRaw("ashby", "Delivery Driver", { descriptionPlain: DRIVER_AD });
+    const edited = storedRaw("ashby", "Delivery Driver", { ...saved, descriptionPlain: "" });
     assert.equal(edited.content_key, undefined);
     assert.equal(edited.ad, null);
-    assert.deepEqual(edited.facts, storedRaw("Delivery Driver", {}).facts);
+    assert.deepEqual(edited.facts, storedRaw("ashby", "Delivery Driver", {}).facts);
   });
 
   it("adds its summary and its title without stage words, which matching reads", () => {
-    const read = storedRaw("Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD });
+    const read = storedRaw("ashby", "Graduate Delivery Driver - Sydney", { descriptionPlain: DRIVER_AD });
     assert.equal(read.summary, "Role: delivery driver - sydney. Level: entry.");
     assert.equal(read.clean_title, "delivery driver - sydney");
   });
 
   it("reads the summary and title again rather than keeping a saved job's", () => {
-    const read = storedRaw("Courier", { descriptionPlain: DRIVER_AD, summary: "old", clean_title: "old" });
+    const read = storedRaw("ashby", "Courier", { descriptionPlain: DRIVER_AD, summary: "old", clean_title: "old" });
     assert.match(read.summary as string, /^Role: courier\./);
     assert.equal(read.clean_title, "courier");
   });
@@ -83,18 +84,18 @@ describe("what storedRaw keeps", () => {
       location: "Sydney",
       id: 7,
     };
-    assert.deepEqual(Object.keys(storedRaw("Drive", raw)).sort(), ["ad", "clean_title", "description", "facts", "summary"]);
+    assert.deepEqual(Object.keys(storedRaw("prosple", "Drive", raw)).sort(), ["ad", "clean_title", "description", "facts", "summary"]);
   });
 
   it("reads the same text and facts from what's kept as from the board's whole job, on every board", () => {
     const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", import.meta.url), "utf8")) as {
-      board: string;
+      board: JobBoard;
       title: string;
       raw: Record<string, unknown>;
     }[];
     for (const { board, title, raw } of fixtures) {
       const raw2 = { ...raw, description: raw.description ?? `<p>${title}: you must hold a current driver licence.</p>` };
-      assert.deepEqual(storedRaw(title, storedRaw(title, raw2)), storedRaw(title, raw2), board);
+      assert.deepEqual(storedRaw(board, title, storedRaw(board, title, raw2)), storedRaw(board, title, raw2), board);
     }
   });
 });

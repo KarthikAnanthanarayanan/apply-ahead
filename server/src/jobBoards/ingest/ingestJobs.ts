@@ -7,7 +7,7 @@ import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 import { storedRaw } from "./parse/content.js";
-import { repeatedParagraphs } from "./parse/ad.js";
+import { jobDescription, repeatedParagraphs } from "./parse/ad.js";
 import { settings } from "../../shared/env.js";
 
 export interface Company {
@@ -75,12 +75,15 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // job: its employer's boilerplate (paragraphs repeated across that employer's ads; several employers only on Prosple)
   const boilerplate = new Map<JobRow, Set<string>>();
   for (const jobs of Map.groupBy(rows, (row) => row.company_name!.trim().toLowerCase()).values()) {
-    const paragraphs = repeatedParagraphs(jobs.map((job) => job.raw_data));
+    const paragraphs = repeatedParagraphs(jobs.map((job) => jobDescription(company.job_board, job.raw_data)));
     for (const job of jobs) boilerplate.set(job, paragraphs);
   }
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
   for (const row of changed)
-    row.raw_data = storedRaw(row.title, row.raw_data, { employmentType: row.employment_type, repeated: boilerplate.get(row) });
+    row.raw_data = storedRaw(company.job_board, row.title, row.raw_data, {
+      employmentType: row.employment_type,
+      repeated: boilerplate.get(row),
+    });
 
   // Save in batches
   for (let start = 0; start < changed.length; start += settings.ingestSaveBatchSize) {

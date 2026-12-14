@@ -1,21 +1,43 @@
 import { load } from "cheerio/slim";
 import { decodeHTMLStrict } from "entities/decode";
-import { isRecord, stringOrNull } from "../../clients/common/http.js";
+import { records, stringOrNull } from "../../clients/common/http.js";
+import type { JobBoard } from "../../clients/common/types.js";
 
-// A job's description as plain text from its board data. Empty when there is none (a Workday or BambooHR job whose
-// description hasn't been fetched yet).
-export function jobDescription(raw: Record<string, unknown>): string {
-  const plain = stringOrNull(raw.descriptionPlain); // Lever, Ashby
-  // Greenhouse's content is HTML escaped once more ("&lt;p&gt;"), so entities are decoded before tags are removed.
-  const html = stringOrNull(raw.content) ?? stringOrNull(raw.description) ?? stringOrNull(raw.content_html); // description: also Workday, BambooHR
-  const text = plain ?? (html ? htmlToText(decodeHTMLStrict(html)) : "");
-  // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }], and its
-  // closing section (often requirements or benefits) in additionalPlain.
-  const lists = (Array.isArray(raw.lists) ? raw.lists : []).filter(isRecord).map((list) => {
-    const content = stringOrNull(list.content);
-    return [stringOrNull(list.text) ?? "", content ? htmlToText(content) : ""].filter(Boolean).join("\n");
-  });
-  return [text, ...lists, stringOrNull(raw.additionalPlain) ?? ""].filter(Boolean).join("\n");
+// Parses job's description from raw description string (could contain html chars etc.) -> string
+export function jobDescription(jobBoard: JobBoard, raw: Record<string, unknown>): string {
+  let html: unknown;
+  switch (jobBoard) {
+    case "ashby":
+      return stringOrNull(raw.descriptionPlain) ?? "";
+    case "lever": {
+      // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }], and its
+      // closing section (often requirements or benefits) in additionalPlain.
+      const lists = records(raw.lists).map((list) => {
+        const content = stringOrNull(list.content);
+        return [stringOrNull(list.text), content && htmlToText(content)].filter(Boolean).join("\n");
+      });
+      return [stringOrNull(raw.descriptionPlain), ...lists, stringOrNull(raw.additionalPlain)].filter(Boolean).join("\n");
+    }
+    case "greenhouse":
+      html = raw.content;
+      break;
+    case "teamtailor":
+      html = raw.content_html;
+      break;
+    case "workable":
+    case "prosple":
+    case "workday":
+    case "bamboohr":
+    case "jobadder":
+    case "rippling":
+    case "smartrecruiters":
+    case "oracle":
+      html = raw.description;
+  }
+  const text = stringOrNull(html);
+  // Greenhouse and some Workday sites escape their HTML once more ("&lt;p&gt;", "&amp;#xa;"), so entities are decoded
+  // before tags are removed.
+  return text ? htmlToText(decodeHTMLStrict(text)) : "";
 }
 
 // Read up to 200 KB of a description: htmlparser2 slows quadratically on deeply nested unclosed tags, so a huge one would
@@ -60,8 +82,8 @@ export const MAX_AD_CHARS = 6_000;
 // A paragraph in this many of a company's ads is the company's, not the job's.
 const REPEATED_IN_ADS = 3;
 
-function adLines(raw: Record<string, unknown>): string[] {
-  return jobDescription(raw)
+function adLines(description: string): string[] {
+  return description
     .split("\n")
     .map((line) => line.trim())
     .filter(Boolean);
@@ -75,13 +97,13 @@ export function paragraphKey(text: string): string {
     .trim();
 }
 
-// The paragraphs found in at least REPEATED_IN_ADS of these ads, one company's, by paragraphKey. An ad listed more than
-// once (the same text for several places) counts once.
-export function repeatedParagraphs(raws: Record<string, unknown>[]): Set<string> {
+// The paragraphs found in at least REPEATED_IN_ADS of these ads (jobDescription), one company's, by paragraphKey. An ad
+// listed more than once (the same text for several places) counts once.
+export function repeatedParagraphs(descriptions: string[]): Set<string> {
   const counts = new Map<string, number>();
   const seenAds = new Set<string>();
-  for (const raw of raws) {
-    const lines = adLines(raw);
+  for (const description of descriptions) {
+    const lines = adLines(description);
     const ad = lines.join("\n");
     if (seenAds.has(ad)) continue;
     seenAds.add(ad);
@@ -90,11 +112,11 @@ export function repeatedParagraphs(raws: Record<string, unknown>[]): Set<string>
   return new Set([...counts].flatMap(([key, count]) => (count >= REPEATED_IN_ADS ? [key] : [])));
 }
 
-// The ad without the paragraphs its company repeats in other ads (repeated, from repeatedParagraphs), at most
-// MAX_AD_CHARS. When that leaves under MIN_AD_CHARS (a company's templated ads, where they're the job's own duties and
-// requirements), it's the whole ad. Null when even the whole ad is under MIN_AD_CHARS: the job has no ad to match on.
-export function cleanAd(raw: Record<string, unknown>, repeated: ReadonlySet<string> = new Set()): string | null {
-  const lines = adLines(raw);
+// The ad, from its description (jobDescription), without the paragraphs its company repeats in other ads (repeated, from
+// repeatedParagraphs), at most MAX_AD_CHARS. When that leaves under MIN_AD_CHARS (a company's templated ads, where
+// they're the job's own duties and requirements), it's the whole ad. Null when even the whole ad is under MIN_AD_CHARS: the job has no ad to match on.
+export function cleanAd(description: string, repeated: ReadonlySet<string> = new Set()): string | null {
+  const lines = adLines(description);
   const unrepeated = lines.filter((line) => !repeated.has(paragraphKey(line)));
   const kept = length(unrepeated) >= MIN_AD_CHARS ? unrepeated : lines;
   return length(kept) >= MIN_AD_CHARS ? capped(kept) : null;
