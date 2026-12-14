@@ -51,10 +51,18 @@ export async function loadFeedRows(
   return rows;
 }
 
-export async function countFeed(filters: JobFilters): Promise<number> {
-  const { data, error } = await supabase.rpc("feed_count", filters);
-  if (error) throw new Error(`Could not count jobs: ${error.message}`);
-  return Number(data);
+// The jobs loadFeedRows filters to, for every user: none left out.
+export async function countFeed(filters: JobFilters, db: Database = databasePool()): Promise<number> {
+  const { rows } = await db.query<{ n: string }>(
+    `select count(*) as n
+     from jobs j
+     where ($1::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($1))
+       and ($2::text[] is null or j.work_mode = 'remote' or j.state = any ($2))
+       and ($3::text[] is null or j.work_mode = any ($3))
+       and ($4::text[] is null or j.employment_type = any ($4))`,
+    [filters.p_words, filters.p_states, filters.p_modes, filters.p_types],
+  );
+  return Number(rows[0]!.n);
 }
 
 // The work modes and employment types some job has.

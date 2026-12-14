@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
-import { type JobFilters, loadFeedRows } from "../../../../../database/queries/feed.js";
+import { type JobFilters, countFeed, loadFeedRows } from "../../../../../database/queries/feed.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -19,10 +19,7 @@ const named = (args: Record<string, unknown>, from: number) => Object.keys(args)
 
 const feed = async (filters: Partial<JobFilters>, limit = 10) =>
   (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
-const count = async (args: Record<string, unknown>) => {
-  const sql = `select feed_count(${named(args, 1).join(", ")}) as n`;
-  return Number((await client.query(sql, Object.values(args))).rows[0].n);
-};
+const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters }, client);
 const list = async (args: Record<string, unknown>) => {
   const sql = `select job_id from list_matches(${["$1", "10", ...named(args, 2)].join(", ")})`;
   return (await client.query<{ job_id: string }>(sql, [user, ...Object.values(args)])).rows.map((r) => r.job_id);
