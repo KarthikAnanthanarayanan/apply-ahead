@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { loadUnembeddedJobContents } from "../../../../database/queries/jobs.js";
+import { loadUnembeddedJobContents, loadUnembeddedJobSummaries } from "../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 
 const { DATABASE_URL } = process.env;
@@ -102,12 +102,12 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
     await q("update jobs set raw_data = $2 where id = $1", [first, { clean_title: cleanTitle }]);
-    assert.deepEqual((await q("select clean_title, title, level from unembedded_job_summaries($1)", [[cleanTitle]])).rows, [
+    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), [
       { clean_title: cleanTitle, title: `Summary ${tag}`, level: null },
     ]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
     assert.equal((await q("select save_job_summary_embeddings($1, $2, $3) as n", [[cleanTitle], [null], [embedding]])).rows[0].n, 1);
-    assert.equal((await q("select count(*)::int as n from unembedded_job_summaries($1)", [[cleanTitle]])).rows[0].n, 0);
+    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), []);
     assert.equal(await summaryOf(first), embedding);
 
     // A job saved later alike in both takes the embedding; one whose level changes loses it until it's embedded.

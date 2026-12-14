@@ -69,10 +69,27 @@ export async function loadUnembeddedJobSummaries(
   cleanTitles: string[] | null,
   after: string | null,
   limit: number,
+  db: Database = databasePool(),
 ): Promise<{ clean_title: string; level: string | null; title: string }[]> {
-  const { data, error } = await supabase.rpc("unembedded_job_summaries", { p_clean_titles: cleanTitles, p_after: after, p_limit: limit });
-  if (error) throw new Error(`Could not load unembedded job summaries: ${error.message}`);
-  return data as { clean_title: string; level: string | null; title: string }[];
+  const { rows } = await db.query<{ clean_title: string; level: string | null; title: string }>(
+    `select distinct on (j.raw_data ->> 'clean_title', j.raw_data ->> 'level')
+            j.raw_data ->> 'clean_title' as clean_title, j.title, j.raw_data ->> 'level' as level
+     from jobs j
+     where j.summary_embedding is null
+       and j.raw_data ->> 'clean_title' in (
+         select distinct u.raw_data ->> 'clean_title'
+         from jobs u
+         where u.summary_embedding is null
+           and u.raw_data ? 'clean_title'
+           and ($1::text[] is null or u.raw_data ->> 'clean_title' = any ($1))
+           and ($2::text is null or u.raw_data ->> 'clean_title' > $2)
+         order by 1
+         limit $3
+       )
+     order by j.raw_data ->> 'clean_title', j.raw_data ->> 'level', j.id`,
+    [cleanTitles, after, limit],
+  );
+  return rows;
 }
 
 // Gives every job without a summary embedding alike in clean title and level to one of these its embedding. How many jobs
