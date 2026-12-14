@@ -111,7 +111,6 @@ export const JobCard = memo(function JobCard({
             ? `${Math.round(days / 7)} weeks ago`
             : "2+ months ago";
   const applied = appliedOn !== null;
-  const where = job.listing ? "the job listing" : "the employer’s site";
 
   const classes = ["job", arriving && "arrive", phase !== "waiting" && "in", phase === "instant" && "instant", leaving && "leaving"];
   return (
@@ -166,7 +165,7 @@ export const JobCard = memo(function JobCard({
                 </span>
               )}
               {posted && (
-                <span className="mc" data-c={job.isFresh ? "green" : "slate"}>
+                <span className="mc" data-c="slate">
                   <span className="sr">Posted </span>
                   {posted}
                 </span>
@@ -187,7 +186,7 @@ export const JobCard = memo(function JobCard({
               {applied ? "Open again" : "Apply"}
               <span className="sr">
                 {applied ? ":" : " to"} {job.title}
-                {company && ` at ${company}`} (opens {where} in a new tab)
+                {company && ` at ${company}`} (opens in a new tab)
               </span>
               <OutIcon />
             </a>

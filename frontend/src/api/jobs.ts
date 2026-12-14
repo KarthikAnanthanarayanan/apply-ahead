@@ -6,15 +6,12 @@ export interface Job {
   jobId: string;
   title: string;
   company: string | null;
-  state: string | null;
   location: string | null; // "Sydney NSW", "Remote (Australia)"
   pay: string | null; // "$78k–$85k", "$40/hr"; null when the ad doesn't say
   applyUrl: string | null;
   workMode: WorkMode | null;
   employmentType: EmploymentType | null;
   postedAt: string;
-  isFresh: boolean; // one of the 20 open jobs posted most recently
-  listing: boolean; // Apply opens the role's listing on a job site, not the employer's own page
 }
 
 export interface Stats {

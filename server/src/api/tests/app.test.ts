@@ -268,7 +268,6 @@ const row = (user: string, job: string, score: number, appliedAt: string | null 
   work_mode: "hybrid",
   employment_type: "graduate",
   posted_at: "2026-11-28T00:00:00+00:00",
-  is_fresh: job === "1",
   pay: job === "1" ? "$40/hr" : null,
 });
 const fresh = () => [
@@ -308,7 +307,7 @@ const setApplied = async (userId: string, jobId: string, applied: boolean) => {
 };
 const matchesApp = () =>
   app({
-    listMatches: (userId, query, filterQuery) => listMatches(userId, query, filterQuery, load, counts, async () => new Set()),
+    listMatches: (userId, query, filterQuery) => listMatches(userId, query, filterQuery, load, counts),
     setApplied,
   });
 type Page = {
@@ -443,17 +442,13 @@ describe("GET /api/v1/matches", () => {
     assert.deepEqual(Object.keys(page.matches[0]!).sort(), [
       "appliedAt",
       "applyUrl",
-      "city",
       "company",
       "employmentType",
-      "isFresh",
       "jobId",
-      "listing",
       "location",
       "matchScore",
       "pay",
       "postedAt",
-      "state",
       "title",
       "workMode",
     ]);
@@ -464,24 +459,12 @@ describe("GET /api/v1/matches", () => {
     const unplaced = { ...row("carol", "2", 80), city: null, state: null };
     const blank = { ...row("carol", "3", 70), city: " ", state: "" };
     const res = await app({
-      listMatches: (userId, query) =>
-        listMatches(
-          userId,
-          query,
-          {},
-          async () => [placed, unplaced, blank],
-          counts,
-          async () => new Set(),
-        ),
+      listMatches: (userId, query) => listMatches(userId, query, {}, async () => [placed, unplaced, blank], counts),
     }).request("/api/v1/matches", { headers: auth("alice-token") });
-    const page = (await res.json()) as { matches: { location: string | null; city: string | null; state: string | null }[] };
+    const page = (await res.json()) as { matches: { location: string | null }[] };
     assert.deepEqual(
-      page.matches.map((m) => [m.location, m.city, m.state]),
-      [
-        ["Cairns QLD", "Cairns", "Queensland"],
-        [null, null, null],
-        [null, null, null],
-      ],
+      page.matches.map((m) => m.location),
+      ["Cairns QLD", null, null],
     );
   });
 

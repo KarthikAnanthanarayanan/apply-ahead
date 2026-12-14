@@ -79,68 +79,58 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
   before(async () => {
     await client.connect();
     const { rows: companies } = await client.query<{ id: string }>(
-      `insert into companies (name, job_board, company_board_id)
-       values ($1, 'greenhouse', $2), ($1, 'prosple', $3) returning id`,
-      [`Acme ${run}`, `test-feed-greenhouse-${run}`, `test-feed-prosple-${run}`],
+      "insert into companies (name, job_board, company_board_id) values ($1, 'greenhouse', $2) returning id",
+      [`Acme ${run}`, `test-feed-${run}`],
     );
-    const [acme, prosple] = companies.map((company) => company.id);
-    // Newest first by posting date.
-    for (const [n, companyId, city, state, workMode, type, postedAt, pay] of [
-      [1, acme, " Sydney ", "New South Wales", null, "internship", "2020-11-21", "$78,000 - $85,000 + super"],
-      [2, prosple, null, null, "remote", null, "2020-11-20", null],
-      [3, acme, null, null, null, null, "2020-11-19", null],
-      [4, acme, null, null, null, null, "2020-11-18", null],
-    ] as const) {
+    // One more than a page, newest first by posting date: the first in Sydney with its pay, the second remote.
+    for (let n = 1; n <= 31; n++) {
+      const [city, state, workMode, type, pay] =
+        n === 1
+          ? [" Sydney ", "New South Wales", null, "internship", "$78,000 - $85,000 + super"]
+          : [null, null, n === 2 ? "remote" : null, null, null];
+      const postedAt = new Date(Date.UTC(2020, 10, 21) - (n - 1) * 3_600_000).toISOString();
       const { rows } = await client.query<{ id: string }>(
         `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url, raw_data,
                            work_mode, employment_type, posted_at, pay)
          values ($1, 'Acme', $2, $3, $4, $5, $6, '{}', $7, $8, $9, $10) returning id`,
-        [companyId, `${word}-${n}`, `${word} Job ${n}`, city, state, `https://example.com/${n}`, workMode, type, postedAt, pay],
+        [companies[0]!.id, `${word}-${n}`, `${word} Job ${n}`, city, state, `https://example.com/${n}`, workMode, type, postedAt, pay],
       );
       ids.push(rows[0]!.id);
     }
   });
 
   after(async () => {
-    await client.query("delete from companies where company_board_id like $1", [`test-feed-%-${run}`]);
+    await client.query("delete from companies where company_board_id = $1", [`test-feed-${run}`]);
     await client.end();
   });
 
-  it("returns a page of jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
-    const page = await listFeed({ q: [word], limit: ["2"] });
+  it("returns a page of 30 jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
+    const page = await listFeed({ q: [word] });
     assert.ok(page.ok);
-    assert.equal(page.total, 4);
-    const { isFresh: _, ...first } = page.jobs[0]!;
-    assert.deepEqual(first, {
+    assert.equal(page.total, 31);
+    assert.deepEqual(page.jobs[0], {
       jobId: ids[0],
       title: `${word} Job 1`,
       company: "Acme",
-      city: "Sydney",
-      state: "New South Wales",
       location: "Sydney NSW",
       pay: "$78,000 - $85,000 + super",
       applyUrl: "https://example.com/1",
       workMode: null,
       employmentType: "internship",
       postedAt: "2020-11-21T00:00:00+00:00",
-      listing: false,
     });
-    const second = page.jobs[1]!;
-    assert.deepEqual([second.location, second.pay, second.listing], ["Remote (Australia)", null, true]);
-    assert.deepEqual(JSON.parse(Buffer.from(page.nextCursor!, "base64url").toString())[1], ids[1]);
+    assert.deepEqual([page.jobs[1]!.location, page.jobs[1]!.pay], ["Remote (Australia)", null]);
+    assert.deepEqual(
+      page.jobs.map((job) => job.jobId),
+      ids.slice(0, 30),
+    );
 
     // On to the last page, which gives no cursor.
-    const third = await listFeed({ q: [word], limit: ["1"], cursor: [page.nextCursor!] });
-    assert.ok(third.ok);
-    assert.deepEqual(
-      third.jobs.map((job) => job.jobId),
-      [ids[2]],
-    );
-    const last = await listFeed({ q: [word], limit: ["2"], cursor: [third.nextCursor!] });
+    const last = await listFeed({ q: [word], cursor: [page.nextCursor!] });
     assert.ok(last.ok);
     assert.deepEqual(
       last.jobs.map((job) => job.jobId),
-      [ids[3]],
+      [ids[30]],
     );
     assert.equal(last.nextCursor, null);
   });
@@ -148,13 +138,11 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
   it("lists a user's More roles without counting them", async () => {
     const page = await listFeed({ q: [word] }, randomUUID());
     assert.ok(page.ok);
-    assert.equal(page.jobs.length, 4);
+    assert.equal(page.jobs.length, 30);
     assert.equal(page.total, null);
   });
 
   for (const [query, reason] of [
-    [{ limit: ["101"] }, /<=100/],
-    [{ limit: ["two"] }, /expected number/],
     [{ cursor: ["nope"] }, /cursor isn't valid/],
     [{ cursor: [Buffer.from(JSON.stringify([1, "yesterday", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [

@@ -8,15 +8,12 @@ const JOB: Job = {
   jobId: "j1",
   title: "Data Analyst",
   company: "Acme",
-  state: "NSW",
   location: "Sydney NSW",
   pay: "$78k–$85k",
   applyUrl: "https://example.com/apply",
   workMode: "hybrid",
   employmentType: "contract",
   postedAt: new Date().toISOString(),
-  isFresh: false,
-  listing: false,
 };
 
 const MATCH: Match = { ...JOB, matchScore: 82, appliedAt: null };
@@ -91,11 +88,9 @@ describe("JobCard's score", () => {
 });
 
 describe("JobCard's Apply", () => {
-  it("says where Apply goes: the employer's site, or a role's listing", () => {
+  it("names the job and says Apply opens a new tab", () => {
     renderCard(false);
-    expect(screen.getByRole("link", { name: /^Apply\s*to Data Analyst at Acme \(opens the employer’s site in a new tab\)$/ })).toBeTruthy();
-    renderCard(false, { ...JOB, jobId: "j2", listing: true });
-    expect(screen.getByRole("link", { name: /\(opens the job listing in a new tab\)$/ })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /^Apply\s*to Data Analyst at Acme \(opens in a new tab\)$/ })).toBeTruthy();
   });
 
   it("on Applied, says when, opens the job again and offers Move back", () => {

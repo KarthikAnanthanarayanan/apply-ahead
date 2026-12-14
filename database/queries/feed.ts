@@ -1,5 +1,4 @@
 import { supabase } from "../client.js";
-import { quotedList, requestSizedBatches } from "./quotedList.js";
 
 // Each null when its filter is off: the search words as word-start regular expressions, states as full names, work modes and employment
 // types as stored.
@@ -20,7 +19,6 @@ export interface FeedRow {
   work_mode: string | null;
   employment_type: string | null;
   posted_at: string;
-  is_fresh: boolean;
   pay: string | null;
 }
 
@@ -31,7 +29,7 @@ export async function loadFeedRows(
   limit: number,
   after: [string, string] | null,
   excludedUserId: string | null,
-): Promise<(FeedRow & { listing: boolean })[]> {
+): Promise<FeedRow[]> {
   const { data, error } = await supabase.rpc("feed_jobs", {
     p_limit: limit,
     p_after_posted: after?.[0] ?? null,
@@ -40,7 +38,7 @@ export async function loadFeedRows(
     ...filters,
   });
   if (error) throw new Error(`Could not load jobs: ${error.message}`);
-  return data as (FeedRow & { listing: boolean })[];
+  return data as FeedRow[];
 }
 
 export async function countFeed(filters: JobFilters): Promise<number> {
@@ -72,20 +70,4 @@ export async function countActiveBoards(): Promise<number> {
     .neq("job_board", "prosple"); // a job site isn't an employer
   if (error) throw new Error(`Could not count active boards: ${error.message}`);
   return count ?? 0;
-}
-
-// Which of these jobs are Prosple's (their company is the Prosple board): their Apply link opens the role's listing on a
-// job site, not the employer's own page.
-export async function loadProspleJobIds(jobIds: string[]): Promise<Set<string>> {
-  const prospleJobIds = new Set<string>();
-  for (const batch of requestSizedBatches(jobIds)) {
-    const { data, error } = await supabase
-      .from("jobs")
-      .select("id, companies!inner(job_board)")
-      .filter("id", "in", quotedList(batch))
-      .eq("companies.job_board", "prosple");
-    if (error) throw new Error(`Could not load listed jobs: ${error.message}`);
-    for (const row of data as { id: string }[]) prospleJobIds.add(row.id);
-  }
-  return prospleJobIds;
 }

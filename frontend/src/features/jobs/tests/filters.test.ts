@@ -3,7 +3,7 @@ import type { Job } from "../../../api/jobs";
 import { filterCount, filterKey, NO_FILTERS, passesFilters, type Filters } from "../filters";
 
 const job = (patch: Partial<Job>) =>
-  ({ jobId: "j", title: "t", company: null, location: null, state: null, workMode: null, employmentType: null, ...patch }) as Job;
+  ({ jobId: "j", title: "t", company: null, location: null, workMode: null, employmentType: null, ...patch }) as Job;
 const on = (patch: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...patch });
 
 describe("passesFilters", () => {
@@ -16,7 +16,7 @@ describe("passesFilters", () => {
     expect(passesFilters(job({ location: "Melbourne VIC" }), on({ where: ["NSW"] }))).toBe(false);
     expect(passesFilters(job({ location: "Swansea" }), on({ where: ["SA"] }))).toBe(false);
     expect(passesFilters(job({ location: "Adelaide SA" }), on({ where: ["SA"] }))).toBe(true);
-    expect(passesFilters(job({ location: "Queensland", state: "Queensland" }), on({ where: ["QLD"] }))).toBe(true);
+    expect(passesFilters(job({ location: "Queensland" }), on({ where: ["QLD"] }))).toBe(true);
   });
 
   it("passes a remote job for every location", () => {

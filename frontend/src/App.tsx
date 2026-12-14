@@ -245,11 +245,10 @@ function matchesSearch(job: Job, query: string): boolean {
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 
-// "Opened Acme’s careers page": where Apply went, without naming any job site.
+// "Opened Acme’s job page": where Apply went, without naming any job site.
 function openedText(job: Job): string {
-  if (job.listing) return "Opened the job listing";
   const company = job.company?.trim();
-  return company ? `Opened ${company}’s careers page` : "Opened the job’s page";
+  return company ? `Opened ${company}’s job page` : "Opened the job’s page";
 }
 
 const isoNow = () => new Date().toISOString();
@@ -546,7 +545,6 @@ export default function App() {
       // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
       const params = new URLSearchParams();
       if (words) params.set("q", words);
-      params.set("limit", "30");
       if (cursor) params.set("cursor", cursor);
       // The filters, as the server reads them (server/src/jobBoards/search/listFeed.ts).
       for (const code of listFilters.where) params.append("state", code);

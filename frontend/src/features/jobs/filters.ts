@@ -36,14 +36,14 @@ export function filterKey(filters: Filters): string {
 }
 
 // The rule the server's job_passes uses too: any value within a group, every group across them. A remote job passes
-// every location, since it can be done from anywhere; otherwise a state is in the job's location ("Sydney NSW"), or
-// is its state when the location names no town ("Queensland").
+// every location, since it can be done from anywhere; otherwise the job's location names the state, by its code
+// ("Sydney NSW") or in full when it names no town ("Queensland").
 export function passesFilters(job: Job, filters: Filters): boolean {
   const { where, mode, type } = filters;
   return (
     (!where.length ||
       job.workMode === "remote" ||
-      where.some((code) => new RegExp(`\\b${code}\\b`).test(job.location ?? "") || job.state === STATE_NAMES[code])) &&
+      where.some((code) => new RegExp(`\\b(${code}|${STATE_NAMES[code]})\\b`).test(job.location ?? ""))) &&
     (!mode.length || (!!job.workMode && mode.includes(job.workMode))) &&
     (!type.length || (!!job.employmentType && type.includes(job.employmentType)))
   );

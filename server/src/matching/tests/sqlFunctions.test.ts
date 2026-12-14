@@ -50,15 +50,6 @@ async function feedIds(exclude: string | null) {
     .sort();
 }
 
-async function feedPage(limit: number, after: [Date, string] | null = null) {
-  return (
-    await client.query<{ job_id: string; is_fresh: boolean; posted_at: Date }>(
-      "select job_id, is_fresh, posted_at from feed_jobs($1, $2, $3)",
-      [limit, after?.[0] ?? null, after?.[1] ?? null],
-    )
-  ).rows;
-}
-
 // Runs list_matches and the feed's functions against the database inside a transaction that is rolled back.
 describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
@@ -198,55 +189,6 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       await feedIds(bob),
       all.filter((id) => id !== jobs.elsewhere),
     );
-  });
-
-  it("marks the 20 open jobs posted most recently fresh, across every job rather than per page or per user", async () => {
-    await client.query("savepoint fresh");
-    try {
-      // Posted after every real job, so these are the freshest in the database.
-      const posted: string[] = [];
-      for (let i = 0; i < 21; i++) {
-        const { rows } = await client.query(
-          `insert into jobs (company_id, company_name, board_job_id, title, raw_data, posted_at)
-           values ($1, 'Acme', $2, $3, '{}', now() + interval '1 day' - $4 * interval '1 minute') returning id`,
-          [company, randomUUID(), `fresh job ${i} ${alice}`, i],
-        );
-        posted.push(rows[0].id);
-      }
-      await client.query("update jobs set posted_at = now() - interval '1 year' where id = $1", [jobs.inState]);
-      const fresh = (await client.query<{ id: string }>("select fresh_job_ids() as id")).rows.map((r) => r.id);
-      assert.deepEqual(fresh, posted.slice(0, 20));
-
-      // The feed's first page and a later one agree, and job 21 isn't fresh even on a page of its own.
-      const first = await feedPage(20);
-      assert.deepEqual(
-        first.map((r) => [r.job_id, r.is_fresh]),
-        posted.slice(0, 20).map((id) => [id, true]),
-      );
-      const last = first.at(-1)!;
-      const [next] = await feedPage(1, [last.posted_at, last.job_id]);
-      assert.deepEqual([next!.job_id, next!.is_fresh], [posted[20], false]);
-
-      // A match says the same of its job.
-      await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, 75), ($1, $3, 74)", [
-        alice,
-        posted[0],
-        posted[20],
-      ]);
-      const { rows } = await client.query<{ job_id: string; is_fresh: boolean }>(
-        "select job_id, is_fresh from list_matches($1, 10, 'yours')",
-        [alice],
-      );
-      assert.deepEqual(
-        rows.filter((r) => r.job_id === posted[0] || r.job_id === posted[20]).map((r) => [r.job_id, r.is_fresh]),
-        [
-          [posted[0], true],
-          [posted[20], false],
-        ],
-      );
-    } finally {
-      await client.query("rollback to savepoint fresh");
-    }
   });
 
   it("lists every scored match, a score of 0 included", async () => {
