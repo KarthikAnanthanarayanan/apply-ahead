@@ -27,7 +27,17 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     await client.connect();
     await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
     await client.query("insert into profiles (id, level) values ($1, 'mid')", [user]);
-    jobs = (await client.query<{ id: string }>("select id from jobs order by id limit 25")).rows.map((row) => row.id);
+    // Its own jobs: another test file running alongside may delete the jobs it made.
+    const { rows: companies } = await client.query<{ id: string }>(
+      "insert into companies (name, job_board, company_board_id) values ('Acme', 'greenhouse', $1) returning id",
+      [`test-feedback-${user}`],
+    );
+    jobs = (
+      await client.query<{ id: string }>(
+        "insert into jobs (company_id, board_job_id, title) select $1, n::text, 'Job ' || n from generate_series(1, 25) n returning id",
+        [companies[0]!.id],
+      )
+    ).rows.map((row) => row.id);
     await client.query(
       `insert into job_matches (user_id, job_id, match_score)
        select $1, job, 99 - n::int from unnest($2::uuid[]) with ordinality as t (job, n)`,
@@ -37,6 +47,7 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   after(async () => {
     await client.query("delete from auth.users where id = $1", [user]);
+    await client.query("delete from companies where company_board_id = $1", [`test-feedback-${user}`]);
     await client.end();
   });
 
