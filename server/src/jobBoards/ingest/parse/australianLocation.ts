@@ -1,3 +1,4 @@
+// Works out whether a job is in Australia, and its city and state.
 import { createRequire } from "node:module";
 import countries from "i18n-iso-countries";
 

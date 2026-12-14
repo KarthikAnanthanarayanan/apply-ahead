@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { jobLocation, explicitlyAustralian, placeJob } from "../location.js";
+import { jobLocation, explicitlyAustralian, placeJob } from "../australianLocation.js";
 
 describe("jobLocation", () => {
   it("is the city with its state's code, or whichever of the two is known", () => {

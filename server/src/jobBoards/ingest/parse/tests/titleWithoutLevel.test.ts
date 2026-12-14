@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { baseTitle } from "../titles.js";
+import { baseTitle } from "../titleWithoutLevel.js";
 
 describe("baseTitle", () => {
   it("drops stage and seniority words", () => {

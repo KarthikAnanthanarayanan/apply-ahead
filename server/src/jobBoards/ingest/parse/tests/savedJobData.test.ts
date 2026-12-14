@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { documentText } from "../../../../ai/embeddings.js";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { paragraphKey } from "../ad.js";
-import { storedRaw } from "../storedRaw.js";
+import { paragraphKey } from "../adWithoutBoilerplate.js";
+import { storedRaw } from "../savedJobData.js";
 
 // An ad long enough to keep: its duties and requirements, then the company's pitch.
 const DRIVER_AD = [

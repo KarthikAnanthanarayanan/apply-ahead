@@ -1,3 +1,4 @@
+// Reads a job's level (entry, mid, senior), stage (internship, graduate) and pay from its title and ad.
 import { z } from "zod";
 import { type Level, LEVELS } from "../../../resumes/profile.js";
 
@@ -183,7 +184,7 @@ const SENIORITY_LEVEL: Record<Seniority, Level> = {
   exec: "senior",
 };
 const SENIORITY_STAGE: Partial<Record<Seniority, Stage>> = { intern: "internship", graduate: "graduate" };
-// The job types (metadata.ts) that make a stage when the title names none.
+// The job types (workModeJobTypeAndDate.ts) that make a stage when the title names none.
 const TYPE_STAGE: Record<string, Stage> = { internship: "internship", cadetship: "internship", graduate: "graduate" };
 
 export interface JobFacts {
@@ -210,8 +211,9 @@ export function readJobFacts(stored: unknown): JobFacts {
   return parsed.success ? compact(parsed.data) : {};
 }
 
-// The facts of a job with this title, stored board data and job type (metadata.ts). Its stage is its title's or, when
-// the title names none, its job type's; a job with a stage is entry level unless its title says otherwise.
+// The facts of a job with this title, description text and job type (workModeJobTypeAndDate.ts). Its stage is its
+// title's or, when the title names none, its job type's; a job with a stage is entry level unless its title says
+// otherwise.
 export function jobFacts(title: string, description: string, employmentType: string | null = null): JobFacts {
   // The ad as statements: each sentence of it.
   const statements: string[] = [];

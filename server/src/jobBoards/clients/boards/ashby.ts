@@ -1,8 +1,8 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/parse/metadata.js";
-import { joinAddress, placeJob } from "../../ingest/parse/location.js";
+import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
+import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
 
 export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
   const res = await request(`https://api.ashbyhq.com/posting-api/job-board/${encodeURIComponent(companyBoardId)}`);

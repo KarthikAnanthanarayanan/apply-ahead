@@ -1,8 +1,8 @@
 import type { AtsJob, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/parse/metadata.js";
-import { placeJob } from "../../ingest/parse/location.js";
+import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 import { settings } from "../../../shared/env.js";
 
 const API = "https://gateway.prosple.com/graphql";

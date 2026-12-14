@@ -1,8 +1,8 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/parse/metadata.js";
-import { joinAddress, placeJob } from "../../ingest/parse/location.js";
+import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
+import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 1_000; // jobs per page
 const API = "https://api.rippling.com/platform/api/ats/v2/board";

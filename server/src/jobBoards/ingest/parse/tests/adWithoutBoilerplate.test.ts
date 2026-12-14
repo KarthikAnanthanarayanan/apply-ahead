@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { cleanAd, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../ad.js";
-import { jobDescription } from "../description.js";
+import { cleanAd, MAX_AD_CHARS, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
+import { jobDescription } from "../descriptionText.js";
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
 const ADS = JSON.parse(readFileSync(new URL("./fixtures/ads.json", import.meta.url), "utf8")) as {

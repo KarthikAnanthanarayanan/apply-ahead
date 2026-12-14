@@ -4,10 +4,10 @@ import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { documentText } from "../../../ai/embeddings.js";
 import { jobSummaryText } from "../../../matching/signals.js";
 import type { JobBoard } from "../../clients/common/types.js";
-import { cleanAd } from "./ad.js";
-import { jobDescription } from "./description.js";
-import { jobFacts } from "./facts.js";
-import { baseTitle } from "./titles.js";
+import { cleanAd } from "./adWithoutBoilerplate.js";
+import { jobDescription } from "./descriptionText.js";
+import { jobFacts } from "./levelAndPay.js";
+import { baseTitle } from "./titleWithoutLevel.js";
 
 // description: read back for boards whose listing has none (DESCRIPTION_FETCHERS); every other board key is read fresh.
 const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key", "summary", "clean_title"]);

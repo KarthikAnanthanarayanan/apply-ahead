@@ -1,8 +1,8 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, joinSections, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/parse/metadata.js";
-import { placeJob } from "../../ingest/parse/location.js";
+import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
+import { placeJob } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 100;
 const BOARD_ID = /^([a-z0-9-]+(?:\.[a-z0-9-]+){1,3})\/([A-Za-z0-9_]+)$/i;

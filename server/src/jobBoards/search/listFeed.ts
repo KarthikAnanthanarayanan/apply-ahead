@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { type FeedRow, type JobFilterArgs, countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
 import { errorMessage, validationMessage } from "../../shared/utils.js";
-import { STATE_NAMES, jobLocation } from "../ingest/parse/location.js";
-import { payLabel, readJobFacts } from "../ingest/parse/facts.js";
+import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
+import { payLabel, readJobFacts } from "../ingest/parse/levelAndPay.js";
 
 const MAX_WORDS = 8;
 

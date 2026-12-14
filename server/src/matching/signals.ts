@@ -1,5 +1,5 @@
-import type { JobFacts } from "../jobBoards/ingest/parse/facts.js";
-import { baseTitle } from "../jobBoards/ingest/parse/titles.js";
+import type { JobFacts } from "../jobBoards/ingest/parse/levelAndPay.js";
+import { baseTitle } from "../jobBoards/ingest/parse/titleWithoutLevel.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts). The model was fitted on these as they
 // are: a change to them means retraining and, for a job's, saving every job again (update jobs set content_hash = null).

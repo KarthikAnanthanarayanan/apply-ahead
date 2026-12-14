@@ -1,3 +1,4 @@
+// Reads a job's work mode (on site, hybrid, remote), job type (full time, casual...) and posting date from its board's fields.
 import { DAY_MS, statedDay } from "../../../shared/utils.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { isRecord, records } from "../../clients/common/http.js";

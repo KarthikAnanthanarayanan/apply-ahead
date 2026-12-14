@@ -1,8 +1,8 @@
 import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, jobDate, joinSections, records, request, stringOrNull, validJob } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
-import { withMetadata } from "../../ingest/parse/metadata.js";
-import { joinAddress, placeJob } from "../../ingest/parse/location.js";
+import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
+import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
 
 const PAGE_SIZE = 100;
 const API = "https://api.smartrecruiters.com/v1/companies";

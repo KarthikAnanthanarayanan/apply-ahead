@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { employmentFromText, postedDaysAgo, withMetadata, workModeFromText } from "../metadata.js";
+import { employmentFromText, postedDaysAgo, withMetadata, workModeFromText } from "../workModeJobTypeAndDate.js";
 import { DAY_MS } from "../../../../shared/utils.js";
 
 // Real raw_data, one row for each kind of value each board stores, with long text fields left out.

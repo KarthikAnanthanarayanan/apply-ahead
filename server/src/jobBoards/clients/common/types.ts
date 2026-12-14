@@ -1,4 +1,4 @@
-import type { JobMetadata } from "../../ingest/parse/metadata.js";
+import type { JobMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 
 const JOB_BOARDS = [
   "greenhouse",
