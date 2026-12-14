@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
 import { supabase } from "../../../../database/client.js";
-import { addResume } from "../../../../database/queries/resumes.js";
+import { type ResumeRow, addResume, deleteOlderResumes, uploadResumeFile } from "../../../../database/queries/resumes.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -64,38 +64,37 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     assert.equal(first?.row.id, second?.row.id);
   });
 
-  it("retires the resumes before one: deleted after a day, kept failed without their parse until then", async () => {
-    await client.query("begin");
-    try {
-      const user = randomUUID();
-      await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
-      await client.query("insert into profiles (id) values ($1)", [user]);
-      const insert = (hash: string, path: string, status: string, age: string) =>
-        client.query(
-          `insert into resumes (user_id, file_path, file_hash, parse_status, gemini_profile, uploaded_at)
-           values ($1, $2, $3, $4, '{"summary": "s"}', now() - $5::interval) returning id`,
-          [user, `${user}/${path}`, hash, status, age],
-        );
-      await insert("expired", "Old.pdf", "ready", "3 days");
-      await insert("recent", "Recent.pdf", "ready", "3 hours");
-      await insert("same", "Same.pdf", "failed", "2 hours");
-      const keep = (await insert("keep", "Keep.pdf", "ready", "1 hour")).rows[0].id;
-      await insert("newer", "Same.pdf", "parsing", "0 hours");
-
-      const paths = (await client.query("select * from retire_older_resumes($1) as path order by 1", [keep])).rows.map((r) => r.path);
-      // Same.pdf's file is the newer upload's, still parsing.
-      assert.deepEqual(paths, [`${user}/Old.pdf`, `${user}/Recent.pdf`]);
-      assert.deepEqual(
-        (await rows(user)).map((r) => [r.file_hash, r.parse_status, r.gemini_profile !== null]),
-        [
-          ["keep", "ready", true],
-          ["newer", "parsing", true],
-          ["recent", "failed", false],
-          ["same", "failed", false],
-        ],
+  it("retires the resumes before one: deleted after a day, kept failed without their parse until then, their files deleted", async () => {
+    const user = await newUser();
+    // A resume of the user's, uploaded age ago, its file stored.
+    const insert = async (hash: string, name: string, status: string, age: string) => {
+      const { rows: inserted } = await client.query<ResumeRow>(
+        `insert into resumes (user_id, file_path, file_hash, parse_status, gemini_profile, uploaded_at)
+         values ($1, $2, $3, $4, '{"summary": "s"}', now() - $5::interval)
+         returning id, user_id, file_path, parse_status, uploaded_at::text`,
+        [user, `${user}/${name}`, hash, status, age],
       );
-    } finally {
-      await client.query("rollback");
-    }
+      await uploadResumeFile(inserted[0]!.file_path, new Uint8Array(Buffer.from("%PDF-1.7")), "application/pdf");
+      return inserted[0]!;
+    };
+    await insert("expired", "Old.pdf", "ready", "3 days");
+    await insert("recent", "Recent.pdf", "ready", "3 hours");
+    await insert("same", "Same.pdf", "failed", "2 hours");
+    const keep = await insert("keep", "Keep.pdf", "ready", "1 hour");
+    await insert("newer", "Same.pdf", "parsing", "0 hours");
+
+    await deleteOlderResumes(keep);
+    // Same.pdf's file is the newer upload's, still parsing.
+    const { data: files } = await supabase.storage.from("resumes").list(user);
+    assert.deepEqual(files?.map((file) => file.name).sort(), ["Keep.pdf", "Same.pdf"]);
+    assert.deepEqual(
+      (await rows(user)).map((r) => [r.file_hash, r.parse_status, r.gemini_profile !== null]),
+      [
+        ["keep", "ready", true],
+        ["newer", "parsing", true],
+        ["recent", "failed", false],
+        ["same", "failed", false],
+      ],
+    );
   });
 });

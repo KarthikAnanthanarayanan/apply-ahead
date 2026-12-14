@@ -153,16 +153,40 @@ export async function markResumeFailed(resumeId: string, reason: string): Promis
   if (error) throw new Error(`Could not mark resume failed: ${error.message}`);
 }
 
-// The resumes uploaded before this one go (retire_older_resumes): deleted, or for a day kept without their parse to
-// count towards the day's uploads, and their files deleted. Only older ones, never every other one: one uploaded
-// since may be parsing.
+// The resumes uploaded before this one go: deleted after a day, until then kept without their parse to count towards
+// the day's uploads, and their files deleted, but not a file a newer upload still parsing uses. Only older ones, never
+// every other one: one uploaded since may be parsing.
 export async function deleteOlderResumes(newestResume: ResumeRow): Promise<void> {
-  const { data, error } = await supabase.rpc("retire_older_resumes", { p_resume_id: newestResume.id });
-  if (error) {
-    console.error(`user ${newestResume.user_id}: deleting previous resumes failed: ${error.message}`);
-    return;
-  }
-  const paths = (data as string[]).filter((path) => !path.endsWith("/")); // one uploaded without a name has no file
+  const retired = await databasePool()
+    .query<{ file_path: string }>(
+      `with keep as (
+         select user_id, uploaded_at from resumes where id = $1
+       ),
+       older as (
+         select r.id, r.file_path, r.uploaded_at <= now() - interval '24 hours' as expired
+         from resumes r, keep k
+         where r.user_id = k.user_id and r.id <> $1 and r.uploaded_at < k.uploaded_at
+       ),
+       deleted as (
+         delete from resumes r using older o where r.id = o.id and o.expired returning r.file_path
+       ),
+       failed as (
+         update resumes r set parse_status = 'failed', gemini_profile = null
+         from older o where r.id = o.id and not o.expired
+         returning r.file_path
+       )
+       select distinct gone.file_path
+       from (select file_path from deleted union all select file_path from failed) gone
+       where not exists (
+         select 1 from resumes p, keep k
+         where p.user_id = k.user_id and p.file_path = gone.file_path and p.parse_status = 'parsing'
+           and p.id <> $1 and p.id not in (select id from older)
+       )`,
+      [newestResume.id],
+    )
+    .catch((err: Error) => console.error(`user ${newestResume.user_id}: deleting previous resumes failed: ${err.message}`));
+  if (!retired) return;
+  const paths = retired.rows.map((row) => row.file_path).filter((path) => !path.endsWith("/")); // one uploaded without a name has no file
   if (paths.length === 0) return;
   const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove(paths);
   if (storageError) {
