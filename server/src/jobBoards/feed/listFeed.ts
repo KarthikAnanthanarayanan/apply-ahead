@@ -5,15 +5,16 @@ import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js"
 
 const MAX_WORDS = 8;
 
-// jobs.state holds full names; the page sends codes.
+// need to convert those types to an array as zod needs them
 const STATES = Object.keys(STATE_NAMES) as (keyof typeof STATE_NAMES)[];
 const MODES = ["on_site", "hybrid", "remote"] as const;
 const TYPES = ["internship", "graduate", "full_time", "part_time", "contract", "casual"] as const;
 
+// object that is passed into filter (text + fitlers)
 const FiltersSchema = z.object({
-  q: z.string().max(300).optional(),
+  q: z.string().max(300).optional(), // search box text
   state: z.array(z.enum(STATES)).max(STATES.length).default([]),
-  mode: z.array(z.enum(MODES)).max(MODES.length).default([]),
+  mode: z.array(z.enum(MODES)).max(MODES.length).default([]), // can be any number of filters as an array | it has to be in the array | max array length
   type: z.array(z.enum(TYPES)).max(TYPES.length).default([]),
 });
 
@@ -37,16 +38,16 @@ const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 // total: null for a user's ungraded jobs, which aren't counted.
 export type FeedPage = { ok: true; jobs: FeedJob[]; nextCursor: string | null; total: number | null } | { ok: false; reason: string };
 
-// excludeUser: list the jobs not graded for this user, their More roles, instead of every job.
+// called by the list API to get jobs filter OR NO filter
 export async function listFeed(query: Record<string, string[] | undefined>, excludeUser: string | null = null): Promise<FeedPage> {
-  const filters = readJobFilters(query);
+  const filters = readJobFilters(query); // parses query into a postgres format
   if (!filters.ok) return filters;
 
   const cursor = query.cursor?.at(-1);
   let after: z.infer<typeof CursorSchema> | null = null;
   if (cursor !== undefined) {
     try {
-      after = CursorSchema.parse(JSON.parse(Buffer.from(cursor, "base64url").toString()));
+      after = CursorSchema.parse(JSON.parse(Buffer.from(cursor, "base64url").toString())); // after is the next job (server sets 30 for 27-30)
     } catch {
       return { ok: false, reason: "cursor isn't valid." };
     }
@@ -62,12 +63,16 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
     ok: true,
     jobs: page.map(toFeedJob),
     nextCursor: rows.length > PAGE_SIZE && last ? Buffer.from(JSON.stringify([last.posted_at, last.job_id])).toString("base64url") : null,
-    total,
+    total, // for display and is the amount of jobs matching the current search filters (not just the 30 jobs returned)
   };
 }
 
-// The keyword filter in ?q= (every word must start a word of the job's title or company name), and the job filters in ?state=,
-// ?mode= and ?type=, each repeated for each value on: any value of one passes, and every filter given must pass.
+// Read and output the filters in the zod defined format
+// /jobs?q=Graduate C++&state=NSW&state=VIC&mode=hybrid
+//   in:  { q: ["Graduate C++"], state: ["NSW", "VIC"], mode: ["hybrid"], type: undefined }
+//   out: { ok: true, args: { p_words: ["(^|\\W)graduate", "(^|\\W)c\\+\\+"], p_states: ["New South Wales", "Victoria"],
+//          p_modes: ["hybrid"], p_types: null } }
+// Invalid input (state=XYZ) -> { ok: false, reason: "state must be one of NSW, VIC, ..." }
 export function readJobFilters(
   query: Record<string, string[] | undefined>,
 ): { ok: true; args: JobFilters } | { ok: false; reason: string } {
