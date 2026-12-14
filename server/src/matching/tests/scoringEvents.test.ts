@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { closeDatabasePool } from "../../shared/database.js";
+import { closeDatabasePool } from "../../../../database/client.js";
 import { listenForScoring, scoreAndTell, type ScoringEvent } from "../scoringEvents.js";
 
 const { DATABASE_URL } = process.env;

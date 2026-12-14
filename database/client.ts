@@ -1,5 +1,6 @@
 import { requireEnv } from "./env.js";
 import { createClient } from "@supabase/supabase-js";
+import pg from "pg";
 
 const [SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY] = requireEnv("SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY");
 
@@ -7,3 +8,28 @@ const [SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY] = requireEnv("SUPABASE_URL", "SU
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
+
+// A process's connections at most: the worker's scoring runs, up to four at once (worker/index.ts), each its statement and
+// then its saves, and every other query. Production's DATABASE_URL is Supabase's session pooler, whose fixed pool every
+// process's connections (these, pg-boss's, the API's LISTEN) share.
+export const DATABASE_CONNECTIONS = 6;
+
+let pool: pg.Pool | undefined;
+
+// The direct connection to the database (DATABASE_URL) every SQL query shares. Opened on first use; idle connections don't
+// keep a script running.
+export function databasePool(): pg.Pool {
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: DATABASE_CONNECTIONS, allowExitOnIdle: true });
+    // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
+    // has already let that connection go; the next query opens another.
+    pool.on("error", (err) => console.error(`Database connection lost: ${err.message}`));
+  }
+  return pool;
+}
+
+export async function closeDatabasePool(): Promise<void> {
+  const closingPool = pool;
+  pool = undefined;
+  await closingPool?.end();
+}

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { closeDatabasePool } from "../../shared/database.js";
+import { closeDatabasePool } from "../../../../database/client.js";
 import { scoreMatches, type RunEvent } from "../scoreMatches.js";
 import type { ScoredState } from "../shortlist.js";
 

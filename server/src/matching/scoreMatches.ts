@@ -2,7 +2,8 @@ import { loadProfileForScoring } from "../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../database/queries/titles.js";
 import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
-import { runQuery, queryInParallel, SCORING_CONNECTIONS } from "../shared/database.js";
+import { runQuery, queryInParallel } from "../shared/database.js";
+import { DATABASE_CONNECTIONS } from "../../../database/client.js";
 import { errorMessage } from "../shared/utils.js";
 import { personGrade, personStage, type PersonFacts } from "./personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
@@ -79,7 +80,7 @@ export async function scoreMatches(
     // One save fewer than the statement's connections at once, so another run can still score.
     const stats = await scoreAndSave(db, args, {
       onSaved: (progress) => tellSaved(onEvent, runProgress, progress),
-      concurrency: SCORING_CONNECTIONS - 1,
+      concurrency: DATABASE_CONNECTIONS - 1,
     });
     await saveScoredState(userId, { key: scoringKey(args), at: stats.at, resumeMean: stats.resumeMean, resumeSd: stats.resumeSd });
     const best = inputs.roles.map((role, i) => `"${role.title}" best ${formatSimilarity(stats.best[i])}`).join(", ");

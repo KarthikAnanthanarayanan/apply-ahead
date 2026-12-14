@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, describe, it } from "node:test";
 import pg from "pg";
-import { closeDatabasePool, runQuery, retrySave } from "../database.js";
+import { runQuery, retrySave } from "../database.js";
+import { closeDatabasePool } from "../../../../database/client.js";
 
 const { DATABASE_URL } = process.env;
 

@@ -86,7 +86,7 @@ export const QUEUE_SETTINGS: Record<string, QueueSettings> = {
 
 // The worker's pg-boss: it holds one LISTEN connection besides its pool, so a queue with notify wakes its idle workers
 // at once; they still poll, every NOTIFY_POLLING_SECONDS, in case a notification is lost. Its pool only fetches and
-// completes jobs, so it stays small and leaves the session pooler's room to scoring (SCORING_CONNECTIONS).
+// completes jobs, so it stays small and leaves the session pooler's room to scoring (DATABASE_CONNECTIONS).
 export const WORKER_BOSS_OPTIONS = { useListenNotify: true, max: 3 } as const;
 // The API's pg-boss only sends jobs and reads their state: a small pool, no maintenance or scheduling.
 export const API_BOSS_OPTIONS = { max: 2, supervise: false, schedule: false } as const;

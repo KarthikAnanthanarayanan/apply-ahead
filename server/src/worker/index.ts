@@ -35,7 +35,7 @@ import {
   stopOnSignals,
 } from "./queues.js";
 import { settings } from "../shared/settings.js";
-import { closeDatabasePool } from "../shared/database.js";
+import { closeDatabasePool } from "../../../database/client.js";
 
 // WORKER_SCHEDULES=off (project/config/env/server/.env.local) keeps the nightly and weekly runs from starting by themselves, so a local
 // worker never sends Gemini a whole night's work.
@@ -136,7 +136,7 @@ try {
 }
 
 // Each run tells the API how it's going (matching/scoringEvents.ts), for users watching it.
-// At most four users scored at once, sharing scoring's SCORING_CONNECTIONS; the queue runs one job a user at a time
+// At most four users scored at once, sharing the DATABASE_CONNECTIONS; the queue runs one job a user at a time
 // (stately).
 const scoreOptions = { includeMetadata: true, localConcurrency: 4 } as const;
 await boss.work<{ userId: string; incremental?: boolean }, void, { includeMetadata: true }>(SCORE_MATCHES, scoreOptions, ([job]) => {
