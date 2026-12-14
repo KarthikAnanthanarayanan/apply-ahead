@@ -31,7 +31,7 @@ export async function loadFeedRows(
   limit: number,
   after: [string, string] | null,
   excludedUserId: string | null,
-): Promise<FeedRow[]> {
+): Promise<(FeedRow & { listing: boolean })[]> {
   const { data, error } = await supabase.rpc("feed_jobs", {
     p_limit: limit,
     p_after_posted: after?.[0] ?? null,
@@ -40,7 +40,7 @@ export async function loadFeedRows(
     ...filters,
   });
   if (error) throw new Error(`Could not load jobs: ${error.message}`);
-  return data as FeedRow[];
+  return data as (FeedRow & { listing: boolean })[];
 }
 
 export async function countFeed(filters: JobFilters): Promise<number> {

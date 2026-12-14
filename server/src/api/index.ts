@@ -16,7 +16,7 @@ import {
 } from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
-import { cachedFirstPage, isFirstPage, listFeed } from "../jobBoards/search/listFeed.js";
+import { listFeed } from "../jobBoards/search/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
 import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
@@ -40,9 +40,6 @@ const boss = await startBoss(API_BOSS_OPTIONS);
 // The worker's scoring runs, heard on their own connection, for GET /matches/stream.
 const scoringRuns = new ScoringRelay();
 const scoringListener = listenForScoring((event) => scoringRuns.handle(event));
-
-// The visitor feed's first page, built now so the first visitor doesn't wait for it.
-cachedFirstPage().catch((err: unknown) => console.warn("Building the feed's first page failed:", err));
 
 // Read at startup, so a missing or unusable SUPABASE_JWT_KEYS stops the API straight away.
 const jwtKeys = readPublicKeys();
@@ -84,7 +81,7 @@ const app = createApp(
       matchCards,
       countMatchViews,
     },
-    listFeed: (query) => (isFirstPage(query) ? cachedFirstPage() : listFeed(query)),
+    listFeed,
     listOtherJobs: (userId, query) => listFeed(query, userId),
     loadStats: () => {
       if (!cachedStats || Date.now() - cachedStats.at > DAY_MS) {

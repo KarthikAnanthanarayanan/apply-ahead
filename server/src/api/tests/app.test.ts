@@ -537,17 +537,6 @@ describe("public routes", () => {
     assert.deepEqual(seen, { q: ["react"], limit: ["5"] });
   });
 
-  it("lets browsers keep the first page of the job list for a minute, and no other page", async () => {
-    const api = app();
-    assert.equal((await api.request("/api/v1/jobs")).headers.get("cache-control"), "public, max-age=60, stale-while-revalidate=600");
-    assert.equal(
-      (await api.request("/api/v1/jobs?limit=30")).headers.get("cache-control"),
-      "public, max-age=60, stale-while-revalidate=600",
-    );
-    assert.equal((await api.request("/api/v1/jobs?q=nurse")).headers.get("cache-control"), null);
-    assert.equal((await api.request("/api/v1/jobs?cursor=abc")).headers.get("cache-control"), null);
-  });
-
   it("gzips a large answer for a browser that takes gzip", async () => {
     const jobs = Array.from({ length: 30 }, (_, i) => ({ jobId: String(i), title: "Graduate Software Engineer" }));
     const api = app({ listFeed: async () => ({ ok: true, jobs, nextCursor: null, total: 30 }) as never });

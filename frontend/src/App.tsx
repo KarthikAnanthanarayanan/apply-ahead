@@ -546,7 +546,7 @@ export default function App() {
       // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
       const params = new URLSearchParams();
       if (words) params.set("q", words);
-      params.set("limit", "30"); // the first page of the visitor feed is prebuilt for this size
+      params.set("limit", "30");
       if (cursor) params.set("cursor", cursor);
       // The filters, as the server reads them (server/src/jobBoards/search/listFeed.ts).
       for (const code of listFilters.where) params.append("state", code);

@@ -9,7 +9,7 @@ import type { ConfirmResult } from "../resumes/confirmProfile.js";
 import type { ResumeStatus } from "../resumes/resumes.js";
 import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../resumes/uploadResume.js";
 import type { MatchPage } from "../matching/listMatches.js";
-import { type FeedPage, isFirstPage } from "../jobBoards/search/listFeed.js";
+import type { FeedPage } from "../jobBoards/search/listFeed.js";
 import type { ConfirmedProfile } from "../resumes/profile.js";
 import { type ScoringStreamServices, streamScoring } from "./scoringStream.js";
 import { rateLimit } from "./middleware.js";
@@ -123,20 +123,14 @@ export function createApp(
   return app;
 }
 
-const FIRST_PAGE_CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=600";
-
 function publicRoutes(services: PublicServices): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: 60_000, key: (c) => services.clientAddress(c) });
   const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: 60_000, key: (c) => services.clientAddress(c) });
 
-  // The first page is the same for every visitor (cachedFirstPage): browsers and proxies may keep it a minute, and show
-  // it for ten more while they fetch it again.
   routes.get("/jobs", feedRate, async (c) => {
-    const query = c.req.queries();
-    const page = await services.listFeed(query);
+    const page = await services.listFeed(c.req.queries());
     if (!page.ok) return c.json({ error: page.reason }, 400);
-    if (isFirstPage(query)) c.header("Cache-Control", FIRST_PAGE_CACHE_CONTROL);
     return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, total: page.total });
   });
 

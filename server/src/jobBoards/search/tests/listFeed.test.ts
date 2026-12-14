@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it, after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { readJobFilters, isFirstPage, listFeed } from "../listFeed.js";
+import { readJobFilters, listFeed } from "../listFeed.js";
 import "../../../../../database/env.js";
 
 describe("readJobFilters", () => {
@@ -12,17 +12,15 @@ describe("readJobFilters", () => {
     assert.deepEqual(filters.args, { p_words: null, p_states: null, p_modes: null, p_types: null });
   });
 
-  it("turns state codes into the full names jobs hold, and keys the same filters the same in any order", () => {
-    const a = readJobFilters({ state: ["VIC", "NSW", "VIC"], mode: ["remote"], type: ["internship", "graduate"] });
-    const b = readJobFilters({ state: ["NSW", "VIC"], mode: ["remote"], type: ["graduate", "internship"] });
-    assert.ok(a.ok && b.ok);
-    assert.deepEqual(a.args, {
+  it("turns state codes into the full names jobs hold", () => {
+    const filters = readJobFilters({ state: ["VIC", "NSW"], mode: ["remote"], type: ["internship", "graduate"] });
+    assert.ok(filters.ok);
+    assert.deepEqual(filters.args, {
       p_words: null,
-      p_states: ["New South Wales", "Victoria"],
+      p_states: ["Victoria", "New South Wales"],
       p_modes: ["remote"],
-      p_types: ["graduate", "internship"],
+      p_types: ["internship", "graduate"],
     });
-    assert.equal(a.key, b.key);
   });
 
   it("refuses a state, mode or type it doesn't know", () => {
@@ -38,11 +36,10 @@ describe("readJobFilters", () => {
     assert.deepEqual(filters.args.p_words, ["(^|\\W)react", "(^|\\W)100", "(^|\\W)off", "(^|\\W)c\\+\\+"]);
   });
 
-  it("keys the same keywords the same", () => {
-    const a = readJobFilters({ q: ["Nurse"] });
-    const b = readJobFilters({ q: [" nurse "] });
-    assert.ok(a.ok && b.ok);
-    assert.equal(a.key, b.key);
+  it("reads keywords without case or surrounding spaces", () => {
+    const filters = readJobFilters({ q: [" Nurse "] });
+    assert.ok(filters.ok);
+    assert.deepEqual(filters.args.p_words, ["(^|\\W)nurse"]);
   });
 
   it("never passes a wildcard through, since words split on them", () => {
@@ -156,8 +153,8 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
   });
 
   for (const [query, reason] of [
-    [{ limit: ["101"] }, /at most 100/],
-    [{ limit: ["two"] }, /must be a number/],
+    [{ limit: ["101"] }, /<=100/],
+    [{ limit: ["two"] }, /expected number/],
     [{ cursor: ["nope"] }, /cursor isn't valid/],
     [{ cursor: [Buffer.from(JSON.stringify([1, "yesterday", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [
@@ -173,15 +170,4 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       assert.match(page.reason, reason);
     });
   }
-});
-
-describe("the feed's first page", () => {
-  it("is a request with no keywords, no cursor and the default limit", () => {
-    assert.equal(isFirstPage({}), true);
-    assert.equal(isFirstPage({ limit: ["30"], q: ["  "] }), true);
-    assert.equal(isFirstPage({ q: ["nurse"] }), false);
-    assert.equal(isFirstPage({ cursor: ["abc"] }), false);
-    assert.equal(isFirstPage({ limit: ["5"] }), false);
-    assert.equal(isFirstPage({ sort: ["old"] }), false);
-  });
 });
