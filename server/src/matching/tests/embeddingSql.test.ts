@@ -94,7 +94,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.equal(await contentOf(second), await contentOf(first));
     await q("update jobs set raw_data = $2 where id = $1", [second, { content_key: `other ${key}` }]);
     assert.equal(await contentOf(second), null);
-    await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties", facts: {} }]);
+    await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties", level: "mid" }]);
     assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
