@@ -162,7 +162,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       /cursor isn't valid/,
     ],
     [{ cursor: [Buffer.from(JSON.stringify([0, "2026-12-01T01:02:03Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
-    [{ q: ["x".repeat(301)] }, /at most 300/],
+    [{ q: ["x".repeat(301)] }, /<=300/],
   ] as [Record<string, string[]>, RegExp][]) {
     it(`refuses ${JSON.stringify(query)}`, async () => {
       const page = await listFeed(query);

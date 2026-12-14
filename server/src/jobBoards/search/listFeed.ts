@@ -11,10 +11,10 @@ const MODES = ["on_site", "hybrid", "remote"] as const;
 const TYPES = ["internship", "graduate", "full_time", "part_time", "contract", "casual"] as const;
 
 const FiltersSchema = z.object({
-  q: z.string().max(300, { message: "q can be at most 300 characters." }).optional(),
-  state: z.array(z.enum(STATES)).max(STATES.length),
-  mode: z.array(z.enum(MODES)).max(MODES.length),
-  type: z.array(z.enum(TYPES)).max(TYPES.length),
+  q: z.string().max(300).optional(),
+  state: z.array(z.enum(STATES)).max(STATES.length).default([]),
+  mode: z.array(z.enum(MODES)).max(MODES.length).default([]),
+  type: z.array(z.enum(TYPES)).max(TYPES.length).default([]),
 });
 
 export interface FeedJob {
@@ -80,7 +80,7 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
 export function readJobFilters(
   query: Record<string, string[] | undefined>,
 ): { ok: true; args: JobFilters } | { ok: false; reason: string } {
-  const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state ?? [], mode: query.mode ?? [], type: query.type ?? [] });
+  const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state, mode: query.mode, type: query.type });
   if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
   // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
   const words = [
