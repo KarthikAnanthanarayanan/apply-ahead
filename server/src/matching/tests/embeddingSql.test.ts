@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { loadUnembeddedJobContents, loadUnembeddedJobSummaries } from "../../../../database/queries/jobs.js";
+import { loadUnembeddedJobContents, loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 
 const { DATABASE_URL } = process.env;
@@ -106,7 +106,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       { clean_title: cleanTitle, title: `Summary ${tag}`, level: null },
     ]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
-    assert.equal((await q("select save_job_summary_embeddings($1, $2, $3) as n", [[cleanTitle], [null], [embedding]])).rows[0].n, 1);
+    assert.equal(await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }], client), 1);
     assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), []);
     assert.equal(await summaryOf(first), embedding);
 

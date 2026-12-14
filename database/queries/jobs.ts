@@ -94,14 +94,24 @@ export async function loadUnembeddedJobSummaries(
 
 // Gives every job without a summary embedding alike in clean title and level to one of these its embedding. How many jobs
 // got one.
-export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<number> {
-  const { data, error } = await supabase.rpc("save_job_summary_embeddings", {
-    p_clean_titles: rows.map((row) => row.clean_title),
-    p_levels: rows.map((row) => row.level),
-    p_embeddings: rows.map((row) => row.embedding),
-  });
-  if (error) throw new Error(`Could not save job summary embeddings: ${error.message}`);
-  return data as number;
+export async function saveJobSummaryEmbeddings(
+  rows: { clean_title: string; level: string | null; embedding: string }[],
+  db: Database = databasePool(),
+): Promise<number> {
+  const { rows: saved } = await db.query<{ jobs: number }>(
+    `with saved as (
+       update jobs j
+       set summary_embedding = e.embedding::extensions.halfvec
+       from unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
+       where j.raw_data ->> 'clean_title' = e.clean_title
+         and j.raw_data ->> 'level' is not distinct from e.level
+         and j.summary_embedding is null
+       returning 1
+     )
+     select count(*)::int as jobs from saved`,
+    [rows.map((row) => row.clean_title), rows.map((row) => row.level), rows.map((row) => row.embedding)],
+  );
+  return saved[0]!.jobs;
 }
 
 // Gives every job without a content embedding whose content key is one of these its embedding. How many jobs got one.
