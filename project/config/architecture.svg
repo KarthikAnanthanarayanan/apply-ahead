@@ -560,7 +560,7 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="151" y="2941" class="s">GET /matches · 120 a minute</text>
 <rect x="295" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="390" y="2919" class="t">Page of matches</text>
-<text x="390" y="2941" class="s">50 a page · 100 at most</text>
+<text x="390" y="2941" class="s">30 a page · 100 at most</text>
 <rect x="534" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
 <text x="629" y="2919" class="t">More roles</text>
 <text x="629" y="2941" class="s">GET /matches/others</text>
@@ -600,19 +600,15 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <rect x="534" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="629" y="3095" class="t">Job feed</text>
 <text x="629" y="3117" class="s">GET /jobs · keyword ?q=</text>
-<rect x="773" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="868" y="3095" class="t">First page cached</text>
-<text x="868" y="3117" class="s">60 s · stale for 600 s</text>
-<rect x="1012" y="3062" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
-<text x="1107" y="3095" class="t">Public job list</text>
-<text x="1107" y="3117" class="s">newest first</text>
-<rect x="1251" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="1346" y="3095" class="t">Stats</text>
-<text x="1346" y="3117" class="s">GET /stats · 60/min per IP</text>
+<rect x="773" y="3062" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="868" y="3095" class="t">Public job list</text>
+<text x="868" y="3117" class="s">newest first · 30 a page</text>
+<rect x="1012" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="1107" y="3095" class="t">Stats</text>
+<text x="1107" y="3117" class="s">GET /stats · 60/min per IP</text>
 <path d="M246,3100 L295,3100" class="a"/>
 <path d="M485,3100 L534,3100" class="a"/>
 <path d="M724,3100 L773,3100" class="a"/>
-<path d="M963,3100 L1012,3100" class="a"/>
 <text x="56" y="3216" class="h">BOARD REQUEST RULES</text>
 <rect x="56" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="151" y="3271" class="t">Board API timeout</text>
