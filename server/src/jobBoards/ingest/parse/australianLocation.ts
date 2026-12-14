@@ -56,7 +56,6 @@ function countryCode(country: string): string | undefined {
 }
 
 // Australian when it names Australia, a state or a big city; WA, SA and NT count only with one of their cities.
-// named: it says Australia or a state, which confirms any Australian city in it.
 export function textPlace(text: string | null) {
   // "Sydney, New South Wales 2000"
   if (!text) return null;
@@ -67,19 +66,19 @@ export function textPlace(text: string | null) {
   for (let i = 0; i < words.length; i++) {
     for (let n = Math.min(MAX_PLACE_WORDS, words.length - i); n >= 1; n--) {
       const key = words.slice(i, i + n).join(" ");
-      const named = statesByName.get(key);
-      const found = australianCities.get(key);
-      if (named && SHARED_CODES.has(key)) sharedCodes.push(named);
-      else if (named) state ??= named;
-      else if (found) cities.push(...found);
+      const stateMatch = statesByName.get(key);
+      const cityMatch = australianCities.get(key);
+      if (stateMatch && SHARED_CODES.has(key)) sharedCodes.push(stateMatch);
+      else if (stateMatch) state ??= stateMatch;
+      else if (cityMatch) cities.push(...cityMatch);
       else continue;
       i += n - 1;
       break;
     }
   }
-  state ??= sharedCodes.find((shared) => cities.some((city) => city.adminCode === shared.adminCode));
+  state ??= sharedCodes.find((shared) => cities.some((city) => city.adminCode === shared.adminCode)); // CITY WILL HAVE ADMINCODE BELONGING TO THE SDTATR IT IS IN AND THUS WE CAN EQUAL IT
   const named = words.includes("australia") || state !== undefined;
-  const city = state
+  const city = state // take the first city thats in this state and listed in TEXT OR just take the first city if state wasn't named
     ? cities.find((c) => c.adminCode === state.adminCode)
     : cities.find((c) => named || c.population >= BIG_CITY_POPULATION);
   if (!named && !city) return null;
@@ -89,6 +88,8 @@ export function textPlace(text: string | null) {
 const MAX_PLACE_WORDS = 4;
 const BIG_CITY_POPULATION = 200_000; // Sydney ... Hobart: Australian on their own
 const SHARED_CODES = new Set(["wa", "sa", "nt"]); // also Washington, Saudi Arabia, the Northwest Territories
+
+// DATA THAT IS REQUIRED TO COMPARE AND GET THE ABOVE
 
 interface State {
   name: string; // "New South Wales"
