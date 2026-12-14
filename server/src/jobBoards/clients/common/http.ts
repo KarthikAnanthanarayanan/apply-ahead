@@ -65,6 +65,18 @@ export async function request(
   }
 }
 
+// Check if apply URL is valid
+export function webUrlOrNull(value: unknown): string | null {
+  const text = stringOrNull(value)?.trim();
+  if (!text) return null;
+  try {
+    const url = new URL(text);
+    return url.protocol === "https:" || url.protocol === "http:" ? text : null;
+  } catch {
+    return null;
+  }
+}
+
 // Check if valid input by seeing if its object as these endpoints almost always return object
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

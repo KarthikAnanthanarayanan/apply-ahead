@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { jobDate, request, tidyTitle } from "../http.js";
+import { jobDate, request, tidyTitle, webUrlOrNull } from "../http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -51,6 +51,24 @@ describe("request", () => {
       })) as typeof fetch;
     const res = await request("https://example.test/jobs");
     assert.deepEqual(res, { ok: true, body: { title: "Nurse", raw: { ab: ["xy"] }, text: "keeps \\u0000 as written" } });
+  });
+});
+
+describe("webUrlOrNull", () => {
+  it("keeps http and https links and drops every other kind", () => {
+    assert.equal(webUrlOrNull("https://boards.greenhouse.io/acme/jobs/1"), "https://boards.greenhouse.io/acme/jobs/1");
+    assert.equal(webUrlOrNull("http://acme.bamboohr.com/careers/1"), "http://acme.bamboohr.com/careers/1");
+    for (const url of [
+      "javascript:alert(document.cookie)",
+      " JavaScript:alert(1)",
+      "data:text/html,<script>x</script>",
+      "/jobs/1",
+      "",
+      null,
+      5,
+    ]) {
+      assert.equal(webUrlOrNull(url), null, String(url));
+    }
   });
 });
 
