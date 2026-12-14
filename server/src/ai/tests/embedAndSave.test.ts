@@ -29,13 +29,13 @@ function geminiEmbeds() {
   }) as typeof fetch;
 }
 
-async function addJobs(jobs: { title: string; raw_data: Record<string, unknown> }[]): Promise<string[]> {
+async function addJobs(jobs: { title: string; raw_data: Record<string, unknown>; employment_type?: string }[]): Promise<string[]> {
   const ids: string[] = [];
   for (const [n, job] of jobs.entries()) {
     const { rows } = await client.query<{ id: string }>(
-      `insert into jobs (company_id, company_name, board_job_id, title, apply_url, raw_data)
-       values ($1, 'Acme', $2, $3, 'https://example.com', $4) returning id`,
-      [companyId, `${run}-${randomUUID()}-${n}`, job.title, job.raw_data],
+      `insert into jobs (company_id, company_name, board_job_id, title, apply_url, raw_data, employment_type)
+       values ($1, 'Acme', $2, $3, 'https://example.com', $4, $5) returning id`,
+      [companyId, `${run}-${randomUUID()}-${n}`, job.title, job.raw_data, job.employment_type ?? null],
     );
     ids.push(rows[0]!.id);
   }
@@ -80,22 +80,26 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     assert.equal(rows.length, 3);
   });
 
-  it("embeds each job summary once, for similarity, keeping its first dimensions, giving it to every job with it", async () => {
-    const [chef, nurse] = [`Role: chef ${run}.`, `Role: nurse ${run}.`];
+  it("embeds each job summary, built from its row, once, for similarity, keeping its first dimensions, giving it to every job with it", async () => {
+    const [chef, nurse] = [`chef ${run}`, `nurse ${run}`];
     const ids = await addJobs([
-      { title: "Chef", raw_data: { summary: chef } },
-      { title: "Chef", raw_data: { summary: chef } },
-      { title: "Nurse", raw_data: { summary: nurse } },
+      { title: `Chef ${run}`, raw_data: { clean_title: chef, level: "mid" } },
+      { title: `Chef  ${run}`, raw_data: { clean_title: chef, level: "mid" } },
+      { title: `Nurse ${run}`, raw_data: { clean_title: nurse, level: "entry" }, employment_type: "full_time" },
+      { title: `Graduate Nurse ${run}`, raw_data: { clean_title: nurse }, employment_type: "graduate" },
     ]);
     geminiEmbeds();
     assert.equal((await embedJobSummaries([])).missing, 0);
     const result = await embedJobSummaries([chef, nurse, nurse], { page: 1 });
-    assert.deepEqual(asked, [[`task: sentence similarity | query: ${chef}`], [`task: sentence similarity | query: ${nurse}`]]);
-    assert.deepEqual({ embedded: result.embedded, missing: result.missing, jobs: result.jobs }, { embedded: 2, missing: 2, jobs: 3 });
+    assert.deepEqual(asked, [
+      [`task: sentence similarity | query: Role: ${chef}. Level: mid.`],
+      [`task: sentence similarity | query: Role: ${nurse}. Level: entry.`],
+    ]);
+    assert.deepEqual({ embedded: result.embedded, missing: result.missing, jobs: result.jobs }, { embedded: 2, missing: 2, jobs: 4 });
     const { rows } = await client.query<{ e: string }>("select summary_embedding::text as e from jobs where id = any($1)", [ids]);
     assert.deepEqual(
       rows.map((row) => row.e),
-      [kept, kept, kept],
+      [kept, kept, kept, kept],
     );
   });
 

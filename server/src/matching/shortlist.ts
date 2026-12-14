@@ -78,8 +78,9 @@ const weightColumn = (feature: Feature) => `params.w_${feature}`;
 
 // A job's grades: the people it suits on the scale personGrade puts the user on. An internship or graduate program (its
 // employment_type) suits 0, any other entry job 0 or 1, mid 2 and senior 3.
-const JOB_GRADES = `case when j.employment_type in ('internship', 'graduate') then int4range(0, 0, '[]') when f.level = 'entry' then int4range(0, 1, '[]')
-    when f.level = 'mid' then int4range(2, 2, '[]') when f.level = 'senior' then int4range(3, 3, '[]') end`;
+const JOB_GRADES = `case when j.employment_type in ('internship', 'graduate') then int4range(0, 0, '[]')
+    when j.raw_data->>'level' = 'entry' then int4range(0, 1, '[]') when j.raw_data->>'level' = 'mid' then int4range(2, 2, '[]')
+    when j.raw_data->>'level' = 'senior' then int4range(3, 3, '[]') end`;
 
 const eachRole = (roleCount: number, roleSql: (i: number) => string, separator = ",\n") =>
   Array.from({ length: roleCount }, (_, i) => roleSql(i)).join(separator);
@@ -335,8 +336,7 @@ sims as materialized (
          ${eachRole(roleCount, (i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${FIRST_ROLE_PARAM + i}::text)) as s${i}`)}${comma}
          ${eachRole(roleCount, (i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${FIRST_ROLE_PARAM + roleCount + i}::text)) as t${i}`)}${comma}
          1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = ${fixedParam("user_id")} and ${fixedParam("use_profile")})) as resume
-  from jobs j cross join lateral jsonb_to_record(j.raw_data->'facts') as f(level text)
-  cross join lateral (select ${JOB_GRADES} as g) grades
+  from jobs j cross join lateral (select ${JOB_GRADES} as g) grades
   left join title_embeddings te on te.title = j.raw_data->>'clean_title'
   where j.summary_embedding is not null${changedOnly ? ` and j.changed_at > ${changedOnlyParam(roleCount, 0)}::timestamptz` : ""}
 ),

@@ -93,7 +93,7 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     id,
     summary && vec(summary, 128),
     ad && vec(ad),
-    { facts: { level: facts.level }, clean_title: facts.cleanTitle },
+    { level: facts.level, clean_title: facts.cleanTitle },
     facts.type ?? null,
   ]);
 }

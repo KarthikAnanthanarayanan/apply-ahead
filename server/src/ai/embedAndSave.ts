@@ -6,6 +6,8 @@ import {
   saveJobContentEmbeddings,
   saveJobSummaryEmbeddings,
 } from "../../../database/queries/jobs.js";
+import { normaliseTitle } from "../../../database/queries/titles.js";
+import { jobSummaryText } from "../matching/summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./geminiEmbed.js";
 import { GeminiDailyQuotaError } from "./gemini.js";
 import { errorMessage } from "../shared/utils.js";
@@ -127,25 +129,29 @@ export async function embedNew(
   return { ...result, stored };
 }
 
-// Embeds the summaries of jobs still without a summary embedding (of these summaries, or every job's), once each, and
-// gives each summary's embedding to all its jobs. Embedded as role summaries are (embedNew), so the two compare.
+// Embeds the summaries of jobs still without a summary embedding (of jobs with these clean titles, or every job), once
+// each, and gives each summary's embedding to all its jobs. A summary is built from the job's row (jobSummaryText), and
+// embedded as role summaries are (embedNew), so the two compare. page: clean titles a page.
 export async function embedJobSummaries(
-  summaries: string[] | null = null,
+  cleanTitles: string[] | null = null,
   { page = 500, batch = false } = {},
 ): Promise<EmbedResult & { missing: number; jobs: number }> {
   const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
-  const wanted = summaries === null ? null : [...new Set(summaries)];
+  const wanted = cleanTitles === null ? null : [...new Set(cleanTitles)];
   for (let after: string | null = null; ; ) {
     const rows = await loadUnembeddedJobSummaries(wanted, after, page);
     if (rows.length === 0) break;
-    after = rows.at(-1)!;
-    result.missing += rows.length;
+    after = rows.at(-1)!.clean_title;
+    const summaries = Map.groupBy(rows, (row) => jobSummaryText(normaliseTitle(row.title), row.level ?? undefined, row.employment_type));
+    result.missing += summaries.size;
     const done = await embedInBatches(
-      rows,
+      [...summaries.keys()],
       similarityText,
       async (batchSummaries, vectors) => {
         result.jobs += await saveJobSummaryEmbeddings(
-          batchSummaries.map((summary, i) => ({ summary, embedding: summaryVector(vectors[i]!) })),
+          batchSummaries.flatMap((summary, i) =>
+            summaries.get(summary)!.map(({ title: _, ...key }) => ({ ...key, embedding: summaryVector(vectors[i]!) })),
+          ),
         );
       },
       "job summaries",
@@ -155,7 +161,6 @@ export async function embedJobSummaries(
     result.embedded += done.embedded;
     result.errors.push(...done.errors);
     if (done.quotaReached) return { ...result, quotaReached: true };
-    if (rows.length < page) break;
   }
   return result;
 }

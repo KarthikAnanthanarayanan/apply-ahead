@@ -98,18 +98,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
         `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url, raw_data,
                            work_mode, employment_type, posted_at, pay)
          values ($1, 'Acme', $2, $3, $4, $5, $6, '{}', $7, $8, $9, $10) returning id`,
-        [
-          companyId,
-          `${word}-${n}`,
-          `${word} Job ${n}`,
-          city,
-          state,
-          `https://example.com/${n}`,
-          workMode,
-          type,
-          postedAt,
-          pay,
-        ],
+        [companyId, `${word}-${n}`, `${word} Job ${n}`, city, state, `https://example.com/${n}`, workMode, type, postedAt, pay],
       );
       ids.push(rows[0]!.id);
     }

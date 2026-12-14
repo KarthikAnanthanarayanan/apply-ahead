@@ -1,36 +1,30 @@
-// Builds what's saved for a job (raw_data): its ad, its facts, its summary and its title without stage words.
+// Builds what's saved for a job (raw_data): only what has no column of its own.
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { documentText } from "../../../ai/embedAndSave.js";
-import { jobSummaryText } from "../../../matching/summaryText.js";
+import type { Level } from "../../../resumes/profile.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
 import { jobDescription } from "./descriptionText.js";
-import { baseTitle, type JobFacts } from "./levelAndPay.js";
+import { baseTitle } from "./levelAndPay.js";
 
-// description: read back for boards whose listing has none (DESCRIPTION_FETCHERS); every other board key is read fresh.
-const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key", "summary", "clean_title"]);
-
-// Basically rewrites the whole raw_data JSON blob for new and changed jobs
+// Rewrites the whole raw_data of a new or changed job: its ad (the description without its company's boilerplate), its
+// level, the key of its content text (content_key) and its title without stage words (clean_title, title_embeddings'
+// key), and the description itself when the board's listing has none (DESCRIPTION_FETCHERS reads it back).
 export function jobDataToSave(
   jobBoard: JobBoard,
   title: string,
   rawData: Record<string, unknown>,
-  facts: JobFacts,
-  employmentType: string | null,
+  level: Level | undefined,
   boilerplate: ReadonlySet<string>,
 ): Record<string, unknown> {
-  const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...boardData } = rawData;
-  const description = jobDescription(jobBoard, boardData);
-  const ad = adWithoutCompanyBoilerplate(description, boilerplate);
-  const normalised = normaliseTitle(title);
-  const fullRawData = {
-    ...boardData,
-    facts,
-    summary: jobSummaryText(normalised, facts.level, employmentType),
-    clean_title: baseTitle(normalised),
+  const ad = adWithoutCompanyBoilerplate(jobDescription(jobBoard, rawData), boilerplate);
+  const saved = {
+    description: rawData.description,
     ad,
-    ...(ad ? { content_key: createHash("sha256").update(documentText(title, ad)).digest("hex") } : {}),
+    level,
+    content_key: ad ? createHash("sha256").update(documentText(title, ad)).digest("hex") : undefined,
+    clean_title: baseTitle(normaliseTitle(title)),
   };
-  return Object.fromEntries(Object.entries(fullRawData).filter(([key]) => STORED_KEYS.has(key)));
+  return Object.fromEntries(Object.entries(saved).filter(([, value]) => value !== undefined));
 }

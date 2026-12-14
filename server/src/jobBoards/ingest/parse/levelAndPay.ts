@@ -2,10 +2,6 @@ import type { Level } from "../../../resumes/profile.js";
 
 type Seniority = (typeof SENIORITIES)[number];
 
-export interface JobFacts {
-  level?: Level;
-}
-
 const SENIORITIES = ["intern", "graduate", "entry", "mid", "senior", "lead", "exec"] as const;
 const SENIORITY_LEVEL: Record<Seniority, Level> = {
   intern: "entry",
@@ -19,14 +15,14 @@ const SENIORITY_LEVEL: Record<Seniority, Level> = {
 
 // Returns: { level: "entry", employmentType: "internship" } etc. employmentType: the job type the title gives, over
 // whatever the board says ("2028 Technology Graduate Program" on a full-time listing is a graduate job).
-export function jobFacts(title: string, description: string): JobFacts & { employmentType?: "internship" | "graduate" } {
+export function jobFacts(title: string, description: string): { level?: Level; employmentType?: "internship" | "graduate" } {
   const inAd = experienceSeniority(description);
   const inTitle = titleSeniority(title);
   let seniority = inTitle ?? inAd;
   if (inTitle && inAd && inAd !== "senior" && SENIORITIES.indexOf(inAd) < SENIORITIES.indexOf(inTitle)) {
     seniority = inAd; // the ad asks for less than the title says
   }
-  const facts: JobFacts & { employmentType?: "internship" | "graduate" } = {};
+  const facts: { level?: Level; employmentType?: "internship" | "graduate" } = {};
   if (seniority) facts.level = SENIORITY_LEVEL[seniority];
   if (inTitle === "intern") facts.employmentType = "internship";
   if (inTitle === "graduate") facts.employmentType = "graduate";
