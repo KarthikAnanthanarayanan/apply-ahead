@@ -2,6 +2,7 @@ export const MIN_AD_CHARS = 300; // fewer left than this and the job counts as h
 const REPEATED_IN_ADS = 3; // A paragraph in this many of a company's ads is the company's, not the job's.
 
 // Paragraphs found in at least REPEATED_IN_ADS of these ads (jobDescription)
+// OUTPUTS REPEATED LINES NOT PARAS
 export function repeatedParagraphs(descriptions: string[]): Set<string> {
   const counts = new Map<string, number>();
   const seenAds = new Set<string>();
@@ -13,15 +14,17 @@ export function repeatedParagraphs(descriptions: string[]): Set<string> {
     const keys = new Set(lines.map(paragraphKey).filter(Boolean)); // filter Boolean drops empty keys AND DEDUP
     for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
   }
-  return new Set([...counts].flatMap(([key, count]) => (count >= REPEATED_IN_ADS ? [key] : [])));
+  const boilerplate = new Set<string>();
+  for (const [key, count] of counts) if (count >= REPEATED_IN_ADS) boilerplate.add(key);
+  return boilerplate;
 }
 
 // The job's own ad text for matching, without the company's repeated boilerplate:
 //   "About Acme...\nBuild APIs in TypeScript...\nBenefits..." -> "Build APIs in TypeScript..."
-export function cleanAd(description: string, repeated: ReadonlySet<string> = new Set()): string | null {
+export function adWithoutCompanyBoilerplate(description: string, boilerplate: ReadonlySet<string> = new Set()): string | null {
   const lines = adLines(description);
-  const unrepeated = lines.filter((line) => !repeated.has(paragraphKey(line)));
-  const kept = unrepeated.join("\n").length >= MIN_AD_CHARS ? unrepeated : lines;
+  const withoutBoilerplate = lines.filter((line) => !boilerplate.has(paragraphKey(line)));
+  const kept = withoutBoilerplate.join("\n").length >= MIN_AD_CHARS ? withoutBoilerplate : lines;
   const ad = kept.join("\n");
   return ad.length >= MIN_AD_CHARS ? ad : null;
 }

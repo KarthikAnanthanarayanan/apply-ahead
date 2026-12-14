@@ -6,7 +6,7 @@ import type { Education, Level } from "../resumes/profile.js";
 
 export type PersonStage = "early" | "final" | "graduated";
 
-export interface CandidateFacts {
+export interface PersonFacts {
   level: Level;
   yearsExperience: number | null;
   stage: PersonStage;
@@ -36,9 +36,9 @@ export function academicYear(now: Date): number {
   return now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
 }
 
-// How senior the person is on the finer scale scoring compares jobs on (shortlist.ts: GRADES): entry under a year of
+// How senior the person is on the finer scale scoring compares jobs on (shortlist.ts: JOB_GRADES): entry under a year of
 // experience 0 and from a year 1, mid 2, senior 3, and a senior whose roles lead a team or an organisation 4 or 5.
-export function personGrade(candidate: Pick<CandidateFacts, "level" | "yearsExperience">, roleTitles: string[]): number {
+export function personGrade(candidate: Pick<PersonFacts, "level" | "yearsExperience">, roleTitles: string[]): number {
   const grade = experienceGrade(candidate.level, candidate.yearsExperience);
   if (grade < 3) return grade;
   const leads = roleTitles.map(titleSeniority);

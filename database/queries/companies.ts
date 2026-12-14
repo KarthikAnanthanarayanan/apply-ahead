@@ -1,5 +1,5 @@
 import { supabase } from "../client.js";
-import { allPages, PAGE_SIZE } from "./pages.js";
+import { loadAllRows, PAGE_SIZE } from "./pages.js";
 
 const UPSERT_BATCH_SIZE = 50;
 
@@ -24,8 +24,8 @@ export async function loadCompanies<T>(limit: number | null): Promise<T[]> {
 }
 
 // "job_board:company_board_id" of every saved company, so discovery doesn't verify them again.
-export async function loadSavedBoards(): Promise<Set<string>> {
-  const rows = await allPages("companies", (from, to) =>
+export async function loadSavedBoardKeys(): Promise<Set<string>> {
+  const rows = await loadAllRows("companies", (from, to) =>
     supabase.from("companies").select("job_board, company_board_id").order("id").range(from, to),
   );
   return new Set(rows.map((row) => `${row.job_board}:${String(row.company_board_id).toLowerCase()}`));
@@ -51,8 +51,8 @@ export async function upsertCompanies(companies: object[]) {
 }
 
 // The error's message, or null when it saved.
-export async function updateCompany(companyId: string, update: Record<string, unknown>): Promise<string | null> {
-  const { error } = await supabase.from("companies").update(update).eq("id", companyId);
+export async function updateCompany(companyId: string, changes: Record<string, unknown>): Promise<string | null> {
+  const { error } = await supabase.from("companies").update(changes).eq("id", companyId);
   return error ? error.message : null;
 }
 

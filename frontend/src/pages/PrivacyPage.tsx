@@ -1,4 +1,4 @@
-import { stillMotion } from "../lib/motion";
+import { prefersReducedMotion } from "../lib/reducedMotion";
 import type { View } from "../lib/router";
 
 // The privacy policy. Matches flag no requirements, Google's AI also turns the roles a user wants into embeddings, some
@@ -63,7 +63,7 @@ export function PrivacyPage({ go }: { go: (view: View) => void }) {
         }
         const section = document.getElementById(target.dataset.scroll ?? "");
         if (!section) return;
-        section.scrollIntoView({ behavior: stillMotion() ? "auto" : "smooth", block: "start" });
+        section.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
         section.setAttribute("tabindex", "-1");
         section.focus({ preventScroll: true });
       }}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { oneLine } from "../shared/utils.js";
+import { withoutLineBreaks } from "../shared/utils.js";
 
 // Entry covers students, interns, graduates and juniors; senior covers leads, managers and executives.
 export const LEVELS = ["entry", "mid", "senior"] as const;
@@ -92,7 +92,7 @@ export const ConfirmedProfileSchema = z.object(
       .array(
         z
           .string({ message: "Each wanted role must be text." })
-          .transform(toOneLine) // a role is one line: its chip, and the first line of its summary
+          .transform(withoutLineBreaksOrTabs) // a role is one line: its chip, and the first line of its summary
           .pipe(
             z
               .string()
@@ -168,7 +168,7 @@ export const ConfirmedProfileSchema = z.object(
 function editedText(what: string, max: number) {
   return z
     .string({ message: `${what} must be text.` })
-    .transform(toOneLine)
+    .transform(withoutLineBreaksOrTabs)
     .pipe(
       z
         .string()
@@ -188,8 +188,8 @@ function optionalList<T extends z.ZodType>(schema: T) {
 
 export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;
 
-function toOneLine(text: string): string {
-  return oneLine(text).replace(/\t/g, " ");
+function withoutLineBreaksOrTabs(text: string): string {
+  return withoutLineBreaks(text).replace(/\t/g, " ");
 }
 
 function isPrintable(text: string): boolean {

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from "react";
 import { TickIcon } from "../../components/Icons";
-import { number } from "../../lib/format";
+import { countFormatter } from "../../lib/format";
 
 export interface ScoringRun {
   running: boolean;
@@ -22,14 +22,14 @@ export function ScoringBanner({ run }: { run: ScoringRun }) {
   const bucket = Math.floor(pct / 10); // screen readers hear the count each time another 10% is scored
   const [said, setSaid] = useState({ bucket, text: "Scoring your matches" });
   if (running && bucket !== said.bucket) {
-    setSaid({ bucket, text: bucket ? `${number(scored)} of ${number(total)} jobs scored` : "Scoring your matches" });
+    setSaid({ bucket, text: bucket ? `${countFormatter(scored)} of ${countFormatter(total)} jobs scored` : "Scoring your matches" });
   }
 
   if (!running && finished === null) return null;
   const done = running
     ? null
     : finished
-      ? { msg: "Your shortlist is ready, best match first", num: `${number(finished)} in Yours` }
+      ? { msg: "Your shortlist is ready, best match first", num: `${countFormatter(finished)} in Yours` }
       : { msg: "Scoring finished. Widen the roles on your profile to see more matches.", num: null };
   // One element from start to finish, so its status region is in place before the totals are announced.
   return (
@@ -47,7 +47,7 @@ export function ScoringBanner({ run }: { run: ScoringRun }) {
           ? done.num && <span className="scan-num">{done.num}</span>
           : total > 0 && (
               <span className="scan-num">
-                <b>{pct}%</b> · {number(scored)} of {number(total)}
+                <b>{pct}%</b> · {countFormatter(scored)} of {countFormatter(total)}
               </span>
             )}
       </div>

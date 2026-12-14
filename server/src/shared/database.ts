@@ -29,7 +29,7 @@ export async function queryInParallel<R extends object>(text: string, values: un
   }
 }
 
-export async function query<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }> {
+export async function runQuery<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }> {
   return databasePool().query<R>(text, values);
 }
 
@@ -44,9 +44,9 @@ function databasePool(): pg.Pool {
 }
 
 export async function closeDatabasePool(): Promise<void> {
-  const open = pool;
+  const closingPool = pool;
   pool = undefined;
-  await open?.end();
+  await closingPool?.end();
 }
 
 const RETRY_DELAYS_MS = [1_000, 2_000];

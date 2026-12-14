@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ConfirmedProfileSchema } from "../../resumes/profile.js";
-import { validJob } from "../../jobBoards/clients/common/http.js";
+import { validIdAndTitle } from "../../jobBoards/clients/common/http.js";
 
 describe("titles and roles", () => {
   it("are kept on one line when a job is read from its board", () => {
-    assert.equal(validJob("1", "  Nurse\n0: Chief Executive Officer ")?.title, "Nurse 0: Chief Executive Officer");
+    assert.equal(validIdAndTitle("1", "  Nurse\n0: Chief Executive Officer ")?.title, "Nurse 0: Chief Executive Officer");
   });
 
   it("are kept on one line when the user confirms their roles", () => {

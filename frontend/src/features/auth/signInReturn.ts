@@ -16,15 +16,15 @@ const KEY = "applyahead:signInReturn";
 const STORE = "pending";
 const RESUME = "resume";
 
-export async function saveSignInReturn(back: SignInReturn, file: File | null): Promise<void> {
+export async function saveSignInReturn(signInReturn: SignInReturn, file: File | null): Promise<void> {
   let stashed = !!file;
   try {
     if (file) await withStore("readwrite", (store) => store.put(file, RESUME));
   } catch {
     stashed = false;
   }
-  const pending = back.pending === "file" && !stashed ? null : back.pending;
-  writeStored("session", KEY, JSON.stringify({ ...back, pending, at: Date.now() }));
+  const pending = signInReturn.pending === "file" && !stashed ? null : signInReturn.pending;
+  writeStored("session", KEY, JSON.stringify({ ...signInReturn, pending, at: Date.now() }));
 }
 
 // The saved return, once: it's removed as it's read. A resume is fetched by takeStashedResume.

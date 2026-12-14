@@ -1,15 +1,15 @@
 import { supabase } from "../../../database/client.js";
-import { inList, inListBatches } from "../../../database/queries/inList.js";
+import { quotedList, requestSizedBatches } from "../../../database/queries/quotedList.js";
 import {
   loadUnembeddedJobContents,
   loadUnembeddedJobSummaries,
   saveJobContentEmbeddings,
   saveJobSummaryEmbeddings,
 } from "../../../database/queries/jobs.js";
-import { embedBatchSize, embedByBatch, embedContent } from "./embed.js";
+import { embedBatchSize, embedByBatch, embedContent } from "./geminiEmbed.js";
 import { GeminiDailyQuotaError } from "./gemini.js";
 import { errorMessage } from "../shared/utils.js";
-import { query } from "../shared/database.js";
+import { runQuery } from "../shared/database.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.
@@ -43,8 +43,10 @@ export async function embedJobContents(
     const done = await embedInBatches(
       contents,
       (content) => content.text,
-      async (batch, vectors) => {
-        result.jobs += await saveJobContentEmbeddings(batch.map((content, i) => ({ key: content.key, embedding: toVector(vectors[i]!) })));
+      async (batchContents, vectors) => {
+        result.jobs += await saveJobContentEmbeddings(
+          batchContents.map((content, i) => ({ key: content.key, embedding: toVector(vectors[i]!) })),
+        );
       },
       "job contents",
       batch ? page : null,
@@ -80,16 +82,16 @@ export async function embedTitles(
   batchSize: number | null = null,
   onDemand = false,
 ): Promise<EmbedResult & { stored: Set<string> }> {
-  const all =
+  const titlesToEmbed =
     titles ??
     (
-      await query<{ title: string }>(
+      await runQuery<{ title: string }>(
         `select distinct j.raw_data->>'clean_title' as title from jobs j
          where j.raw_data ? 'clean_title' and not exists (select 1 from title_embeddings t where t.title = j.raw_data->>'clean_title')`,
         [],
       )
     ).rows.map((row) => row.title);
-  return embedNew(all, "title_embeddings", "title", "titles", batchSize, onDemand);
+  return embedNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize, onDemand);
 }
 
 // Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, and says which of them it
@@ -104,8 +106,8 @@ export async function embedNew(
 ): Promise<EmbedResult & { stored: Set<string> }> {
   const distinct = [...new Set(texts)];
   const stored = new Set<string>();
-  for (const batch of inListBatches(distinct)) {
-    const { data, error } = await supabase.from(table).select(key).filter(key, "in", inList(batch));
+  for (const batch of requestSizedBatches(distinct)) {
+    const { data, error } = await supabase.from(table).select(key).filter(key, "in", quotedList(batch));
     if (error) throw new Error(`Could not load ${table}: ${error.message}`);
     for (const row of data as unknown as Record<string, string>[]) stored.add(row[key]!);
   }
@@ -141,8 +143,10 @@ export async function embedJobSummaries(
     const done = await embedInBatches(
       rows,
       similarityText,
-      async (batch, vectors) => {
-        result.jobs += await saveJobSummaryEmbeddings(batch.map((summary, i) => ({ summary, embedding: summaryVector(vectors[i]!) })));
+      async (batchSummaries, vectors) => {
+        result.jobs += await saveJobSummaryEmbeddings(
+          batchSummaries.map((summary, i) => ({ summary, embedding: summaryVector(vectors[i]!) })),
+        );
       },
       "job summaries",
       batch ? page : null,
@@ -187,7 +191,7 @@ async function embedInBatches<T>(
 }
 
 // SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
-// users want (role_summaries), each a one-line summary (signals.ts).
+// users want (role_summaries), each a one-line summary (summaryText.ts).
 //   "task: sentence similarity | query: Role: backend engineer. Level: senior."
 function similarityText(text: string): string {
   return `task: sentence similarity | query: ${text}`;

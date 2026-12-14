@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
-import { loadSavedBoards, upsertCompanies } from "../../../../database/queries/companies.js";
-import { crawlSearched, saveCrawlRun } from "../../../../database/queries/crawlRuns.js";
+import { loadSavedBoardKeys, upsertCompanies } from "../../../../database/queries/companies.js";
+import { isCrawlSearched, saveCrawlRun } from "../../../../database/queries/crawlRuns.js";
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
 import { withBoardTurn } from "../clients/common/concurrency.js";
@@ -99,20 +99,20 @@ let lastCcRequestEndedAt = 0; // global variable for timing for rate-limits
 export async function discoverCompanies(): Promise<void> {
   // The id of Common Crawl's newest snapshot (e.g. last time the bot had scraped the web)
   const indexesUrl = `${CC_INDEXES_URL}/index.html`;
-  const indexes = await ccGet(indexesUrl);
+  const indexes = await commonCrawlGet(indexesUrl);
   if (!indexes.ok) throw new Error(`Could not fetch ${indexesUrl}: ${indexes.reason}`);
   // Index ids are "CC-MAIN-YYYY-WW", so largest is newest.
   const indexId = (indexes.body.toString().match(/CC-MAIN-\d{4}-\d{2}/g) ?? []).sort().at(-1);
   if (!indexId) throw new Error(`No CC-MAIN-YYYY-WW index ids found in ${indexesUrl}`);
-  if (await crawlSearched(indexId)) {
+  if (await isCrawlSearched(indexId)) {
     // avoids wasted http calls
     console.log(`${indexId}: already searched, waiting for a newer snapshot`);
     return;
   }
-  const saved = await loadSavedBoards();
+  const saved = await loadSavedBoardKeys();
 
   // The snapshot's blocks, for every single piece of data across the web, not just job boards
-  const cluster = await ccGet(`${CC_INDEXES_URL}/${indexId}/indexes/cluster.idx`);
+  const cluster = await commonCrawlGet(`${CC_INDEXES_URL}/${indexId}/indexes/cluster.idx`);
   if (!cluster.ok) throw new Error(`${indexId}: could not fetch cluster.idx: ${cluster.reason}`);
   const blocks = cluster.body
     .toString()
@@ -145,7 +145,7 @@ export async function discoverCompanies(): Promise<void> {
     else found.push(...urls);
   }
 
-  // Retry reading blocks that fail one time (2 sets of expo backoff because ccGet already has it)
+  // Retry reading blocks that fail one time (2 sets of expo backoff because commonCrawlGet already has it)
   let stillFailed = 0;
   for (const block of failedBlocks) {
     const urls = await readBlock(indexId, block);
@@ -205,7 +205,10 @@ export async function readBlock(
   indexId: string,
   block: { file: string; offset: number; length: number },
 ): Promise<{ jobBoard: JobBoard; url: string }[] | null> {
-  const res = await ccGet(`${CC_INDEXES_URL}/${indexId}/indexes/${block.file}`, `${block.offset}-${block.offset + block.length - 1}`);
+  const res = await commonCrawlGet(
+    `${CC_INDEXES_URL}/${indexId}/indexes/${block.file}`,
+    `${block.offset}-${block.offset + block.length - 1}`,
+  );
   if (!res.ok) {
     console.warn(`${indexId} ${block.file}@${block.offset}: ${res.reason}, skipped`);
     return null;
@@ -237,7 +240,7 @@ export async function readBlock(
 }
 
 // Sends a GET request to CC with ratelimits: a second between requests, and up to 5 attempts
-async function ccGet(url: string, range?: string): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }> {
+async function commonCrawlGet(url: string, range?: string): Promise<{ ok: true; body: Buffer } | { ok: false; reason: string }> {
   let reason = "not tried";
   for (let attempt = 1; attempt <= 5; attempt++) {
     if (attempt > 1) {

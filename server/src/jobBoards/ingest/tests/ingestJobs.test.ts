@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import type { AtsJob } from "../../clients/common/types.js";
-import { fillDescriptions, filterJobs, rowsToSave, type Company, type JobRow } from "../ingestJobs.js";
-import { settings } from "../../../shared/env.js";
+import type { FetchedJob } from "../../clients/common/types.js";
+import { fillDescriptions, australianJobRows, rowsToSave, type Company, type JobRow } from "../ingestJobs.js";
+import { settings } from "../../../shared/settings.js";
 
 const NOW = Date.parse("2026-11-29T00:00:00Z");
 
-function job(overrides: Partial<AtsJob>): AtsJob {
+function job(overrides: Partial<FetchedJob>): FetchedJob {
   return {
     boardJobId: "1",
     title: "Registered Nurse",
@@ -21,10 +21,10 @@ function job(overrides: Partial<AtsJob>): AtsJob {
   };
 }
 
-describe("filterJobs", () => {
+describe("australianJobRows", () => {
   it("saves the job's metadata, keeping a posting date stored earlier when the board no longer gives one, else when first stored", () => {
     const metadata = { workMode: "hybrid" as const, employmentType: "graduate" as const, postedAt: null };
-    const rows = filterJobs(
+    const rows = australianJobRows(
       "company",
       [job({ boardJobId: "1", city: "Sydney", metadata }), job({ boardJobId: "2", city: "Perth", metadata })],
       NOW,
@@ -40,7 +40,7 @@ describe("filterJobs", () => {
   });
 
   it("drops a job outside Australia or with no link to apply through", () => {
-    const rows = filterJobs(
+    const rows = australianJobRows(
       "company",
       [
         job({ boardJobId: "1", city: "Sydney" }),
@@ -58,7 +58,7 @@ describe("filterJobs", () => {
 
   it("keeps a stored date over the board's later updated date, so the job doesn't move while it's listed", () => {
     const day = 24 * 60 * 60 * 1000;
-    const rows = filterJobs(
+    const rows = australianJobRows(
       "company",
       [job({ boardJobId: "1", city: "Sydney", updatedAt: new Date(NOW - day).toISOString() })],
       NOW,
@@ -72,7 +72,7 @@ describe("filterJobs", () => {
 
   it("keeps every listed job however old the board dates it", () => {
     const day = 24 * 60 * 60 * 1000;
-    const rows = filterJobs(
+    const rows = australianJobRows(
       "company",
       [
         job({ boardJobId: "1", city: "Laverton", updatedAt: new Date(NOW - 20 * day).toISOString() }),
@@ -90,7 +90,7 @@ describe("filterJobs", () => {
 
   it("keeps the stored description of a job whose listing has none", () => {
     // Workday and BambooHR descriptions are fetched from each job's own page, so the nightly listing mustn't wipe them.
-    const rows = filterJobs(
+    const rows = australianJobRows(
       "company",
       [
         job({ boardJobId: "1", city: "Sydney", raw: { title: "Nurse" } }),
@@ -111,7 +111,7 @@ describe("filterJobs", () => {
 });
 
 function twoRows() {
-  return filterJobs("company", [job({ boardJobId: "1", city: "Sydney" }), job({ boardJobId: "2", city: "Perth" })], NOW);
+  return australianJobRows("company", [job({ boardJobId: "1", city: "Sydney" }), job({ boardJobId: "2", city: "Perth" })], NOW);
 }
 
 describe("rowsToSave", () => {

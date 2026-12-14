@@ -1,5 +1,5 @@
-import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchJobsResult } from "../common/types.js";
+import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { placeJob } from "../../ingest/parse/australianLocation.js";
 
@@ -9,8 +9,8 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   if (!isRecord(res.body) || !Array.isArray(res.body.jobs))
     return { ok: false, reason: "unexpected response shape: expected { jobs: [...] }" };
 
-  const jobs = records(res.body.jobs).flatMap((job): AtsJob[] => {
-    const valid = validJob(job.id, job.title);
+  const jobs = records(res.body.jobs).flatMap((job): FetchedJob[] => {
+    const valid = validIdAndTitle(job.id, job.title);
     if (!valid) return [];
     const location = isRecord(job.location) ? stringOrNull(job.location.name) : null;
     return [
@@ -29,7 +29,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         ...withMetadata("greenhouse", job, valid.title),
         applyUrl: stringOrNull(job.absolute_url),
         // updated_at moves when the job is edited or reposted and first_published is the original posting date.
-        updatedAt: jobDate(job.updated_at, job.first_published),
+        updatedAt: latestDate(job.updated_at, job.first_published),
         raw: job,
       },
     ];

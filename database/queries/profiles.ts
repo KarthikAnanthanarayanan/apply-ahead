@@ -7,7 +7,7 @@ export async function createProfileIfMissing(userId: string): Promise<void> {
 }
 
 // Whether a confirmed user's matches are out of date (see matches_stale): false without a confirmed profile.
-export async function matchesStale(userId: string): Promise<boolean> {
+export async function areMatchesStale(userId: string): Promise<boolean> {
   const { data, error } = await supabase.rpc("matches_stale", { p_user_id: userId });
   if (error) throw new Error(`Could not check whether the matches are stale: ${error.message}`);
   return data === true;
@@ -27,7 +27,7 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
 }
 
 // Saves the profile's level and details. The user's roles are saved with their summaries by
-// server/src/matching/userRoles.ts.
+// server/src/matching/prepareScoring.ts.
 export async function saveProfile(
   userId: string,
   profile: { level: string; education?: unknown[]; experience?: unknown[]; projects?: unknown[] },

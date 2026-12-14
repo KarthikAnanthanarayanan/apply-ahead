@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { stillMotion } from "../../lib/motion";
+import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 // States that have played this session: coming back to one shows its last line without typing it again.
 const played = new Set<string>();
 const widths = new Map<string, number>();
-let canvas: CanvasRenderingContext2D | null = null;
+let measuringContext: CanvasRenderingContext2D | null = null;
 
-type Run = {
+type TypingRun = {
   shown: string;
   target: string;
   index: number;
@@ -16,13 +16,13 @@ type Run = {
   lines: string[];
   settle: boolean;
 };
-type SetFrame = (frame: Pick<Run, "shown" | "mode" | "done">) => void;
+type SetFrame = (frame: Pick<TypingRun, "shown" | "mode" | "done">) => void;
 
 // A heading that types a line, holds it, deletes back to what the next line shares and types the rest. It plays a
 // state once and settles on its last line. It stays on one line: its size comes from the longest line, so nothing
 // under it moves as it types. Screen readers get one steady line (the last, or the first while it keeps going), and
 // with reduced motion that's all anyone sees.
-export function Typewriter({
+export function TypingHeadline({
   id,
   className,
   lines,
@@ -36,10 +36,10 @@ export function Typewriter({
   settle: boolean; // stop on the last line once it's typed; otherwise keep going round
 }) {
   const steady = (settle ? lines[lines.length - 1] : lines[0]) ?? "";
-  const still = stillMotion();
+  const reducedMotion = prefersReducedMotion();
   const heading = useRef<HTMLHeadingElement>(null);
   const seen = played.has(state);
-  const run = useRef<Run>({
+  const run = useRef<TypingRun>({
     shown: seen ? steady : "",
     target: "",
     index: 0,
@@ -54,29 +54,29 @@ export function Typewriter({
   const [frame, setFrame] = useState(() => ({ shown: run.current.shown, mode: run.current.mode, done: run.current.done }));
 
   const fit = useCallback(() => {
-    const h = heading.current;
-    if (!h) return;
-    h.style.fontSize = "";
-    const room = h.clientWidth - 8;
+    const headingElement = heading.current;
+    if (!headingElement) return;
+    headingElement.style.fontSize = "";
+    const room = headingElement.clientWidth - 8;
     if (room <= 0) return;
-    const style = getComputedStyle(h);
+    const style = getComputedStyle(headingElement);
     const max = parseFloat(style.fontSize) || 32;
     // The widest line, in em, measured in the heading's own font. Measures are forgotten whenever a font finishes loading.
     const face = `${style.fontWeight} 100px ${style.fontFamily}`;
-    canvas ??= document.createElement("canvas").getContext("2d");
-    if (!canvas) return;
+    measuringContext ??= document.createElement("canvas").getContext("2d");
+    if (!measuringContext) return;
     let widest = 0;
     for (const line of run.current.lines) {
       const k = `${face}|${line}`;
       if (!widths.has(k)) {
-        canvas.font = face;
-        widths.set(k, canvas.measureText(line).width / 100);
+        measuringContext.font = face;
+        widths.set(k, measuringContext.measureText(line).width / 100);
       }
       widest = Math.max(widest, widths.get(k)!);
     }
     if (!widest) return;
     const size = Math.max(15, Math.min(max, room / widest));
-    if (size < max) h.style.fontSize = `${size.toFixed(1)}px`;
+    if (size < max) headingElement.style.fontSize = `${size.toFixed(1)}px`;
   }, []);
 
   const linesKey = lines.join("\n");
@@ -112,80 +112,80 @@ export function Typewriter({
   }, [fit]);
 
   useEffect(() => {
-    if (still) return;
-    const r = run.current;
+    if (reducedMotion) return;
+    const typingRun = run.current;
     const timer: { id?: ReturnType<typeof setTimeout> } = {};
-    if (r.state !== state) {
-      r.state = state;
+    if (typingRun.state !== state) {
+      typingRun.state = state;
       if (played.has(state)) {
-        r.index = r.lines.length - 1;
-        r.shown = r.lines[r.index] ?? "";
-        r.mode = "hold";
-        r.done = true;
-        paint(r, setFrame);
+        typingRun.index = typingRun.lines.length - 1;
+        typingRun.shown = typingRun.lines[typingRun.index] ?? "";
+        typingRun.mode = "hold";
+        typingRun.done = true;
+        paint(typingRun, setFrame);
         return;
       }
-      r.index = 0;
-      r.target = r.lines[0] ?? "";
-      r.mode = r.shown ? "delete" : "type";
-      r.done = false;
+      typingRun.index = 0;
+      typingRun.target = typingRun.lines[0] ?? "";
+      typingRun.mode = typingRun.shown ? "delete" : "type";
+      typingRun.done = false;
     }
-    if (!r.done) tick(r, setFrame, timer);
+    if (!typingRun.done) tick(typingRun, setFrame, timer);
     return () => clearTimeout(timer.id);
-  }, [state, still]);
+  }, [state, reducedMotion]);
 
-  const busy = !still && frame.mode !== "hold";
+  const busy = !reducedMotion && frame.mode !== "hold";
   return (
     <h1 ref={heading} id={id} className={`${className} tw-h${busy ? " tw-busy" : ""}${frame.done ? " tw-done" : ""}`}>
       <span className="sr">{steady}</span>
       <span className="tw-text" aria-hidden="true">
-        {still ? steady : frame.shown}
+        {reducedMotion ? steady : frame.shown}
       </span>
       <span className="tw-caret" aria-hidden="true" />
     </h1>
   );
 }
 
-function tick(r: Run, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTimeout> }) {
-  if (r.mode === "delete") {
-    const next = r.lines[r.index % r.lines.length] ?? "";
-    if (r.shown && !next.startsWith(r.shown)) r.shown = r.shown.slice(0, -1);
+function tick(typingRun: TypingRun, setFrame: SetFrame, timer: { id?: ReturnType<typeof setTimeout> }) {
+  if (typingRun.mode === "delete") {
+    const next = typingRun.lines[typingRun.index % typingRun.lines.length] ?? "";
+    if (typingRun.shown && !next.startsWith(typingRun.shown)) typingRun.shown = typingRun.shown.slice(0, -1);
     else {
-      r.mode = "type";
-      r.target = next;
+      typingRun.mode = "type";
+      typingRun.target = next;
     }
-    paint(r, setFrame);
-    timer.id = setTimeout(() => tick(r, setFrame, timer), r.mode === "delete" ? 20 : 160);
+    paint(typingRun, setFrame);
+    timer.id = setTimeout(() => tick(typingRun, setFrame, timer), typingRun.mode === "delete" ? 20 : 160);
     return;
   }
-  if (r.mode === "type") {
-    if (!r.target.startsWith(r.shown)) {
-      r.mode = "delete";
-      tick(r, setFrame, timer);
+  if (typingRun.mode === "type") {
+    if (!typingRun.target.startsWith(typingRun.shown)) {
+      typingRun.mode = "delete";
+      tick(typingRun, setFrame, timer);
       return;
     }
-    if (r.shown.length < r.target.length) {
-      r.shown = r.target.slice(0, r.shown.length + 1);
-      paint(r, setFrame);
-      const typed = r.shown.slice(-1);
-      timer.id = setTimeout(() => tick(r, setFrame, timer), typed === "," ? 150 : typed === " " ? 50 : 28 + Math.random() * 26);
+    if (typingRun.shown.length < typingRun.target.length) {
+      typingRun.shown = typingRun.target.slice(0, typingRun.shown.length + 1);
+      paint(typingRun, setFrame);
+      const typed = typingRun.shown.slice(-1);
+      timer.id = setTimeout(() => tick(typingRun, setFrame, timer), typed === "," ? 150 : typed === " " ? 50 : 28 + Math.random() * 26);
       return;
     }
-    r.mode = "hold";
-    r.done = r.settle && r.index === r.lines.length - 1;
-    paint(r, setFrame);
-    if (r.done) {
-      played.add(r.state);
+    typingRun.mode = "hold";
+    typingRun.done = typingRun.settle && typingRun.index === typingRun.lines.length - 1;
+    paint(typingRun, setFrame);
+    if (typingRun.done) {
+      played.add(typingRun.state);
       return;
     }
-    timer.id = setTimeout(() => tick(r, setFrame, timer), r.index % r.lines.length === 0 ? 2100 : 1800);
+    timer.id = setTimeout(() => tick(typingRun, setFrame, timer), typingRun.index % typingRun.lines.length === 0 ? 2100 : 1800);
     return;
   }
-  r.index = (r.index + 1) % r.lines.length;
-  r.mode = "delete";
-  tick(r, setFrame, timer);
+  typingRun.index = (typingRun.index + 1) % typingRun.lines.length;
+  typingRun.mode = "delete";
+  tick(typingRun, setFrame, timer);
 }
 
-function paint(r: Run, setFrame: SetFrame) {
-  setFrame({ shown: r.shown, mode: r.mode, done: r.done });
+function paint(typingRun: TypingRun, setFrame: SetFrame) {
+  setFrame({ shown: typingRun.shown, mode: typingRun.mode, done: typingRun.done });
 }

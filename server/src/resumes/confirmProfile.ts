@@ -1,5 +1,5 @@
 import { loadProfileForScoring, saveProfile } from "../../../database/queries/profiles.js";
-import { prepareScoring } from "../matching/userRoles.js";
+import { prepareScoring } from "../matching/prepareScoring.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profile.js";
 import { normaliseTitle } from "../../../database/queries/titles.js";
 import { validationMessage } from "../shared/utils.js";
@@ -26,7 +26,7 @@ const rolesKey = (profile: MatchedFields) =>
   JSON.stringify([...new Set((profile.wanted_roles ?? []).map(normaliseTitle).filter(Boolean))].sort());
 const detailsKey = (profile: MatchedFields) => JSON.stringify(normalisedContent([profile.education, profile.experience, profile.projects]));
 
-// Saves what the user confirmed, with what scoring compares (userRoles.ts: their roles' summaries and their profile's
+// Saves what the user confirmed, with what scoring compares (prepareScoring.ts: their roles' summaries and their profile's
 // embedding, each embedded only when new), then queues a scoring run when anything that decides their matches changed.
 // The run is SQL alone, so it starts at once. errors: what couldn't be embedded (the run scores without it, and the
 // next confirm tries again).

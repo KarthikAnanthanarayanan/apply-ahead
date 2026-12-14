@@ -3,16 +3,16 @@ const MAX_VALUES = 100;
 // database, and 100 long Workday job ids or non-Latin titles came to more than that.
 const MAX_ENCODED_CHARS = 4_000;
 
-// A PostgREST in.(...) list that matches each value exactly, for .filter(column, "in", inList(values)). supabase-js's
+// A PostgREST in.(...) list that matches each value exactly, for .filter(column, "in", quotedList(values)). supabase-js's
 // .in() wraps a value holding a comma or bracket in double quotes without escaping the double quotes and backslashes
 // inside it, so a title like '"lead engineer - melbourne, vic"' silently matched nothing.
-export function inList(values: readonly string[]): string {
+export function quotedList(values: readonly string[]): string {
   return `(${values.map(quote).join(",")})`;
 }
 
 // values split into batches small enough for one request's in.(...) list: at most MAX_VALUES values, and at most
 // MAX_ENCODED_CHARS once URL-encoded (a single longer value goes alone).
-export function inListBatches(values: readonly string[]): string[][] {
+export function requestSizedBatches(values: readonly string[]): string[][] {
   const batches: string[][] = [];
   let batch: string[] = [];
   let chars = 0;

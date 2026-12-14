@@ -16,7 +16,7 @@ const JOB_BOARDS = [
 ] as const;
 export type JobBoard = (typeof JOB_BOARDS)[number];
 
-export interface AtsJob {
+export interface FetchedJob {
   boardJobId: string;
   title: string;
   city: string | null;
@@ -25,13 +25,13 @@ export interface AtsJob {
   metadata: JobMetadata; // work mode, job type and posting date, from withMetadata
   applyUrl: string | null;
   raw: Record<string, unknown>;
-  updatedAt: string | null; // the board's last-updated date, else its posting date (jobDate); ingest fills a missing one
+  updatedAt: string | null; // the board's last-updated date, else its posting date (latestDate); ingest fills a missing one
   companyName?: string | null; // the employer, on a board that lists many (Prosple); null when it names none
 }
 
 export type FetchJobsResult =
   // companyName: the company's name as the board's API gives it ("Bellroy"), when it gives one.
-  { ok: true; jobs: AtsJob[]; companyName?: string | null } | { ok: false; reason: string; status?: number };
+  { ok: true; jobs: FetchedJob[]; companyName?: string | null } | { ok: false; reason: string; status?: number };
 
 // A job's description HTML from its detail page, for boards whose listing has none. null when the page has none.
 export type FetchDescriptionResult = { ok: true; description: string | null } | { ok: false; reason: string; status?: number };

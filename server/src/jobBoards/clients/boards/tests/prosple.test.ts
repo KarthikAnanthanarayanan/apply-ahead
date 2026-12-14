@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, afterEach, before, describe, it } from "node:test";
-import { fetchJobs, toJob } from "../prosple.js";
-import { filterJobs } from "../../../ingest/ingestJobs.js";
-import { settings } from "../../../../shared/env.js";
+import { fetchJobs, opportunityToJob } from "../prosple.js";
+import { australianJobRows } from "../../../ingest/ingestJobs.js";
+import { settings } from "../../../../shared/settings.js";
 
 // Shaped as Prosple's docs describe opportunitiesSearch's answer (their example blocks weren't readable).
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8"));
@@ -86,12 +86,12 @@ describe("prosple fetchJobs", () => {
 const [graduate, internship] = fixture("page1").data.opportunitiesSearch.opportunities;
 
 function salaried(salary: object, more: object = {}) {
-  return toJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, NOW)!.raw.description;
+  return opportunityToJob({ ...graduate, minSalary: 69761, maxSalary: 94270, salary, ...more }, NOW)!.raw.description;
 }
 
-describe("prosple toJob", () => {
+describe("prosple opportunityToJob", () => {
   it("maps a role: employer, place, job type, work mode, dates, description and its Prosple page", () => {
-    const job = toJob(graduate, NOW)!;
+    const job = opportunityToJob(graduate, NOW)!;
     assert.equal(job.title, "2027 Technology Graduate Program");
     assert.equal(job.companyName, "Acme Bank");
     assert.equal(job.city, "Sydney");
@@ -118,11 +118,11 @@ describe("prosple toJob", () => {
   });
 
   it("leaves a role whose page link is malformed without one, rather than failing the whole fetch", () => {
-    assert.equal(toJob({ ...graduate, detailPageURL: "https://[not-a-host/x" }, NOW)!.applyUrl, null);
+    assert.equal(opportunityToJob({ ...graduate, detailPageURL: "https://[not-a-host/x" }, NOW)!.applyUrl, null);
   });
 
   it("places a remote role open in Australia in Australia, dated when Prosple added it until applications open", () => {
-    const job = toJob(internship, NOW)!;
+    const job = opportunityToJob(internship, NOW)!;
     assert.equal(job.country, "Australia");
     assert.equal(job.city, null);
     assert.equal(job.metadata.employmentType, "internship");
@@ -133,7 +133,7 @@ describe("prosple toJob", () => {
 
   it("keeps two employers' roles with the same title and place apart", () => {
     const other = { ...graduate, id: "40999", parentEmployer: { title: "Brightdata" } };
-    const rows = filterJobs("prosple-company", [toJob(graduate, NOW)!, toJob(other, NOW)!], NOW);
+    const rows = australianJobRows("prosple-company", [opportunityToJob(graduate, NOW)!, opportunityToJob(other, NOW)!], NOW);
     assert.deepEqual(
       rows.map((row) => [row.board_job_id, row.company_name]),
       [
@@ -144,9 +144,9 @@ describe("prosple toJob", () => {
   });
 
   it("leaves out a role that has expired or closed for applications, or has no id or title", () => {
-    assert.equal(toJob({ ...graduate, expired: true }, NOW), null);
-    assert.equal(toJob({ ...graduate, applicationsCloseDate: "2026-12-01T00:00:00.000Z" }, NOW), null);
-    assert.equal(toJob({ ...graduate, id: null }, NOW), null);
-    assert.equal(toJob({ ...graduate, title: "  " }, NOW), null);
+    assert.equal(opportunityToJob({ ...graduate, expired: true }, NOW), null);
+    assert.equal(opportunityToJob({ ...graduate, applicationsCloseDate: "2026-12-01T00:00:00.000Z" }, NOW), null);
+    assert.equal(opportunityToJob({ ...graduate, id: null }, NOW), null);
+    assert.equal(opportunityToJob({ ...graduate, title: "  " }, NOW), null);
   });
 });

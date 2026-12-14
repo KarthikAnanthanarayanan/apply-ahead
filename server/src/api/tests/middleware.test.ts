@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { describe, it } from "node:test";
-import { addressReader, readJwks, userIdFromToken, rateLimit } from "../middleware.js";
+import { clientAddressReader, readPublicKeys, userIdFromToken, rateLimit } from "../middleware.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Hono } from "hono";
 import type { ApiEnv } from "../app.js";
@@ -10,7 +10,7 @@ const NOW = Date.now();
 const pair = () => generateKeyPairSync("ec", { namedCurve: "P-256" });
 const ours = pair();
 const theirs = pair();
-const keys = readJwks(JSON.stringify({ keys: [{ ...ours.publicKey.export({ format: "jwk" }), kid: "k1", alg: "ES256" }] }));
+const keys = readPublicKeys(JSON.stringify({ keys: [{ ...ours.publicKey.export({ format: "jwk" }), kid: "k1", alg: "ES256" }] }));
 
 const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 function token(claims: object, { kid = "k1", key = ours.privateKey, alg = "ES256" } = {}): string {
@@ -39,7 +39,7 @@ describe("userIdFromToken", () => {
   });
 
   it("refuses a key set with no keys", () => {
-    assert.throws(() => readJwks('{"keys":[]}'), /no keys/);
+    assert.throws(() => readPublicKeys('{"keys":[]}'), /no keys/);
   });
 });
 
@@ -73,11 +73,11 @@ describe("rateLimit", () => {
 });
 
 async function seenAddress(hops: number, forwarded: string) {
-  const api = new Hono<ApiEnv>().get("/", (c) => c.text(addressReader(hops)(c)));
+  const api = new Hono<ApiEnv>().get("/", (c) => c.text(clientAddressReader(hops)(c)));
   return (await api.request("/", { headers: { "x-forwarded-for": forwarded } })).text();
 }
 
-describe("addressReader", () => {
+describe("clientAddressReader", () => {
   it("ignores X-Forwarded-For with no trusted proxy, so a client can't pick its own address", async () => {
     assert.equal(await seenAddress(0, "6.6.6.6"), "unknown");
   });

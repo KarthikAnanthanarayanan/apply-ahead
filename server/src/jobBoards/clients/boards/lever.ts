@@ -1,5 +1,5 @@
-import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchJobsResult } from "../common/types.js";
+import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
 
@@ -12,8 +12,8 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
   if (!res.ok) return res;
   if (!Array.isArray(res.body)) return { ok: false, reason: "unexpected response shape: expected an array of postings" };
 
-  const jobs = records(res.body).flatMap((job): AtsJob[] => {
-    const valid = validJob(job.id, job.text);
+  const jobs = records(res.body).flatMap((job): FetchedJob[] => {
+    const valid = validIdAndTitle(job.id, job.text);
     if (!valid) return [];
     const categories = isRecord(job.categories) ? job.categories : {};
     const location = stringOrNull(categories.location);
@@ -29,7 +29,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
         }),
         ...withMetadata("lever", job, valid.title),
         applyUrl: stringOrNull(job.hostedUrl),
-        updatedAt: jobDate(job.createdAt),
+        updatedAt: latestDate(job.createdAt),
         raw: job,
       },
     ];

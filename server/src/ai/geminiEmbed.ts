@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { geminiClient, checkDailyQuota, useUpDailyQuota, GeminiBusyError, retryAfterMs, retryDelayMs } from "./gemini.js";
-import { settings } from "../shared/env.js";
+import { geminiClient, checkDailyQuota, markDailyQuotaUsedUp, GeminiBusyError, retryAfterMs, retryDelayMs } from "./gemini.js";
+import { settings } from "../shared/settings.js";
 import { errorMessage } from "../shared/utils.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
@@ -18,8 +18,8 @@ const BATCH_DONE = new Set<string>([
 
 // Gemini's Batch API: half the price of embedContent, answered within minutes to hours, so only nightly work waits on it.
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
-  const ai = geminiClient();
-  let job = await ai.batches.createEmbeddings({
+  const gemini = geminiClient();
+  let batchJob = await gemini.batches.createEmbeddings({
     model: settings.geminiEmbeddingModel,
     src: {
       inlinedRequests: {
@@ -30,20 +30,22 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   });
   // The batch is paid for once created: a failed check is tried again, rather than abandoning it, until checks have
   // failed MAX_FAILED_CHECKS times in a row.
-  for (let failedChecks = 0; !BATCH_DONE.has(job.state ?? ""); ) {
+  for (let failedChecks = 0; !BATCH_DONE.has(batchJob.state ?? ""); ) {
     await sleep(BATCH_POLL_MS);
     try {
-      job = await ai.batches.get({ name: job.name! });
+      batchJob = await gemini.batches.get({ name: batchJob.name! });
       failedChecks = 0;
     } catch (err) {
       if (++failedChecks >= MAX_FAILED_CHECKS) throw err;
-      console.warn(`Checking Gemini batch ${job.name} failed, checking again: ${errorMessage(err)}`);
+      console.warn(`Checking Gemini batch ${batchJob.name} failed, checking again: ${errorMessage(err)}`);
     }
   }
-  if (job.state !== JobState.JOB_STATE_SUCCEEDED)
-    throw new Error(`Gemini batch ${job.name} ended ${job.state}: ${job.error?.message ?? "no reason given"}`);
-  const vectors = (job.dest?.inlinedEmbedContentResponses ?? []).map((r) => r.response?.embedding?.values ?? []);
-  return checked(vectors, texts, `Gemini batch ${job.name}`);
+  if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
+    throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`);
+  const vectors = (batchJob.dest?.inlinedEmbedContentResponses ?? []).map(
+    (inlinedResponse) => inlinedResponse.response?.embedding?.values ?? [],
+  );
+  return checked(vectors, texts, `Gemini batch ${batchJob.name}`);
 }
 
 const RATE_WINDOW_MS = 60_000;
@@ -58,7 +60,7 @@ const usableLimit = (limit: number, onDemand: boolean) => (onDemand ? limit : Ma
 // One embedding per text, in one request: paced under GEMINI_EMBED_TEXTS_PER_MINUTE, sent holding a slot
 // (withGeminiSlot), and retried with backoff while Gemini is busy.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {
-  const ai = geminiClient();
+  const gemini = geminiClient();
   const perMinute = settings.geminiEmbedTextsPerMinute;
   const limit = usableLimit(perMinute, onDemand);
   for (let attempt = 1; ; attempt++) {
@@ -78,7 +80,7 @@ export async function embedContent(texts: string[], onDemand: boolean): Promise<
       // The slot is held for the request only, not the backoff, so a waiting request doesn't block others.
       const response = await withGeminiSlot(
         () =>
-          ai.models.embedContent({
+          gemini.models.embedContent({
             model: settings.geminiEmbeddingModel,
             contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
             config: { outputDimensionality: EMBEDDING_DIMENSIONS },
@@ -94,7 +96,7 @@ export async function embedContent(texts: string[], onDemand: boolean): Promise<
       if (!(err instanceof GeminiBusyError)) throw err;
       // A rejected request counts against the per-minute limit too, so fill the window and leave it to clear.
       sent.push({ at: Date.now(), count: perMinute });
-      if (err.daily) throw useUpDailyQuota("embedding");
+      if (err.daily) throw markDailyQuotaUsedUp("embedding");
       if (attempt === MAX_ATTEMPTS) throw err;
       await sleep(retryDelayMs(attempt, retryAfterMs(err.body)));
     }

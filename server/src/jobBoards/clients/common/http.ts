@@ -1,12 +1,12 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, oneLine } from "../../../shared/utils.js";
-import { settings } from "../../../shared/env.js";
+import { errorMessage, withoutLineBreaks } from "../../../shared/utils.js";
+import { settings } from "../../../shared/settings.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
 // as text (JobAdder's HTML pages).
 export async function request(
   url: string,
-  post?: unknown,
+  jsonBody?: unknown,
   headers?: Record<string, string>,
 ): Promise<{ ok: true; body: unknown } | { ok: false; reason: string; status?: number }> {
   const timeoutMs = settings.boardRequestTimeoutMs;
@@ -14,13 +14,13 @@ export async function request(
   for (let attempt = 0; ; attempt++) {
     try {
       res = await fetch(url, {
-        method: post === undefined ? "GET" : "POST",
+        method: jsonBody === undefined ? "GET" : "POST",
         headers: {
           Accept: "application/json",
-          ...(post !== undefined && { "Content-Type": "application/json" }),
+          ...(jsonBody !== undefined && { "Content-Type": "application/json" }),
           ...headers,
         },
-        body: post === undefined ? undefined : JSON.stringify(post),
+        body: jsonBody === undefined ? undefined : JSON.stringify(jsonBody),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
@@ -39,9 +39,9 @@ export async function request(
   }
 
   // Parsing
-  let body: string;
+  let bodyText: string;
   try {
-    body = (await res.text()).replaceAll("\0", "");
+    bodyText = (await res.text()).replaceAll("\0", "");
   } catch (err) {
     // The timeout covers reading the body too: a big board can run out of time mid-download.
     if (err instanceof Error && err.name === "TimeoutError")
@@ -49,11 +49,11 @@ export async function request(
     return { ok: false, reason: `network error: ${errorMessage(err)}` };
   }
   // "application/json", and Teamtailor's "application/feed+json" (return for HTML pages)
-  if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body };
+  if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body: bodyText };
   try {
     return {
       ok: true,
-      body: JSON.parse(body, (_key, value: unknown) => {
+      body: JSON.parse(bodyText, (_key, value: unknown) => {
         if (typeof value === "string") return value.replaceAll("\0", "");
         if (isRecord(value) && Object.keys(value).some((key) => key.includes("\0")))
           return Object.fromEntries(Object.entries(value).map(([key, v]) => [key.replaceAll("\0", ""), v]));
@@ -91,17 +91,17 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 // A job title as employers type it, tidied once as the job is fetched: without stars, exclamation marks and emoji, and in
 // title case when it's all capitals.
 const DECORATION = /[*!\p{Extended_Pictographic}\uFE0F]+/gu;
-const DANGLING = /^[\s\-–—|:,/]+|[\s\-–—|:,/]+$/g;
+const EDGE_PUNCTUATION = /^[\s\-–—|:,/]+|[\s\-–—|:,/]+$/g;
 
 // Sees if job id, title and job isn't hidden (just job validation)
-export function validJob(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
+export function validIdAndTitle(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
   const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
-  const validTitle = tidyTitle(oneLine(stringOrNull(title) ?? ""));
+  const validTitle = tidyTitle(withoutLineBreaks(stringOrNull(title) ?? ""));
   return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }
 
 export function tidyTitle(title: string): string {
-  const tidy = title.replace(DECORATION, " ").replace(/\s+/g, " ").replace(DANGLING, "");
+  const tidy = title.replace(DECORATION, " ").replace(/\s+/g, " ").replace(EDGE_PUNCTUATION, "");
   // All capitals, with a word long enough not to be an acronym ("CRA II/ SCRA" isn't shouting), goes in title case;
   // words of up to three letters stay as written ("RN", "ICU", "HR").
   const letters = tidy.replace(/[^\p{L}]/gu, "");
@@ -120,7 +120,7 @@ export function joinSections(sections: [unknown, unknown][]): string | null {
 }
 
 // The latest of these dates (timestamps, or text Date reads) given a lot of job dates
-export function jobDate(...dates: unknown[]): string | null {
+export function latestDate(...dates: unknown[]): string | null {
   const times = dates
     .flatMap((date) => (typeof date === "number" || stringOrNull(date) !== null ? new Date(date as string | number).getTime() : []))
     .filter((time) => !Number.isNaN(time));

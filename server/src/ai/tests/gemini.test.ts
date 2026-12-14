@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isDailyQuota, retryAfterMs, retryDelayMs, checkDailyQuota, useUpDailyQuota, GeminiDailyQuotaError } from "../gemini.js";
+import { isDailyQuota, retryAfterMs, retryDelayMs, checkDailyQuota, markDailyQuotaUsedUp, GeminiDailyQuotaError } from "../gemini.js";
 
 // A 429 body naming the quota that was hit, as Gemini sends it.
 const quotaBody = (quotaId: string) =>
@@ -45,7 +45,7 @@ describe("checkDailyQuota", () => {
     const warn = console.warn;
     console.warn = () => {};
     try {
-      useUpDailyQuota("generation");
+      markDailyQuotaUsedUp("generation");
     } finally {
       console.warn = warn;
     }

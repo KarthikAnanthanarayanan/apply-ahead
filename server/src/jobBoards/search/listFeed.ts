@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { type FeedRow, type JobFilterArgs, countFeed, loadFeedRows, loadListedJobIds } from "../../../../database/queries/feed.js";
+import { type FeedRow, type JobFilters, countFeed, loadFeedRows, loadProspleJobIds } from "../../../../database/queries/feed.js";
 import { errorMessage, validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
 import { payLabel, readJobFacts } from "../ingest/parse/levelAndPay.js";
@@ -64,7 +64,7 @@ export type FeedPage =
     }
   | { ok: false; reason: string };
 
-const counts = new Map<string, { at: number; total: number }>();
+const cachedTotals = new Map<string, { at: number; total: number }>();
 
 // Whether a request asks for the visitor feed's first page as the frontend first asks for it: no keywords, no cursor and
 // the default limit. That page is the same for every visitor, so it's served from cachedFirstPage.
@@ -77,27 +77,27 @@ export function isFirstPage(query: Record<string, string[] | undefined>): boolea
   });
 }
 
-let firstPage: { at: number; page: Promise<FeedPage> } | null = null;
+let keptFirstPage: { at: number; page: Promise<FeedPage> } | null = null;
 let rebuilding = false;
 
 // The visitor feed's first page, built once and kept: after a minute the page kept is still served while a new one is
 // built in the background, so a visitor never waits on the database for it. A build that fails isn't kept.
 export function cachedFirstPage(): Promise<FeedPage> {
-  if (firstPage && (Date.now() - firstPage.at <= 60_000 || rebuilding)) return firstPage.page;
+  if (keptFirstPage && (Date.now() - keptFirstPage.at <= 60_000 || rebuilding)) return keptFirstPage.page;
   const page = listFeed({});
-  if (!firstPage) {
-    firstPage = { at: Date.now(), page };
+  if (!keptFirstPage) {
+    keptFirstPage = { at: Date.now(), page };
     page.catch(() => {
-      if (firstPage?.page === page) firstPage = null;
+      if (keptFirstPage?.page === page) keptFirstPage = null;
     });
     return page;
   }
   rebuilding = true;
   page
-    .then((built) => (firstPage = { at: Date.now(), page: Promise.resolve(built) }))
+    .then((built) => (keptFirstPage = { at: Date.now(), page: Promise.resolve(built) }))
     .catch((err: unknown) => console.warn(`Rebuilding the feed's first page failed: ${errorMessage(err)}`))
     .finally(() => (rebuilding = false));
-  return firstPage.page;
+  return keptFirstPage.page;
 }
 
 // excludeUser: list the jobs not graded for this user, their More roles, instead of every job.
@@ -118,22 +118,22 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
   }
 
   // Each set of filters is counted once in ten minutes, for the last 200 sets asked for.
-  const cached = counts.get(filters.key);
+  const cached = cachedTotals.get(filters.key);
   const counted = cached && Date.now() - cached.at < 10 * 60_000 ? cached.total : null;
   const [rows, total] = await Promise.all([
     loadFeedRows(filters.args, limit + 1, after, excludeUser),
     excludeUser ? null : (counted ?? countFeed(filters.args)),
   ]);
   if (!excludeUser && counted === null && total !== null) {
-    counts.set(filters.key, { at: Date.now(), total });
-    if (counts.size > 200) counts.delete(counts.keys().next().value!);
+    cachedTotals.set(filters.key, { at: Date.now(), total });
+    if (cachedTotals.size > 200) cachedTotals.delete(cachedTotals.keys().next().value!);
   }
   const page = rows.slice(0, limit);
   const last = page.at(-1);
-  const listed = await loadListedJobIds(page.map((row) => row.job_id));
+  const listed = await loadProspleJobIds(page.map((row) => row.job_id));
   return {
     ok: true,
-    jobs: page.map((row) => toJob(row, listed.has(row.job_id))),
+    jobs: page.map((row) => toFeedJob(row, listed.has(row.job_id))),
     nextCursor: rows.length > limit && last ? Buffer.from(JSON.stringify([last.posted_at, last.job_id])).toString("base64url") : null,
     total,
   };
@@ -143,7 +143,7 @@ export async function listFeed(query: Record<string, string[] | undefined>, excl
 // ?mode= and ?type=, each repeated for each value on: any value of one passes, and every filter given must pass.
 export function readJobFilters(
   query: Record<string, string[] | undefined>,
-): { ok: true; args: JobFilterArgs; key: string } | { ok: false; reason: string } {
+): { ok: true; args: JobFilters; key: string } | { ok: false; reason: string } {
   const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state ?? [], mode: query.mode ?? [], type: query.type ?? [] });
   if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
   // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
@@ -157,7 +157,7 @@ export function readJobFilters(
     ),
   ].slice(0, MAX_WORDS);
   const { state, mode, type } = parsed.data;
-  const args: JobFilterArgs = {
+  const args: JobFilters = {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
     p_words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
     p_states: state.length ? [...new Set(state)].sort().map((code) => STATE_NAMES[code]) : null,
@@ -168,7 +168,7 @@ export function readJobFilters(
 }
 
 // A job's card, from its row as the feed and the match lists return it.
-export function toJob(row: FeedRow, listing: boolean): FeedJob {
+export function toFeedJob(row: FeedRow, listing: boolean): FeedJob {
   return {
     jobId: row.job_id,
     title: row.title,

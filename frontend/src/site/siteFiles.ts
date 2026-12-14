@@ -1,11 +1,11 @@
 // Built into robots.txt, sitemap.xml and the page's link tags from VITE_SITE_URL, the site's public address. Without
 // it, the build leaves out the sitemap and the absolute URLs that link previews need.
 
-export function siteUrlFrom(raw: string | undefined): string | null {
-  const trimmed = raw?.trim().replace(/\/+$/, "");
+export function siteUrlFrom(configuredUrl: string | undefined): string | null {
+  const trimmed = configuredUrl?.trim().replace(/\/+$/, "");
   if (!trimmed) return null;
   const url = new URL(trimmed);
-  if (url.origin !== trimmed) throw new Error(`VITE_SITE_URL must be an origin such as https://example.com, got "${raw}"`);
+  if (url.origin !== trimmed) throw new Error(`VITE_SITE_URL must be an origin such as https://example.com, got "${configuredUrl}"`);
   return trimmed;
 }
 

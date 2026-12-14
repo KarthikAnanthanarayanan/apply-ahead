@@ -15,13 +15,13 @@ import {
   stopOnSignals,
 } from "../worker/queues.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
-import { readJwks, userIdFromToken, addressReader } from "./middleware.js";
+import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { cachedFirstPage, isFirstPage, listFeed } from "../jobBoards/search/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
 import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
-import { loadProfile, matchesStale } from "../../../database/queries/profiles.js";
+import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
 import { ConfirmedProfileSchema } from "../resumes/profile.js";
 import { DAY_MS } from "../shared/utils.js";
 import { ScoringRelay } from "./scoringStream.js";
@@ -39,16 +39,16 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
 const boss = await startBoss(API_BOSS_OPTIONS);
 // The worker's scoring runs, heard on their own connection, for GET /matches/stream.
 const scoringRuns = new ScoringRelay();
-const scoringEvents = listenForScoring((event) => scoringRuns.handle(event));
+const scoringListener = listenForScoring((event) => scoringRuns.handle(event));
 
 // The visitor feed's first page, built now so the first visitor doesn't wait for it.
 cachedFirstPage().catch((err: unknown) => console.warn("Building the feed's first page failed:", err));
 
 // Read at startup, so a missing or unusable SUPABASE_JWT_KEYS stops the API straight away.
-const jwtKeys = readJwks();
+const jwtKeys = readPublicKeys();
 // How it works: the open jobs read each night and the employer boards they come from, counted once a day; and the work
 // modes and employment types the job filters offer.
-let stats: { at: number; stats: Promise<JobStats> } | null = null;
+let cachedStats: { at: number; stats: Promise<JobStats> } | null = null;
 const app = createApp(
   {
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
@@ -69,12 +69,12 @@ const app = createApp(
     feedback: { seen: recordJobsSeen, applied: recordApply },
     // Opening the app: a user whose matches are stale gets a scoring run, which the page follows (GET /matches/stream).
     loadProfile: async (userId) => {
-      const [saved, matches, scoring] = await Promise.all([
+      const [savedProfile, matches, scoring] = await Promise.all([
         loadProfile(userId),
         countMatches(userId),
-        scoreIfStale(boss, userId, matchesStale),
+        scoreIfStale(boss, userId, areMatchesStale),
       ]);
-      const parsed = ConfirmedProfileSchema.safeParse(saved);
+      const parsed = ConfirmedProfileSchema.safeParse(savedProfile);
       return { profile: parsed.success ? parsed.data : null, matches, scoring };
     },
     scoring: {
@@ -87,20 +87,20 @@ const app = createApp(
     listFeed: (query) => (isFirstPage(query) ? cachedFirstPage() : listFeed(query)),
     listOtherJobs: (userId, query) => listFeed(query, userId),
     loadStats: () => {
-      if (!stats || Date.now() - stats.at > DAY_MS) {
+      if (!cachedStats || Date.now() - cachedStats.at > DAY_MS) {
         const counted = Promise.all([countJobs(), countActiveBoards(), loadJobKinds()]).then(([jobs, employers, kinds]) => ({
           jobs,
           employers,
           ...kinds,
         }));
         counted.catch(() => {
-          stats = null;
+          cachedStats = null;
         });
-        stats = { at: Date.now(), stats: counted };
+        cachedStats = { at: Date.now(), stats: counted };
       }
-      return stats.stats;
+      return cachedStats.stats;
     },
-    clientAddress: addressReader(proxyHops),
+    clientAddress: clientAddressReader(proxyHops),
   },
   { corsOrigins },
 );
@@ -110,6 +110,6 @@ const server = serve({ fetch: app.fetch, port }, () => console.log(`API listenin
 stopOnSignals(boss, "the API", {
   before: () => {
     server.close();
-    return scoringEvents.stop();
+    return scoringListener.stop();
   },
 });

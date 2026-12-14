@@ -2,14 +2,14 @@ import { createHash } from "node:crypto";
 import { loadFetchFailures, updateCompany } from "../../../../database/queries/companies.js";
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../../database/queries/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
-import type { AtsJob, JobBoard } from "../clients/common/types.js";
+import type { FetchedJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { errorMessage } from "../../shared/utils.js";
 import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
-import { storedRaw } from "./parse/savedJobData.js";
-import { settings } from "../../shared/env.js";
+import { jobDataToSave } from "./parse/savedJobData.js";
+import { settings } from "../../shared/settings.js";
 
 export interface Company {
   id: string;
@@ -35,16 +35,16 @@ export interface JobRow {
 }
 
 const MIN_JOBS_FOR_DROP_CHECK = 10;
-const MAX_DROP_SHARE = 0.5;
+const MIN_LISTED_SHARE = 0.5;
 
 // worker function that runs for every board queue (the caller takes the board's turn, withBoardTurn)
 export async function ingestCompany(company: Company, lastAttempt: boolean): Promise<string[]> {
   const label = `${company.job_board}/${company.company_board_id}`;
 
   // jobs already stored in the db, with their descriptions for boards whose listing has none
-  let stored: StoredJobs;
+  let storedJobs: StoredJobs;
   try {
-    stored = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board));
+    storedJobs = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board));
   } catch (err) {
     // a database failure says nothing about the board, so it doesn't count towards fetch_failures
     return [`${label}: ${errorMessage(err)}`];
@@ -53,7 +53,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   const errors: string[] = [];
   const ingestedAt = new Date().toISOString();
   // the stored ids let a fetcher skip detail requests for jobs it already has and read the whole board, not just enough for discovery
-  const fetched = await fetchJobs(company.job_board, company.company_board_id, new Set(stored.keys()));
+  const fetched = await fetchJobs(company.job_board, company.company_board_id, new Set(storedJobs.keys()));
   if (!fetched.ok) {
     const fetchError = `${label}: fetch failed: ${fetched.reason}`;
     if (!lastAttempt) return [fetchError];
@@ -61,7 +61,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     return countError ? [fetchError, `${label}: counting the failure failed: ${countError}`] : [fetchError];
   }
 
-  const rows = filterJobs(company.id, fetched.jobs, Date.parse(ingestedAt), stored); // Australia/null filter, no valid apply link and dups
+  const rows = australianJobRows(company.id, fetched.jobs, Date.parse(ingestedAt), storedJobs); // Australia/null filter, no valid apply link and dups
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
   for (const row of rows) row.company_name ||= company.name; // company.name IS WHERE PROSPLE comes from as backup
 
@@ -71,21 +71,21 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // Fetch nested descriptions for any that don't have one yet
   if (hasSeparateDescriptions(company.job_board)) await fillDescriptions(company, company.job_board, rows);
 
-  const changed = rowsToSave(rows, stored);
+  const changedRows = rowsToSave(rows, storedJobs);
 
   // job: its employer's boilerplate (paragraphs repeated across that employer's ads; several employers only on Prosple)
   const boilerplate = new Map<JobRow, Set<string>>();
-  for (const jobs of Map.groupBy(rows, (row) => row.company_name!.trim().toLowerCase()).values()) {
-    const paragraphs = repeatedParagraphs(jobs.map((job) => jobDescription(company.job_board, job.raw_data)));
-    for (const job of jobs) boilerplate.set(job, paragraphs);
+  for (const employerRows of Map.groupBy(rows, (row) => row.company_name!.trim().toLowerCase()).values()) {
+    const employerBoilerplate = repeatedParagraphs(employerRows.map((job) => jobDescription(company.job_board, job.raw_data)));
+    for (const job of employerRows) boilerplate.set(job, employerBoilerplate);
   }
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
-  for (const row of changed)
-    row.raw_data = storedRaw(company.job_board, row.title, row.raw_data, row.employment_type, boilerplate.get(row)!);
+  for (const row of changedRows)
+    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, row.employment_type, boilerplate.get(row)!);
 
   // Save in batches
-  for (let start = 0; start < changed.length; start += settings.ingestSaveBatchSize) {
-    const batch = changed.slice(start, start + settings.ingestSaveBatchSize);
+  for (let start = 0; start < changedRows.length; start += settings.ingestSaveBatchSize) {
+    const batch = changedRows.slice(start, start + settings.ingestSaveBatchSize);
     if (!(await upsertJobRows(batch).catch(errorMessage))) continue; // don't avoid all batches failing if one messed up
     for (const row of batch) {
       const rowError = await upsertJobRows([row]).catch(errorMessage); // fallback is to save one job at a time
@@ -98,17 +98,18 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   let deleteError: string | null = null;
   try {
     // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)
-    const dropped =
-      (liveIds.size === 0 && stored.size > 0) || (stored.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < stored.size * MAX_DROP_SHARE);
-    if (dropped && !company.emptied_at) {
-      console.warn(`${label}: listed ${liveIds.size} of its ${stored.size} stored jobs, keeping them until the next night`);
+    const listingShrank =
+      (liveIds.size === 0 && storedJobs.size > 0) ||
+      (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
+    if (listingShrank && !company.emptied_at) {
+      console.warn(`${label}: listed ${liveIds.size} of its ${storedJobs.size} stored jobs, keeping them until the next night`);
       deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
     } else {
       if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
       if (!deleteError)
         await deleteCompanyJobsById(
           company.id,
-          [...stored.keys()].filter((id) => !liveIds.has(id)),
+          [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
         );
     }
   } catch (err) {
@@ -134,43 +135,44 @@ async function addFetchFailure(companyId: string): Promise<string | null> {
 const MAX_LIMITED_IN_A_ROW = 5;
 
 // Nested fetch for descrption
-export async function fillDescriptions(company: Company, board: DescriptionBoard, rows: JobRow[]): Promise<void> {
+export async function fillDescriptions(company: Company, jobBoard: DescriptionBoard, rows: JobRow[]): Promise<void> {
   const label = `${company.job_board}/${company.company_board_id}`;
-  const missing = rows.filter((row) => typeof row.raw_data.description !== "string"); // see if raw_description is missing
-  if (missing.length === 0) return;
+  const rowsWithoutDescription = rows.filter((row) => typeof row.raw_data.description !== "string"); // see if raw_description is missing
+  if (rowsWithoutDescription.length === 0) return;
 
-  let fetched = 0;
+  let fetchedCount = 0;
   let limitedInARow = 0;
   const failures: string[] = [];
-  for (const [i, row] of missing.entries()) {
-    await waitForBoardSlot(paceKey(board, company.company_board_id));
-    const res = await DESCRIPTION_FETCHERS[board](company.company_board_id, row.board_job_id);
-    if (!res.ok) failures.push(`${row.board_job_id}: ${res.reason}`);
-    else if (!res.description) failures.push(`${row.board_job_id}: detail has no description`);
+  for (const [i, row] of rowsWithoutDescription.entries()) {
+    await waitForBoardSlot(paceKey(jobBoard, company.company_board_id));
+    const fetchedDescription = await DESCRIPTION_FETCHERS[jobBoard](company.company_board_id, row.board_job_id);
+    if (!fetchedDescription.ok) failures.push(`${row.board_job_id}: ${fetchedDescription.reason}`);
+    else if (!fetchedDescription.description) failures.push(`${row.board_job_id}: detail has no description`);
     else {
-      row.raw_data = { ...row.raw_data, description: res.description };
-      fetched++;
+      row.raw_data = { ...row.raw_data, description: fetchedDescription.description };
+      fetchedCount++;
     }
-    limitedInARow = !res.ok && (res.status === 429 || res.status === 503) ? limitedInARow + 1 : 0;
+    limitedInARow =
+      !fetchedDescription.ok && (fetchedDescription.status === 429 || fetchedDescription.status === 503) ? limitedInARow + 1 : 0;
     if (limitedInARow >= MAX_LIMITED_IN_A_ROW) {
-      failures.push(`stopped after ${MAX_LIMITED_IN_A_ROW} refused in a row, ${missing.length - i - 1} left`);
+      failures.push(`stopped after ${MAX_LIMITED_IN_A_ROW} refused in a row, ${rowsWithoutDescription.length - i - 1} left`);
       break;
     }
   }
-  console.log(`${label}: fetched ${fetched}/${missing.length} missing descriptions`);
+  console.log(`${label}: fetched ${fetchedCount}/${rowsWithoutDescription.length} missing descriptions`);
   if (failures.length > 0)
     console.warn(
       `${label}: descriptions not fetched, tried again next night: ${failures.slice(0, 5).join("; ")}${failures.length > 5 ? ` and ${failures.length - 5} more` : ""}`,
     );
 }
 
-export function filterJobs(companyId: string, jobs: AtsJob[], now: number, stored: StoredJobs = new Map()): JobRow[] {
+export function australianJobRows(companyId: string, jobs: FetchedJob[], now: number, storedJobs: StoredJobs = new Map()): JobRow[] {
   const rows: JobRow[] = [];
   for (const job of jobs) {
     // A job outside Australia, or with no link to apply through, isn't listed.
     const applyUrl = webUrlOrNull(job.applyUrl);
     if (job.country === null || applyUrl === null) continue;
-    const storedJob = stored.get(job.boardJobId);
+    const storedJob = storedJobs.get(job.boardJobId);
     rows.push({
       company_id: companyId,
       ...(job.companyName !== undefined ? { company_name: job.companyName } : {}),
@@ -190,10 +192,10 @@ export function filterJobs(companyId: string, jobs: AtsJob[], now: number, store
 }
 
 // The rows whose content changed since they were saved, each given its content_hash
-export function rowsToSave(rows: JobRow[], stored: StoredJobs): JobRow[] {
+export function rowsToSave(rows: JobRow[], storedJobs: StoredJobs): JobRow[] {
   return rows.filter((row) => {
     const { content_hash: _, ...content } = row;
     row.content_hash = createHash("sha256").update(JSON.stringify(content)).digest("hex");
-    return stored.get(row.board_job_id)?.contentHash !== row.content_hash;
+    return storedJobs.get(row.board_job_id)?.contentHash !== row.content_hash;
   });
 }

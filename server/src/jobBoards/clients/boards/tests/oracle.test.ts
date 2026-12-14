@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import { fetchDescription, fetchJobs, toJob } from "../oracle.js";
-import { settings } from "../../../../shared/env.js";
+import { fetchDescription, fetchJobs, requisitionToJob } from "../oracle.js";
+import { settings } from "../../../../shared/settings.js";
 
 const realFetch = globalThis.fetch;
 const realInterval = settings.syncStartIntervalMs;
@@ -55,15 +55,19 @@ describe("oracle fetchJobs", () => {
   });
 
   it("maps a requisition: place, posting date, work mode and the job's page on the career site", () => {
-    const job = toJob(requisition(72523, "Software Automation Engineer", "Surfers Paradise, QLD, Australia"), "ebuu.fa.ap1", "CX")!;
+    const job = requisitionToJob(
+      requisition(72523, "Software Automation Engineer", "Surfers Paradise, QLD, Australia"),
+      "ebuu.fa.ap1",
+      "CX",
+    )!;
     assert.equal(job.city, "Surfers Paradise");
     assert.equal(job.state, "Queensland");
     assert.equal(job.country, "Australia");
     assert.equal(job.applyUrl, "https://ebuu.fa.ap1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/72523");
     assert.equal(job.metadata.postedAt, "2026-12-03T00:00:00.000Z");
     assert.equal(job.metadata.workMode, "hybrid");
-    assert.equal(toJob(requisition(1, "Director", "London, England, United Kingdom"), "ebuu.fa.ap1", "CX")!.country, null);
-    assert.equal(toJob({ ...requisition(1, "x"), Id: "abc" }, "ebuu.fa.ap1", "CX"), null);
+    assert.equal(requisitionToJob(requisition(1, "Director", "London, England, United Kingdom"), "ebuu.fa.ap1", "CX")!.country, null);
+    assert.equal(requisitionToJob({ ...requisition(1, "x"), Id: "abc" }, "ebuu.fa.ap1", "CX"), null);
   });
 
   it("fails, closing nothing, when a page doesn't load or the API changes shape", async () => {

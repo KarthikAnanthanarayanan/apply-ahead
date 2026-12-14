@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callbackProblem, CANCELLED, FAILED, NEEDS_ADMIN, NO_EMAIL } from "../signIn";
+import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NEEDS_ADMIN, NO_EMAIL } from "../signIn";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -64,7 +64,7 @@ describe("callbackProblem", () => {
   });
 
   it("says sign-in didn't work for anything else, or a code that never became a session", () => {
-    expect(callbackProblem(error("server_error", "Unexpected failure"), false)).toBe(FAILED);
-    expect(callbackProblem({ kind: "code" }, false)).toBe(FAILED);
+    expect(callbackProblem(error("server_error", "Unexpected failure"), false)).toBe(SIGN_IN_FAILED);
+    expect(callbackProblem({ kind: "code" }, false)).toBe(SIGN_IN_FAILED);
   });
 });

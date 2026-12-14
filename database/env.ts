@@ -26,7 +26,7 @@ if (appEnv === "production") {
   // shell, stops the process here, before anything connects. A URL counts as local when every host it can send pg or fetch
   // to is 127.0.0.1 or localhost: a postgres URL's ?host= overrides the authority, and one without a host falls back to
   // PGHOST, so both count; an unparsable URL isn't local.
-  const remote = ["SUPABASE_URL", "DATABASE_URL"].filter((name) => {
+  const remoteUrlNames = ["SUPABASE_URL", "DATABASE_URL"].filter((name) => {
     const value = process.env[name]?.trim();
     if (!value) return false;
     const url = URL.parse(value);
@@ -35,9 +35,9 @@ if (appEnv === "production") {
     if (!url.hostname) hosts.push(process.env.PGHOST ?? "");
     return !hosts.every((host) => ["127.0.0.1", "localhost"].includes(host.toLowerCase()));
   });
-  if (remote.length > 0) {
+  if (remoteUrlNames.length > 0) {
     throw new Error(
-      `Refusing to start: ${remote.join(" and ")} point${remote.length > 1 ? "" : "s"} somewhere other than 127.0.0.1 or ` +
+      `Refusing to start: ${remoteUrlNames.join(" and ")} point${remoteUrlNames.length > 1 ? "" : "s"} somewhere other than 127.0.0.1 or ` +
         `localhost, and APP_ENV isn't production. Outside production only the local Supabase may be used: fix ${envFile}` +
         ` (or unset the variable in your shell), or set APP_ENV=production explicitly to use production.`,
     );

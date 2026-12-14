@@ -13,16 +13,19 @@ const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 
 export async function request<T>(path: string, { token, headers, ...rest }: RequestInit & { token?: string | null } = {}): Promise<T> {
   const auth: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
-  let res: Response;
+  let response: Response;
   try {
-    res = await fetch(`${config.apiBase}${path}`, { ...rest, headers: { ...auth, ...(headers as Record<string, string> | undefined) } });
+    response = await fetch(`${config.apiBase}${path}`, {
+      ...rest,
+      headers: { ...auth, ...(headers as Record<string, string> | undefined) },
+    });
   } catch {
     throw new ApiError("We couldn’t reach ApplyAhead. Check your connection and try again.", 0);
   }
-  const body: unknown = await res.json().catch(() => null);
-  if (!res.ok) {
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) {
     const message = (body as { error?: unknown } | null)?.error;
-    throw new ApiError(typeof message === "string" ? message : UNKNOWN_ERROR, res.status);
+    throw new ApiError(typeof message === "string" ? message : UNKNOWN_ERROR, response.status);
   }
   return body as T;
 }

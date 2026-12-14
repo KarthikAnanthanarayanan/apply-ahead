@@ -1,11 +1,11 @@
-import { stillMotion } from "./motion";
+import { prefersReducedMotion } from "./reducedMotion";
 
 const COLOURS = ["#1A66DB", "#8DB6F7", "#B7A5EE", "#F4C58A", "#86D3A8", "#C9DBFB"];
 
 // Confetti across the page once a shortlist is ready, bursting up from the headline, which lifts a little at the same
 // moment. Nothing with reduced motion.
 export function celebrate(): void {
-  if (stillMotion()) return;
+  if (prefersReducedMotion()) return;
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -13,16 +13,16 @@ export function celebrate(): void {
   canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:60";
   document.body.appendChild(canvas);
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const W = window.innerWidth;
-  const H = window.innerHeight;
-  canvas.width = W * dpr;
-  canvas.height = H * dpr;
+  const viewWidth = window.innerWidth;
+  const viewHeight = window.innerHeight;
+  canvas.width = viewWidth * dpr;
+  canvas.height = viewHeight * dpr;
   const card = document.querySelector<HTMLElement>(".jobs-card");
-  const box = card ? card.getBoundingClientRect() : { left: W / 2, width: 0, top: H * 0.3 };
+  const box = card ? card.getBoundingClientRect() : { left: viewWidth / 2, width: 0, top: viewHeight * 0.3 };
   const ox = box.left + box.width / 2;
-  const oy = Math.max(48, Math.min(H * 0.55, box.top + 28));
-  const count = Math.round(Math.min(96, Math.max(48, W / 11)));
-  const spread = W < 600 ? 0.75 : 1.3;
+  const oy = Math.max(48, Math.min(viewHeight * 0.55, box.top + 28));
+  const count = Math.round(Math.min(96, Math.max(48, viewWidth / 11)));
+  const spread = viewWidth < 600 ? 0.75 : 1.3;
   const bits = Array.from({ length: count }, (_, i) => {
     const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.3;
     const speed = 4 + Math.random() * 8;

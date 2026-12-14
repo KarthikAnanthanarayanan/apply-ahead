@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../components/Icons";
 import { blankDraft, draftChanged, RESUME_ACCEPT, type Draft } from "../features/profile/draft";
 import { EducationField, LevelField, RolesField } from "../features/profile/fields";
-import { stillMotion } from "../lib/motion";
+import { prefersReducedMotion } from "../lib/reducedMotion";
 
 // The basics start open when there's a draft already, e.g. back from signing in, and only opening them by hand moves
 // focus to them (sign-in may still be open on top).
@@ -28,7 +28,7 @@ export function AddProfilePage({
     if (!open || closing || !openedByHand.current) return;
     const timer = setTimeout(() => {
       document.getElementById("b-role")?.focus({ preventScroll: true });
-      basics.current?.scrollIntoView({ behavior: stillMotion() ? "auto" : "smooth", block: "start" });
+      basics.current?.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
     }, 30);
     return () => clearTimeout(timer);
   }, [open, closing]);
@@ -59,7 +59,7 @@ export function AddProfilePage({
                 setOpen(true);
                 return;
               }
-              if (stillMotion()) {
+              if (prefersReducedMotion()) {
                 setOpen(false);
                 return;
               }

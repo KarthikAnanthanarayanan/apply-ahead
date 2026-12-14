@@ -4,14 +4,14 @@ import { z } from "zod";
 import {
   geminiClient,
   checkDailyQuota,
-  useUpDailyQuota,
+  markDailyQuotaUsedUp,
   GeminiBusyError,
   GeminiDailyQuotaError,
   GeminiRefusedError,
   retryAfterMs,
   retryDelayMs,
 } from "./gemini.js";
-import { settings } from "../shared/env.js";
+import { settings } from "../shared/settings.js";
 
 // Who a request is for. key: the user (one request of theirs is sent at a time); again: a retry or a second read of a
 // resume, which waits behind every first try.
@@ -156,16 +156,16 @@ export async function generateContent(
           );
         } catch (err) {
           if (!(err instanceof GeminiBusyError)) throw err;
-          const wait = retryAfterMs(err.body);
+          const askedWaitMs = retryAfterMs(err.body);
           if (err.status === 429) {
-            if (err.daily) throw useUpDailyQuota("generation", model);
-            if (retriedQuickly || (wait ?? 0) > MAX_QUICK_RETRY_MS) throw err;
+            if (err.daily) throw markDailyQuotaUsedUp("generation", model);
+            if (retriedQuickly || (askedWaitMs ?? 0) > MAX_QUICK_RETRY_MS) throw err;
             retriedQuickly = true;
-            await sleep(wait ?? QUICK_RETRY_MS);
+            await sleep(askedWaitMs ?? QUICK_RETRY_MS);
             continue;
           }
           if (attempt >= MAX_BUSY_ATTEMPTS) throw err;
-          await sleep(retryDelayMs(attempt, wait));
+          await sleep(retryDelayMs(attempt, askedWaitMs));
         }
       }
     } catch (err) {

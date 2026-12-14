@@ -41,21 +41,21 @@ export function placeJob({ locations: listed, offices = [] }: { locations: Locat
       parseLocation(candidate.text ?? null), // text only if the address says nothing
   );
   const parsedOffices = parsed.splice(locations.length);
-  const own = parsed.find(isPlace);
-  const office = parsedOffices.find(isPlace);
+  const ownPlace = parsed.find(isPlace);
+  const officePlace = parsedOffices.find(isPlace);
   const foreignOffice = parsedOffices.includes(ELSEWHERE);
 
   let place: AustralianPlace | undefined;
-  if (own) {
-    place = own.bareSuburb && !office && foreignOffice ? undefined : own; // weak suburb loses to all-foreign offices
+  if (ownPlace) {
+    place = ownPlace.bareSuburb && !officePlace && foreignOffice ? undefined : ownPlace; // weak suburb loses to all-foreign offices
   } else if (!parsed.includes(ELSEWHERE)) {
     // Own location says nothing ("Remote") or is a namesake ("York"): an Australian office places it, but not a namesake
     // when an office is abroad.
-    place = parsed.includes(NAMESAKE) && foreignOffice ? undefined : office;
+    place = parsed.includes(NAMESAKE) && foreignOffice ? undefined : officePlace;
   }
 
   // A place that only says Australia: the state its locations name in their words, else a major city, else a suburb.
-  words: if (own && place && !place.city && !place.state) {
+  words: if (ownPlace && place && !place.city && !place.state) {
     let state: State | undefined;
     const cities: { key: string; cities: City[] }[] = [];
     const suburbs: string[] = [];
@@ -127,9 +127,9 @@ const ELSEWHERE = "elsewhere"; // clearly outside Australia
 const UNCONFIRMED = "unconfirmed"; // ambiguous state code, unconfirmed ("Bellevue, WA")
 const NAMESAKE = "namesake"; // Australian name that's bigger overseas ("York")
 
-type Parsed = AustralianPlace | typeof ELSEWHERE | typeof UNCONFIRMED | typeof NAMESAKE | null;
+type ParsedLocation = AustralianPlace | typeof ELSEWHERE | typeof UNCONFIRMED | typeof NAMESAKE | null;
 
-function parseLocation(text: string | null): Parsed {
+function parseLocation(text: string | null): ParsedLocation {
   if (!text) return null;
   const locations = pieces(text).map((location) => location.trim());
 
@@ -153,14 +153,14 @@ function pieces(text: string): string[] {
     .filter((piece) => piece.trim() !== "");
 }
 
-function isPlace(parsed: Parsed): parsed is AustralianPlace {
+function isPlace(parsed: ParsedLocation): parsed is AustralianPlace {
   return typeof parsed === "object" && parsed !== null;
 }
 
 function parseOneLocation(
   text: string,
   trustRegionCodes: boolean, // false when the same text lists a clearly foreign location
-): Parsed {
+): ParsedLocation {
   if (/\b[A-Z]\d[A-Z]\s?\d[A-Z]\d\b/.test(text)) return ELSEWHERE; // Canadian postcode
 
   const rawParts = text

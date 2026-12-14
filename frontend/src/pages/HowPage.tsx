@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
 import type { Stats } from "../api/jobs";
 import { StarIcon } from "../components/Icons";
-import { cine, cineEnd } from "../lib/cine";
-import { number } from "../lib/format";
-import { stillMotion } from "../lib/motion";
+import { introState, endIntro } from "../lib/cinematicIntro";
+import { countFormatter } from "../lib/format";
+import { prefersReducedMotion } from "../lib/reducedMotion";
 
 const TOUR_MS = [1900, 1500, 1900, 1400]; // Read, Understood, Shortlisted, Scored
 
@@ -25,7 +25,7 @@ export function HowPage({
   stats: Stats | null;
   scored: number | null; // the user's matches, once they have a confirmed profile
 }) {
-  const [play] = useState(() => !stillMotion());
+  const [play] = useState(() => !prefersReducedMotion());
   const [touring, setTouring] = useState(false);
   const [active, setActive] = useState<number | null>(null);
   const stepList = useRef<HTMLOListElement>(null);
@@ -44,7 +44,7 @@ export function HowPage({
       });
       timers.push(setTimeout(popped, 5200)); // in case the hero's last badge never pops
     }).then(() => {
-      const settle = cineEnd("how", () => (mounted.current ? "how" : "")) ? 260 + 420 : 0; // cineEnd's scroll starting, to settled
+      const settle = endIntro("how", () => (mounted.current ? "how" : "")) ? 260 + 420 : 0; // endIntro's scroll starting, to settled
       timers.push(
         setTimeout(() => {
           setTouring(true);
@@ -59,7 +59,7 @@ export function HowPage({
     };
   }, [play]);
 
-  const employers = stats ? `${number(stats.employers)} ` : ""; // the real count; until it's in, the line reads without it
+  const employers = stats ? `${countFormatter(stats.employers)} ` : ""; // the real count; until it's in, the line reads without it
   const steps = [
     { title: "Read", text: `Every night we check ${employers}career sites from small startups to big companies.` },
     { title: "Understood", text: "Our AI reads each ad like a recruiter would and picks out the role, its level and what it asks for." },
@@ -127,7 +127,7 @@ function visitStep(
 ) {
   setActive(i);
   const step = stepList.current?.children[i];
-  if (step && !cine.user) step.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  if (step && !introState.user) step.scrollIntoView({ behavior: "smooth", block: "nearest" });
   // The Shortlisted funnel: each ball falls in, bounces off the wall, rolls down and drops out of the spout.
   step?.querySelectorAll<SVGElement>(".m-ball").forEach((ball) => {
     timers.push(
@@ -152,10 +152,10 @@ function visitStep(
 
 // A stat that counts up from 0 once its number is known.
 function CountUp({ to, delay }: { to: number | null; delay: number }) {
-  const [shown, setShown] = useState<number | null>(() => (to === null ? null : stillMotion() ? to : 0));
+  const [shown, setShown] = useState<number | null>(() => (to === null ? null : prefersReducedMotion() ? to : 0));
   useEffect(() => {
     if (to === null) return;
-    if (stillMotion()) {
+    if (prefersReducedMotion()) {
       setShown(to);
       return;
     }
@@ -164,7 +164,7 @@ function CountUp({ to, delay }: { to: number | null; delay: number }) {
     raf.id = requestAnimationFrame((now) => countUp(now, start, to, setShown, raf));
     return () => cancelAnimationFrame(raf.id);
   }, [to, delay]);
-  return <b>{shown === null ? "—" : number(shown)}</b>;
+  return <b>{shown === null ? "—" : countFormatter(shown)}</b>;
 }
 
 function countUp(now: number, start: number, to: number, setShown: (n: number) => void, raf: { id: number }) {

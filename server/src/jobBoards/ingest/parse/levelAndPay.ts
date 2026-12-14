@@ -18,7 +18,7 @@ export interface Pay {
 }
 
 // Believable pay for one job in Australian dollars, by unit.
-const LIMITS: Record<PayUnit, [number, number]> = { year: [30_000, 600_000], hour: [15, 250], day: [150, 3_000] };
+const BELIEVABLE_PAY: Record<PayUnit, [number, number]> = { year: [30_000, 600_000], hour: [15, 250], day: [150, 3_000] };
 // The widest believable range: a top more than this many times the bottom is two different things.
 const MAX_SPREAD = 3;
 
@@ -182,14 +182,14 @@ export function jobFacts(title: string, description: string, employmentType: str
   // The level a title that names none implies: a graduation window's, or the years of experience the ad asks for. Years
   // only wished for ("ideally 3+ years", "would suit someone with 3-7 years") still say what level the job is pitched at,
   // so they count without a word that makes them a must.
-  let stated: Seniority | undefined;
+  let seniorityInAd: Seniority | undefined;
   if (Object.keys(graduation).length > 0) {
-    stated = graduation.penultimate && !graduation.finalYear && !graduation.recentYears ? "intern" : "graduate";
+    seniorityInAd = graduation.penultimate && !graduation.finalYear && !graduation.recentYears ? "intern" : "graduate";
   } else {
     let experience: number | null = null;
     for (const statement of statements) {
       if (NO_EXPERIENCE.test(statement)) {
-        stated = "entry";
+        seniorityInAd = "entry";
         break;
       }
       const match = YEARS_EXPERIENCE.exec(statement) ?? YEARS_IN_ROLE.exec(statement);
@@ -202,20 +202,29 @@ export function jobFacts(title: string, description: string, employmentType: str
       const least = wordNumber(match[1]!);
       if (least <= 20) experience = Math.max(experience ?? 0, least);
     }
-    if (stated === undefined && experience !== null) stated = experience >= 5 ? "senior" : experience >= 2 ? "mid" : "entry";
+    if (seniorityInAd === undefined && experience !== null) seniorityInAd = experience >= 5 ? "senior" : experience >= 2 ? "mid" : "entry";
   }
 
   // The job's level: its title's, unless its ad states a lower one (years asked go no higher than senior, so they never
   // put a lead or executive below their title). A manager whose title names no level of its own (a Marketing Manager,
   // an Assistant Store Manager) is the level its ad states, and mid without one.
-  const titled = titleSeniority(title);
-  const lower = stated !== undefined && stated !== "senior" && SENIORITIES.indexOf(stated) < SENIORITIES.indexOf(titled ?? "intern");
-  const graded = titled ? (lower ? stated : titled) : MANAGER.test(title) ? (stated ?? "mid") : stated;
-  const stage = (graded && SENIORITY_STAGE[graded]) ?? (employmentType ? TYPE_STAGE[employmentType] : undefined);
+  const seniorityInTitle = titleSeniority(title);
+  const lower =
+    seniorityInAd !== undefined &&
+    seniorityInAd !== "senior" &&
+    SENIORITIES.indexOf(seniorityInAd) < SENIORITIES.indexOf(seniorityInTitle ?? "intern");
+  const seniority = seniorityInTitle
+    ? lower
+      ? seniorityInAd
+      : seniorityInTitle
+    : MANAGER.test(title)
+      ? (seniorityInAd ?? "mid")
+      : seniorityInAd;
+  const stage = (seniority && SENIORITY_STAGE[seniority]) ?? (employmentType ? TYPE_STAGE[employmentType] : undefined);
   return compact({
-    level: graded ? SENIORITY_LEVEL[graded] : stage ? "entry" : undefined,
+    level: seniority ? SENIORITY_LEVEL[seniority] : stage ? "entry" : undefined,
     stage,
-    leads: graded === "lead" || graded === "exec" ? graded : undefined,
+    leads: seniority === "lead" || seniority === "exec" ? seniority : undefined,
     pay: readPay(description) ?? undefined,
   });
 }
@@ -228,14 +237,14 @@ export function readPay(text: string): Pay | null {
     AMOUNT.lastIndex = 0;
     for (let match; (match = AMOUNT.exec(line)); ) {
       const before = line.slice(Math.max(0, match.index - 60), match.index);
-      let first = amount(match[1]!, match[2], match[3]);
+      let firstAmount = parseAmount(match[1]!, match[2], match[3]);
       let end = match.index + match[0].length;
-      let second: number | null = null;
+      let secondAmount: number | null = null;
       const join = RANGE_JOIN.exec(line.slice(end));
       if (join) {
-        second = amount(join[1]!, join[2], join[3]);
+        secondAmount = parseAmount(join[1]!, join[2], join[3]);
         // "$78-85k", "$85-95,000": the bottom is in thousands too.
-        if (first < 1_000 && second >= 1_000 && first * 1_000 <= second) first *= 1_000;
+        if (firstAmount < 1_000 && secondAmount >= 1_000 && firstAmount * 1_000 <= secondAmount) firstAmount *= 1_000;
         end += join[0].length;
         AMOUNT.lastIndex = end;
       }
@@ -246,28 +255,36 @@ export function readPay(text: string): Pay | null {
       }
       // The unit the words say, or the one an amount's size makes plain: thousands a year, under $150 an hour. A week's,
       // a month's or a bonus's size is never a year's or an hour's.
-      const top = Math.max(first, second ?? 0);
+      const top = Math.max(firstAmount, secondAmount ?? 0);
       let unit = UNIT_AFTER.find(([pattern]) => pattern.test(after))?.[1] ?? null;
       if (!unit && !(top >= 1_000 && top < 20_000)) {
         const named = UNIT_BEFORE.find(([pattern]) => pattern.test(before))?.[1];
-        unit = named ? (named === "year" && top < 1_000 ? "hour" : named) : top >= LIMITS.year[0] ? "year" : top <= 150 ? "hour" : null;
+        unit = named
+          ? named === "year" && top < 1_000
+            ? "hour"
+            : named
+          : top >= BELIEVABLE_PAY.year[0]
+            ? "year"
+            : top <= 150
+              ? "hour"
+              : null;
       }
       if (!unit) continue;
       if (!PAY_BEFORE.test(before) && !PAY_AFTER.test(after) && !UNIT_AFTER.some(([pattern]) => pattern.test(after))) continue;
-      const [low, high] = LIMITS[unit];
-      if ([first, second ?? first].some((value) => value < low || value > high)) continue;
+      const [low, high] = BELIEVABLE_PAY[unit];
+      if ([firstAmount, secondAmount ?? firstAmount].some((value) => value < low || value > high)) continue;
       let pay: Pay;
-      if (second !== null) {
-        if (second < first || second > first * MAX_SPREAD) continue;
-        pay = { min: first, max: second, unit };
-      } else if (/\bup to\s*$/i.test(before.slice(-12))) pay = { max: first, unit };
+      if (secondAmount !== null) {
+        if (secondAmount < firstAmount || secondAmount > firstAmount * MAX_SPREAD) continue;
+        pay = { min: firstAmount, max: secondAmount, unit };
+      } else if (/\bup to\s*$/i.test(before.slice(-12))) pay = { max: firstAmount, unit };
       else if (
         /\b(from|starting (at|from)|starts at|min(imum)?( of)?)( (approximately|approx\.?|around|about))?\s*$/i.test(before.slice(-40)) ||
         /\bminimum (salary|pay|rate|wage|base)\b[^$]{0,40}$/i.test(before) ||
         /^\+(?!\s*super)/i.test(after)
       )
-        pay = { min: first, unit };
-      else pay = { min: first, max: first, unit };
+        pay = { min: firstAmount, unit };
+      else pay = { min: firstAmount, max: firstAmount, unit };
       found.push({ pay, start: match.index, end });
     }
     if (found.length === 0) continue;
@@ -287,7 +304,7 @@ export function readPay(text: string): Pay | null {
   return null;
 }
 
-function amount(whole: string, cents: string | undefined, thousands: string | undefined): number {
+function parseAmount(whole: string, cents: string | undefined, thousands: string | undefined): number {
   const value = Number(whole.replace(/, ?/g, "")) + (cents ? Math.round(Number(`0.${cents}`) * 100) / 100 : 0);
   return thousands ? value * 1_000 : value;
 }

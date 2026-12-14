@@ -8,7 +8,7 @@
 //   titleMatch    the same for its title and the nearest of the user's roles (baseTitle), without level
 //   resumeFitVsYourAverage  standard deviations its ad's similarity to the resume is above the mean over every ad; 0
 //                 when it has no ad
-//   notYourLevel  1 when it's two or more grades from the user (shortlist.ts: GRADES; personGrade), or its stage doesn't
+//   notYourLevel  1 when it's two or more grades from the user (shortlist.ts: JOB_GRADES; personGrade), or its stage doesn't
 //                 suit theirs (personStage): a student and it's neither internship nor graduate program, an internship
 //                 and they aren't studying, or a graduate program and they're early in study or grade 2 or more
 // Yours is every job not applied to scoring cutoff or more, topped up with the next best to minYours.

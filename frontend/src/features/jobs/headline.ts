@@ -1,4 +1,4 @@
-import { number } from "../../lib/format";
+import { countFormatter } from "../../lib/format";
 
 // The lines the Jobs headline types in turn. It settles on the last line, except while scoring, when it keeps going.
 export function headlineLines({
@@ -16,10 +16,10 @@ export function headlineLines({
     return ["Straight from Aus employers", "The best side of the job market", "Shortlisted for you", "Your next role starts here"];
   if (scoring)
     return [
-      totalJobs ? `Reading ${number(totalJobs)} jobs for you` : "Reading every open job for you",
+      totalJobs ? `Reading ${countFormatter(totalJobs)} jobs for you` : "Reading every open job for you",
       "Matching each one to your profile",
       "Putting your best fits first",
-      found ? `${number(found)} ${found === 1 ? "match" : "matches"} found so far` : "Finding your first matches",
+      found ? `${countFormatter(found)} ${found === 1 ? "match" : "matches"} found so far` : "Finding your first matches",
     ];
   return [
     "Your shortlist is ready",

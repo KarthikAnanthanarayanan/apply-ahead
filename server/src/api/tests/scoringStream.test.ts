@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Match } from "../../matching/listMatches.js";
 import type { ScoringEvent } from "../../matching/scoringEvents.js";
-import { createApp, type ApiDeps, type PublicDeps } from "../app.js";
-import { addressReader } from "../middleware.js";
+import { createApp, type SignedInServices, type PublicServices } from "../app.js";
+import { clientAddressReader } from "../middleware.js";
 import { RUN_FAILED, ScoringRelay } from "../scoringStream.js";
 
 const COUNTS = { yours: 260, more: 640, applied: 2 };
@@ -30,7 +30,7 @@ class Stream {
   constructor() {
     // Only what the stream route reads.
     this.app = createApp({
-      ...({} as ApiDeps & PublicDeps),
+      ...({} as SignedInServices & PublicServices),
       userIdFromToken: async () => "alice",
       scoring: {
         runs: this.relay,
@@ -42,7 +42,7 @@ class Stream {
         },
         countMatchViews: async () => COUNTS,
       },
-      clientAddress: addressReader(0),
+      clientAddress: clientAddressReader(0),
     });
   }
 

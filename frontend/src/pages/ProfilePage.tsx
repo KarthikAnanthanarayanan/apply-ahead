@@ -1,11 +1,11 @@
 import { Fragment, useState, type ChangeEvent, type ReactNode } from "react";
 import type { ResumeStatus } from "../api/resume";
-import { BinIcon, EditIcon, line, UploadIcon } from "../components/Icons";
+import { BinIcon, EditIcon, lineIconProps, UploadIcon } from "../components/Icons";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
 import { EducationField, LevelField, RolesField } from "../features/profile/fields";
 
 const icon = (children: ReactNode) => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...line}>
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
     {children}
   </svg>
 );

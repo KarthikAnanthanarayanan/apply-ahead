@@ -1,6 +1,6 @@
 import { supabase } from "../client.js";
-import { inList, inListBatches } from "./inList.js";
-import { allPages } from "./pages.js";
+import { quotedList, requestSizedBatches } from "./quotedList.js";
+import { loadAllRows } from "./pages.js";
 
 export type StoredJobs = Map<
   string,
@@ -13,7 +13,7 @@ export type StoredJobs = Map<
 
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
   const columns = `board_job_id, posted_at, content_hash${withDescriptions ? ", description:raw_data->>description" : ""}`;
-  const rows = await allPages("stored jobs", (from, to) =>
+  const rows = await loadAllRows("stored jobs", (from, to) =>
     supabase.from("jobs").select(columns).eq("company_id", companyId).order("board_job_id").range(from, to),
   );
   return new Map(
@@ -35,8 +35,8 @@ export async function upsertJobRows(rows: object[]): Promise<string | null> {
 }
 
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
-  for (const batch of inListBatches(boardJobIds)) {
-    const { error } = await supabase.from("jobs").delete().eq("company_id", companyId).filter("board_job_id", "in", inList(batch));
+  for (const batch of requestSizedBatches(boardJobIds)) {
+    const { error } = await supabase.from("jobs").delete().eq("company_id", companyId).filter("board_job_id", "in", quotedList(batch));
     if (error) throw new Error(`Could not delete closed jobs: ${error.message}`);
   }
 }

@@ -2,19 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { EmploymentType, Job, Stats, WorkMode } from "../api/jobs";
 import type { Match } from "../api/matches";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
-import { Typewriter } from "../features/jobs/Typewriter";
-import { filterCount, MODES, NO_FILTERS, STATES, TYPES, type Filters } from "../features/jobs/filters";
+import { TypingHeadline } from "../features/jobs/TypingHeadline";
+import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
 import { headlineLines } from "../features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
 import { ScoringBanner, type ScoringRun } from "../features/jobs/ScoringBanner";
-import { EMPLOYMENT, WORK_MODE } from "../features/jobs/jobText";
-import { stillMotion } from "../lib/motion";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../features/jobs/jobLabels";
+import { prefersReducedMotion } from "../lib/reducedMotion";
 
 export type Tab = "yours" | "more" | "clicked";
 export const TABS: Tab[] = ["yours", "more", "clicked"];
 
 const PHONE_MAX_PX = 420; // narrower than this, the search prompt is short so it never truncates
-const STAT = 78;
+const INTERVIEW_RATE = 78;
 
 interface Search {
   query: string;
@@ -53,7 +53,7 @@ export function JobsPage(props: {
 }) {
   const { ready, name, search, tab, onTab, counts, items, clickedAt, scoring, arriving, leaving, loading, error, sentinel, run } = props;
   const { filters, kinds, onFilters: setFilters } = props;
-  const panel = useRef<HTMLDivElement>(null);
+  const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -78,7 +78,7 @@ export function JobsPage(props: {
   const [filtered, setFiltered] = useState(false);
   const shownCount = counts?.[tab] ?? items.length;
   const status = filtered && !loading ? `${shownCount} ${shownCount === 1 ? "job" : "jobs"} shown` : "";
-  const box = {
+  const filterBox = {
     filters,
     onFilters: (next: Filters) => {
       setFiltered(true);
@@ -118,16 +118,16 @@ export function JobsPage(props: {
       {ready ? (
         <section className="narrow" aria-labelledby="jobs-h">
           <div className="card jobs-card">
-            <Typewriter id="jobs-h" className="title" lines={lines} state={lineState} settle={!run.running} />
+            <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!run.running} />
             <ScoringBanner run={run} />
-            <SearchBox id="q-hero" search={search} prompt={prompt} box={box} />
+            <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>
       ) : (
         <section className="narrow" aria-labelledby="up-h">
           <div className="card">
             <div className="welcome">
-              <Typewriter id="up-h" className="title" lines={lines} state={lineState} settle />
+              <TypingHeadline id="up-h" className="title" lines={lines} state={lineState} settle />
               <p className="lede">
                 <span className="lede-rest">
                   <u>Less saturated</u> jobs scored against your profile helped <StatPop /> of users land an interview.
@@ -147,7 +147,7 @@ export function JobsPage(props: {
         </section>
       )}
       <section className={`feed${ready ? "" : " feed-v"}`}>
-        {!ready && <SearchBox id="q-feed" search={search} prompt={prompt} box={box} />}
+        {!ready && <SearchBox id="q-feed" search={search} prompt={prompt} box={filterBox} />}
         <div
           className="tabs"
           role="tablist"
@@ -161,7 +161,7 @@ export function JobsPage(props: {
             if (to === undefined) return;
             event.preventDefault();
             const next = TABS[(to + TABS.length) % TABS.length]!;
-            switchTab(next, tab, onTab, panel);
+            switchTab(next, tab, onTab, tabPanel);
             tabList.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
           }}
         >
@@ -178,7 +178,7 @@ export function JobsPage(props: {
               aria-controls="tab-panel"
               tabIndex={tab === id ? 0 : -1}
               onClick={(event) => {
-                switchTab(id, tab, onTab, panel);
+                switchTab(id, tab, onTab, tabPanel);
                 event.currentTarget.focus({ preventScroll: true });
               }}
             >
@@ -194,7 +194,7 @@ export function JobsPage(props: {
             </button>
           ))}
         </div>
-        <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={showSkeleton} className="list" ref={panel}>
+        <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={showSkeleton} className="list" ref={tabPanel}>
           <h2 className="sr">{{ yours: "Your jobs", more: "More roles", clicked: "Applied jobs" }[tab]}</h2>
           {/* Rows held in place while the first page loads, so the list doesn't jump when the jobs arrive. */}
           {showSkeleton && (
@@ -245,7 +245,7 @@ export function JobsPage(props: {
                   type="button"
                   className="ghost"
                   onClick={() => {
-                    box.onFilters(NO_FILTERS);
+                    filterBox.onFilters(NO_FILTERS);
                     filterButton.current?.focus({ preventScroll: true });
                   }}
                 >
@@ -312,22 +312,22 @@ export function JobsPage(props: {
 
 // Puts the pill under the selected tab, sliding there from where it was when slide is set.
 function placePill(
-  ind: HTMLSpanElement | null,
+  pill: HTMLSpanElement | null,
   tabList: HTMLDivElement | null,
   was: RefObject<{ x: number; w: number } | null>,
   slide: boolean,
 ) {
   const selected = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
-  if (!ind || !selected) return;
+  if (!pill || !selected) return;
   const to = { x: selected.offsetLeft, w: selected.offsetWidth };
   const from = (slide && was.current) || to;
-  ind.style.width = `${to.w}px`;
-  ind.style.transition = "none";
-  ind.style.transform = `translateX(${from.x}px)`;
+  pill.style.width = `${to.w}px`;
+  pill.style.transition = "none";
+  pill.style.transform = `translateX(${from.x}px)`;
   if (from.x !== to.x) {
-    void ind.offsetWidth;
-    ind.style.transition = "";
-    ind.style.transform = `translateX(${to.x}px)`;
+    void pill.offsetWidth;
+    pill.style.transition = "";
+    pill.style.transform = `translateX(${to.x}px)`;
   }
   was.current = to;
 }
@@ -336,7 +336,7 @@ function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObj
   if (next === tab) return;
   const forward = TABS.indexOf(next) > TABS.indexOf(tab);
   onTab(next);
-  if (stillMotion()) return;
+  if (prefersReducedMotion()) return;
   requestAnimationFrame(() =>
     panel.current?.animate(
       [
@@ -369,17 +369,17 @@ function SearchBox({
   };
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [panel, setPanel] = useState<"closed" | "opening" | "open" | "closing">("closed");
+  const [filterPanel, setFilterPanel] = useState<"closed" | "opening" | "open" | "closing">("closed");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const open = panel === "opening" || panel === "open";
+  const open = filterPanel === "opening" || filterPanel === "open";
   const { filters, onFilters, kinds } = box;
   const n = filterCount(filters);
   // Location always offers every state; work mode and job type only what some job has.
   const options: Record<keyof Filters, readonly string[]> = {
-    where: STATES,
-    mode: kinds ? MODES.filter((mode) => kinds.workModes.includes(mode)) : MODES,
-    type: kinds ? TYPES.filter((type) => kinds.employmentTypes.includes(type)) : TYPES,
+    where: STATE_CODES,
+    mode: kinds ? WORK_MODES.filter((mode) => kinds.workModes.includes(mode)) : WORK_MODES,
+    type: kinds ? EMPLOYMENT_TYPES.filter((type) => kinds.employmentTypes.includes(type)) : EMPLOYMENT_TYPES,
   };
   return (
     <div
@@ -387,7 +387,7 @@ function SearchBox({
       onKeyDown={(e) => {
         if (e.key !== "Escape" || !open) return;
         e.preventDefault();
-        setPanelOpen(false, timer, setPanel);
+        setPanelOpen(false, timer, setFilterPanel);
         box.button.current?.focus();
       }}
     >
@@ -418,7 +418,7 @@ function SearchBox({
           aria-expanded={open}
           aria-controls="filters"
           aria-label={`Filters${n ? `, ${n} on` : ""}`}
-          onClick={() => setPanelOpen(!open, timer, setPanel)}
+          onClick={() => setPanelOpen(!open, timer, setFilterPanel)}
         >
           <FilterIcon />
           {n > 0 && (
@@ -441,10 +441,10 @@ function SearchBox({
       </div>
       <div
         id="filters"
-        className={`filters${panel === "opening" ? " opening" : panel === "closing" ? " closing" : ""}`}
+        className={`filters${filterPanel === "opening" ? " opening" : filterPanel === "closing" ? " closing" : ""}`}
         role="group"
         aria-label="Filter jobs"
-        hidden={panel === "closed"}
+        hidden={filterPanel === "closed"}
       >
         {(Object.keys(options) as (keyof Filters)[])
           .filter((group) => options[group].length > 0)
@@ -465,7 +465,11 @@ function SearchBox({
                       onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
                     }}
                   >
-                    {group === "mode" ? WORK_MODE[value as WorkMode] : group === "type" ? EMPLOYMENT[value as EmploymentType] : value}
+                    {group === "mode"
+                      ? WORK_MODE_LABELS[value as WorkMode]
+                      : group === "type"
+                        ? EMPLOYMENT_TYPE_LABELS[value as EmploymentType]
+                        : value}
                   </button>
                 ))}
               </div>
@@ -499,7 +503,7 @@ function setPanelOpen(
   setPanel: (panel: "closed" | "opening" | "open" | "closing") => void,
 ) {
   clearTimeout(timer.current);
-  if (stillMotion()) return setPanel(next ? "open" : "closed");
+  if (prefersReducedMotion()) return setPanel(next ? "open" : "closed");
   setPanel(next ? "opening" : "closing");
   // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
   timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);
@@ -509,9 +513,9 @@ function setPanelOpen(
 // time, once the intro has finished), then lands with a small pop.
 function StatPop() {
   const el = useRef<HTMLElement>(null);
-  const [shown, setShown] = useState(STAT);
+  const [shown, setShown] = useState(INTERVIEW_RATE);
   useEffect(() => {
-    if (stillMotion()) return;
+    if (prefersReducedMotion()) return;
     // On the first visit it waits for the intro to finish, so it isn't missed.
     const wait = performance.now() + (statRuns++ === 0 ? 2400 : 600);
     const count = { start: 0, raf: 0 };
@@ -543,7 +547,7 @@ function statFrame(
     count.start = now;
   }
   const k = Math.min(1, (now - count.start) / 1700);
-  setShown(Math.round(STAT * (1 - Math.pow(1 - k, 3))));
+  setShown(Math.round(INTERVIEW_RATE * (1 - Math.pow(1 - k, 3))));
   if (k < 1) count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
   else
     node.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {

@@ -1,7 +1,7 @@
 import { supabase } from "../client.js";
 
 // Whether weekly discovery has already finished searching this Common Crawl snapshot (crawl_runs).
-export async function crawlSearched(indexId: string): Promise<boolean> {
+export async function isCrawlSearched(indexId: string): Promise<boolean> {
   const { data, error } = await supabase.from("crawl_runs").select("index_id").eq("index_id", indexId).maybeSingle();
   if (error) throw new Error(`Could not load crawl run ${indexId}: ${error.message}`);
   return data !== null;

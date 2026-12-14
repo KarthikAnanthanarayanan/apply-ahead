@@ -1,5 +1,5 @@
-import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, joinSections, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { isRecord, latestDate, joinSections, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
@@ -7,7 +7,7 @@ import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js"
 const PAGE_SIZE = 100;
 const API = "https://api.smartrecruiters.com/v1/companies";
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
+export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   const postings: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
     if (page > 0) await waitForBoardSlot(paceKey("smartrecruiters", companyBoardId));
@@ -20,12 +20,12 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     postings.push(...records(res.body.content));
     const total = typeof res.body.totalFound === "number" ? res.body.totalFound : 0;
     // Early break for discovery
-    if (!knownIds || res.body.content.length < PAGE_SIZE || postings.length >= total) break;
+    if (!storedJobIds || res.body.content.length < PAGE_SIZE || postings.length >= total) break;
   }
 
   let boardName: string | null = null;
-  const jobs = postings.flatMap((posting): AtsJob[] => {
-    const valid = validJob(posting.id, posting.name, posting.visibility !== undefined && posting.visibility !== "PUBLIC");
+  const jobs = postings.flatMap((posting): FetchedJob[] => {
+    const valid = validIdAndTitle(posting.id, posting.name, posting.visibility !== undefined && posting.visibility !== "PUBLIC");
     if (!valid) return [];
     const company = isRecord(posting.company) ? posting.company : {};
     boardName ??= stringOrNull(company.name);
@@ -38,7 +38,7 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
         ...placeJob({ locations: [{ address: joinAddress(place.city, place.region, country), text: stringOrNull(place.fullLocation) }] }),
         ...withMetadata("smartrecruiters", posting, valid.title),
         applyUrl: `https://jobs.smartrecruiters.com/${encodeURIComponent(stringOrNull(company.identifier) ?? companyBoardId)}/${encodeURIComponent(valid.id)}`,
-        updatedAt: jobDate(posting.releasedDate),
+        updatedAt: latestDate(posting.releasedDate),
         raw: posting,
       },
     ];

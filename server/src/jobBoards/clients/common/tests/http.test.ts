@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { jobDate, request, tidyTitle, webUrlOrNull } from "../http.js";
+import { latestDate, request, tidyTitle, webUrlOrNull } from "../http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -72,11 +72,11 @@ describe("webUrlOrNull", () => {
   });
 });
 
-describe("jobDate", () => {
+describe("latestDate", () => {
   it("is the latest of the dates that parse, else null", () => {
-    assert.equal(jobDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
-    assert.equal(jobDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
-    assert.equal(jobDate(null, undefined, "soon"), null);
+    assert.equal(latestDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
+    assert.equal(latestDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
+    assert.equal(latestDate(null, undefined, "soon"), null);
   });
 });
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StarIcon, TickIcon } from "../../components/Icons";
-import { number } from "../../lib/format";
+import { countFormatter } from "../../lib/format";
 
 export interface ParsingState {
   kind: "parsing";
@@ -23,7 +23,7 @@ export function ParsingDialog({ state, employers }: { state: ParsingState; emplo
     "This is LinkedIn on steroids.",
     "Finding the best jobs you’d never have seen.",
     "Pulled from startups, big companies and everyone in between.",
-    ...(employers ? [`Reading ${number(employers)} career sites so you don’t have to.`] : []),
+    ...(employers ? [`Reading ${countFormatter(employers)} career sites so you don’t have to.`] : []),
   ];
   const [turn, setTurn] = useState(0);
   useEffect(() => {

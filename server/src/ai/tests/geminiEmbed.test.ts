@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { embedBatchSize, embedContent, MAX_IN_FLIGHT, RESERVED_FOR_ON_DEMAND, withGeminiSlot } from "../embed.js";
+import { embedBatchSize, embedContent, MAX_IN_FLIGHT, RESERVED_FOR_ON_DEMAND, withGeminiSlot } from "../geminiEmbed.js";
 import { generateContent } from "../generate.js";
 import { GeminiDailyQuotaError } from "../gemini.js";
 

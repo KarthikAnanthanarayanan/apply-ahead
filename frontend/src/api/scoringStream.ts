@@ -19,15 +19,17 @@ export const SCORING_FAILED = "We couldn’t finish scoring your jobs. Save your
 
 // One server-sent event as the run's event, or null for one it doesn't know or whose data isn't a JSON object.
 export function scoringEvent({ event, data }: EventSourceMessage): ScoringEvent | null {
-  let b: Record<string, unknown> | null = null;
+  let payload: Record<string, unknown> | null = null;
   try {
-    b = JSON.parse(data);
+    payload = JSON.parse(data);
   } catch {}
-  if (!b || typeof b !== "object") return null;
+  if (!payload || typeof payload !== "object") return null;
   if (event === "progress")
-    return { type: "progress", scored: Number(b.scored) || 0, total: Number(b.total) || 0, found: Number(b.found) || 0 };
-  if (event === "matches" && Array.isArray(b.matches)) return { type: "matches", matches: b.matches as Match[] };
-  if (event === "done" && b.counts && typeof b.counts === "object") return { type: "done", counts: b.counts as MatchCounts };
-  if (event === "failed") return { type: "failed", error: typeof b.error === "string" && b.error ? b.error : SCORING_FAILED };
+    return { type: "progress", scored: Number(payload.scored) || 0, total: Number(payload.total) || 0, found: Number(payload.found) || 0 };
+  if (event === "matches" && Array.isArray(payload.matches)) return { type: "matches", matches: payload.matches as Match[] };
+  if (event === "done" && payload.counts && typeof payload.counts === "object")
+    return { type: "done", counts: payload.counts as MatchCounts };
+  if (event === "failed")
+    return { type: "failed", error: typeof payload.error === "string" && payload.error ? payload.error : SCORING_FAILED };
   return null;
 }

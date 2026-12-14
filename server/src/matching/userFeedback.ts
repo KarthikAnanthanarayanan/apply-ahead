@@ -34,16 +34,16 @@ export interface Lesson {
 
 // Each user's lessons, after the safety guards: accounts under a day old are skipped, and applies made in a burst are
 // dropped. A user is kept only with at least one GOOD and one BAD lesson, since learning compares the two.
-export function lessonsByUser(rows: FeedbackRow[], now: Date): Map<string, Lesson[]> {
+export function lessonsByUser(feedback: FeedbackRow[], now: Date): Map<string, Lesson[]> {
   const rowsByUser = new Map<string, FeedbackRow[]>();
-  for (const row of rows) rowsByUser.set(row.user_id, [...(rowsByUser.get(row.user_id) ?? []), row]);
+  for (const row of feedback) rowsByUser.set(row.user_id, [...(rowsByUser.get(row.user_id) ?? []), row]);
   const result = new Map<string, Lesson[]>();
   for (const [userId, theirRows] of rowsByUser) {
     if (now.getTime() - theirRows[0]!.account_created.getTime() < MIN_ACCOUNT_AGE_MS) continue;
-    const burst = appliesInABurst(theirRows);
+    const burstJobIds = appliesInABurst(theirRows);
     const lessons: Lesson[] = [];
     for (const row of theirRows) {
-      if (row.outcome === 1 && burst.has(row.job_id)) continue;
+      if (row.outcome === 1 && burstJobIds.has(row.job_id)) continue;
       // Jobs at the top get applied to partly for being there, so an apply counts more the further down it was found:
       // log2(place + 1), at most MOST_AN_APPLY_COUNTS. Seen near the top often and never applied to: a mild BAD.
       const lesson = { userId: row.user_id, jobId: row.job_id, at: row.updated_at };

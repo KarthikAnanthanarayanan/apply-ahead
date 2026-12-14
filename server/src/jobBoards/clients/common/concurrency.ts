@@ -1,33 +1,33 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { settings } from "../../../shared/env.js";
+import { settings } from "../../../shared/settings.js";
 import type { JobBoard } from "./types.js";
 
 // Boards where companies have own websites and thus a single rate limit to each, so we can allow 5 (so we don't rate limit the server)
-const CONCURRENT_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor", "oracle"]);
+const OWN_HOST_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor", "oracle"]);
 
 // In memory ds for queues for each board host
-const boardRuns = new Map<JobBoard, { running: number; waiting: (() => void)[] }>();
+const boardQueues = new Map<JobBoard, { running: number; waiting: (() => void)[] }>();
 const nextSlotAt = new Map<string, number>();
 
 // The key a fetcher paces its requests by: the company on own-host boards, else the board's shared host
 export function paceKey(board: JobBoard, companyBoardId: string): string {
-  return CONCURRENT_BOARDS.has(board) ? `${board}/${companyBoardId}` : board;
+  return OWN_HOST_BOARDS.has(board) ? `${board}/${companyBoardId}` : board;
 }
 
 // Runs fn for a board and constraints after waiting using below AND manages queue
-export async function withBoardTurn<T>(jobBoard: JobBoard, fn: () => Promise<T>): Promise<T> {
-  const board = boardRuns.get(jobBoard) ?? { running: 0, waiting: [] };
-  boardRuns.set(jobBoard, board);
-  if (board.running < syncConcurrency(jobBoard)) board.running++;
-  else await new Promise<void>((resolve) => board.waiting.push(resolve)); // the finishing run hands over its place below in next() and --
+export async function withBoardTurn<T>(jobBoard: JobBoard, task: () => Promise<T>): Promise<T> {
+  const boardQueue = boardQueues.get(jobBoard) ?? { running: 0, waiting: [] };
+  boardQueues.set(jobBoard, boardQueue);
+  if (boardQueue.running < syncConcurrency(jobBoard)) boardQueue.running++;
+  else await new Promise<void>((resolve) => boardQueue.waiting.push(resolve)); // the finishing run hands over its place below in next() and --
 
   try {
     await waitForBoardSlot(jobBoard);
-    return await fn();
+    return await task();
   } finally {
-    const next = board.waiting.shift();
+    const next = boardQueue.waiting.shift();
     if (next) next();
-    else board.running--;
+    else boardQueue.running--;
   }
 }
 
@@ -41,5 +41,5 @@ export async function waitForBoardSlot(key: string): Promise<void> {
 
 // Limit for each board host (1 or 5)
 export function syncConcurrency(board: JobBoard): number {
-  return Math.min(CONCURRENT_BOARDS.has(board) ? settings.syncOwnHostConcurrency : 1, settings.syncConcurrencyMax ?? Infinity);
+  return Math.min(OWN_HOST_BOARDS.has(board) ? settings.syncOwnHostConcurrency : 1, settings.syncConcurrencyMax ?? Infinity);
 }

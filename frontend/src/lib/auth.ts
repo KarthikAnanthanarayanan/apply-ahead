@@ -18,24 +18,24 @@ export const signInCallback: SignInCallback =
       : { kind: "none" };
 
 // supabase-js keeps the session, and the PKCE verifier on the way to Google or Microsoft, under these keys.
-export const AUTH_KEY = /^sb-.+-auth-token/;
+export const SESSION_KEY_PATTERN = /^sb-.+-auth-token/;
 
 // The Supabase client is a large download that only someone signing in, or signed in, needs; it's fetched then.
-let client: Promise<SupabaseClient> | null = null;
+let supabaseClient: Promise<SupabaseClient> | null = null;
 export function loadSupabase(): Promise<SupabaseClient> {
-  client ??= import("@supabase/supabase-js").then(({ createClient }) =>
+  supabaseClient ??= import("@supabase/supabase-js").then(({ createClient }) =>
     createClient(config.supabaseUrl, config.supabaseKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
     }),
   );
-  return client;
+  return supabaseClient;
 }
 
 // Whether this device may hold a session: a stored one, or the browser just back from Google or Microsoft.
 export function mayBeSignedIn(): boolean {
   if (signInCallback.kind !== "none") return true;
   try {
-    for (let i = 0; i < localStorage.length; i++) if (AUTH_KEY.test(localStorage.key(i) ?? "")) return true;
+    for (let i = 0; i < localStorage.length; i++) if (SESSION_KEY_PATTERN.test(localStorage.key(i) ?? "")) return true;
   } catch {
     return false; // storage blocked: no session could have been kept
   }

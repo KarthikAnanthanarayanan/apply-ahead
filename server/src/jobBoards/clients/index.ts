@@ -30,9 +30,9 @@ const FETCHERS: Record<JobBoard, (companyBoardId: string, knownIds?: Set<string>
 
 // A fetcher that throws on a board's unexpected data (a malformed URL in it...) fails AND doesn't throw
 // It just connects us to the specific fetcher function
-export async function fetchJobs(jobBoard: JobBoard, companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
+export async function fetchJobs(jobBoard: JobBoard, companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   try {
-    return await FETCHERS[jobBoard](companyBoardId, knownIds);
+    return await FETCHERS[jobBoard](companyBoardId, storedJobIds);
   } catch (err) {
     return { ok: false, reason: `the fetcher failed: ${errorMessage(err)}` };
   }

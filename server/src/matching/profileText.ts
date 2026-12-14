@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { queryText } from "../ai/embeddings.js";
+import { queryText } from "../ai/embedAndSave.js";
 import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../resumes/profile.js";
-import { experienceGrade } from "./factChecks.js";
-import { GRADE_WORDS } from "./signals.js";
+import { experienceGrade } from "./personStageAndGrade.js";
+import { GRADE_WORDS } from "./summaryText.js";
 
 // A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;
 // null on a profile saved before it had them.
@@ -34,15 +34,15 @@ type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "skills
 // The profile's confirmed details with the resume parse's years and skills, which only a resume has.
 export function profileDetails(
   profile: Pick<ScoringProfile, "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
-  parsed: ResumeProfile | null,
+  parsedResume: ResumeProfile | null,
 ): ProfileDetails {
   return {
     level: profile.level,
-    years_experience: parsed?.years_experience ?? null,
-    skills: parsed?.skills ?? [],
-    experience: profile.experience ?? parsed?.experience ?? [],
-    education: profile.education ?? parsed?.education ?? [],
-    projects: profile.projects ?? parsed?.projects ?? [],
+    years_experience: parsedResume?.years_experience ?? null,
+    skills: parsedResume?.skills ?? [],
+    experience: profile.experience ?? parsedResume?.experience ?? [],
+    education: profile.education ?? parsedResume?.education ?? [],
+    projects: profile.projects ?? parsedResume?.projects ?? [],
   };
 }
 

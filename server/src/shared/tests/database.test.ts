@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, describe, it } from "node:test";
 import pg from "pg";
-import { closeDatabasePool, query, retrySave } from "../database.js";
+import { closeDatabasePool, runQuery, retrySave } from "../database.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -10,7 +10,7 @@ describe("the database pool", { skip: !DATABASE_URL && "DATABASE_URL isn't set" 
   after(() => closeDatabasePool());
 
   it("outlives an idle connection the database drops, and opens another for the next query", async () => {
-    const { rows } = await query<{ pid: number }>("select pg_backend_pid() as pid", []);
+    const { rows } = await runQuery<{ pid: number }>("select pg_backend_pid() as pid", []);
     const admin = new pg.Client({ connectionString: DATABASE_URL });
     await admin.connect();
     const quiet = console.error;
@@ -22,7 +22,7 @@ describe("the database pool", { skip: !DATABASE_URL && "DATABASE_URL isn't set" 
       console.error = quiet;
       await admin.end();
     }
-    const again = await query<{ one: number }>("select 1 as one", []);
+    const again = await runQuery<{ one: number }>("select 1 as one", []);
     assert.equal(again.rows[0]!.one, 1);
   });
 });

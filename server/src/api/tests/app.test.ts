@@ -4,8 +4,8 @@ import type { loadMatchRows } from "../../../../database/queries/matches.js";
 import { listMatches } from "../../matching/listMatches.js";
 import type { ResumeStatus } from "../../resumes/resumes.js";
 import { uploadResume } from "../../resumes/uploadResume.js";
-import { createApp, readCorsOrigins, type ApiDeps, type PublicDeps } from "../app.js";
-import { addressReader } from "../middleware.js";
+import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
+import { clientAddressReader } from "../middleware.js";
 
 const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
 const RESUMES: Record<string, ResumeStatus> = {
@@ -13,7 +13,7 @@ const RESUMES: Record<string, ResumeStatus> = {
   bob: { resumeId: "r-bob", status: "failed", profile: null, fileName: null },
 };
 
-function app(overrides: Partial<ApiDeps & PublicDeps> = {}, options: Parameters<typeof createApp>[1] = {}) {
+function app(overrides: Partial<SignedInServices & PublicServices> = {}, options: Parameters<typeof createApp>[1] = {}) {
   return createApp(
     {
       userIdFromToken: async (token) => TOKENS[token] ?? null,
@@ -35,7 +35,7 @@ function app(overrides: Partial<ApiDeps & PublicDeps> = {}, options: Parameters<
       },
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
       loadStats: async () => ({ jobs: 3, employers: 2, workModes: [], employmentTypes: [] }),
-      clientAddress: addressReader(2),
+      clientAddress: clientAddressReader(2),
       ...overrides,
     },
     options,
@@ -115,7 +115,7 @@ describe("GET /api/v1/resume", () => {
   });
 });
 
-function upload(deps: Partial<ApiDeps>, bytes: Uint8Array | string, name = "resume.pdf") {
+function upload(deps: Partial<SignedInServices>, bytes: Uint8Array | string, name = "resume.pdf") {
   const form = new FormData();
   form.set("file", new File([bytes as BlobPart], name));
   return app(deps).request("/api/v1/resume", { method: "POST", headers: auth("alice-token"), body: form });
@@ -123,7 +123,7 @@ function upload(deps: Partial<ApiDeps>, bytes: Uint8Array | string, name = "resu
 
 describe("POST /api/v1/resume", () => {
   // The real uploadResume: an unusable file is rejected before it touches storage, the database or pg-boss.
-  const realUpload: Partial<ApiDeps> = {
+  const realUpload: Partial<SignedInServices> = {
     uploadResume: (userId, bytes, fileName) => uploadResume(undefined as never, userId, bytes, fileName),
   };
 
@@ -254,7 +254,7 @@ describe("POST /api/v1/profile/confirm", () => {
   });
 });
 
-// Both users' matches in one table, as in job_matches; the fakes filter by user as list_matches and setApplied do.
+// Both users' matches in one table, as in job_matches; the fakes filter by user as list_matches and appliedRoute do.
 const row = (user: string, job: string, score: number, appliedAt: string | null = null) => ({
   user,
   job_id: `00000000-0000-4000-8000-00000000000${job}`,
@@ -715,7 +715,7 @@ function recorder() {
   return { outcomes, seen, feedback };
 }
 
-function postSeen(feedback: ApiDeps["feedback"], body: unknown) {
+function postSeen(feedback: SignedInServices["feedback"], body: unknown) {
   return app({ feedback }).request("/api/v1/matches/seen", {
     method: "POST",
     headers: { ...auth("alice-token"), "content-type": "application/json" },

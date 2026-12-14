@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { countMatchViews, loadMatchCards, loadMatchRows, type MatchCursor, type MatchRow } from "../../../database/queries/matches.js";
 import { validationMessage } from "../shared/utils.js";
-import { type FeedJob, pageLimit, readJobFilters, toJob } from "../jobBoards/search/listFeed.js";
-import { loadListedJobIds } from "../../../database/queries/feed.js";
+import { type FeedJob, pageLimit, readJobFilters, toFeedJob } from "../jobBoards/search/listFeed.js";
+import { loadProspleJobIds } from "../../../database/queries/feed.js";
 
 const MatchQuerySchema = z.object({
   limit: pageLimit(50),
@@ -36,7 +36,7 @@ export async function listMatches(
   filterQuery: Record<string, string[] | undefined>,
   load: typeof loadMatchRows = loadMatchRows,
   countViews: typeof countMatchViews = countMatchViews,
-  loadListed: typeof loadListedJobIds = loadListedJobIds,
+  loadListed: typeof loadProspleJobIds = loadProspleJobIds,
 ): Promise<MatchPage> {
   const parsed = MatchQuerySchema.safeParse(query);
   if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
@@ -61,10 +61,10 @@ export async function listMatches(
 
   // One more than the page, to know whether another page follows. The counts take the filters but not the words, so the
   // tabs' counts hold still while the user types.
-  const { p_words: _words, ...counted } = filters.args;
+  const { p_words: _words, ...filtersWithoutWords } = filters.args;
   const [rows, counts] = await Promise.all([
     load({ userId, view, limit: limit + 1, after, filters: filters.args }),
-    countViews(userId, counted),
+    countViews(userId, filtersWithoutWords),
   ]);
   const page = rows.slice(0, limit);
   const last = page.at(-1);
@@ -85,10 +85,10 @@ export async function listMatches(
 // The user's matches of these jobs, best first: the cards the live scoring stream sends as a run saves them.
 export async function matchCards(userId: string, jobIds: string[]): Promise<Match[]> {
   const rows = await loadMatchCards(userId, jobIds);
-  const listed = await loadListedJobIds(rows.map((row) => row.job_id));
+  const listed = await loadProspleJobIds(rows.map((row) => row.job_id));
   return rows.map((row) => toMatch(row, listed.has(row.job_id)));
 }
 
 function toMatch(row: MatchRow, listing: boolean): Match {
-  return { ...toJob(row, listing), matchScore: row.match_score, appliedAt: row.applied_at };
+  return { ...toFeedJob(row, listing), matchScore: row.match_score, appliedAt: row.applied_at };
 }

@@ -2,8 +2,8 @@ import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties,
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, TickIcon } from "../../components/Icons";
-import { EMPLOYMENT, WORK_MODE } from "./jobText";
-import { stillMotion } from "../../lib/motion";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./jobLabels";
+import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 const CIRCUMFERENCE = 188.5;
 
@@ -20,7 +20,7 @@ let waveTimer: ReturnType<typeof setTimeout> | undefined;
 type OnEntry = (entry: IntersectionObserverEntry, order: number) => void;
 
 // One IntersectionObserver per kind of watch, shared by every card.
-function watcher(options: IntersectionObserverInit) {
+function sharedObserver(options: IntersectionObserverInit) {
   const watched = new Map<Element, OnEntry>();
   let observer: IntersectionObserver | null = null;
   return (el: Element, onEntry: OnEntry): (() => void) => {
@@ -44,9 +44,9 @@ function watcher(options: IntersectionObserverInit) {
   };
 }
 
-const watchRows = watcher({ threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
-const watchRings = watcher({ threshold: 0.6 });
-const watchTeasers = watcher({ threshold: 0.9 });
+const watchRows = sharedObserver({ threshold: 0.08, rootMargin: "0px 0px -6% 0px" });
+const watchRings = sharedObserver({ threshold: 0.6 });
+const watchTeasers = sharedObserver({ threshold: 0.9 });
 
 // Two zones. Left: what the job is: a title held to two lines, the employer and location held to one, and one line of
 // facts (pay, type, mode, posted) where anything unknown is simply left out. Right: the action. The same in every tab,
@@ -74,7 +74,9 @@ export const JobCard = memo(function JobCard({
   const match = isMatch(job) ? job : null;
   // A row rises in the first time it scrolls into view, a few at a time (45ms apart, up to 7).
   const key = `${match ? "s" : "v"}:${job.jobId}`;
-  const [phase, setPhase] = useState<"waiting" | "in" | "instant">(() => (stillMotion() || shownCards.has(key) ? "instant" : "waiting"));
+  const [phase, setPhase] = useState<"waiting" | "in" | "instant">(() =>
+    prefersReducedMotion() || shownCards.has(key) ? "instant" : "waiting",
+  );
   useLayoutEffect(() => {
     if (phase !== "waiting" || !ref.current) return;
     shownCards.add(key);
@@ -91,8 +93,8 @@ export const JobCard = memo(function JobCard({
     // Runs once per card: the motion is for its first appearance.
   }, []);
   const company = job.company?.trim() ?? "";
-  const type = job.employmentType && EMPLOYMENT[job.employmentType];
-  const mode = job.workMode && WORK_MODE[job.workMode];
+  const type = job.employmentType && EMPLOYMENT_TYPE_LABELS[job.employmentType];
+  const mode = job.workMode && WORK_MODE_LABELS[job.workMode];
   // The posted chip: "Today", "1 day ago", "12 days ago" up to 20 days, then weeks up to 8, then "2+ months ago".
   // Screen readers hear "Posted" before it.
   const postedAt = Date.parse(job.postedAt);
@@ -210,7 +212,7 @@ export const JobCard = memo(function JobCard({
 function ScoreRing({ jobId, score }: { jobId: string; score: number }) {
   const ring = useRef<HTMLSpanElement>(null);
   const [phase, setPhase] = useState<"waiting" | "sweeping" | "still">(() =>
-    stillMotion() || sweptRings.has(jobId) ? "still" : "waiting",
+    prefersReducedMotion() || sweptRings.has(jobId) ? "still" : "waiting",
   );
   const [counted, setCounted] = useState(0);
   const latestScore = useRef(score);
@@ -284,7 +286,7 @@ function Teaser({ title, onClick }: { title: string; onClick: () => void }) {
   const button = useRef<HTMLButtonElement>(null);
   const [beat, setBeat] = useState(0); // 0: resting; each new number restarts the pulse
   useEffect(() => {
-    if (stillMotion() || !button.current) return;
+    if (prefersReducedMotion() || !button.current) return;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stop = watchTeasers(button.current, (entry) => {
       clearTimeout(timer);

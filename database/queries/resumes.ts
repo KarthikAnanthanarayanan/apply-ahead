@@ -1,6 +1,6 @@
 import { supabase } from "../client.js";
 
-const BUCKET = "resumes";
+const RESUME_BUCKET = "resumes";
 
 export type ParseStatus = "parsing" | "ready" | "failed";
 
@@ -12,13 +12,13 @@ export interface ResumeRow {
   parse_status: ParseStatus;
 }
 
-const COLUMNS = "id, user_id, file_path, uploaded_at, parse_status";
+const RESUME_COLUMNS = "id, user_id, file_path, uploaded_at, parse_status";
 
 // The user's newest upload, the one their profile comes from once it's parsed.
 export async function loadLatestResume(userId: string): Promise<ResumeRow | null> {
   const { data, error } = await supabase
     .from("resumes")
-    .select(COLUMNS)
+    .select(RESUME_COLUMNS)
     .eq("user_id", userId)
     .order("uploaded_at", { ascending: false })
     .order("id", { ascending: false })
@@ -29,7 +29,7 @@ export async function loadLatestResume(userId: string): Promise<ResumeRow | null
 }
 
 export async function loadResume(id: string): Promise<ResumeRow | null> {
-  const { data, error } = await supabase.from("resumes").select(COLUMNS).eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from("resumes").select(RESUME_COLUMNS).eq("id", id).maybeSingle();
   if (error) throw new Error(`Could not look up resume: ${error.message}`);
   return data as ResumeRow | null;
 }
@@ -38,7 +38,7 @@ export async function loadResume(id: string): Promise<ResumeRow | null> {
 export async function loadUploads(userId: string, fileHash: string): Promise<ResumeRow[]> {
   const { data, error } = await supabase
     .from("resumes")
-    .select(COLUMNS)
+    .select(RESUME_COLUMNS)
     .eq("user_id", userId)
     .eq("file_hash", fileHash)
     .order("uploaded_at", { ascending: false });
@@ -103,13 +103,13 @@ export async function deleteResumeFile(resume: Pick<ResumeRow, "id" | "user_id" 
     .neq("id", resume.id);
   if (error) throw new Error(`Could not check resume file: ${error.message}`);
   if (count) return;
-  const { error: storageError } = await supabase.storage.from(BUCKET).remove([resume.file_path]);
+  const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove([resume.file_path]);
   if (storageError) throw new Error(`Could not delete resume file: ${storageError.message}`);
 }
 
 // The row's uploaded_at after the update, or null when the row is gone.
-export async function updateResume(resumeId: string, update: Partial<ResumeRow>): Promise<string | null> {
-  const { data, error } = await supabase.from("resumes").update(update).eq("id", resumeId).select("uploaded_at");
+export async function updateResume(resumeId: string, changes: Partial<ResumeRow>): Promise<string | null> {
+  const { data, error } = await supabase.from("resumes").update(changes).eq("id", resumeId).select("uploaded_at");
   if (error) throw new Error(`Could not update resume: ${error.message}`);
   return data.length === 0 ? null : (data[0]!.uploaded_at as string);
 }
@@ -136,28 +136,28 @@ export async function markResumeFailed(resumeId: string, reason: string): Promis
 // The resumes uploaded before this one go (retire_older_resumes): deleted, or for a day kept without their parse to
 // count towards the day's uploads, and their files deleted. Only older ones, never every other one: one uploaded
 // since may be parsing.
-export async function deleteOlderResumes(keep: ResumeRow): Promise<void> {
-  const { data, error } = await supabase.rpc("retire_older_resumes", { p_resume_id: keep.id });
+export async function deleteOlderResumes(newestResume: ResumeRow): Promise<void> {
+  const { data, error } = await supabase.rpc("retire_older_resumes", { p_resume_id: newestResume.id });
   if (error) {
-    console.error(`user ${keep.user_id}: deleting previous resumes failed: ${error.message}`);
+    console.error(`user ${newestResume.user_id}: deleting previous resumes failed: ${error.message}`);
     return;
   }
   const paths = (data as string[]).filter((path) => !path.endsWith("/")); // one uploaded without a name has no file
   if (paths.length === 0) return;
-  const { error: storageError } = await supabase.storage.from(BUCKET).remove(paths);
+  const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove(paths);
   if (storageError) {
-    console.error(`user ${keep.user_id}: deleting previous resume files failed: ${storageError.message}`);
+    console.error(`user ${newestResume.user_id}: deleting previous resume files failed: ${storageError.message}`);
   }
 }
 
 export async function uploadResumeFile(filePath: string, bytes: Uint8Array, contentType: string): Promise<void> {
-  const { error } = await supabase.storage.from(BUCKET).upload(filePath, bytes, { contentType, upsert: true });
+  const { error } = await supabase.storage.from(RESUME_BUCKET).upload(filePath, bytes, { contentType, upsert: true });
   if (error) throw new Error(`Could not store resume: ${error.message}`);
 }
 
 // The file's bytes, or null when there's no file at the path.
 export async function downloadResumeFile(filePath: string): Promise<Uint8Array | null> {
-  const { data: file, error } = await supabase.storage.from(BUCKET).download(filePath);
+  const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(filePath);
   if (error && (error as { statusCode?: string }).statusCode === "404") return null;
   if (error) throw new Error(`Could not download resume: ${error.message}`);
   return new Uint8Array(await file.arrayBuffer());

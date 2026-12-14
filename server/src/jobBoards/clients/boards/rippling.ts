@@ -1,5 +1,5 @@
-import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { isRecord, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
@@ -7,21 +7,21 @@ import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js"
 const PAGE_SIZE = 1_000; // jobs per page
 const API = "https://api.rippling.com/platform/api/ats/v2/board";
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
-  const items: Record<string, unknown>[] = [];
+export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
+  const listedJobs: Record<string, unknown>[] = [];
   for (let page = 0; ; page++) {
     if (page > 0) await waitForBoardSlot(paceKey("rippling", companyBoardId));
     const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs?pageSize=${PAGE_SIZE}&page=${page}`);
     if (!res.ok) return res;
     if (!isRecord(res.body) || !Array.isArray(res.body.items))
       return { ok: false, reason: "unexpected response shape: expected { items: [...] }" };
-    items.push(...records(res.body.items));
+    listedJobs.push(...records(res.body.items));
     const totalPages = typeof res.body.totalPages === "number" ? res.body.totalPages : 0;
     if (page + 1 >= totalPages || res.body.items.length === 0) break;
   }
 
-  const jobs = items.flatMap((item): AtsJob[] => {
-    const valid = validJob(item.id, item.name);
+  const jobs = listedJobs.flatMap((item): FetchedJob[] => {
+    const valid = validIdAndTitle(item.id, item.name);
     if (!valid) return [];
     const places = records(item.locations);
     return [
@@ -42,10 +42,12 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
     ];
   });
   // The list has no company name and only a job's detail does.
-  const australian = !knownIds && jobs.find((job) => job.country !== null);
-  if (!australian) return { ok: true, jobs }; // early exit for discovery
+  const australianJob = !storedJobIds && jobs.find((job) => job.country !== null);
+  if (!australianJob) return { ok: true, jobs }; // early exit for discovery
   await waitForBoardSlot(paceKey("rippling", companyBoardId));
-  const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(australian.boardJobId.split("/")[0])}`);
+  const res = await request(
+    `${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(australianJob.boardJobId.split("/")[0])}`,
+  );
   return { ok: true, jobs, companyName: res.ok && isRecord(res.body) ? stringOrNull(res.body.companyName) : null };
 }
 

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
-import { cleanAd, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
+import { adWithoutCompanyBoilerplate, MIN_AD_CHARS, paragraphKey, repeatedParagraphs } from "../adWithoutBoilerplate.js";
 import { jobDescription } from "../descriptionText.js";
 
 // Real ads as their boards sent them, one each from Workday, JobAdder, Greenhouse and BambooHR.
@@ -11,13 +11,13 @@ const ADS = JSON.parse(readFileSync(new URL("./fixtures/ads.json", import.meta.u
   title: string;
   raw: Record<string, unknown>;
 }[];
-const ad = (board: JobBoard) => cleanAd(jobDescription(board, ADS.find((a) => a.board === board)!.raw)) ?? "";
+const ad = (board: JobBoard) => adWithoutCompanyBoilerplate(jobDescription(board, ADS.find((a) => a.board === board)!.raw)) ?? "";
 
 // A paragraph of about 120 characters about the subject.
 const para = (subject: string) => `${subject}: ${"this sentence is here to make the paragraph long enough to count. ".repeat(2).trim()}`;
 const plain = (...lines: string[]) => lines.join("\n");
 
-describe("cleanAd on real ads", () => {
+describe("adWithoutCompanyBoilerplate on real ads", () => {
   for (const { board } of ADS)
     it(`keeps a ${board} ad`, () => {
       const text = ad(board);
@@ -25,28 +25,31 @@ describe("cleanAd on real ads", () => {
     });
 });
 
-describe("cleanAd", () => {
+describe("adWithoutCompanyBoilerplate", () => {
   it("removes paragraphs the company repeats in other ads", () => {
     const repeated = new Set([paragraphKey(para("Our mission"))]);
     const raw = plain("About the role", para("Our mission"), para("Duties"), "About you", para("Needs"), para("More needs"));
-    assert.equal(cleanAd(raw, repeated), ["About the role", para("Duties"), "About you", para("Needs"), para("More needs")].join("\n"));
+    assert.equal(
+      adWithoutCompanyBoilerplate(raw, repeated),
+      ["About the role", para("Duties"), "About you", para("Needs"), para("More needs")].join("\n"),
+    );
   });
 
   it("keeps the repeated paragraphs when the ad without them is under 300 characters", () => {
     const repeated = new Set([paragraphKey(para("Template duties")), paragraphKey(para("Template needs"))]);
     const raw = plain(para("Intro"), para("Template duties"), para("Template needs"));
-    assert.equal(cleanAd(raw, repeated), [para("Intro"), para("Template duties"), para("Template needs")].join("\n"));
+    assert.equal(adWithoutCompanyBoilerplate(raw, repeated), [para("Intro"), para("Template duties"), para("Template needs")].join("\n"));
   });
 
   it("is null when the ad is under 300 characters: the job has no ad", () => {
-    assert.equal(cleanAd(plain("About the role", para("Duties"))), null);
-    assert.equal(cleanAd(plain("Barista wanted.")), null);
-    assert.equal(cleanAd(""), null);
+    assert.equal(adWithoutCompanyBoilerplate(plain("About the role", para("Duties"))), null);
+    assert.equal(adWithoutCompanyBoilerplate(plain("Barista wanted.")), null);
+    assert.equal(adWithoutCompanyBoilerplate(""), null);
   });
 
   it("keeps an ad of exactly 300 characters and drops one of 299", () => {
-    assert.equal(cleanAd(plain("x".repeat(MIN_AD_CHARS)))?.length, MIN_AD_CHARS);
-    assert.equal(cleanAd(plain("x".repeat(MIN_AD_CHARS - 1))), null);
+    assert.equal(adWithoutCompanyBoilerplate(plain("x".repeat(MIN_AD_CHARS)))?.length, MIN_AD_CHARS);
+    assert.equal(adWithoutCompanyBoilerplate(plain("x".repeat(MIN_AD_CHARS - 1))), null);
   });
 
   it("reads a Lever ad's description, lists and closing section", () => {
@@ -56,7 +59,7 @@ describe("cleanAd", () => {
       additionalPlain: para("Closing"),
     };
     assert.equal(
-      cleanAd(jobDescription("lever", raw)),
+      adWithoutCompanyBoilerplate(jobDescription("lever", raw)),
       [para("Company"), "What you'll do", `- ${para("Duty")}`, para("Closing")].join("\n"),
     );
   });

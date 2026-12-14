@@ -2,12 +2,12 @@ import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
-import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embeddings.js";
+import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embedAndSave.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { DAY_MS } from "../shared/utils.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { scoreAndTell } from "../matching/scoringEvents.js";
-import { fillMissingSummaries } from "../matching/userRoles.js";
+import { fillMissingSummaries } from "../matching/prepareScoring.js";
 import { retrainFromUsers } from "../matching/retrainFromUsers.js";
 import { parseResume } from "../resumes/parseResume.js";
 import { readers } from "../resumes/extractText.js";
@@ -34,7 +34,7 @@ import {
   startBoss,
   stopOnSignals,
 } from "./queues.js";
-import { settings } from "../shared/env.js";
+import { settings } from "../shared/settings.js";
 import { closeDatabasePool } from "../shared/database.js";
 
 // WORKER_SCHEDULES=off (project/config/env/server/.env.local) keeps the nightly and weekly runs from starting by themselves, so a local

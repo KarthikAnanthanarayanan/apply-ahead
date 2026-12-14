@@ -1,10 +1,10 @@
 import type { EmploymentType, Job, WorkMode } from "../../api/jobs";
-import { WORK_MODE } from "./jobText";
+import { WORK_MODE_LABELS } from "./jobLabels";
 
 // Filters only hide jobs: they never change a score, since where or how someone works is their call, not the match's.
 // They aren't saved: a reload starts with none on.
-export const STATES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
-type StateCode = (typeof STATES)[number];
+export const STATE_CODES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
+type StateCode = (typeof STATE_CODES)[number];
 const STATE_NAMES: Record<StateCode, string> = {
   NSW: "New South Wales",
   VIC: "Victoria",
@@ -15,8 +15,8 @@ const STATE_NAMES: Record<StateCode, string> = {
   ACT: "Australian Capital Territory",
   NT: "Northern Territory",
 };
-export const MODES = Object.keys(WORK_MODE) as WorkMode[];
-export const TYPES: EmploymentType[] = ["full_time", "part_time", "casual", "contract", "internship", "graduate"];
+export const WORK_MODES = Object.keys(WORK_MODE_LABELS) as WorkMode[];
+export const EMPLOYMENT_TYPES: EmploymentType[] = ["full_time", "part_time", "casual", "contract", "internship", "graduate"];
 
 export interface Filters {
   where: StateCode[];

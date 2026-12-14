@@ -1,12 +1,12 @@
 import { supabase } from "../../../database/client.js";
 import { loadProfileForScoring } from "../../../database/queries/profiles.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
-import { query, queryInParallel } from "../shared/database.js";
+import { runQuery, queryInParallel } from "../shared/database.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "./matchFormula.js";
 import { modelInUse, type MatchModelRow } from "./modelInUse.js";
 import { scoringArgs, scoringInputs } from "./scoreMatches.js";
-import { featuresOf, loadFeatures, type ScoredJob } from "./shortlist.js";
+import { featuresOf, loadJobFeatures, type ScoredJob } from "./shortlist.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./userFeedback.js";
 
 // Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new
@@ -14,7 +14,7 @@ import { lessonsByUser, type FeedbackRow, type Lesson } from "./userFeedback.js"
 // newest feedback than the model in use.
 
 // Applies needed since the current weights were trained, from at least MIN_USERS users so a handful can't steer everyone.
-const MIN_ACTIONS = 300;
+const MIN_APPLIES = 300;
 const MIN_USERS = 50;
 // The most lessons one user gives a retrain: their most recent.
 const MAX_LESSONS_PER_USER = 25;
@@ -34,10 +34,10 @@ export async function retrainFromUsers(): Promise<{
   details: string[];
 }> {
   const now = new Date();
-  const current = await modelInUse();
-  const inUse = current.formula;
+  const currentModel = await modelInUse();
+  const currentFormula = currentModel.formula;
   // Every job_matches row with feedback, with when its account was made (for the new-account guard).
-  const { rows } = await query<FeedbackRow>(
+  const { rows } = await runQuery<FeedbackRow>(
     `select f.user_id, f.job_id, f.best_pos, f.seen_count,
             (f.applied_at is not null)::int as outcome,
             f.feedback_at as updated_at, u.created_at as account_created
@@ -45,20 +45,20 @@ export async function retrainFromUsers(): Promise<{
      where f.feedback_at is not null`,
     [],
   );
-  const recent = rows.filter((row) => row.outcome !== 0 && row.updated_at.getTime() >= current.trainedAt.getTime());
-  const recentUsers = new Set(recent.map((row) => row.user_id)).size;
-  const trained = current.trainedAt.toISOString().slice(0, 10);
-  const seen = `${recent.length} applies from ${recentUsers} users since version ${current.version} (${trained})`;
-  if (recent.length < MIN_ACTIONS || recentUsers < MIN_USERS)
-    return { outcome: "not enough feedback", details: [seen, `retraining needs ${MIN_ACTIONS} from ${MIN_USERS} users`] };
+  const recentApplies = rows.filter((row) => row.outcome !== 0 && row.updated_at.getTime() >= currentModel.trainedAt.getTime());
+  const recentUserCount = new Set(recentApplies.map((row) => row.user_id)).size;
+  const trained = currentModel.trainedAt.toISOString().slice(0, 10);
+  const feedbackSummary = `${recentApplies.length} applies from ${recentUserCount} users since version ${currentModel.version} (${trained})`;
+  if (recentApplies.length < MIN_APPLIES || recentUserCount < MIN_USERS)
+    return { outcome: "not enough feedback", details: [feedbackSummary, `retraining needs ${MIN_APPLIES} from ${MIN_USERS} users`] };
 
   // Every user with lessons, with their open jobs' signals as their scoring run reads them.
   const users: UserForLearning[] = [];
   for (const [userId, lessons] of lessonsByUser(rows, now)) {
     const jobs = await Promise.all([loadProfileForScoring(userId), loadLatestResumeProfile(userId)])
-      .then(([loaded, parsed]) => {
-        const inputs = scoringInputs(loaded, parsed, now);
-        return inputs ? loadFeatures({ query: queryInParallel }, scoringArgs(userId, inputs, inUse)) : null;
+      .then(([savedProfile, parsedResume]) => {
+        const inputs = scoringInputs(savedProfile, parsedResume, now);
+        return inputs ? loadJobFeatures({ query: queryInParallel }, scoringArgs(userId, inputs, currentFormula)) : null;
       })
       .catch(() => null);
     if (!jobs) continue;
@@ -74,8 +74,8 @@ export async function retrainFromUsers(): Promise<{
   const oldestFirst = users.flatMap((user) => user.lessons).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.jobId < b.jobId ? -1 : 1));
   const cut = Math.round(oldestFirst.length * (1 - CHECK_SHARE));
   const [learnFrom, checkOn] = [oldestFirst.slice(0, cut), oldestFirst.slice(cut)];
-  if (learnFrom.length === 0 || checkOn.length === 0) return { outcome: "no usable lessons", details: [seen] };
-  const forLearning = new Set(learnFrom.map(lessonKey));
+  if (learnFrom.length === 0 || checkOn.length === 0) return { outcome: "no usable lessons", details: [feedbackSummary] };
+  const learnFromKeys = new Set(learnFrom.map(lessonKey));
 
   const learned = learnWeights(
     users.map((user) => ({
@@ -84,42 +84,42 @@ export async function retrainFromUsers(): Promise<{
         return FEATURES.map((feature) => features[feature]);
       }),
       labelled: user.lessons
-        .filter((lesson) => forLearning.has(lessonKey(lesson)))
+        .filter((lesson) => learnFromKeys.has(lessonKey(lesson)))
         .map((lesson) => ({ job: user.placeOfJob.get(lesson.jobId)!, label: lesson.label, weight: lesson.weight })),
     })),
-    { ...MODEL.learnedWith, yoursSize: inUse.minYours },
+    { ...MODEL.learnedWith, yoursSize: currentFormula.minYours },
   );
-  const limited = limitEachMove({ ...inUse, ...learned }, inUse);
+  const limited = limitEachMove({ ...currentFormula, ...learned }, currentFormula);
 
   const check = {
-    next: averageMistakes(users, limited, (lesson) => !forLearning.has(lessonKey(lesson))),
-    now: averageMistakes(users, inUse, (lesson) => !forLearning.has(lessonKey(lesson))),
+    next: averageMistakes(users, limited, (lesson) => !learnFromKeys.has(lessonKey(lesson))),
+    now: averageMistakes(users, currentFormula, (lesson) => !learnFromKeys.has(lessonKey(lesson))),
   };
-  const whyNot = whyNotBetter(check.next, check.now);
+  const rejection = whyNotBetter(check.next, check.now);
   const details = [
-    seen,
+    feedbackSummary,
     `${learnFrom.length} lessons from ${users.length} users to learn from, the newest ${checkOn.length} kept back`,
-    `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${current.version}'s`,
+    `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${currentModel.version}'s`,
   ];
-  if (whyNot) return { outcome: "kept the current weights", details: [...details, `newest 20% of feedback: ${whyNot}`] };
+  if (rejection) return { outcome: "kept the current weights", details: [...details, `newest 20% of feedback: ${rejection}`] };
 
   // A version already saved with this number is an error, so two runs can't both save it.
   const model: MatchModelRow = {
-    version: current.version + 1,
+    version: currentModel.version + 1,
     trained_at: now.toISOString(),
     starting_point: limited.startingPoint,
     weights: limited.weights,
   };
   const { error } = await supabase.from("match_models").insert(model);
   if (error) throw new Error(`Could not save match model version ${model.version}: ${error.message}`);
-  return { outcome: "saved new weights", details: [...details, `saved as version ${current.version + 1}`] };
+  return { outcome: "saved new weights", details: [...details, `saved as version ${currentModel.version + 1}`] };
 }
 
 // The average mistake score of these weights over the users with GOOD and BAD lessons the filter lets through.
-function averageMistakes(users: UserForLearning[], formula: MatchFormula, include: (lesson: Lesson) => boolean): number {
+function averageMistakes(users: UserForLearning[], formula: MatchFormula, isCounted: (lesson: Lesson) => boolean): number {
   const scores: number[] = [];
   for (const user of users) {
-    const labelled = user.lessons.filter(include).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
+    const labelled = user.lessons.filter(isCounted).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
     if (!labelled.some((job) => job.label === "GOOD") || labelled.every((job) => job.label === "GOOD")) continue;
     // Their Yours list as these weights would make it.
     const scored = user.jobs.map((job) => {
@@ -128,8 +128,8 @@ function averageMistakes(users: UserForLearning[], formula: MatchFormula, includ
     });
     scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
     const overCutoff = scored.filter((job) => job.score >= formula.cutoff).length;
-    const list = scored.slice(0, Math.max(formula.minYours, overCutoff));
-    scores.push(mistakeScore(labelled, placesInList(list)));
+    const yoursList = scored.slice(0, Math.max(formula.minYours, overCutoff));
+    scores.push(mistakeScore(labelled, placesInList(yoursList)));
   }
   return scores.length === 0 ? NaN : scores.reduce((sum, score) => sum + score, 0) / scores.length;
 }

@@ -5,24 +5,24 @@ import { records, stringOrNull } from "../../clients/common/http.js";
 import type { JobBoard } from "../../clients/common/types.js";
 
 // Parses job's description from raw description string (could contain html chars etc.) -> string
-export function jobDescription(jobBoard: JobBoard, raw: Record<string, unknown>): string {
+export function jobDescription(jobBoard: JobBoard, boardData: Record<string, unknown>): string {
   let html: unknown;
   switch (jobBoard) {
     case "ashby":
-      return stringOrNull(raw.descriptionPlain) ?? "";
+      return stringOrNull(boardData.descriptionPlain) ?? "";
     case "lever": {
       // Lever keeps requirements and responsibilities in lists: [{ text: "Requirements", content: "<li>…</li>" }]
-      const lists = records(raw.lists).map((list) => {
+      const lists = records(boardData.lists).map((list) => {
         const content = stringOrNull(list.content);
         return [stringOrNull(list.text), content && htmlToText(content)].filter(Boolean).join("\n");
       });
-      return [stringOrNull(raw.descriptionPlain), ...lists, stringOrNull(raw.additionalPlain)].filter(Boolean).join("\n");
+      return [stringOrNull(boardData.descriptionPlain), ...lists, stringOrNull(boardData.additionalPlain)].filter(Boolean).join("\n");
     }
     case "greenhouse":
-      html = raw.content;
+      html = boardData.content;
       break;
     case "teamtailor":
-      html = raw.content_html;
+      html = boardData.content_html;
       break;
     case "workable":
     case "prosple":
@@ -32,7 +32,7 @@ export function jobDescription(jobBoard: JobBoard, raw: Record<string, unknown>)
     case "rippling":
     case "smartrecruiters":
     case "oracle":
-      html = raw.description;
+      html = boardData.description;
   }
   const text = stringOrNull(html);
   // Greenhouse and some Workday sites escape their HTML once more ("&lt;p&gt;", "&amp;#xa;"), so entities are decoded

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
-import { fetchJobs, pathPlace } from "../workday.js";
-import { settings } from "../../../../shared/env.js";
+import { fetchJobs, placeFromPath } from "../workday.js";
+import { settings } from "../../../../shared/settings.js";
 
 const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;
@@ -93,13 +93,13 @@ describe("workday Australian facet", () => {
   });
 });
 
-describe("workday pathPlace", () => {
+describe("workday placeFromPath", () => {
   it("reads the place from a posting's path", () => {
-    assert.equal(pathPlace("/job/Melbourne/Nurse_JR1"), "Melbourne");
-    assert.equal(pathPlace("/job/Sydney-NSW-Australia/Nurse_JR1"), "Sydney NSW Australia");
-    assert.equal(pathPlace("/job/Melbourne---Australia/Nurse_JR1"), "Melbourne - Australia");
-    assert.equal(pathPlace("/job/Australia---Sydney/Nurse_JR1"), "Australia - Sydney");
-    assert.equal(pathPlace("/Nurse_JR1"), null);
+    assert.equal(placeFromPath("/job/Melbourne/Nurse_JR1"), "Melbourne");
+    assert.equal(placeFromPath("/job/Sydney-NSW-Australia/Nurse_JR1"), "Sydney NSW Australia");
+    assert.equal(placeFromPath("/job/Melbourne---Australia/Nurse_JR1"), "Melbourne - Australia");
+    assert.equal(placeFromPath("/job/Australia---Sydney/Nurse_JR1"), "Australia - Sydney");
+    assert.equal(placeFromPath("/Nurse_JR1"), null);
   });
 
   it("places a job whose text only counts its locations", async () => {

@@ -10,7 +10,7 @@ import { EventSourceParserStream } from "eventsource-parser/stream";
 import { scoringEvent, SCORING_FAILED, type ScoringProgress } from "./api/scoringStream";
 import { HERO_ART } from "./components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
-import { callbackProblem, FAILED } from "./features/auth/signIn";
+import { callbackProblem, SIGN_IN_FAILED } from "./features/auth/signIn";
 import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
 import { forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
@@ -18,38 +18,38 @@ import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./features/jo
 import { shownCards } from "./features/jobs/JobCard";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./features/profile/ParsingDialog";
-import { AUTH_KEY, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
-import { cine, cineEnd, cineStart } from "./lib/cine";
+import { SESSION_KEY_PATTERN, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
+import { introState, endIntro, startIntro } from "./lib/cinematicIntro";
 import { config } from "./lib/config";
 import { initialsOf } from "./lib/format";
-import { stillMotion, wait } from "./lib/motion";
+import { prefersReducedMotion, wait } from "./lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
 import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
 import { JobsPage, TABS, type Tab } from "./pages/JobsPage";
 
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
-const pages = {
+const pageLoaders = {
   how: () => import("./pages/HowPage"),
   privacy: () => import("./pages/PrivacyPage"),
   add: () => import("./pages/AddProfilePage"),
   profile: () => import("./pages/ProfilePage"),
 };
-const HowPage = lazy(() => pages.how().then((m) => ({ default: m.HowPage })));
-const PrivacyPage = lazy(() => pages.privacy().then((m) => ({ default: m.PrivacyPage })));
-const AddProfilePage = lazy(() => pages.add().then((m) => ({ default: m.AddProfilePage })));
-const ProfilePage = lazy(() => pages.profile().then((m) => ({ default: m.ProfilePage })));
+const HowPage = lazy(() => pageLoaders.how().then((m) => ({ default: m.HowPage })));
+const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.PrivacyPage })));
+const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage })));
+const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage })));
 
 type Dialog = ParsingState | SignInState;
 // What a visitor was doing when they were asked to sign in, carried on once they have.
-type Pending = { kind: "file"; file: File } | { kind: "basics" } | null;
+type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 
 const signInStart: SignInState = { kind: "signin", busy: null, error: "" };
 
 // Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
 // are in app.css). Without the API, the new page fades in and rises 8px instead.
-function swap(update: () => void) {
-  if (stillMotion()) {
+function swapPage(update: () => void) {
+  if (prefersReducedMotion()) {
     showSwapped(update);
     return;
   }
@@ -91,7 +91,7 @@ function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: 
   if (!path || !climber) return;
   const length = path.getTotalLength();
   cancelAnimationFrame(raf.current);
-  if (!animate || stillMotion()) {
+  if (!animate || prefersReducedMotion()) {
     standClimber(path, climber, length, target);
     return;
   }
@@ -142,17 +142,17 @@ function playHero(
   if (view === "profile") {
     placeClimber(el, climb, true, raf);
     // the climber's walk and the rocket's launch
-    return cineStart("profile") ? setTimeout(() => cineEnd("profile", () => viewNow.current), 1700) : undefined;
+    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
   }
-  if (stillMotion()) return undefined;
+  if (prefersReducedMotion()) return undefined;
   el.classList.remove("play");
   void el.offsetWidth;
   el.classList.add("play");
   if (view === "how") {
-    cineStart("how");
+    startIntro("how");
     return undefined;
   }
-  if (!cineStart("jobs")) return undefined;
+  if (!startIntro("jobs")) return undefined;
   const badge = el.querySelector(".art-main .hbadge");
   const ended = setTimeout(() => endJobsIntro(ended, listening, viewNow), 3200); // in case the badge's pop never ends
   badge?.addEventListener(
@@ -168,7 +168,7 @@ function playHero(
 function endJobsIntro(ended: ReturnType<typeof setTimeout>, listening: AbortController, viewNow: { current: View }) {
   clearTimeout(ended);
   listening.abort();
-  cineEnd("jobs", () => viewNow.current);
+  endIntro("jobs", () => viewNow.current);
 }
 
 // Runs once the tab is visible: at once (later false), or when it's next shown, unless the returned controller aborts.
@@ -191,24 +191,24 @@ function whenShown(run: (later: boolean) => void): AbortController | undefined {
 }
 
 async function followSession(
-  auth: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
+  sessionWatch: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
   setSession: (session: Session | null) => void,
   setAuthReady: (ready: boolean) => void,
 ) {
-  if (auth.started) return;
-  auth.started = true;
+  if (sessionWatch.started) return;
+  sessionWatch.started = true;
   const supabase = await loadSupabase();
-  if (auth.stopped) return;
-  auth.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
+  if (sessionWatch.stopped) return;
+  sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
   // Back from Google or Microsoft, this waits for the client to exchange the code for a session.
   const { data: stored } = await supabase.auth.getSession();
-  if (auth.stopped) return;
+  if (sessionWatch.stopped) return;
   setSession(stored.session);
   setAuthReady(true);
 }
 
 function preloadPages() {
-  Object.values(pages).forEach((load) => void load());
+  Object.values(pageLoaders).forEach((load) => void load());
 }
 
 function countField(t: Tab): keyof MatchCounts {
@@ -221,7 +221,7 @@ function nextVersion(versions: Map<string, number>, jobId: string) {
   return version;
 }
 
-interface List {
+interface JobList {
   items: (Job | Match)[];
   clickedAt: Record<string, string>; // jobId to when it was applied to, on the Applied tab
   nextCursor: string | null;
@@ -231,10 +231,10 @@ interface List {
   filters: Filters; // the filters its rows passed
 }
 
-const blank: List = { items: [], clickedAt: {}, nextCursor: null, loading: false, error: "", loaded: false, filters: NO_FILTERS };
+const emptyList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: false, error: "", loaded: false, filters: NO_FILTERS };
 
 // The search rule the server uses too: every word typed is in the title or the company.
-function wordsMatch(job: Job, query: string): boolean {
+function matchesSearch(job: Job, query: string): boolean {
   const text = `${job.title} ${job.company ?? ""}`.toLowerCase();
   return query
     .toLowerCase()
@@ -243,7 +243,7 @@ function wordsMatch(job: Job, query: string): boolean {
     .every((word) => text.includes(word));
 }
 
-type Saved = { ok: true } | { ok: false; error: string };
+type SaveResult = { ok: true } | { ok: false; error: string };
 
 // "Opened Acme’s careers page": where Apply went, without naming any job site.
 function openedText(job: Job): string {
@@ -275,7 +275,7 @@ export default function App() {
         const next = viewFromHash(window.location.hash);
         if (next === viewTo.current) return;
         viewTo.current = next;
-        swap(() => setView(next));
+        swapPage(() => setView(next));
       },
       { signal: listening.signal },
     );
@@ -286,11 +286,11 @@ export default function App() {
   const go = useCallback((next: View, before?: () => void) => {
     if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
     if (next === viewTo.current && !before) {
-      window.scrollTo({ top: 0, behavior: stillMotion() ? "auto" : "smooth" });
+      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
       return;
     }
     viewTo.current = next;
-    swap(() => {
+    swapPage(() => {
       before?.();
       setView(next);
     });
@@ -299,26 +299,26 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
   const [toast, setToast] = useState<{ text: string; action: { label: string; run: () => void } | null; leaving: boolean } | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [saved, setSaved] = useState<SavedProfile | null>(null);
+  const [accountLoaded, setAccountLoaded] = useState(false);
+  const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [draft, setDraftState] = useState<Draft>(blankDraft);
-  const [original, setOriginal] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
+  const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogClosing, setDialogClosing] = useState(false);
   const [tab, setTab] = useState<Tab>("more");
   const [query, setQueryText] = useState("");
-  const [words, setWords] = useState(""); // the keywords the lists are filtered by
+  const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
-  const [gone, setGone] = useState<Set<string>>(() => new Set()); // clicked while live scoring
+  const [clickedWhileScoring, setClickedWhileScoring] = useState<Set<string>>(() => new Set()); // clicked while live scoring
   const [finished, setFinished] = useState<number | null>(null); // a scoring run just finished: the jobs in Yours
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
-  const opener = useRef<Element | null>(null);
-  const pending = useRef<Pending>(null);
+  const dialogOpener = useRef<Element | null>(null);
+  const pendingWork = useRef<PendingWork>(null);
   const uploadRun = useRef(0);
   const profileSaves = useRef(0); // each save of the profile, so only the latest one's failure rolls it back
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -326,11 +326,11 @@ export default function App() {
   const token = session?.access_token ?? null;
   const userId = session?.user.id ?? null;
   const signedIn = !!session;
-  const ready = !!session && !!saved?.profile && !reviewing;
+  const ready = !!session && !!savedProfile?.profile && !reviewing;
   const readyToken = ready ? token : null; // signed in with a confirmed profile: the tabs list the user's matches
-  const hasProfile = !!session && (!!saved?.profile || reviewing);
-  const meta = session?.user.user_metadata;
-  const name = (meta?.full_name as string | undefined) ?? (meta?.name as string | undefined) ?? "";
+  const hasProfile = !!session && (!!savedProfile?.profile || reviewing);
+  const userMetadata = session?.user.user_metadata;
+  const name = (userMetadata?.full_name as string | undefined) ?? (userMetadata?.name as string | undefined) ?? "";
 
   // --- the header's account menu
 
@@ -377,10 +377,10 @@ export default function App() {
   // --- the hero art
 
   // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
-  // cinematic intro (lib/cine). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
+  // cinematic intro (lib/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
   const climb = ready ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
   const hero = useRef<HTMLElement>(null);
-  const heroRaf = useRef(0);
+  const climbFrame = useRef(0);
   const climbNow = useRef(climb);
   climbNow.current = climb;
   const viewNow = useRef(view);
@@ -392,17 +392,17 @@ export default function App() {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let ended: ReturnType<typeof setTimeout> | undefined;
     const badgePop = new AbortController();
-    if (view === "profile") placeClimber(el, climbNow.current, false, heroRaf);
+    if (view === "profile") placeClimber(el, climbNow.current, false, climbFrame);
     const tabShown = whenShown(
-      () => (timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, heroRaf, viewNow, badgePop)), 120)),
+      () => (timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, climbFrame, viewNow, badgePop)), 120)),
     );
     return () => {
       clearTimeout(timer);
       clearTimeout(ended);
       badgePop.abort();
       // The page changed while its intro played: the art goes back to its size, and the intro can play on the next visit.
-      if (cine.active === view) {
-        cine.active = null;
+      if (introState.active === view) {
+        introState.active = null;
         el.classList.remove("cine");
       }
       tabShown?.abort();
@@ -411,10 +411,10 @@ export default function App() {
 
   // The profile was confirmed while the page was open: the climber steps to the new point.
   useEffect(() => {
-    if (view === "profile" && hero.current) placeClimber(hero.current, climb, false, heroRaf);
+    if (view === "profile" && hero.current) placeClimber(hero.current, climb, false, climbFrame);
   }, [climb, view]);
 
-  useEffect(() => () => cancelAnimationFrame(heroRaf.current), []);
+  useEffect(() => () => cancelAnimationFrame(climbFrame.current), []);
 
   // --- the dialog box
 
@@ -428,19 +428,19 @@ export default function App() {
   // The signed-in session, if any. A visitor with nothing stored is known to be signed out at once, without loading the
   // Supabase client; it loads when a session may exist, or when one appears from signing in on another tab.
   useEffect(() => {
-    const auth = { started: false, stopped: false, subscription: null as { unsubscribe: () => void } | null };
-    if (mayBeSignedIn()) void followSession(auth, setSession, setAuthReady);
+    const sessionWatch = { started: false, stopped: false, subscription: null as { unsubscribe: () => void } | null };
+    if (mayBeSignedIn()) void followSession(sessionWatch, setSession, setAuthReady);
     const listening = new AbortController();
     window.addEventListener(
       "storage",
       (event) => {
-        if (event.key && AUTH_KEY.test(event.key) && event.newValue) void followSession(auth, setSession, setAuthReady);
+        if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue) void followSession(sessionWatch, setSession, setAuthReady);
       },
       { signal: listening.signal },
     );
     return () => {
-      auth.stopped = true;
-      auth.subscription?.unsubscribe();
+      sessionWatch.stopped = true;
+      sessionWatch.subscription?.unsubscribe();
       listening.abort();
     };
   }, []);
@@ -448,7 +448,7 @@ export default function App() {
   // One toast at a time: it rises in, and fades out before it goes.
   const hideToast = useCallback(() => {
     clearTimeout(toastTimer.current);
-    if (stillMotion()) {
+    if (prefersReducedMotion()) {
       setToast(null);
       return;
     }
@@ -491,17 +491,17 @@ export default function App() {
 
   useEffect(() => {
     // The rows already shown are filtered at once; the server is asked once typing pauses.
-    const timer = setTimeout(() => setWords(query.trim()), 300);
+    const timer = setTimeout(() => setSearchWords(query.trim()), 300);
     return () => clearTimeout(timer);
   }, [query]);
   const search = useMemo(
     () => ({
       query,
       setQuery: setQueryText,
-      runNow: () => setWords(query.trim()),
+      runNow: () => setSearchWords(query.trim()),
       clear: () => {
         setQueryText("");
-        setWords("");
+        setSearchWords("");
       },
     }),
     [query],
@@ -510,36 +510,36 @@ export default function App() {
   // --- the job lists
 
   // Every tab's list for each set of filters (and its counts), kept in memory once loaded, so switching back is instant.
-  const who = ready && token ? `u:${userId ?? ""}` : "v";
-  const fkey = filterKey(filters);
-  const [lists, setLists] = useState<Record<string, List>>({});
+  const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
+  const filtersKey = filterKey(filters);
+  const [lists, setLists] = useState<Record<string, JobList>>({});
   const [matchCounts, setMatchCounts] = useState<Record<string, { counts: MatchCounts; filters: Filters }>>({});
   const [feedTotals, setFeedTotals] = useState<Record<string, number>>({});
   const [visitorApplied, setVisitorApplied] = useState(() => visitorClicks().length);
   const loadRuns = useRef<Record<string, number>>({});
-  const live = useRef({ who, token: readyToken, filters, fkey });
-  live.current = { who, token: readyToken, filters, fkey };
+  const listContext = useRef({ who: listOwner, token: readyToken, filters, fkey: filtersKey });
+  listContext.current = { who: listOwner, token: readyToken, filters, fkey: filtersKey };
   const listsRef = useRef(lists);
   listsRef.current = lists;
 
   // Signing in or out starts every list afresh.
-  const [listsWho, setListsWho] = useState(who);
-  if (listsWho !== who) {
-    setListsWho(who);
+  const [listsWho, setListsWho] = useState(listOwner);
+  if (listsWho !== listOwner) {
+    setListsWho(listOwner);
     setLists({});
     setMatchCounts({});
   }
 
-  const keyOf = useCallback((t: Tab) => `${live.current.who}|${t}|${live.current.fkey}|`, []);
+  const keyOf = useCallback((t: Tab) => `${listContext.current.who}|${t}|${listContext.current.fkey}|`, []);
 
   // keep: the rows already shown stay up until the new ones are in
   const loadList = useCallback(async (t: Tab, words: string, cursor: string | null, keep = false) => {
-    const { who: owner, token: auth, filters: on, fkey: onKey } = live.current;
-    const key = `${owner}|${t}|${onKey}|${words}`;
+    const { who: owner, token: auth, filters: listFilters, fkey: listFiltersKey } = listContext.current;
+    const key = `${owner}|${t}|${listFiltersKey}|${words}`;
     const run = (loadRuns.current[key] = (loadRuns.current[key] ?? 0) + 1);
     setLists((ls) => {
-      const was = ls[key] ?? blank;
-      return { ...ls, [key]: { ...(cursor || keep ? was : blank), loading: true, error: "", filters: on } };
+      const was = ls[key] ?? emptyList;
+      return { ...ls, [key]: { ...(cursor || keep ? was : emptyList), loading: true, error: "", filters: listFilters } };
     });
     try {
       // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
@@ -549,10 +549,10 @@ export default function App() {
       params.set("limit", "30"); // the first page of the visitor feed is prebuilt for this size
       if (cursor) params.set("cursor", cursor);
       // The filters, as the server reads them (server/src/jobBoards/search/listFeed.ts).
-      for (const code of on.where) params.append("state", code);
-      for (const mode of on.mode) params.append("mode", mode);
-      for (const type of on.type) params.append("type", type);
-      let page: Pick<List, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
+      for (const code of listFilters.where) params.append("state", code);
+      for (const mode of listFilters.mode) params.append("mode", mode);
+      for (const type of listFilters.type) params.append("type", type);
+      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
         const others = await request<{ jobs: Job[]; nextCursor: string | null }>(`/matches/others?${params}`, { token: auth });
@@ -567,7 +567,7 @@ export default function App() {
         page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
       } else if (t === "yours") page = { items: [], clickedAt: {}, nextCursor: null };
       else if (t === "clicked") {
-        const clicks = visitorClicks().filter(({ job }) => wordsMatch(job, words) && passesFilters(job, on));
+        const clicks = visitorClicks().filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters));
         page = { items: clicks.map((c) => c.job), clickedAt: Object.fromEntries(clicks.map((c) => [c.job.jobId, c.at])), nextCursor: null };
       } else {
         const feed = await request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs?${params}`);
@@ -579,102 +579,102 @@ export default function App() {
           total: words || cursor ? undefined : feed.total, // the visitor feed's size, from its unfiltered first page
         };
       }
-      if (loadRuns.current[key] !== run || live.current.who !== owner) return;
+      if (loadRuns.current[key] !== run || listContext.current.who !== owner) return;
       setLists((ls) => {
-        const was = ls[key] ?? blank;
+        const was = ls[key] ?? emptyList;
         const earlier = cursor ? was.items : [];
         const known = new Set(earlier.map((item) => item.jobId));
-        const next: List = {
+        const next: JobList = {
           items: [...earlier, ...page.items.filter((item) => !known.has(item.jobId))],
           clickedAt: { ...(cursor ? was.clickedAt : {}), ...page.clickedAt },
           nextCursor: page.nextCursor,
           loading: false,
           error: "",
           loaded: true,
-          filters: on,
+          filters: listFilters,
         };
         return { ...ls, [key]: next };
       });
       const { counts, total } = page;
-      if (counts) setMatchCounts((c) => ({ ...c, [onKey]: { counts, filters: on } }));
-      if (total !== undefined) setFeedTotals((totals) => ({ ...totals, [onKey]: total }));
+      if (counts) setMatchCounts((c) => ({ ...c, [listFiltersKey]: { counts, filters: listFilters } }));
+      if (total !== undefined) setFeedTotals((totals) => ({ ...totals, [listFiltersKey]: total }));
     } catch (err) {
-      if (loadRuns.current[key] !== run || live.current.who !== owner) return;
-      setLists((ls) => ({ ...ls, [key]: { ...(ls[key] ?? blank), loading: false, error: errorMessage(err) } }));
+      if (loadRuns.current[key] !== run || listContext.current.who !== owner) return;
+      setLists((ls) => ({ ...ls, [key]: { ...(ls[key] ?? emptyList), loading: false, error: errorMessage(err) } }));
     }
   }, []);
 
   const typed = query.trim();
-  const baseKey = `${who}|${tab}|${fkey}|`;
-  const base = lists[baseKey];
-  const searched = words ? lists[`${baseKey}${words}`] : undefined;
-  const unfiltered = lists[`${who}|${tab}|${filterKey(NO_FILTERS)}|`];
+  const tabKey = `${listOwner}|${tab}|${filtersKey}|`;
+  const tabRows = lists[tabKey];
+  const searchRows = searchWords ? lists[`${tabKey}${searchWords}`] : undefined;
+  const unfiltered = lists[`${listOwner}|${tab}|${filterKey(NO_FILTERS)}|`];
 
   // The tab's own rows, then the server's rows for the words typed.
   useEffect(() => {
-    if (!loaded || listsWho !== who) return;
-    if (!lists[baseKey]) void loadList(tab, "", null);
-    if (words && !lists[`${baseKey}${words}`]) void loadList(tab, words, null);
-  }, [loaded, listsWho, who, tab, baseKey, words, lists, loadList]);
+    if (!accountLoaded || listsWho !== listOwner) return;
+    if (!lists[tabKey]) void loadList(tab, "", null);
+    if (searchWords && !lists[`${tabKey}${searchWords}`]) void loadList(tab, searchWords, null);
+  }, [accountLoaded, listsWho, listOwner, tab, tabKey, searchWords, lists, loadList]);
 
   // Once the tab shown has its rows, the other tabs load, so switching to them is instant.
-  const baseLoaded = !!base?.loaded;
+  const baseLoaded = !!tabRows?.loaded;
   useEffect(() => {
-    if (!loaded || !baseLoaded) return;
+    if (!accountLoaded || !baseLoaded) return;
     const timer = setTimeout(() => {
       for (const other of TABS) if (!listsRef.current[keyOf(other)]) void loadList(other, "", null);
     }, 300);
     return () => clearTimeout(timer);
-  }, [loaded, baseLoaded, who, fkey, keyOf, loadList]);
+  }, [accountLoaded, baseLoaded, listOwner, filtersKey, keyOf, loadList]);
 
   // What the tab shows: its rows; with words typed, the server's answer for them once it's in, and until then the rows
   // already here that match. Filters just turned on show the tab's unfiltered rows that pass them until theirs are in.
-  const list = useMemo<List & { key: string }>(() => {
-    if (searched?.loaded && words === typed) return { ...searched, key: `${baseKey}${words}` };
-    const fallback = !base?.loaded && !!unfiltered?.loaded && unfiltered !== base;
-    if (!typed && !fallback) return { ...(base ?? { ...blank, loading: true }), key: baseKey };
-    const from = fallback ? unfiltered : (base ?? blank);
+  const shownList = useMemo<JobList & { key: string }>(() => {
+    if (searchRows?.loaded && searchWords === typed) return { ...searchRows, key: `${tabKey}${searchWords}` };
+    const fallback = !tabRows?.loaded && !!unfiltered?.loaded && unfiltered !== tabRows;
+    if (!typed && !fallback) return { ...(tabRows ?? { ...emptyList, loading: true }), key: tabKey };
+    const from = fallback ? unfiltered : (tabRows ?? emptyList);
     const complete = !fallback && from.loaded && !from.nextCursor;
     return {
       ...from,
-      items: from.items.filter((job) => wordsMatch(job, typed) && passesFilters(job, filters)),
+      items: from.items.filter((job) => matchesSearch(job, typed) && passesFilters(job, filters)),
       nextCursor: null,
-      loading: !complete && !base?.error,
-      error: fallback ? (base?.error ?? "") : "",
-      key: `${baseKey}${typed}`,
+      loading: !complete && !tabRows?.error,
+      error: fallback ? (tabRows?.error ?? "") : "",
+      key: `${tabKey}${typed}`,
     };
-  }, [typed, words, base, searched, unfiltered, filters, baseKey]);
+  }, [typed, searchWords, tabRows, searchRows, unfiltered, filters, tabKey]);
 
   // Until the counts for new filters are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);
   const tabCounts = useMemo<Record<Tab, number> | null>(() => {
-    if (who !== "v") {
-      const mine = matchCounts[fkey]?.counts;
+    if (listOwner !== "v") {
+      const mine = matchCounts[filtersKey]?.counts;
       return mine ? { yours: mine.yours, more: mine.more, clicked: mine.applied } : lastCounts.current;
     }
     const applied = visitorApplied && visitorClicks().filter(({ job }) => passesFilters(job, filters)).length;
-    const total = feedTotals[fkey];
+    const total = feedTotals[filtersKey];
     return { yours: 0, more: total === undefined ? (lastCounts.current?.more ?? 0) : Math.max(0, total - applied), clicked: applied };
-  }, [who, fkey, filters, matchCounts, feedTotals, visitorApplied]);
+  }, [listOwner, filtersKey, filters, matchCounts, feedTotals, visitorApplied]);
   lastCounts.current = tabCounts;
 
-  const onBase = list.key === baseKey; // the list shown is the tab's own rows, not the server's for the words typed
+  const showingTabRows = shownList.key === tabKey; // the list shown is the tab's own rows, not the server's for the words typed
   const retry = useCallback(() => {
-    const shown = onBase ? base : searched;
-    void loadList(tab, onBase ? "" : words, shown?.items.length ? shown.nextCursor : null);
-  }, [onBase, base, searched, tab, words, loadList]);
+    const shown = showingTabRows ? tabRows : searchRows;
+    void loadList(tab, showingTabRows ? "" : searchWords, shown?.items.length ? shown.nextCursor : null);
+  }, [showingTabRows, tabRows, searchRows, tab, searchWords, loadList]);
 
   // Scores changed: every tab loads again, its rows staying up meanwhile. Resolves once the tab shown is in.
   const refresh = useCallback(async () => {
     const kept = new Set(TABS.map((t) => keyOf(t)));
     setLists((ls) => Object.fromEntries(Object.entries(ls).filter(([key]) => kept.has(key))));
-    setMatchCounts((c) => (c[live.current.fkey] ? { [live.current.fkey]: c[live.current.fkey]! } : {}));
+    setMatchCounts((c) => (c[listContext.current.fkey] ? { [listContext.current.fkey]: c[listContext.current.fkey]! } : {}));
     await Promise.all(TABS.map((t) => loadList(t, "", null, true)));
   }, [keyOf, loadList]);
 
   // Takes a job out of a tab's lists.
   const removeJob = useCallback((t: Tab, jobId: string) => {
-    const prefix = `${live.current.who}|${t}|`;
+    const prefix = `${listContext.current.who}|${t}|`;
     setLists((ls) =>
       Object.fromEntries(
         Object.entries(ls).map(([key, l]) =>
@@ -686,12 +686,13 @@ export default function App() {
 
   // Puts a job into a tab's loaded lists whose words and filters it passes, where it belongs among the rows already there.
   const insertJob = useCallback((t: Tab, job: Job | Match, appliedAt?: string) => {
-    const prefix = `${live.current.who}|${t}|`;
+    const prefix = `${listContext.current.who}|${t}|`;
     setLists((ls) =>
       Object.fromEntries(
         Object.entries(ls).map(([key, l]) => {
           const words = key.slice(key.lastIndexOf("|") + 1);
-          if (!key.startsWith(prefix) || !l.loaded || (words && !wordsMatch(job, words)) || !passesFilters(job, l.filters)) return [key, l];
+          if (!key.startsWith(prefix) || !l.loaded || (words && !matchesSearch(job, words)) || !passesFilters(job, l.filters))
+            return [key, l];
           const rest = l.items.filter((item) => item.jobId !== job.jobId);
           // Where it goes: Yours by score, More roles newest first, Applied at the top.
           const after = rest.findIndex((other) =>
@@ -708,7 +709,7 @@ export default function App() {
 
   // A job moved between tabs: their counts follow, for every set of filters it passes.
   const moveCount = useCallback((from: Tab, to: Tab, job: Job | Match) => {
-    if (live.current.who === "v") {
+    if (listContext.current.who === "v") {
       if (to === "clicked") setVisitorApplied((n) => n + 1);
       if (from === "clicked") setVisitorApplied((n) => Math.max(0, n - 1));
       return;
@@ -732,9 +733,9 @@ export default function App() {
   // A run has ended: every tab loads again, its rows staying up meanwhile.
   const settle = useCallback(() => {
     setSettling(true);
-    setSaved((s) => s && { ...s, scoring: false });
+    setSavedProfile((s) => s && { ...s, scoring: false });
     void refresh().then(() => {
-      setGone(new Set());
+      setClickedWhileScoring(new Set());
       setSettling(false);
     });
   }, [refresh]);
@@ -761,7 +762,7 @@ export default function App() {
       settle();
       setFinished(counts.yours);
       // The matches count, for How.
-      if (token) request<SavedProfile>("/profile", { token }).then(setSaved, () => undefined);
+      if (token) request<SavedProfile>("/profile", { token }).then(setSavedProfile, () => undefined);
       void import("./lib/celebrate").then((m) => m.celebrate());
     },
     [settle, token],
@@ -855,7 +856,7 @@ export default function App() {
           const room = 30 - releasedCount.current; // the cards a page shows first: once they're out, the rest (below them) go at once
           // A long queue goes out a few cards a tick, so the first screen fills within a few ticks
           const count =
-            stillMotion() || room <= 0 ? scoringQueue.current.length : Math.min(room, Math.ceil(scoringQueue.current.length / 30));
+            prefersReducedMotion() || room <= 0 ? scoringQueue.current.length : Math.min(room, Math.ceil(scoringQueue.current.length / 30));
           const next = scoringQueue.current.splice(0, count);
           releasedCount.current += next.length;
           setReleased((r) => [...r, ...next]);
@@ -867,7 +868,7 @@ export default function App() {
         setScoringRunning(false);
         finishScoring(counts);
       },
-      stillMotion() ? 16 : 90,
+      prefersReducedMotion() ? 16 : 90,
     ); // a tick every 90ms, so the cards arrive a few at a time
     return () => clearInterval(timer);
   }, [scoringRunning, finishScoring]);
@@ -905,28 +906,28 @@ export default function App() {
   // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
   // moved the job since, the job goes back where it was and the toast says why.
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
-  const moving = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
-  const versions = useRef(new Map<string, number>()); // each job's latest move
-  const queues = useRef(new Map<string, Promise<Saved>>()); // each job's requests, in order
+  const flyingJobs = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
+  const moveVersions = useRef(new Map<string, number>()); // each job's latest move
+  const saveQueues = useRef(new Map<string, Promise<SaveResult>>()); // each job's requests, in order
 
   const saveApplied = useCallback(
-    (job: Job | Match, applied: boolean): Promise<Saved> => {
+    (job: Job | Match, applied: boolean): Promise<SaveResult> => {
       if (!readyToken) {
         saveVisitorClick(job, applied ? isoNow() : null);
         return Promise.resolve({ ok: true });
       }
-      const before = queues.current.get(job.jobId) ?? Promise.resolve<Saved>({ ok: true });
+      const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before
         .then(() =>
           request(`/matches/${encodeURIComponent(job.jobId)}/applied`, { method: applied ? "POST" : "DELETE", token: readyToken }),
         )
         .then(
-          (): Saved => ({ ok: true }),
-          (err: unknown): Saved => ({ ok: false, error: errorMessage(err) }),
+          (): SaveResult => ({ ok: true }),
+          (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
         );
-      queues.current.set(job.jobId, queued);
+      saveQueues.current.set(job.jobId, queued);
       void queued.then(() => {
-        if (queues.current.get(job.jobId) === queued) queues.current.delete(job.jobId);
+        if (saveQueues.current.get(job.jobId) === queued) saveQueues.current.delete(job.jobId);
       });
       return queued;
     },
@@ -939,7 +940,7 @@ export default function App() {
       removeJob(from, job.jobId);
       insertJob(to, job, appliedAt);
       moveCount(from, to, job);
-      setGone((s) => {
+      setClickedWhileScoring((s) => {
         const next = new Set(s);
         if (to === "clicked") next.add(job.jobId);
         else next.delete(job.jobId);
@@ -953,14 +954,14 @@ export default function App() {
   // has been moved again since. A card on screen flies to its old tab; a card coming back glides in from where it went.
   const rollBack = useCallback(
     async (job: Job | Match, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
-      if (versions.current.get(job.jobId) !== version) return;
+      if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
       const shown = cardOf(job.jobId);
       if (shown) {
-        moving.current.add(job.jobId);
+        flyingJobs.current.add(job.jobId);
         await flyToTab(shown, back);
-        moving.current.delete(job.jobId);
-        if (versions.current.get(job.jobId) !== version) {
+        flyingJobs.current.delete(job.jobId);
+        if (moveVersions.current.get(job.jobId) !== version) {
           shown.style.visibility = "";
           return;
         }
@@ -975,7 +976,7 @@ export default function App() {
   // Undo, from Apply's toast: the job returns to the tab it left, gliding back in.
   const undo = useCallback(
     async (job: Job | Match, from: Tab, appliedAt: string) => {
-      const version = nextVersion(versions.current, job.jobId);
+      const version = nextVersion(moveVersions.current, job.jobId);
       const saving = saveApplied(job, false);
       closeUp(() => moveJob(job, "clicked", from));
       const card = cardOf(job.jobId);
@@ -986,18 +987,18 @@ export default function App() {
     [saveApplied, moveJob, rollBack],
   );
 
-  const toApplied = useCallback(
+  const moveToApplied = useCallback(
     async (job: Job | Match, card: HTMLElement | null) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
-      const version = nextVersion(versions.current, job.jobId);
+      const version = nextVersion(moveVersions.current, job.jobId);
       const appliedAt = isoNow();
-      moving.current.add(job.jobId);
+      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
       // The card flies once the user can see this page: at once when Apply's tab opened behind it (a Cmd, Ctrl or middle
       // click), or 350ms after they come back from it. 150ms is long enough for the browser to have moved to that tab.
       await new Promise<void>((resolve) => setTimeout(() => whenShown((later) => (later ? setTimeout(resolve, 350) : resolve())), 150));
       if (card) await flyToTab(card, "clicked");
-      moving.current.delete(job.jobId);
+      flyingJobs.current.delete(job.jobId);
       closeUp(() => moveJob(job, from, "clicked", appliedAt));
       // The count on the Applied tab bumps.
       const count = document.querySelector('.tabs [data-tab="clicked"] .tab-n');
@@ -1015,27 +1016,27 @@ export default function App() {
 
   // Runs in Apply's click (or middle click): the link opens the job's page whatever happens here. On Applied it only
   // opens the page again.
-  const apply = useCallback(
+  const applyToJob = useCallback(
     (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => {
       if (tab === "clicked") {
         showToast(`${openedText(job)} again.`);
         return;
       }
-      if (leaving.has(job.jobId) || moving.current.has(job.jobId)) return;
-      void toApplied(job, event.currentTarget.closest<HTMLElement>("article.job"));
+      if (leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
+      void moveToApplied(job, event.currentTarget.closest<HTMLElement>("article.job"));
     },
-    [tab, leaving, toApplied, showToast],
+    [tab, leaving, moveToApplied, showToast],
   );
 
   // Move back: the card slides out of Applied and the job is back in its tab straight away.
   const moveBack = useCallback(
     async (job: Job | Match, appliedAt: string | null) => {
-      if (tab !== "clicked" || leaving.has(job.jobId) || moving.current.has(job.jobId)) return;
+      if (tab !== "clicked" || leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
       const to: Tab = isMatch(job) ? "yours" : "more";
-      const version = nextVersion(versions.current, job.jobId);
+      const version = nextVersion(moveVersions.current, job.jobId);
       const saving = saveApplied(job, false);
       setLeaving((s) => new Set(s).add(job.jobId));
-      if (!stillMotion()) await wait(200);
+      if (!prefersReducedMotion()) await wait(200);
       setLeaving((s) => {
         const next = new Set(s);
         next.delete(job.jobId);
@@ -1050,13 +1051,13 @@ export default function App() {
   );
 
   const resetSignedOut = useCallback(() => {
-    setSaved(null);
+    setSavedProfile(null);
     setResume(null);
     setFinished(null);
     setSettling(false);
     setReviewing(false);
     setDraftState(blankDraft);
-    setOriginal(blankDraft);
+    setSavedDraft(blankDraft);
     stopScoring();
   }, [stopScoring]);
 
@@ -1065,23 +1066,23 @@ export default function App() {
     if (!authReady) return;
     if (!userId || !token) {
       resetSignedOut();
-      setLoaded(true);
+      setAccountLoaded(true);
       return;
     }
     let cancelled = false;
     void (async () => {
       try {
-        const [profile, latest] = await Promise.all([request<SavedProfile>("/profile", { token }), fetchLatestResume(token)]);
+        const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", { token }), fetchLatestResume(token)]);
         if (cancelled) return;
-        setSaved(profile);
-        setResume(latest);
-        const fromResume = latest?.status === "ready" ? latest.profile : null;
-        if (profile.profile) {
-          const fromProfile = draftFromProfile(profile.profile);
+        setSavedProfile(loadedProfile);
+        setResume(latestResume);
+        const fromResume = latestResume?.status === "ready" ? latestResume.profile : null;
+        if (loadedProfile.profile) {
+          const fromProfile = draftFromProfile(loadedProfile.profile);
           setDraftState(fromProfile);
-          setOriginal(fromProfile);
+          setSavedDraft(fromProfile);
           setReviewing(false);
-          if (profile.scoring) beginScoring("resume");
+          if (loadedProfile.scoring) beginScoring("resume");
         } else if (fromResume) {
           setDraftState(draftFromResume(fromResume));
           setReviewing(true);
@@ -1089,7 +1090,7 @@ export default function App() {
       } catch (err) {
         if (!cancelled) showToast(errorMessage(err));
       } finally {
-        if (!cancelled) setLoaded(true);
+        if (!cancelled) setAccountLoaded(true);
       }
     })();
     return () => {
@@ -1102,14 +1103,14 @@ export default function App() {
   const openDialog = useCallback((next: Dialog) => {
     setDialogClosing(false);
     setDialog((current) => {
-      if (!current) opener.current = document.activeElement;
+      if (!current) dialogOpener.current = document.activeElement;
       return next;
     });
   }, []);
 
   const closeDialog = useCallback(async (after?: () => void) => {
     uploadRun.current++;
-    if (!stillMotion()) {
+    if (!prefersReducedMotion()) {
       setDialogClosing(true);
       await wait(180);
     }
@@ -1119,8 +1120,8 @@ export default function App() {
       after();
       return;
     }
-    pending.current = null;
-    (opener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    pendingWork.current = null;
+    (dialogOpener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
   }, []);
 
   // --- resume upload
@@ -1131,7 +1132,7 @@ export default function App() {
       openDialog({ kind: "parsing", file: file.name, step: 0 });
       const ticker = setInterval(
         () => setDialog((d) => (d?.kind === "parsing" && d.step < PARSING_STEPS.length - 1 ? { ...d, step: d.step + 1 } : d)),
-        stillMotion() ? 150 : 650,
+        prefersReducedMotion() ? 150 : 650,
       );
       try {
         const form = new FormData();
@@ -1183,7 +1184,7 @@ export default function App() {
         return;
       }
       if (!session) {
-        pending.current = { kind: "file", file };
+        pendingWork.current = { kind: "file", file };
         openDialog(signInStart);
         return;
       }
@@ -1207,7 +1208,7 @@ export default function App() {
         return;
       }
       if (!accessToken) {
-        pending.current = { kind: "basics" };
+        pendingWork.current = { kind: "basics" };
         openDialog(signInStart);
         return;
       }
@@ -1217,17 +1218,17 @@ export default function App() {
       const saving = request("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
       // Inside the page swap, so the bar the save was made from is still in the old page's picture.
       go("jobs", () => {
-        setSaved((s) => ({ profile: body, matches: s?.matches ?? 0, scoring: true }));
-        setOriginal(confirmed);
+        setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0, scoring: true }));
+        setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
-        setGone(new Set());
+        setClickedWhileScoring(new Set());
         setFinished(null);
         shownCards.clear();
         beginScoring(kind === "save" ? "resume" : "fresh", saving);
         setTab("yours");
         setQueryText("");
-        setWords("");
+        setSearchWords("");
       });
       try {
         await saving;
@@ -1239,8 +1240,8 @@ export default function App() {
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         stopScoring();
-        setSaved(saved);
-        setOriginal(original);
+        setSavedProfile(savedProfile);
+        setSavedDraft(savedDraft);
         setReviewing(reviewing);
         // The draft it sent, to save again, unless it has been edited since the save set it to confirmed: those edits stay.
         setDraftState((shown) => (draftChanged(shown, confirmed) ? shown : toSave));
@@ -1248,7 +1249,7 @@ export default function App() {
         showToast(errorMessage(err));
       }
     },
-    [token, draft, saved, original, reviewing, openDialog, go, beginScoring, stopScoring, showToast],
+    [token, draft, savedProfile, savedDraft, reviewing, openDialog, go, beginScoring, stopScoring, showToast],
   );
 
   // --- signing in with Google or Microsoft, then carrying on with what the visitor was doing
@@ -1257,8 +1258,8 @@ export default function App() {
   useEffect(() => {
     if (!session || dialog?.kind !== "signin" || dialog.busy) return;
     forgetSignInReturn();
-    const work = pending.current;
-    pending.current = null;
+    const work = pendingWork.current;
+    pendingWork.current = null;
     if (work?.kind === "file") {
       void startUpload(work.file, session.access_token);
       return;
@@ -1281,47 +1282,47 @@ export default function App() {
   // opens again, saying what went wrong, to try again.
   const returnChecked = useRef(false);
   useEffect(() => {
-    if (!loaded || returnChecked.current) return;
+    if (!accountLoaded || returnChecked.current) return;
     returnChecked.current = true;
     const problem = callbackProblem(signInCallback, !!session);
     // Takes the code or error off the address, so a reload or a shared link doesn't repeat it.
     const address = new URL(window.location.href);
-    const search = address.search;
+    const searchBefore = address.search;
     for (const key of ["code", "error", "error_code", "error_description", "error_uri", "sb"]) address.searchParams.delete(key);
-    if (address.search !== search)
+    if (address.search !== searchBefore)
       window.history.replaceState(window.history.state, "", `${address.pathname}${address.search}${address.hash}`);
-    const back = takeSignInReturn();
-    if (!back) {
+    const signInReturn = takeSignInReturn();
+    if (!signInReturn) {
       if (problem) showToast(problem);
       return;
     }
     void (async () => {
-      const file = back.pending === "file" ? await takeStashedResume() : null;
-      const work: Pending = file ? { kind: "file", file } : back.pending === "basics" ? { kind: "basics" } : null;
+      const file = signInReturn.pending === "file" ? await takeStashedResume() : null;
+      const work: PendingWork = file ? { kind: "file", file } : signInReturn.pending === "basics" ? { kind: "basics" } : null;
       const settled = !!session && !work;
       if (settled) {
-        if (back.pending === "file") showToast("Signed in. Choose your resume again to upload it.");
+        if (signInReturn.pending === "file") showToast("Signed in. Choose your resume again to upload it.");
         else showToast(`Signed in as ${session.user.email}.`);
       }
       go(
-        settled && !saved?.profile ? "profile" : back.view,
-        settled && saved?.profile
+        settled && !savedProfile?.profile ? "profile" : signInReturn.view,
+        settled && savedProfile?.profile
           ? undefined
           : () => {
-              setDraftState(back.draft);
+              setDraftState(signInReturn.draft);
               setRestores((n) => n + 1);
             },
       );
       if (!session) {
-        pending.current = work;
-        openDialog({ ...signInStart, error: problem ?? "", returning: back.returning });
+        pendingWork.current = work;
+        openDialog({ ...signInStart, error: problem ?? "", returning: signInReturn.returning });
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
-      else if (work?.kind === "basics") void submitProfile("create", session.access_token, back.draft);
+      else if (work?.kind === "basics") void submitProfile("create", session.access_token, signInReturn.draft);
     })();
     // Runs once, when the first load is done; it reads the page's state at that moment.
-  }, [loaded]);
+  }, [accountLoaded]);
 
   // Back from the provider's page out of the browser's page cache: the buttons work again, and nothing waits for a return.
   useEffect(() => {
@@ -1343,27 +1344,27 @@ export default function App() {
   // Scored jobs arrive in Yours; More roles lists the jobs not scored, so it's reloaded once scoring's done. When a run
   // ends, its rows stay as they are until Yours has loaded again, so the list never blinks back to the skeleton.
   const scoringHere = (scoringRunning || settling) && tab === "yours";
-  const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !scoringHere;
+  const canLoadMore = !!shownList.nextCursor && !shownList.loading && !shownList.error && !scoringHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
     if (!el || !canLoadMore) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void loadList(tab, onBase ? "" : words, list.nextCursor);
+        if (entries.some((e) => e.isIntersecting)) void loadList(tab, showingTabRows ? "" : searchWords, shownList.nextCursor);
       },
       { rootMargin: "600px 0px" },
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, [canLoadMore, view, tab, onBase, words, list.nextCursor, loadList]);
+  }, [canLoadMore, view, tab, showingTabRows, searchWords, shownList.nextCursor, loadList]);
 
-  const arrived = released.filter((m) => !gone.has(m.jobId) && wordsMatch(m, typed) && passesFilters(m, filters));
-  let items: (Job | Match)[] = list.items;
+  const arrived = released.filter((m) => !clickedWhileScoring.has(m.jobId) && matchesSearch(m, typed) && passesFilters(m, filters));
+  let items: (Job | Match)[] = shownList.items;
   if (scoringHere && scoringMode === "fresh") items = arrived;
   else if (scoringHere) {
-    const known = new Set(list.items.map((item) => item.jobId));
-    items = [...list.items, ...arrived.filter((m) => !known.has(m.jobId))].sort(
+    const known = new Set(shownList.items.map((item) => item.jobId));
+    items = [...shownList.items, ...arrived.filter((m) => !known.has(m.jobId))].sort(
       (a, b) => (isMatch(b) ? b.matchScore : 0) - (isMatch(a) ? a.matchScore : 0),
     );
   }
@@ -1377,7 +1378,7 @@ export default function App() {
   seenToken.current = readyToken;
   const seenBuffer = useRef<string[]>([]);
   // The jobs seen this session (this tab, until it closes), so each one is sent once.
-  const [seen] = useState<Set<string>>(() => {
+  const [seenJobIds] = useState<Set<string>>(() => {
     try {
       return new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]);
     } catch {
@@ -1433,14 +1434,14 @@ export default function App() {
           const id = (entry.target as HTMLElement).dataset.id!;
           clearTimeout(timers.get(entry.target));
           timers.delete(entry.target);
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.5 || seen.has(id)) continue;
+          if (!entry.isIntersecting || entry.intersectionRatio < 0.5 || seenJobIds.has(id)) continue;
           timers.set(
             entry.target,
             setTimeout(() => {
               timers.delete(entry.target);
-              if (seen.has(id)) return;
-              seen.add(id);
-              writeStored("session", SEEN_KEY, JSON.stringify([...seen])); // storage full or blocked: the count is only a little off
+              if (seenJobIds.has(id)) return;
+              seenJobIds.add(id);
+              writeStored("session", SEEN_KEY, JSON.stringify([...seenJobIds])); // storage full or blocked: the count is only a little off
               seenBuffer.current.push(id);
               observer.unobserve(entry.target);
             }, 800),
@@ -1450,20 +1451,20 @@ export default function App() {
       { threshold: [0, 0.5] },
     );
     for (const id of topIds.split(",")) {
-      const card = seen.has(id) ? null : cardOf(id);
+      const card = seenJobIds.has(id) ? null : cardOf(id);
       if (card) observer.observe(card);
     }
     return () => {
       observer.disconnect();
       for (const timer of timers.values()) clearTimeout(timer);
     };
-  }, [readyToken, watchingSeen, topIds, seen]);
+  }, [readyToken, watchingSeen, topIds, seenJobIds]);
 
   // Cards that came from the stream flash as they arrive; one the list already showed (a run picked up again) doesn't.
   const arriving = useMemo(() => {
-    const listed = new Set(list.items.map((item) => item.jobId));
+    const listed = new Set(shownList.items.map((item) => item.jobId));
     return new Set(released.filter((m) => !listed.has(m.jobId)).map((m) => m.jobId));
-  }, [released, list.items]);
+  }, [released, shownList.items]);
 
   // --- the profile bars
 
@@ -1472,7 +1473,7 @@ export default function App() {
     setFormError("");
   }, []);
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
-  const saveBar = view === "profile" && ready && draftChanged(draft, original) && !dialog;
+  const saveBar = view === "profile" && ready && draftChanged(draft, savedDraft) && !dialog;
 
   const menuItems = signedIn
     ? [
@@ -1494,7 +1495,7 @@ export default function App() {
           label: "Log in",
           icon: LogInIcon,
           run: () => {
-            pending.current = null;
+            pendingWork.current = null;
             openDialog({ ...signInStart, returning: true });
           },
         },
@@ -1606,17 +1607,17 @@ export default function App() {
                 onTab={setTab}
                 counts={tabCounts}
                 items={items}
-                clickedAt={list.clickedAt}
+                clickedAt={shownList.clickedAt}
                 scoring={scoringHere}
                 run={{ running: scoringRunning, ...progress, finished }}
                 arriving={arriving}
                 leaving={leaving}
-                loading={!scoringHere && list.loading}
-                error={(!scoringHere && list.error) || null}
+                loading={!scoringHere && shownList.loading}
+                error={(!scoringHere && shownList.error) || null}
                 retry={retry}
                 sentinel={sentinel}
-                onApply={apply}
-                onMoveBack={(job) => void moveBack(job, list.clickedAt[job.jobId] ?? null)}
+                onApply={applyToJob}
+                onMoveBack={(job) => void moveBack(job, shownList.clickedAt[job.jobId] ?? null)}
                 goProfile={() => go("profile")}
                 seeScore={() => {
                   go("profile");
@@ -1628,7 +1629,7 @@ export default function App() {
                     if (!button) return;
                     const box = button.getBoundingClientRect();
                     if (box.top < 80 || box.bottom > window.innerHeight - 24)
-                      button.scrollIntoView({ behavior: stillMotion() ? "auto" : "smooth", block: "center" });
+                      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
                     button.querySelector("input")?.focus({ preventScroll: true });
                     document.documentElement.classList.add("nudge-upload");
                     const listening = new AbortController();
@@ -1646,7 +1647,7 @@ export default function App() {
                 goHow={() => go("how")}
               />
             )}
-            {view === "how" && <HowPage stats={stats} scored={ready ? (saved?.matches ?? 0) : null} />}
+            {view === "how" && <HowPage stats={stats} scored={ready ? (savedProfile?.matches ?? 0) : null} />}
             {view === "profile" && !hasProfile && (
               <AddProfilePage
                 key={restores}
@@ -1704,7 +1705,7 @@ export default function App() {
                   type="button"
                   className="ghost dark"
                   onClick={() => {
-                    setDraftState(original);
+                    setDraftState(savedDraft);
                     setFormError("");
                   }}
                 >
@@ -1784,7 +1785,7 @@ export default function App() {
                     // The browser leaves for the provider. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
                     updateSignIn({ busy: provider, error: "" });
-                    const work = pending.current;
+                    const work = pendingWork.current;
                     await saveSignInReturn(
                       { view, draft, pending: work?.kind ?? null, returning: !!dialog.returning },
                       work?.kind === "file" ? work.file : null,
@@ -1802,7 +1803,7 @@ export default function App() {
                     });
                     if (!error) return;
                     forgetSignInReturn();
-                    updateSignIn({ busy: null, error: FAILED });
+                    updateSignIn({ busy: null, error: SIGN_IN_FAILED });
                   }}
                   onClose={() => void closeDialog()}
                 />

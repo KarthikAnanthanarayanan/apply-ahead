@@ -3,7 +3,7 @@ import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { countUnfinishedJobs, replaceQueuedData } from "../../../database/queries/pgboss.js";
 import { errorMessage } from "../shared/utils.js";
 import { requireEnv } from "../../../database/env.js";
-import { settings } from "../shared/env.js";
+import { settings } from "../shared/settings.js";
 
 // The nightly chain, each step queued when the one before it finishes:
 //   dispatch-job-syncs (3am) -> sync-{board}-jobs -> embed-jobs -> cleanse-data
@@ -47,10 +47,10 @@ export const SYNC_JOBS_QUEUES: Record<JobBoard, string> = {
   prosple: "sync-prosple-jobs",
 };
 
-const HOUR = 60 * 60;
+const HOUR_SECONDS = 60 * 60;
 type QueueSettings = Pick<Queue, "policy" | "retryLimit" | "retryDelay" | "expireInSeconds" | "deleteAfterSeconds" | "notify">;
 // A scheduled or chained step: one at a time, tried once more after retryDelay.
-const step = (expireInSeconds: number, retryDelay = 15 * 60): QueueSettings => ({
+const stepSettings = (expireInSeconds: number, retryDelay = 15 * 60): QueueSettings => ({
   policy: "exclusive",
   retryLimit: 1,
   retryDelay,
@@ -58,22 +58,22 @@ const step = (expireInSeconds: number, retryDelay = 15 * 60): QueueSettings => (
 });
 
 export const QUEUE_SETTINGS: Record<string, QueueSettings> = {
-  [DISPATCH_JOB_SYNCS]: step(15 * 60),
+  [DISPATCH_JOB_SYNCS]: stepSettings(15 * 60),
   // One job per company a night, read by nothing once it's done: SYNC_JOBS_KEPT_DAYS nights' are kept, not pg-boss's seven.
   ...Object.fromEntries(
     Object.values(SYNC_JOBS_QUEUES).map((queue) => [
       queue,
       {
-        ...step(settings.syncJobExpireMinutes * 60, settings.syncJobRetryDelayMinutes * 60),
+        ...stepSettings(settings.syncJobExpireMinutes * 60, settings.syncJobRetryDelayMinutes * 60),
         policy: "singleton",
-        deleteAfterSeconds: settings.syncJobsKeptDays * 24 * HOUR,
+        deleteAfterSeconds: settings.syncJobsKeptDays * 24 * HOUR_SECONDS,
       },
     ]),
   ),
-  [EMBED_JOBS]: step(2 * HOUR),
-  [CLEANSE_DATA]: step(30 * 60),
-  [RECALIBRATE_MATCHING]: step(HOUR),
-  [DISCOVER_COMPANIES]: step(12 * HOUR, HOUR),
+  [EMBED_JOBS]: stepSettings(2 * HOUR_SECONDS),
+  [CLEANSE_DATA]: stepSettings(30 * 60),
+  [RECALIBRATE_MATCHING]: stepSettings(HOUR_SECONDS),
+  [DISCOVER_COMPANIES]: stepSettings(12 * HOUR_SECONDS, HOUR_SECONDS),
   // A user may be watching a run (GET /matches/stream) or waiting on a parse: a new one wakes an idle worker at once
   // (LISTEN/NOTIFY, see WORKER_BOSS_OPTIONS), and a failed one is tried again soon.
   [SCORE_MATCHES]: { policy: "stately", retryLimit: 1, retryDelay: 5, expireInSeconds: 15 * 60, notify: true },
@@ -133,11 +133,11 @@ export async function queueForUser<T extends { userId: string }>(boss: PgBoss, q
 export async function scoreIfStale(
   boss: Pick<PgBoss, "getDb" | "send">,
   userId: string,
-  stale: (userId: string) => Promise<boolean>,
+  areMatchesStale: (userId: string) => Promise<boolean>,
   queue = SCORE_MATCHES,
 ): Promise<boolean> {
   if (await isScoring(boss, userId, queue)) return true;
-  if (!(await stale(userId))) return false;
+  if (!(await areMatchesStale(userId))) return false;
   await boss.send(queue, { userId, incremental: true }, { singletonKey: userKey(userId) });
   return true;
 }
@@ -215,8 +215,8 @@ export async function logFailure(name: string, run: () => Promise<unknown>): Pro
 let stopping = false;
 
 // Stops pg-boss gracefully, once, on SIGINT or SIGTERM: before runs first, after once pg-boss has stopped.
-export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }): void {
-  for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, what, hooks, signal));
+export function stopOnSignals(boss: PgBoss, processName: string, hooks: { before?: () => unknown; after?: () => unknown }): void {
+  for (const name of ["SIGINT", "SIGTERM"] as const) process.on(name, (signal) => void shutdown(boss, processName, hooks, signal));
 }
 
 async function shutdown(boss: PgBoss, what: string, hooks: { before?: () => unknown; after?: () => unknown }, signal: NodeJS.Signals) {

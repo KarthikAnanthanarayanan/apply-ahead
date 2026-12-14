@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { settings } from "../shared/env.js";
+import { settings } from "../shared/settings.js";
 
 // Generation and embeddings have separate quotas, so running out of one leaves the other working
 type GeminiWork = "generation" | "embedding";
@@ -68,9 +68,9 @@ export function geminiClient(): GoogleGenAI {
         // The SDK has no timeout, so a request Gemini never answers would hold its slot forever.
         const timeout = AbortSignal.timeout(settings.geminiRequestTimeoutMs);
         const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
-        const res = await globalThis.fetch(input, { ...init, signal });
-        if (res.status !== 429 && res.status !== 503) return res;
-        throw new GeminiBusyError(res.status, await res.text());
+        const response = await globalThis.fetch(input, { ...init, signal });
+        if (response.status !== 429 && response.status !== 503) return response;
+        throw new GeminiBusyError(response.status, await response.text());
       },
     },
   });
@@ -106,7 +106,7 @@ export function checkDailyQuota(work: GeminiWork, model?: string): void {
 }
 
 // Records a daily 429: this work (on this model) is skipped until the quota resets (logged once).
-export function useUpDailyQuota(work: GeminiWork, model?: string): GeminiDailyQuotaError {
+export function markDailyQuotaUsedUp(work: GeminiWork, model?: string): GeminiDailyQuotaError {
   const now = Date.now();
   const key = quotaKey(work, model);
   if ((quotaResetsAt.get(key) ?? 0) <= now) {

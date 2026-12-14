@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { jobSummaryText, summaryText } from "../signals.js";
+import { jobSummaryText, summaryText } from "../summaryText.js";
 
 function accountantLevel(facts: Parameters<typeof jobSummaryText>[1]) {
   return jobSummaryText("accountant", facts).match(/Level: (\w+)/)![1];

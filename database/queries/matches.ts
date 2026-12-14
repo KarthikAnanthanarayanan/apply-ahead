@@ -1,5 +1,5 @@
 import { supabase } from "../client.js";
-import type { FeedRow, JobFilterArgs } from "./feed.js";
+import type { FeedRow, JobFilters } from "./feed.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";
 
@@ -26,7 +26,7 @@ export async function loadMatchRows({
   view: MatchView;
   limit: number;
   after: MatchCursor | null;
-  filters: JobFilterArgs;
+  filters: JobFilters;
 }): Promise<MatchRow[]> {
   const { data, error } = await supabase.rpc("list_matches", {
     p_user_id: userId,
@@ -62,7 +62,7 @@ export async function countMatches(userId: string): Promise<number> {
 // user) and Clicked (applied), with the filters on, if any.
 export async function countMatchViews(
   userId: string,
-  filters?: Omit<JobFilterArgs, "p_words">,
+  filters?: Omit<JobFilters, "p_words">,
 ): Promise<{ yours: number; more: number; applied: number }> {
   const { data, error } = await supabase.rpc("match_view_counts", { p_user_id: userId, ...filters }).single();
   if (error) throw new Error(`Could not count matches: ${error.message}`);
@@ -74,8 +74,8 @@ export async function countMatchViews(
 // doesn't exist (or the user has no profile). A job the user has no match for (one from More roles) gets a match with no
 // score, which the next scoring run scores; moving it back deletes that match (unless it holds feedback, which keeps
 // it without a score), so the job returns to More roles.
-export async function setApplied(userId: string, jobId: string, at: string | null): Promise<string | null | undefined> {
-  if (at === null) {
+export async function setApplied(userId: string, jobId: string, appliedAt: string | null): Promise<string | null | undefined> {
+  if (appliedAt === null) {
     const { data: removed, error } = await supabase
       .from("job_matches")
       .delete()
@@ -89,17 +89,17 @@ export async function setApplied(userId: string, jobId: string, at: string | nul
   }
   const { data, error } = await supabase
     .from("job_matches")
-    .update({ applied_at: at })
+    .update({ applied_at: appliedAt })
     .eq("user_id", userId)
     .eq("job_id", jobId)
     .select("applied_at")
     .maybeSingle();
   if (error) throw new Error(`Could not update the match: ${error.message}`);
-  if (data || at === null) return data ? (data.applied_at as string | null) : undefined;
+  if (data || appliedAt === null) return data ? (data.applied_at as string | null) : undefined;
 
   const { data: added, error: addError } = await supabase
     .from("job_matches")
-    .insert({ user_id: userId, job_id: jobId, applied_at: at })
+    .insert({ user_id: userId, job_id: jobId, applied_at: appliedAt })
     .select("applied_at")
     .single();
   if (addError?.code === FOREIGN_KEY_VIOLATION) return undefined; // no such job, or no profile

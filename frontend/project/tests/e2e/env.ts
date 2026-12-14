@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { parse } from "dotenv";
-import { assertLocalUrls } from "../../../src/site/localOnly";
+import { assertLocalUrls } from "../../../src/site/assertLocalUrls";
 
 // The e2e tests run only against the local stack: they read the server's and the frontend's .env.local by name, never
 // .env.production, and stop here, before Playwright starts a browser or the dev server, if any URL isn't local.

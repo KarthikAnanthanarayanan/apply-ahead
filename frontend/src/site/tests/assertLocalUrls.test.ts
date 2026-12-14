@@ -1,4 +1,4 @@
-import { assertLocalUrls, isLocalUrl } from "../localOnly";
+import { assertLocalUrls, isLocalUrl } from "../assertLocalUrls";
 
 describe("isLocalUrl", () => {
   it("accepts only 127.0.0.1 and localhost", () => {

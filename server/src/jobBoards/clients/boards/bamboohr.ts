@@ -1,31 +1,31 @@
-import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { isRecord, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { isRecord, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { joinAddress, placeJob } from "../../ingest/parse/australianLocation.js";
 
 const careersUrl = (companyBoardId: string) => `https://${encodeURIComponent(companyBoardId)}.bamboohr.com/careers`;
 
-export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>): Promise<FetchJobsResult> {
-  const base = careersUrl(companyBoardId);
-  const res = await request(`${base}/list`);
+export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
+  const careersPage = careersUrl(companyBoardId);
+  const res = await request(`${careersPage}/list`);
   if (!res.ok) return res;
   if (!isRecord(res.body) || !Array.isArray(res.body.result))
     return { ok: false, reason: "unexpected response shape: expected { result: [...] }" };
 
-  const jobs: AtsJob[] = [];
+  const jobs: FetchedJob[] = [];
   for (const job of records(res.body.result)) {
-    if (!knownIds && jobs.some((listed) => listed.country !== null)) break; // discovery needs only one Australian job
-    const valid = validJob(job.id, job.jobOpeningName);
+    if (!storedJobIds && jobs.some((listed) => listed.country !== null)) break; // discovery needs only one Australian job
+    const valid = validIdAndTitle(job.id, job.jobOpeningName);
     if (!valid) continue;
     // A stored job needs no detail request: it's Australian, its list town places it, and ingest keeps its description.
     let opening: Record<string, unknown> = { location: { ...(isRecord(job.location) ? job.location : {}), addressCountry: "Australia" } };
-    if (!knownIds?.has(valid.id)) {
+    if (!storedJobIds?.has(valid.id)) {
       // A job the list places in another country is never kept: { atsLocation: { country: "United Kingdom" } }.
       const country = isRecord(job.atsLocation) ? stringOrNull(job.atsLocation.country) : null;
       if (country && country !== "Australia") continue;
       await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
-      const detail = await request(`${base}/${encodeURIComponent(valid.id)}/detail`);
+      const detail = await request(`${careersPage}/${encodeURIComponent(valid.id)}/detail`);
       if (!detail.ok && detail.status === 404) continue; // closed since the list was read
       if (!detail.ok) return detail;
       const found = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
@@ -33,23 +33,24 @@ export async function fetchJobs(companyBoardId: string, knownIds?: Set<string>):
       opening = found;
     }
     const place = isRecord(opening.location) ? opening.location : {};
-    const raw = { ...job, description: opening.description };
+    const boardData = { ...job, description: opening.description };
     jobs.push({
       boardJobId: valid.id,
       title: valid.title,
       ...placeJob({ locations: [{ address: joinAddress(place.city, place.state, place.postalCode, place.addressCountry) }] }),
-      ...withMetadata("bamboohr", raw, valid.title),
-      applyUrl: `${base}/${encodeURIComponent(valid.id)}`,
+      ...withMetadata("bamboohr", boardData, valid.title),
+      applyUrl: `${careersPage}/${encodeURIComponent(valid.id)}`,
       // BambooHR's list gives no dates.
       updatedAt: null,
-      raw,
+      raw: boardData,
     });
   }
   // The careers company info names the company: { result: { name: "Hapana" } }.
-  if (knownIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
+  if (storedJobIds || !jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery only, of an Australian board
   await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
-  const info = await request(`${base}/company-info`);
-  const companyName = info.ok && isRecord(info.body) && isRecord(info.body.result) ? stringOrNull(info.body.result.name) : null;
+  const companyInfo = await request(`${careersPage}/company-info`);
+  const companyName =
+    companyInfo.ok && isRecord(companyInfo.body) && isRecord(companyInfo.body.result) ? stringOrNull(companyInfo.body.result.name) : null;
   return { ok: true, jobs, companyName };
 }
 

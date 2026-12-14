@@ -1,9 +1,9 @@
 import { flushSync } from "react-dom";
-import { stillMotion } from "../../lib/motion";
+import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 const FLY_MS = 720;
 
-export const canAnimate = (el: Element | null): el is HTMLElement => !!el && !stillMotion();
+export const canAnimate = (el: Element | null): el is HTMLElement => !!el && !prefersReducedMotion();
 
 // Apply's motion: a copy of the card lifts, shrinks and flies into the tab it moves to, the card's own place held
 // empty meanwhile. The copy is a plain div (no data-id, inert), so nothing that looks for the card finds it.

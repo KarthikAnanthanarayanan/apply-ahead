@@ -7,7 +7,7 @@ import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature } from
 import {
   featuresOf,
   inParallel,
-  loadFeatures,
+  loadJobFeatures,
   scoreAndSave,
   scoreChanged,
   type Role,
@@ -107,7 +107,7 @@ const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): Scorin
   ...over,
 });
 const features = async (roles: (string | Role)[], over: Partial<ScoringArgs> = {}) =>
-  new Map((await loadFeatures(db, args(roles, over))).map((j) => [names.get(j.job_id)!, j]));
+  new Map((await loadJobFeatures(db, args(roles, over))).map((j) => [names.get(j.job_id)!, j]));
 const score = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}) => scoreAndSave(db, args(roles, over));
 const matches = async (userId = user) =>
   new Map(

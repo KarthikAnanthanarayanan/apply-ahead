@@ -1,6 +1,6 @@
 import type { EmploymentType, WorkMode } from "../../api/jobs";
 
-export const EMPLOYMENT: Record<EmploymentType, string> = {
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
   internship: "Internship",
   graduate: "Graduate program",
   full_time: "Full-time",
@@ -9,4 +9,4 @@ export const EMPLOYMENT: Record<EmploymentType, string> = {
   casual: "Casual",
 };
 
-export const WORK_MODE: Record<WorkMode, string> = { on_site: "On-site", hybrid: "Hybrid", remote: "Remote" };
+export const WORK_MODE_LABELS: Record<WorkMode, string> = { on_site: "On-site", hybrid: "Hybrid", remote: "Remote" };

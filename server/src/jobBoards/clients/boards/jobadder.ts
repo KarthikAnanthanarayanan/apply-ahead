@@ -1,6 +1,6 @@
 import { load } from "cheerio/slim";
-import type { AtsJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
-import { jobDate, request, validJob } from "../common/http.js";
+import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
+import { latestDate, request, validIdAndTitle } from "../common/http.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { placeJob } from "../../ingest/parse/australianLocation.js";
 import { statedDay } from "../../../shared/utils.js";
@@ -14,13 +14,13 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
 
   const jobs = $("div.pricing-item.price_item2")
     .toArray()
-    .flatMap((element): AtsJob[] => {
+    .flatMap((element): FetchedJob[] => {
       const card = $(element);
       const link = card.find("a.viewjob");
-      const valid = validJob(link.attr("href")?.split("/")[3], link.text()); // href: /{client}/{name}/{job id}/{slug}
+      const valid = validIdAndTitle(link.attr("href")?.split("/")[3], link.text()); // href: /{client}/{name}/{job id}/{slug}
       if (!valid) return [];
       const { id, title } = valid;
-      const date = jobDate(statedDay(card.find("sub").text())); // "02nd December, 2026"
+      const date = latestDate(statedDay(card.find("sub").text())); // "02nd December, 2026"
       const details = card
         .find("li")
         .toArray()

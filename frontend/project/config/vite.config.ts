@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../src/site/siteFiles.ts";
-import { assertLocalUrls } from "../../src/site/localOnly.ts";
+import { assertLocalUrls } from "../../src/site/assertLocalUrls.ts";
 
 // frontend/project: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
 // frontend/src, which index.html's /src/main.tsx names. Its .env files are in the repo's project/config/env/frontend.

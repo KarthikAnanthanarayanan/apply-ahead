@@ -7,7 +7,7 @@ import "../../../../database/env.js";
 import { supabase } from "../../../../database/client.js";
 import { downloadResumeFile, uploadResumeFile, type ResumeRow } from "../../../../database/queries/resumes.js";
 import { internshipsOnly, parseResume, readProfile, summaryNamesCandidate } from "../parseResume.js";
-import { academicYear } from "../../matching/factChecks.js";
+import { academicYear } from "../../matching/personStageAndGrade.js";
 import { buildResumeParsingInstruction } from "../resumeParsing.js";
 import { pdfWith, RESUME_TEXT } from "./resumeText.js";
 

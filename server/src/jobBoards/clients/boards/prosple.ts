@@ -1,9 +1,9 @@
-import type { AtsJob, FetchJobsResult } from "../common/types.js";
-import { isRecord, jobDate, records, request, stringOrNull, validJob } from "../common/http.js";
+import type { FetchedJob, FetchJobsResult } from "../common/types.js";
+import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { placeJob } from "../../ingest/parse/australianLocation.js";
-import { settings } from "../../../shared/env.js";
+import { settings } from "../../../shared/settings.js";
 
 const API = "https://gateway.prosple.com/graphql";
 const ORIGIN = "https://au.prosple.com"; // detail page paths are relative to this
@@ -40,9 +40,9 @@ const QUERY = `query Opportunities($parameters: OpportunitiesSearchInput!) {
 export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult> {
   if (companyBoardId !== "6") return { ok: false, reason: `not Prosple Australia's board id: ${companyBoardId}` };
 
-  const jobs = new Map<string, AtsJob>(); // key = boardJobId which is unique to prosple and is the unique id for each job
+  const jobs = new Map<string, FetchedJob>(); // key = boardJobId which is unique to prosple and is the unique id for each job
   let total: number | null = null;
-  let read = 0;
+  let readCount = 0;
   let after: string[] | null = null;
   while (true) {
     if (after) await waitForBoardSlot(paceKey("prosple", companyBoardId));
@@ -69,28 +69,29 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       return { ok: false, reason: "Prosple's answer has changed shape" };
     const opportunities = records(results.opportunities);
     total ??= results.resultCount;
-    read += opportunities.length;
+    readCount += opportunities.length;
 
     for (const opportunity of opportunities) {
-      const job = toJob(opportunity, Date.now());
+      const job = opportunityToJob(opportunity, Date.now());
       if (job && !jobs.has(job.boardJobId)) jobs.set(job.boardJobId, job);
     }
 
-    const cursor = Array.isArray(results.searchAfter) ? results.searchAfter.filter((v): v is string => typeof v === "string") : [];
-    if (opportunities.length === 0 || cursor.length === 0 || read >= total) break;
-    after = cursor;
+    const nextSearchAfter = Array.isArray(results.searchAfter) ? results.searchAfter.filter((v): v is string => typeof v === "string") : [];
+    if (opportunities.length === 0 || nextSearchAfter.length === 0 || readCount >= total) break;
+    after = nextSearchAfter;
   }
 
   return { ok: true, jobs: [...jobs.values()] };
 }
 
-export function toJob(opportunity: Record<string, unknown>, now: number): AtsJob | null {
-  const valid = validJob(opportunity.id, opportunity.title);
-  const closesAt = jobDate(opportunity.applicationsCloseDate);
+export function opportunityToJob(opportunity: Record<string, unknown>, now: number): FetchedJob | null {
+  const valid = validIdAndTitle(opportunity.id, opportunity.title);
+  const closesAt = latestDate(opportunity.applicationsCloseDate);
   if (!valid || opportunity.expired === true || (closesAt && Date.parse(closesAt) < now)) return null;
 
   const locations = records(opportunity.geoAddresses).flatMap(
-    (a) => [a.locality, a.region, a.country].map(stringOrNull).filter(Boolean).join(", ") || stringOrNull(a.label) || [],
+    (address) =>
+      [address.locality, address.region, address.country].map(stringOrNull).filter(Boolean).join(", ") || stringOrNull(address.label) || [],
   );
   const remoteCountries = records(opportunity.remoteCountries).flatMap((c) => stringOrNull(c.country) ?? []);
   const employer = isRecord(opportunity.parentEmployer) ? stringOrNull(opportunity.parentEmployer.title) : null;
@@ -98,20 +99,20 @@ export function toJob(opportunity: Record<string, unknown>, now: number): AtsJob
   const pay = salaryLine(opportunity);
   const path = stringOrNull(opportunity.detailPageURL);
 
-  const opened = jobDate(opportunity.applicationsOpenDate);
-  const created = jobDate(Number(opportunity.created) * 1000 || opportunity.created); // epoch seconds, as text
-  const raw = { ...opportunity, description: [overview, pay && `<p>${pay}</p>`].filter(Boolean).join("\n") || null };
+  const opened = latestDate(opportunity.applicationsOpenDate);
+  const created = latestDate(Number(opportunity.created) * 1000 || opportunity.created); // epoch seconds, as text
+  const boardData = { ...opportunity, description: [overview, pay && `<p>${pay}</p>`].filter(Boolean).join("\n") || null };
   return {
     boardJobId: valid.id,
     title: valid.title,
     // a remote role open to people in Australia counts as Australia's, with no city
     ...placeJob({ locations: [...locations, ...remoteCountries].map((text) => ({ text })) }),
-    ...withMetadata("prosple", raw, valid.title),
+    ...withMetadata("prosple", boardData, valid.title),
     companyName: employer,
     applyUrl: (path && URL.parse(path, ORIGIN)?.href) ?? null,
     // until applications open, a role is dated when Prosple added it
     updatedAt: opened && Date.parse(opened) <= now ? opened : created,
-    raw,
+    raw: boardData,
   };
 }
 
@@ -121,8 +122,8 @@ function salaryLine(opportunity: Record<string, unknown>): string | null {
   if (salary.type === "unpaid") return "Unpaid";
   const aud = isRecord(salary.currency) && salary.currency.label === "AUD";
   const rate = SALARY_RATES[String(salary.rate)];
-  const amounts = [opportunity.minSalary, opportunity.maxSalary].flatMap((n) =>
-    typeof n === "number" && n > 0 ? `$${n.toLocaleString("en-AU")}` : [],
+  const amounts = [opportunity.minSalary, opportunity.maxSalary].flatMap((amount) =>
+    typeof amount === "number" && amount > 0 ? `$${amount.toLocaleString("en-AU")}` : [],
   );
   if (!aud || !rate || opportunity.hideSalary === true || amounts.length === 0) return null;
   return `Salary: ${[...new Set(amounts)].join(" - ")} AUD per ${rate}`;

@@ -62,7 +62,7 @@ export class ScoringRelay {
   }
 }
 
-export interface ScoringStreamDeps {
+export interface ScoringStreamServices {
   runs: Pick<ScoringRelay, "current" | "subscribe">;
   isScoring: (userId: string) => Promise<boolean>; // a run queued or going (pg-boss)
   lastRunFailed: (userId: string) => Promise<boolean>;
@@ -77,13 +77,13 @@ const KEEP_ALIVE_MS = 15_000; // a comment this often, so proxies keep the conne
 export const RUN_FAILED =
   "We couldn't finish finding your matches. Confirm your profile to try again, or they'll update next time you open the app.";
 
-type Item = ScoringEvent | { kind: "check" } | { kind: "flush" } | { kind: "closed" };
+type StreamEvent = ScoringEvent | { kind: "check" } | { kind: "flush" } | { kind: "closed" };
 
 interface Stream {
   sse: SSEStreamingApi;
   userId: string;
-  deps: ScoringStreamDeps;
-  items: Item[];
+  deps: ScoringStreamServices;
+  items: StreamEvent[];
   wake: (() => void) | null;
   flushTimer: NodeJS.Timeout | undefined;
   sent: Set<string>;
@@ -93,11 +93,11 @@ interface Stream {
 
 // Streams the user's run until it ends: progress, the matches saved so far (on joining a run already going), then each
 // batch of matches as it's saved, and done or failed. With no run going it sends done straight away.
-export async function streamScoring(sse: SSEStreamingApi, userId: string, deps: ScoringStreamDeps): Promise<void> {
+export async function streamScoring(sse: SSEStreamingApi, userId: string, services: ScoringStreamServices): Promise<void> {
   const stream: Stream = {
     sse,
     userId,
-    deps,
+    deps: services,
     items: [],
     wake: null,
     flushTimer: undefined,
@@ -105,63 +105,63 @@ export async function streamScoring(sse: SSEStreamingApi, userId: string, deps: 
     progressSentAt: -Infinity,
     pending: null,
   };
-  const unsubscribe = deps.runs.subscribe(userId, (event) => push(stream, event));
-  sse.onAbort(() => push(stream, { kind: "closed" }));
-  const check = setInterval(() => push(stream, { kind: "check" }), CHECK_MS);
-  const keepAlive = setInterval(() => void sse.write(": keep-alive\n\n").catch(() => {}), KEEP_ALIVE_MS);
+  const unsubscribe = services.runs.subscribe(userId, (event) => pushEvent(stream, event));
+  sse.onAbort(() => pushEvent(stream, { kind: "closed" }));
+  const checkTimer = setInterval(() => pushEvent(stream, { kind: "check" }), CHECK_MS);
+  const keepAliveTimer = setInterval(() => void sse.write(": keep-alive\n\n").catch(() => {}), KEEP_ALIVE_MS);
 
   try {
-    const run = deps.runs.current(userId);
+    const run = services.runs.current(userId);
     if (run) {
-      if (run.progress) await progress(stream, run.progress);
-      await matches(stream, run.saved);
-    } else if (await ended(stream)) return;
+      if (run.progress) await queueProgress(stream, run.progress);
+      await sendMatches(stream, run.saved);
+    } else if (await endIfRunOver(stream)) return;
 
     for (;;) {
-      const item = await next(stream);
+      const item = await nextEvent(stream);
       if (item.kind === "closed") return;
       if (item.kind === "check") {
-        if (await ended(stream)) return;
+        if (await endIfRunOver(stream)) return;
       } else if (item.kind === "flush") await sendProgress(stream);
-      else if (item.kind === "progress") await progress(stream, { scored: item.scored, total: item.total, found: item.found });
-      else if (item.kind === "saved") await matches(stream, item.jobIds);
-      else return await finish(stream, item.kind === "failed");
+      else if (item.kind === "progress") await queueProgress(stream, { scored: item.scored, total: item.total, found: item.found });
+      else if (item.kind === "saved") await sendMatches(stream, item.jobIds);
+      else return await sendEnd(stream, item.kind === "failed");
     }
   } finally {
     unsubscribe();
-    clearInterval(check);
-    clearInterval(keepAlive);
+    clearInterval(checkTimer);
+    clearInterval(keepAliveTimer);
     clearTimeout(stream.flushTimer);
   }
 }
 
 // Whether the run is over by pg-boss's account, finishing the stream if so.
-async function ended(stream: Stream) {
+async function endIfRunOver(stream: Stream) {
   if (await stream.deps.isScoring(stream.userId)) return false;
-  await finish(stream, await stream.deps.lastRunFailed(stream.userId));
+  await sendEnd(stream, await stream.deps.lastRunFailed(stream.userId));
   return true;
 }
 
 // The run's last progress goes first unless one was sent within PROGRESS_MS: done doesn't wait for it.
-async function finish(stream: Stream, failed: boolean) {
+async function sendEnd(stream: Stream, failed: boolean) {
   if (Date.now() - stream.progressSentAt >= PROGRESS_MS) await sendProgress(stream);
   if (failed) await send(stream, "failed", { error: RUN_FAILED });
   else await send(stream, "done", { counts: await stream.deps.countMatchViews(stream.userId) });
 }
 
-async function matches(stream: Stream, jobIds: string[]) {
-  const fresh = jobIds.filter((id) => !stream.sent.has(id));
-  if (fresh.length === 0) return;
-  for (const id of fresh) stream.sent.add(id);
-  const cards = await stream.deps.matchCards(stream.userId, fresh);
+async function sendMatches(stream: Stream, jobIds: string[]) {
+  const unsentJobIds = jobIds.filter((id) => !stream.sent.has(id));
+  if (unsentJobIds.length === 0) return;
+  for (const id of unsentJobIds) stream.sent.add(id);
+  const cards = await stream.deps.matchCards(stream.userId, unsentJobIds);
   if (cards.length > 0) await send(stream, "matches", { matches: cards });
 }
 
-async function progress(stream: Stream, latest: Progress) {
+async function queueProgress(stream: Stream, latest: Progress) {
   stream.pending = latest;
-  const wait = stream.progressSentAt + PROGRESS_MS - Date.now();
-  if (wait <= 0) await sendProgress(stream);
-  else stream.flushTimer ??= setTimeout(() => ((stream.flushTimer = undefined), push(stream, { kind: "flush" })), wait);
+  const waitMs = stream.progressSentAt + PROGRESS_MS - Date.now();
+  if (waitMs <= 0) await sendProgress(stream);
+  else stream.flushTimer ??= setTimeout(() => ((stream.flushTimer = undefined), pushEvent(stream, { kind: "flush" })), waitMs);
 }
 
 async function sendProgress(stream: Stream) {
@@ -176,13 +176,13 @@ async function send(stream: Stream, event: string, data: unknown) {
   return stream.sse.writeSSE({ event, data: JSON.stringify(data) });
 }
 
-async function next(stream: Stream): Promise<Item> {
+async function nextEvent(stream: Stream): Promise<StreamEvent> {
   while (stream.items.length === 0) await new Promise<void>((resolve) => (stream.wake = resolve));
   stream.wake = null;
   return stream.items.shift()!;
 }
 
-function push(stream: Stream, item: Item) {
-  stream.items.push(item);
+function pushEvent(stream: Stream, event: StreamEvent) {
+  stream.items.push(event);
   stream.wake?.();
 }

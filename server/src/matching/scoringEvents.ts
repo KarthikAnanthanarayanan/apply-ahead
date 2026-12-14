@@ -1,5 +1,5 @@
 import pg from "pg";
-import { query } from "../shared/database.js";
+import { runQuery } from "../shared/database.js";
 import { requireEnv } from "../../../database/env.js";
 import { errorMessage } from "../shared/utils.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
@@ -18,7 +18,7 @@ interface Listener {
   markReady: () => void;
 }
 
-function again(listener: Listener, next: pg.Client, err?: unknown) {
+function reconnect(listener: Listener, next: pg.Client, err?: unknown) {
   if (listener.client !== next) return;
   listener.client = null;
   next.end().catch(() => {});
@@ -58,15 +58,15 @@ async function connect(listener: Listener) {
     }
     if (typeof event?.userId === "string" && typeof event.runId === "string" && typeof event.kind === "string") listener.onEvent(event);
   });
-  next.on("error", (err) => again(listener, next, err));
-  next.on("end", () => again(listener, next));
+  next.on("error", (err) => reconnect(listener, next, err));
+  next.on("end", () => reconnect(listener, next));
   listener.client = next;
   try {
     await next.connect();
     await next.query(`listen ${CHANNEL}`);
     listener.markReady();
   } catch (err) {
-    again(listener, next, err);
+    reconnect(listener, next, err);
   }
 }
 
@@ -85,20 +85,20 @@ export async function scoreAndTell({
 }): Promise<void> {
   let failure: unknown = null;
   try {
-    const { errors } = await scoreMatches(userId, { onEvent: (event) => tell(userId, runId, event), incremental });
+    const { errors } = await scoreMatches(userId, { onEvent: (event) => notifyApi(userId, runId, event), incremental });
     if (errors.length > 0) failure = new Error(errors.join("\n"));
   } catch (err) {
     failure = err;
   }
-  if (failure === null) return tell(userId, runId, { kind: "done" });
-  if (lastAttempt) await tell(userId, runId, { kind: "failed" });
+  if (failure === null) return notifyApi(userId, runId, { kind: "done" });
+  if (lastAttempt) await notifyApi(userId, runId, { kind: "failed" });
   throw failure;
 }
 
 // Sends the event to every listening API. It never throws: a run doesn't fail because nobody heard it.
-async function tell(userId: string, runId: string, event: RunEvent | { kind: "done" } | { kind: "failed" }) {
+async function notifyApi(userId: string, runId: string, event: RunEvent | { kind: "done" } | { kind: "failed" }) {
   const payload = JSON.stringify({ userId, runId, ...event });
-  await query("select pg_notify($1, $2)", [CHANNEL, payload]).catch((err) =>
+  await runQuery("select pg_notify($1, $2)", [CHANNEL, payload]).catch((err) =>
     console.warn(`Telling the API about user ${userId}'s scoring failed: ${errorMessage(err)}`),
   );
 }
