@@ -99,9 +99,7 @@ describe("withMetadata fallbacks", () => {
     assert.ok(Date.now() - started < 1_000);
   });
 
-  it("drops a posting date in the future or before 2000", () => {
-    assert.equal(ashbyPostedAt("2999-06-01T00:00:00Z"), null);
-    assert.equal(ashbyPostedAt("1970-01-01T00:00:00Z"), null);
+  it("drops a posting date that isn't one", () => {
     assert.equal(ashbyPostedAt("not a date"), null);
   });
 
