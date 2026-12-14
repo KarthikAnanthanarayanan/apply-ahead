@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
-import { loadMatchRows } from "../../../../database/queries/matches.js";
+import { loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -141,8 +141,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
         more.some((row) => row.job_id === jobs.unknown),
         "its job is in More roles",
       );
-      const cards = await client.query("select job_id from match_cards($1, $2)", [alice, [jobs.unknown]]);
-      assert.equal(cards.rowCount, 0);
+      assert.deepEqual(await loadMatchCards(alice, [jobs.unknown!], client), []);
     } finally {
       await client.query("rollback to savepoint feedback");
     }

@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../../database/queries/feed.js";
-import { loadMatchRows } from "../../../../../database/queries/matches.js";
+import { loadMatchCards, loadMatchRows } from "../../../../../database/queries/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -122,7 +122,7 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
       // Yours, then Applied, once it's matched.
       await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, 85)", [user, jobs.agencyGrad]);
       assert.equal(agencyCard(await matches("yours"))?.company, agency);
-      assert.equal(agencyCard((await client.query("select * from match_cards($1, $2)", [user, [jobs.agencyGrad]])).rows)?.company, agency);
+      assert.equal(agencyCard(await loadMatchCards(user, [jobs.agencyGrad!], client))?.company, agency);
       await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, jobs.agencyGrad]);
       assert.equal(agencyCard(await matches("applied"))?.company, agency);
     } finally {

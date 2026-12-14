@@ -73,10 +73,19 @@ export async function loadMatchRows(
 }
 
 // The user's matches of these jobs, as loadMatchRows gives each, best first.
-export async function loadMatchCards(userId: string, jobIds: string[]): Promise<MatchRow[]> {
-  const { data, error } = await supabase.rpc("match_cards", { p_user_id: userId, p_job_ids: jobIds });
-  if (error) throw new Error(`Could not load matches: ${error.message}`);
-  return data as MatchRow[];
+export async function loadMatchCards(userId: string, jobIds: string[], db: Database = databasePool()): Promise<MatchRow[]> {
+  const { rows } = await db.query<MatchRow>(
+    `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url,
+            m.match_score, to_json(m.applied_at) #>> '{}' as applied_at,
+            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay
+     from job_matches m
+     join jobs j on j.id = m.job_id
+     where m.user_id = $1 and m.job_id = any ($2::uuid[])
+       and (m.match_score is not null or m.applied_at is not null)
+     order by m.match_score desc nulls last, m.job_id desc`,
+    [userId, jobIds],
+  );
+  return rows;
 }
 
 export async function countMatches(userId: string): Promise<number> {
