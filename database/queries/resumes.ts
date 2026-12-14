@@ -1,4 +1,4 @@
-import { supabase } from "../client.js";
+import { databasePool, supabase } from "../client.js";
 
 const RESUME_BUCKET = "resumes";
 
@@ -65,25 +65,45 @@ export async function loadParsedProfile(resumeId: string): Promise<unknown> {
   return data?.gemini_profile;
 }
 
-// Adds the user's upload as a new resume, parsing (add_resume): added false when it's this file's row that's already
-// there (two uploads of a file at once make one row), null when they've uploaded limit resumes in the last 24 hours.
+// Adds the user's upload as a new resume, parsing: added false when it's this file's row that's already there (two
+// uploads of a file at once make one row), null when they've uploaded limit resumes in the last 24 hours. The user's
+// lock, held until commit, makes their uploads take turns, so each reads the rows the one before it saved.
 export async function addResume(
   userId: string,
   filePath: string,
   fileHash: string,
   limit: number,
 ): Promise<{ row: ResumeRow; added: boolean } | null> {
-  const { data, error } = await supabase.rpc("add_resume", {
-    p_user_id: userId,
-    p_file_path: filePath,
-    p_file_hash: fileHash,
-    p_limit: limit,
-  });
-  if (error) throw new Error(`Could not save resume: ${error.message}`);
-  const [saved] = data as (Omit<ResumeRow, "user_id"> & { added: boolean })[];
-  if (!saved) return null;
-  const { added, ...row } = saved;
-  return { row: { ...row, user_id: userId }, added };
+  const client = await databasePool().connect();
+  let broken = false;
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtextextended('add_resume ' || $1::text, 0))", [userId]);
+    const { rows: uploaded } = await client.query<ResumeRow>(
+      `select id, user_id, file_path, parse_status, to_json(uploaded_at) #>> '{}' as uploaded_at
+       from resumes
+       where user_id = $1 and file_hash = $2 and parse_status <> 'failed'`,
+      [userId, fileHash],
+    );
+    if (uploaded[0]) {
+      await client.query("commit");
+      return { row: uploaded[0], added: false };
+    }
+    const { rows: added } = await client.query<ResumeRow>(
+      `insert into resumes (user_id, file_path, file_hash)
+       select $1::uuid, $2, $3
+       where (select count(*) from resumes where user_id = $1 and uploaded_at > now() - interval '24 hours') < $4
+       returning id, user_id, file_path, parse_status, to_json(uploaded_at) #>> '{}' as uploaded_at`,
+      [userId, filePath, fileHash, limit],
+    );
+    await client.query("commit");
+    return added[0] ? { row: added[0], added: true } : null;
+  } catch (err) {
+    await client.query("rollback").catch(() => (broken = true));
+    throw err;
+  } finally {
+    client.release(broken); // a connection that can't even roll back isn't handed out again
+  }
 }
 
 export async function deleteResume(resumeId: string): Promise<void> {
