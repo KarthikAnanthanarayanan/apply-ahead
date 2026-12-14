@@ -22,8 +22,13 @@ const SENIORITY_STAGE: Partial<Record<Seniority, Stage>> = { intern: "internship
 // The job types (workModeJobTypeAndDate.ts) that give a stage when the title doesn't.
 const TYPE_STAGE: Record<string, Stage> = { internship: "internship", cadetship: "internship", graduate: "graduate" };
 
-// Returns: { level: "entry", stage: "internship" } etc.
-export function jobFacts(title: string, description: string, employmentType: string | null = null): JobFacts {
+// Returns: { level: "entry", stage: "internship", employmentType: "internship" } etc. employmentType: the job type the
+// title gives, over whatever the board says ("2028 Technology Graduate Program" on a full-time listing is a graduate job).
+export function jobFacts(
+  title: string,
+  description: string,
+  employmentType: string | null = null,
+): JobFacts & { employmentType?: "internship" | "graduate" } {
   const inAd = experienceSeniority(description);
   const inTitle = titleSeniority(title);
   let seniority = inTitle ?? inAd;
@@ -31,10 +36,12 @@ export function jobFacts(title: string, description: string, employmentType: str
     seniority = inAd; // the ad asks for less than the title says
   }
   const stage = (seniority && SENIORITY_STAGE[seniority]) ?? (employmentType ? TYPE_STAGE[employmentType] : undefined);
-  const facts: JobFacts = {};
+  const facts: JobFacts & { employmentType?: "internship" | "graduate" } = {};
   const level = seniority ? SENIORITY_LEVEL[seniority] : stage ? "entry" : undefined;
   if (level) facts.level = level;
   if (stage) facts.stage = stage;
+  if (inTitle === "intern") facts.employmentType = "internship";
+  if (inTitle === "graduate") facts.employmentType = "graduate";
   return facts;
 }
 

@@ -74,6 +74,7 @@ describe("jobFacts", () => {
     assert.deepEqual(jobFacts("Graduate Software Engineer", TECH_GRADUATE), {
       level: "entry",
       stage: "graduate",
+      employmentType: "graduate",
     });
   });
 
@@ -81,6 +82,7 @@ describe("jobFacts", () => {
     assert.deepEqual(jobFacts("Software Engineering Intern", TECH_INTERNSHIP), {
       level: "entry",
       stage: "internship",
+      employmentType: "internship",
     });
   });
 
@@ -92,6 +94,7 @@ describe("jobFacts", () => {
     assert.deepEqual(jobFacts("Graduate Accountant", ACCOUNTING_GRADUATE), {
       level: "entry",
       stage: "graduate",
+      employmentType: "graduate",
     });
   });
 
@@ -119,15 +122,24 @@ describe("jobFacts", () => {
 describe("jobFacts stage from the job type", () => {
   it("gives a job its type's stage when its title names none, at entry level", () => {
     assert.deepEqual(jobFacts("Software Engineer", "", "internship"), { level: "entry", stage: "internship" });
-    assert.deepEqual(jobFacts("Cadet Surveyor", "", "cadetship"), { level: "entry", stage: "internship" });
+    assert.deepEqual(jobFacts("Cadet Surveyor", "", "cadetship"), { level: "entry", stage: "internship", employmentType: "internship" });
     assert.deepEqual(jobFacts("Analyst", "", "graduate"), { level: "entry", stage: "graduate" });
     assert.deepEqual(jobFacts("Analyst", "", "full_time"), {});
+  });
+
+  it("gives intern or graduate as the job type when the title says so, over the board's type", () => {
+    assert.equal(jobFacts("2028 Technology Graduate Program", "", "full_time").employmentType, "graduate");
+    assert.equal(jobFacts("Summer Internship", "", "contract").employmentType, "internship");
+    assert.equal(jobFacts("Grad Software Engineer", "").employmentType, "graduate");
+    assert.equal(jobFacts("International Sales Manager", "").employmentType, undefined);
+    assert.equal(jobFacts("Internal Auditor", "").employmentType, undefined);
+    assert.equal(jobFacts("Postgraduate Research Officer", "").employmentType, undefined);
   });
 });
 
 const LEVEL_FACTS = {
-  intern: { level: "entry", stage: "internship" },
-  graduate: { level: "entry", stage: "graduate" },
+  intern: { level: "entry", stage: "internship", employmentType: "internship" },
+  graduate: { level: "entry", stage: "graduate", employmentType: "graduate" },
   entry: { level: "entry" },
   mid: { level: "mid" },
   senior: { level: "senior" },

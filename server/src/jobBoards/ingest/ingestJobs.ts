@@ -9,7 +9,7 @@ import { errorMessage } from "../../shared/utils.js";
 import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
 import { jobDataToSave } from "./parse/savedJobData.js";
-import { readPay } from "./parse/levelAndPay.js";
+import { jobFacts, readPay } from "./parse/levelAndPay.js";
 import { settings } from "../../shared/settings.js";
 
 export interface Company {
@@ -83,8 +83,11 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   }
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
   for (const row of changedRows) {
-    row.pay ??= readPay(jobDescription(company.job_board, row.raw_data));
-    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, row.employment_type, boilerplate.get(row)!);
+    const description = jobDescription(company.job_board, row.raw_data);
+    const { employmentType, ...facts } = jobFacts(row.title, description, row.employment_type);
+    row.employment_type = employmentType ?? row.employment_type;
+    row.pay ??= readPay(description);
+    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, facts, boilerplate.get(row)!);
   }
 
   // Save in batches

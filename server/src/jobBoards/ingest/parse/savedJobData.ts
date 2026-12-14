@@ -6,7 +6,7 @@ import { jobSummaryText } from "../../../matching/summaryText.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
 import { jobDescription } from "./descriptionText.js";
-import { baseTitle, jobFacts } from "./levelAndPay.js";
+import { baseTitle, type JobFacts } from "./levelAndPay.js";
 
 // description: read back for boards whose listing has none (DESCRIPTION_FETCHERS); every other board key is read fresh.
 const STORED_KEYS = new Set<string>(["description", "facts", "ad", "content_key", "summary", "clean_title"]);
@@ -16,13 +16,12 @@ export function jobDataToSave(
   jobBoard: JobBoard,
   title: string,
   rawData: Record<string, unknown>,
-  employmentType: string | null,
+  facts: JobFacts,
   boilerplate: ReadonlySet<string>,
 ): Record<string, unknown> {
   const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...boardData } = rawData;
   const description = jobDescription(jobBoard, boardData);
   const ad = adWithoutCompanyBoilerplate(description, boilerplate);
-  const facts = jobFacts(title, description, employmentType);
   const normalised = normaliseTitle(title);
   const fullRawData = {
     ...boardData,
