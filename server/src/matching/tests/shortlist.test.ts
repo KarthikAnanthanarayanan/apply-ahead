@@ -81,7 +81,7 @@ const db = { query: async (text: string, values: unknown[]) => q(text, values) a
 
 interface Facts {
   level?: string;
-  stage?: string;
+  type?: string; // its employment_type
   cleanTitle?: string;
 }
 // A job with this summary and ad (similarities as vec makes them) and facts.
@@ -89,11 +89,12 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
   const id = randomUUID();
   ids.set(name, id);
   names.set(id, name);
-  await q("insert into jobs (id, summary_embedding, content_embedding, raw_data) values ($1, $2, $3, $4)", [
+  await q("insert into jobs (id, summary_embedding, content_embedding, raw_data, employment_type) values ($1, $2, $3, $4, $5)", [
     id,
     summary && vec(summary, 128),
     ad && vec(ad),
-    { facts: { level: facts.level, stage: facts.stage }, clean_title: facts.cleanTitle },
+    { facts: { level: facts.level }, clean_title: facts.cleanTitle },
+    facts.type ?? null,
   ]);
 }
 const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): ScoringArgs => ({
@@ -179,7 +180,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await client.connect();
     await q("begin");
     await q(`create temporary table jobs (id uuid primary key, summary_embedding halfvec(128), content_embedding vector(768),
-             raw_data jsonb) on commit drop`);
+             raw_data jsonb, employment_type text) on commit drop`);
     await q("create temporary table title_embeddings (title text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table profiles (id uuid primary key, profile_embedding vector(768)) on commit drop");
@@ -226,7 +227,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
   it("works out the evidence as the model does from the features, and the score as matchScore does from the evidence", async () => {
     await fourJobs();
     await job("senior", title({ nurse: 0.93 }), { [USER_PROFILE]: 0.6 }, { level: "senior" });
-    await job("graduate", title({ nurse: 0.85 }), { [USER_PROFILE]: 0.4 }, { level: "entry", stage: "graduate" });
+    await job("graduate", title({ nurse: 0.85 }), { [USER_PROFILE]: 0.4 }, { level: "entry", type: "graduate" });
     for (const grade of [0, 2]) {
       const over = { grade };
       const jobs = await features(["nurse", "midwife"], over);
@@ -242,8 +243,8 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
 
   it("counts a job's grades above the user's from its level and stage, -1 below it, null when it states no level", async () => {
     const kinds: [string, Facts][] = [
-      ["internship", { level: "entry", stage: "internship" }],
-      ["graduate", { level: "entry", stage: "graduate" }],
+      ["internship", { level: "entry", type: "internship" }],
+      ["graduate", { level: "entry", type: "graduate" }],
       ["entry", { level: "entry" }],
       ["mid", { level: "mid" }],
       ["senior", { level: "senior" }],
@@ -263,8 +264,8 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
   });
 
   it("marks as not their level a plain job (neither an internship nor a graduate program) for a student, an internship after study, and a graduate program for a student more than a year from finishing or anyone mid-level or above", async () => {
-    await job("internship", title({ nurse: 0.9 }), null, { level: "entry", stage: "internship" });
-    await job("graduate", title({ nurse: 0.9 }), null, { level: "entry", stage: "graduate" });
+    await job("internship", title({ nurse: 0.9 }), null, { level: "entry", type: "internship" });
+    await job("graduate", title({ nurse: 0.9 }), null, { level: "entry", type: "graduate" });
     await job("plain", title({ nurse: 0.9 }), null, { level: "entry" });
     assert.deepEqual(await stageFlags("early"), { internship: 0, graduate: 1, plain: 1 });
     assert.deepEqual(await stageFlags("final"), { internship: 0, graduate: 0, plain: 1 });
@@ -279,15 +280,15 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       vec({ [ASTRONAUT]: 1 }, 128),
     ]);
     const inRole = { level: "entry", cleanTitle: "nurse" };
-    await job("internship", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, { ...inRole, stage: "internship" });
-    await job("graduate", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, { ...inRole, stage: "graduate" });
+    await job("internship", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, { ...inRole, type: "internship" });
+    await job("graduate", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, { ...inRole, type: "graduate" });
     await job("plain", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, inRole);
     await job("mid", title({ nurse: 1 }), { [USER_PROFILE]: 0.5 }, { ...inRole, level: "mid" });
     await job(
       "other internship",
       title({ astronaut: 1 }),
       { [USER_PROFILE]: 0.5 },
-      { level: "entry", stage: "internship", cleanTitle: "astronaut" },
+      { level: "entry", type: "internship", cleanTitle: "astronaut" },
     );
     for (let i = 0; i < 4; i++) await job(`ad ${i}`, null, { [USER_PROFILE]: 0.1 * i });
     const { weights } = MATCH_FORMULA;

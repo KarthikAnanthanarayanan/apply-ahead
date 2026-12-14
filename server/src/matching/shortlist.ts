@@ -76,9 +76,9 @@ const EVIDENCE_LIMIT = 50; // far past SCORE_CURVE's ends, so no score changes
 
 const weightColumn = (feature: Feature) => `params.w_${feature}`;
 
-// A job's grades: the people it suits on the scale personGrade puts the user on. An internship or graduate program
-// suits 0, any other entry job 0 or 1, mid 2 and senior 3.
-const JOB_GRADES = `case when f.stage is not null then int4range(0, 0, '[]') when f.level = 'entry' then int4range(0, 1, '[]')
+// A job's grades: the people it suits on the scale personGrade puts the user on. An internship or graduate program (its
+// employment_type) suits 0, any other entry job 0 or 1, mid 2 and senior 3.
+const JOB_GRADES = `case when j.employment_type in ('internship', 'graduate') then int4range(0, 0, '[]') when f.level = 'entry' then int4range(0, 1, '[]')
     when f.level = 'mid' then int4range(2, 2, '[]') when f.level = 'senior' then int4range(3, 3, '[]') end`;
 
 const eachRole = (roleCount: number, roleSql: (i: number) => string, separator = ",\n") =>
@@ -329,13 +329,13 @@ applied as (
   select m.job_id as id from job_matches m, params where m.user_id = params.user_id and m.applied_at is not null
 ),
 sims as materialized (
-  select j.id, f.stage,
+  select j.id, case when j.employment_type in ('internship', 'graduate') then j.employment_type end as stage,
          case when grades.g is null then null when lower(grades.g) > ${gradeParam} then lower(grades.g) - ${gradeParam}
               when upper(grades.g) - 1 < ${gradeParam} then upper(grades.g) - 1 - ${gradeParam} else 0 end as level_gap,
          ${eachRole(roleCount, (i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${FIRST_ROLE_PARAM + i}::text)) as s${i}`)}${comma}
          ${eachRole(roleCount, (i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${FIRST_ROLE_PARAM + roleCount + i}::text)) as t${i}`)}${comma}
          1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = ${fixedParam("user_id")} and ${fixedParam("use_profile")})) as resume
-  from jobs j cross join lateral jsonb_to_record(j.raw_data->'facts') as f(level text, stage text)
+  from jobs j cross join lateral jsonb_to_record(j.raw_data->'facts') as f(level text)
   cross join lateral (select ${JOB_GRADES} as g) grades
   left join title_embeddings te on te.title = j.raw_data->>'clean_title'
   where j.summary_embedding is not null${changedOnly ? ` and j.changed_at > ${changedOnlyParam(roleCount, 0)}::timestamptz` : ""}

@@ -84,10 +84,10 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
   for (const row of changedRows) {
     const description = jobDescription(company.job_board, row.raw_data);
-    const { employmentType, ...facts } = jobFacts(row.title, description, row.employment_type);
+    const { employmentType, ...facts } = jobFacts(row.title, description);
     row.employment_type = employmentType ?? row.employment_type;
     row.pay ??= readPay(description);
-    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, facts, boilerplate.get(row)!);
+    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, facts, row.employment_type, boilerplate.get(row)!);
   }
 
   // Save in batches

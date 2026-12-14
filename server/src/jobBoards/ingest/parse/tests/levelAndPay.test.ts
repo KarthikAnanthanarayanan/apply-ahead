@@ -73,7 +73,6 @@ describe("jobFacts", () => {
   it("reads a tech graduate program from its title", () => {
     assert.deepEqual(jobFacts("Graduate Software Engineer", TECH_GRADUATE), {
       level: "entry",
-      stage: "graduate",
       employmentType: "graduate",
     });
   });
@@ -81,7 +80,6 @@ describe("jobFacts", () => {
   it("reads an internship from its title", () => {
     assert.deepEqual(jobFacts("Software Engineering Intern", TECH_INTERNSHIP), {
       level: "entry",
-      stage: "internship",
       employmentType: "internship",
     });
   });
@@ -93,7 +91,6 @@ describe("jobFacts", () => {
   it("reads an accounting graduate from its title", () => {
     assert.deepEqual(jobFacts("Graduate Accountant", ACCOUNTING_GRADUATE), {
       level: "entry",
-      stage: "graduate",
       employmentType: "graduate",
     });
   });
@@ -119,17 +116,11 @@ describe("jobFacts", () => {
   });
 });
 
-describe("jobFacts stage from the job type", () => {
-  it("gives a job its type's stage when its title names none, at entry level", () => {
-    assert.deepEqual(jobFacts("Software Engineer", "", "internship"), { level: "entry", stage: "internship" });
-    assert.deepEqual(jobFacts("Cadet Surveyor", "", "cadetship"), { level: "entry", stage: "internship", employmentType: "internship" });
-    assert.deepEqual(jobFacts("Analyst", "", "graduate"), { level: "entry", stage: "graduate" });
-    assert.deepEqual(jobFacts("Analyst", "", "full_time"), {});
-  });
-
-  it("gives intern or graduate as the job type when the title says so, over the board's type", () => {
-    assert.equal(jobFacts("2028 Technology Graduate Program", "", "full_time").employmentType, "graduate");
-    assert.equal(jobFacts("Summer Internship", "", "contract").employmentType, "internship");
+describe("jobFacts job type from the title", () => {
+  it("gives intern or graduate as the job type when the title says so, at entry level", () => {
+    assert.deepEqual(jobFacts("2028 Technology Graduate Program", ""), { level: "entry", employmentType: "graduate" });
+    assert.deepEqual(jobFacts("Cadet Surveyor", ""), { level: "entry", employmentType: "internship" });
+    assert.equal(jobFacts("Summer Internship", "").employmentType, "internship");
     assert.equal(jobFacts("Grad Software Engineer", "").employmentType, "graduate");
     assert.equal(jobFacts("International Sales Manager", "").employmentType, undefined);
     assert.equal(jobFacts("Internal Auditor", "").employmentType, undefined);
@@ -138,8 +129,8 @@ describe("jobFacts stage from the job type", () => {
 });
 
 const LEVEL_FACTS = {
-  intern: { level: "entry", stage: "internship", employmentType: "internship" },
-  graduate: { level: "entry", stage: "graduate", employmentType: "graduate" },
+  intern: { level: "entry", employmentType: "internship" },
+  graduate: { level: "entry", employmentType: "graduate" },
   entry: { level: "entry" },
   mid: { level: "mid" },
   senior: { level: "senior" },

@@ -17,6 +17,7 @@ export function jobDataToSave(
   title: string,
   rawData: Record<string, unknown>,
   facts: JobFacts,
+  employmentType: string | null,
   boilerplate: ReadonlySet<string>,
 ): Record<string, unknown> {
   const { facts: _facts, content_key: _key, ad: _ad, summary: _summary, clean_title: _title, ...boardData } = rawData;
@@ -26,7 +27,7 @@ export function jobDataToSave(
   const fullRawData = {
     ...boardData,
     facts,
-    summary: jobSummaryText(normalised, facts),
+    summary: jobSummaryText(normalised, facts.level, employmentType),
     clean_title: baseTitle(normalised),
     ad,
     ...(ad ? { content_key: createHash("sha256").update(documentText(title, ad)).digest("hex") } : {}),
