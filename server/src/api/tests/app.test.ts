@@ -307,7 +307,7 @@ const setApplied = async (userId: string, jobId: string, applied: boolean) => {
 };
 const matchesApp = () =>
   app({
-    listMatches: (userId, query, filterQuery) => listMatches(userId, query, filterQuery, load, counts),
+    listMatches: (userId, query) => listMatches(userId, query, load, counts),
     setApplied,
   });
 type Page = {
@@ -319,6 +319,13 @@ const get = async (path: string, token = "alice-token") =>
   (await (await matchesApp().request(path, { headers: auth(token) })).json()) as Page;
 
 const cursor = (value: unknown) => `cursor=${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
+// Alice's 31 matches, one more than a page: job 0 scores 90 and was applied to first (when applied), job 30 last.
+const pageAndOne = (applied: boolean) =>
+  Array.from({ length: 31 }, (_, i) => ({
+    ...row("alice", "1", 90 - i, applied ? new Date(Date.UTC(2026, 11, 1, i)).toISOString() : null),
+    job_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+    title: `alice job ${i}`,
+  }));
 
 describe("GET /api/v1/matches", () => {
   it("never returns another user's matches, however the request names them", async () => {
@@ -365,32 +372,36 @@ describe("GET /api/v1/matches", () => {
 
   it("lists applied matches most recently applied first, and pages them", async () => {
     table = fresh();
-    const first = await get("/api/v1/matches?view=applied&limit=1");
     assert.deepEqual(
-      first.matches.map((m) => [m.title, m.appliedAt]),
-      [["alice job 7", "2026-12-02T00:00:00+00:00"]],
+      (await get("/api/v1/matches?view=applied")).matches.map((m) => [m.title, m.appliedAt]),
+      [
+        ["alice job 7", "2026-12-02T00:00:00+00:00"],
+        ["alice job 6", "2026-12-01T00:00:00+00:00"],
+      ],
     );
-    assert.deepEqual(first.counts, { yours: 3, more: 0, applied: 2 });
-    const second = await get(`/api/v1/matches?view=applied&limit=1&cursor=${first.nextCursor}`);
+    table = pageAndOne(true);
+    const first = await get("/api/v1/matches?view=applied");
+    assert.equal(first.matches.length, 30);
+    assert.equal(first.matches[0]!.title, "alice job 30");
+    assert.deepEqual(first.counts, { yours: 0, more: 0, applied: 31 });
+    const second = await get(`/api/v1/matches?view=applied&cursor=${first.nextCursor}`);
     assert.deepEqual(
       second.matches.map((m) => m.title),
-      ["alice job 6"],
+      ["alice job 0"],
     );
     assert.equal(second.nextCursor, null);
   });
 
   it("pages with the cursor, still only the user's own", async () => {
-    table = fresh();
-    const first = await get("/api/v1/matches?limit=2");
-    assert.deepEqual(
-      first.matches.map((m) => m.title),
-      ["alice job 1", "alice job 3"],
-    );
+    table = [...pageAndOne(false), row("bob", "2", 99)];
+    const first = await get("/api/v1/matches");
+    assert.equal(first.matches.length, 30);
+    assert.equal(first.matches[0]!.title, "alice job 0");
     assert.ok(first.nextCursor);
-    const second = await get(`/api/v1/matches?limit=2&cursor=${first.nextCursor}`);
+    const second = await get(`/api/v1/matches?cursor=${first.nextCursor}`);
     assert.deepEqual(
       second.matches.map((m) => m.title),
-      ["alice job 5"],
+      ["alice job 30"],
     );
     assert.equal(second.nextCursor, null);
   });
@@ -436,7 +447,7 @@ describe("GET /api/v1/matches", () => {
 
   it("returns camelCase fields", async () => {
     table = fresh();
-    const page = (await (await matchesApp().request("/api/v1/matches?limit=1", { headers: auth("bob-token") })).json()) as {
+    const page = (await (await matchesApp().request("/api/v1/matches", { headers: auth("bob-token") })).json()) as {
       matches: Record<string, unknown>[];
     };
     assert.deepEqual(Object.keys(page.matches[0]!).sort(), [
@@ -459,7 +470,7 @@ describe("GET /api/v1/matches", () => {
     const unplaced = { ...row("carol", "2", 80), city: null, state: null };
     const blank = { ...row("carol", "3", 70), city: " ", state: "" };
     const res = await app({
-      listMatches: (userId, query) => listMatches(userId, query, {}, async () => [placed, unplaced, blank], counts),
+      listMatches: (userId, query) => listMatches(userId, query, async () => [placed, unplaced, blank], counts),
     }).request("/api/v1/matches", { headers: auth("alice-token") });
     const page = (await res.json()) as { matches: { location: string | null }[] };
     assert.deepEqual(
@@ -470,24 +481,18 @@ describe("GET /api/v1/matches", () => {
 
   const job = "00000000-0000-4000-8000-000000000001";
   for (const query of [
-    "limit=0",
-    "limit=101",
-    "limit=ten",
     "cursor=nope",
     "view=all",
-    // Forged cursors Postgres would reject: a score past smallint, a job that isn't a uuid, an old cursor with a time.
+    // Forged cursors: a score past 100, a job that isn't a uuid, a row with a field too many.
     cursor([999999, job]),
     cursor([50, "1"]),
     cursor([50, "2026-11-30T00:00:00+00:00", job]),
     // A cursor from the other view.
-    cursor(["applied", "2026-11-30T00:00:00+00:00", job]),
+    cursor(["2026-11-30T00:00:00+00:00", job]),
     `view=applied&${cursor([50, job])}`,
-    // Applied cursors' dates V8 reads but Postgres doesn't.
-    `view=applied&${cursor(["applied", "1", job])}`,
-    `view=applied&${cursor(["applied", "Tue Dec 01 2026", job])}`,
-    `view=applied&${cursor(["applied", "0000-01-01T00:00:00Z", job])}`,
-    `view=applied&${cursor(["applied", "2026-01-01T00:00:00+23:59", job])}`,
-    `view=applied&${cursor(["applied", "2026-01-01T00:00:00+16:00", job])}`,
+    // Applied cursors' dates that aren't ISO 8601.
+    `view=applied&${cursor(["1", job])}`,
+    `view=applied&${cursor(["Tue Dec 01 2026", job])}`,
   ]) {
     it(`returns 400 for ${query}`, async () => {
       const res = await matchesApp().request(`/api/v1/matches?${query}`, { headers: auth("alice-token") });
@@ -576,12 +581,12 @@ describe("GET /matches filters", () => {
   it("passes the filters in the query on with the user's id", async () => {
     let seen: unknown[] = [];
     await app({
-      listMatches: async (userId, query, filterQuery) => {
-        seen = [userId, { ...(query as object) }, { ...filterQuery }];
+      listMatches: async (userId, query) => {
+        seen = [userId, { ...query }];
         return { ok: true as const, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } };
       },
-    }).request("/api/v1/matches?limit=5&q=react", { headers: auth("alice-token") });
-    assert.deepEqual(seen, ["alice", { limit: "5", q: "react" }, { limit: ["5"], q: ["react"] }]);
+    }).request("/api/v1/matches?view=applied&q=react", { headers: auth("alice-token") });
+    assert.deepEqual(seen, ["alice", { view: ["applied"], q: ["react"] }]);
   });
 });
 

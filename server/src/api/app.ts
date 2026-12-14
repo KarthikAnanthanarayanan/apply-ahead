@@ -21,7 +21,7 @@ export interface SignedInServices {
   loadResumeStatus: (userId: string) => Promise<ResumeStatus | null>;
   uploadResume: (userId: string, bytes: Uint8Array, fileName: string | null) => Promise<UploadResult>;
   confirmProfile: (userId: string, body: unknown) => Promise<ConfirmResult>;
-  listMatches: (userId: string, query: unknown, filterQuery: Record<string, string[] | undefined>) => Promise<MatchPage>;
+  listMatches: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
   listOtherJobs: (userId: string, query: Record<string, string[] | undefined>) => Promise<FeedPage>;
   // The applied_at after the change (null once moved back), or undefined when the job doesn't exist.
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<string | null | undefined>;
@@ -235,7 +235,7 @@ function matchesRoutes(services: SignedInServices): Hono<ApiEnv> {
 
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: 60_000 });
   routes.get("/matches", listRate, async (c) => {
-    const page = await services.listMatches(c.get("userId"), c.req.query(), c.req.queries());
+    const page = await services.listMatches(c.get("userId"), c.req.queries());
     if (!page.ok) return c.json({ error: page.reason }, 400);
     return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
   });
