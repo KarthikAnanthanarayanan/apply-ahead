@@ -30,7 +30,6 @@ export interface FeedJob {
 }
 
 const PAGE_SIZE = 30;
-const FeedQuerySchema = z.object({ cursor: z.string().optional() });
 
 // The last row of a page: [posted_at, job_id], newest first.
 const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
@@ -40,12 +39,10 @@ export type FeedPage = { ok: true; jobs: FeedJob[]; nextCursor: string | null; t
 
 // excludeUser: list the jobs not graded for this user, their More roles, instead of every job.
 export async function listFeed(query: Record<string, string[] | undefined>, excludeUser: string | null = null): Promise<FeedPage> {
-  const parsed = FeedQuerySchema.safeParse({ cursor: query.cursor?.at(-1) });
-  if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
   const filters = readJobFilters(query);
   if (!filters.ok) return filters;
-  const { cursor } = parsed.data;
 
+  const cursor = query.cursor?.at(-1);
   let after: z.infer<typeof CursorSchema> | null = null;
   if (cursor !== undefined) {
     try {
