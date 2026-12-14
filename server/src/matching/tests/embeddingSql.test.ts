@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../database/env.js";
 import pg from "pg";
-import { loadUnembeddedJobContents, loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../database/queries/jobs.js";
+import {
+  loadUnembeddedJobContents,
+  loadUnembeddedJobSummaries,
+  saveJobContentEmbeddings,
+  saveJobSummaryEmbeddings,
+} from "../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 
 const { DATABASE_URL } = process.env;
@@ -85,7 +90,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const first = await job(`content a ${tag}`);
     await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties" }]);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [{ content_key: key, title: `content a ${tag}`, ad: null }]);
-    assert.equal((await q("select save_job_content_embeddings($1, $2) as n", [[key], [at(0.5)]])).rows[0].n, 1);
+    assert.equal(await saveJobContentEmbeddings([{ key, embedding: at(0.5) }], client), 1);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), []);
 
     // A job saved later with the key takes the embedding; one whose key changes loses it until it's embedded.

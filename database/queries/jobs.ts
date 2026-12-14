@@ -115,11 +115,18 @@ export async function saveJobSummaryEmbeddings(
 }
 
 // Gives every job without a content embedding whose content key is one of these its embedding. How many jobs got one.
-export async function saveJobContentEmbeddings(rows: { key: string; embedding: string }[]): Promise<number> {
-  const { data, error } = await supabase.rpc("save_job_content_embeddings", {
-    p_keys: rows.map((row) => row.key),
-    p_embeddings: rows.map((row) => row.embedding),
-  });
-  if (error) throw new Error(`Could not save job content embeddings: ${error.message}`);
-  return data as number;
+export async function saveJobContentEmbeddings(rows: { key: string; embedding: string }[], db: Database = databasePool()): Promise<number> {
+  const { rows: saved } = await db.query<{ jobs: number }>(
+    `with saved as (
+       update jobs j
+       set content_embedding = e.embedding::extensions.vector
+       from unnest($1::text[], $2::text[]) as e (content_key, embedding)
+       where j.raw_data ->> 'content_key' = e.content_key
+         and j.content_embedding is null
+       returning 1
+     )
+     select count(*)::int as jobs from saved`,
+    [rows.map((row) => row.key), rows.map((row) => row.embedding)],
+  );
+  return saved[0]!.jobs;
 }
