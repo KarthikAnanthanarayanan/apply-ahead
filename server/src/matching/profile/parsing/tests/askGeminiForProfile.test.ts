@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildResumeParsingInstruction } from "../askGeminiForProfile.js";
-import { academicYear } from "../../personStageAndGrade.js";
+import { academicYear } from "../../helpers/personStageAndGrade.js";
 
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
 

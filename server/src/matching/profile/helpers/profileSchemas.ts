@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { upTo, textUpTo } from "../../shared/cut.js";
-import { LEVELS } from "../../shared/levels.js";
+import { upTo, textUpTo } from "../../../shared/cut.js";
+import { LEVELS } from "../../../shared/levels.js";
 
 // Trimmed, on one line: control characters, line breaks and broken unicode become spaces.
 const text = z

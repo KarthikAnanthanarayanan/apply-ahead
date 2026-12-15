@@ -1,4 +1,4 @@
-import type { Level } from "../../shared/levels.js";
+import type { Level } from "../../../shared/levels.js";
 import type { ResumeProfile } from "./profileSchemas.js";
 
 export type PersonStage = "early" | "final" | "graduated";

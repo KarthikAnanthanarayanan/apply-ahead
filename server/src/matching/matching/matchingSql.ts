@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { FEATURES, SCORE_CURVE, SCORE_PIECES, type Feature, type MatchFormula } from "./matchFormula.js";
-import type { PersonStage } from "../profile/personStageAndGrade.js";
+import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 
 // Every open job scored for one user in one statement, so no vector leaves the database. Each job's summary and title

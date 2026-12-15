@@ -1,7 +1,7 @@
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
-import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
+import { personGrade, personStage, type PersonStage } from "../profile/helpers/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
 import { scoreAndSave, scoreChanged, matchingKey, type Role, type ScoredState, type MatchingArgs, type MatchingStats } from "./matchingSql.js";

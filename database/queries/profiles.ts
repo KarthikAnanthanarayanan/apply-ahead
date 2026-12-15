@@ -1,5 +1,5 @@
 import { type Database, databasePool, supabase } from "../client.js";
-import type { ConfirmedProfile } from "../../server/src/matching/profile/profileSchemas.js";
+import type { ConfirmedProfile } from "../../server/src/matching/profile/helpers/profileSchemas.js";
 
 // resumes.user_id references profiles, so create profile first.
 export async function createProfileIfMissing(userId: string): Promise<void> {

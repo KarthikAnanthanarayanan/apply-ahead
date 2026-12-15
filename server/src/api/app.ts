@@ -9,7 +9,7 @@ import type { ResumeStatus } from "../matching/profile/parsing/loadParsedResume.
 import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/profile/parsing/uploadResume.js";
 import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
-import type { ConfirmedProfile } from "../matching/profile/profileSchemas.js";
+import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 import { rateLimit } from "./middleware.js";
 import { upTo } from "../shared/cut.js";
 

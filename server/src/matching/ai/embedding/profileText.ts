@@ -1,5 +1,5 @@
-import type { ConfirmedProfile } from "../../profile/profileSchemas.js";
-import { personGrade } from "../../profile/personStageAndGrade.js";
+import type { ConfirmedProfile } from "../../profile/helpers/profileSchemas.js";
+import { personGrade } from "../../profile/helpers/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
 
 const PROJECT_CHARS = 150; // of each project's description
