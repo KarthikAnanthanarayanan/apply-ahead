@@ -657,17 +657,18 @@ describe("hardening", () => {
 });
 
 describe("GET /api/jobs/more", () => {
-  it("lists every job for a visitor, and the jobs not matched to the token's user for a signed-in one", async () => {
+  it("lists every job and its total for a visitor, and for a signed-in user the jobs not matched to them and every tab's counts", async () => {
     const seen: [string | null, Record<string, string[] | undefined>][] = [];
+    const counts = { yours: 1, more: 2, applied: 3 };
     const api = app({
       listFeed: async (query, userId) => {
         seen.push([userId, { ...query }]);
-        return { ok: true, jobs: [], nextCursor: "next", total: userId ? null : 9 };
+        return userId ? { ok: true, jobs: [], nextCursor: "next", counts } : { ok: true, jobs: [], nextCursor: "next", total: 9 };
       },
     });
     assert.deepEqual(await (await api.request("/api/jobs/more?q=nurse")).json(), { jobs: [], nextCursor: "next", total: 9 });
     const res = await api.request("/api/jobs/more?q=nurse", { headers: auth("bob-token") });
-    assert.deepEqual(await res.json(), { jobs: [], nextCursor: "next", total: null });
+    assert.deepEqual(await res.json(), { jobs: [], nextCursor: "next", counts });
     assert.deepEqual(seen, [
       [null, { q: ["nurse"] }],
       ["bob", { q: ["nurse"] }],

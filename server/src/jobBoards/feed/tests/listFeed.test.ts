@@ -107,7 +107,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
 
   it("returns a page of 30 jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
     const page = await listFeed({ q: [word] }, null);
-    assert.ok(page.ok);
+    assert.ok(page.ok && "total" in page);
     assert.equal(page.total, 31);
     assert.deepEqual(page.jobs[0], {
       jobId: ids[0],
@@ -136,11 +136,11 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
     assert.equal(last.nextCursor, null);
   });
 
-  it("lists a user's More roles without counting them", async () => {
+  it("lists a user's More roles with every tab's counts for the words", async () => {
     const page = await listFeed({ q: [word] }, randomUUID());
-    assert.ok(page.ok);
+    assert.ok(page.ok && "counts" in page);
     assert.equal(page.jobs.length, 30);
-    assert.equal(page.total, null);
+    assert.deepEqual(page.counts, { yours: 0, more: 31, applied: 0 });
   });
 
   for (const [query, reason] of [

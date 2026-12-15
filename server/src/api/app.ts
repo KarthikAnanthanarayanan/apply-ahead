@@ -135,7 +135,8 @@ function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdF
     if (signedIn && !userId) return c.json({ error: "Sign in to continue." }, 401);
     const page = await services.listFeed(c.req.queries(), userId);
     if (!page.ok) return c.json({ error: page.reason }, 400);
-    return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, total: page.total });
+    const counted = "total" in page ? { total: page.total } : { counts: page.counts };
+    return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, ...counted });
   });
 
   routes.get("/stats", statsRate, async (c) => c.json(await services.loadStats()));

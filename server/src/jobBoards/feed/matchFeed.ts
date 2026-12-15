@@ -41,11 +41,9 @@ export async function listMatchView(
   const cursor = readCursor(query, cursorSchema);
   if (!cursor.ok) return cursor;
 
-  // The counts take the filters but not the words, so the tabs' counts hold still while the user types.
-  const { p_words: _words, ...filtersWithoutWords } = filters.args;
   const [rows, counts] = await Promise.all([
     load({ userId, view, limit: PAGE_SIZE + 1, after: cursor.after, filters: filters.args }),
-    countViews(userId, filtersWithoutWords),
+    countViews(userId, filters.args),
   ]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [view === "yours" ? last.match_score : last.applied_at, last.job_id]);
   return { ok: true, matches: page.map(toMatch), nextCursor, counts };

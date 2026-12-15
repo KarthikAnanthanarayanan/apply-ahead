@@ -163,4 +163,11 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     assert.deepEqual(await viewCounts({ p_types: ["internship"] }), { yours: 1, applied: 0 });
     assert.deepEqual(await viewCounts({ p_states: ["Victoria"] }), { yours: 3, applied: 0 });
   });
+
+  it("counts every tab with the search words as well as the filters", async () => {
+    const words = [`(^|\\W)${tag}`];
+    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, p_words: words }, client), { yours: 3, more: 5, applied: 0 });
+    assert.deepEqual(await viewCounts({ p_words: ["(^|\\W)react"], p_states: ["Victoria"] }), { yours: 2, applied: 0 });
+    assert.deepEqual(await viewCounts({ p_words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
+  });
 });
