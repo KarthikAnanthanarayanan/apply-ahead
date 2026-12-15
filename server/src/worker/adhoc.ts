@@ -12,10 +12,9 @@ export async function startAdhocWork(boss: PgBoss): Promise<void> {
     { includeMetadata: true, localConcurrency: settings.resumeParseConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
     ([job]: JobWithMetadata<{ userId: string }>[]) => logFailure(job!.name, () => parseResume(job!.data.userId, isLastAttempt(job!))),
   );
-  // Four at once: each run's matching statement and saves share the process's DATABASE_CONNECTIONS (database/client.ts).
   await boss.work(
     PREPARE_MATCHES,
-    { localConcurrency: 4, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
+    { localConcurrency: settings.prepareMatchesConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
     ([job]: Job<{ userId: string }>[]) => logFailure(job!.name, () => prepareMatches(job!.data.userId)),
   );
 }
