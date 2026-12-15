@@ -37,7 +37,7 @@ export async function uploadResume(
   await createProfileIfMissing(userId); // create profile before connecting resume to it
   const row = await replaceResume(userId, fileHash, DAILY_PARSES);
 
-  if (!row) return { ok: false, reason: DAILY_LIMIT };
+  if (!row) return { ok: false, reason: DAILY_LIMIT }; // only way row is null is if daily_limit (5) is hit as if its db error, error's thrown
   try {
     await uploadResumeFile(row.file_path, bytes, format.mime);
   } catch (err) {
@@ -45,7 +45,7 @@ export async function uploadResume(
     throw err;
   }
 
-  // The same file after it failed: reading it again is a re-parse.
+  // Queue parsing for gemini by putting message in PARSE_RESUME
   await queueParse({ userId, ...(current?.file_hash === fileHash && { reparse: true }) });
   return { ok: true, resumeId: row.id, status: "parsing" };
 }
