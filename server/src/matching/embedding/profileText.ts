@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { queryText } from "./embedAndSave.js";
-import type { ResumeProfile, ScoringProfile } from "../profile/profileSchemas.js";
+import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
 
@@ -8,7 +8,7 @@ type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "skills
 
 // The profile's confirmed details with the resume parse's years and skills, which only a resume has.
 export function profileDetails(
-  profile: Pick<ScoringProfile, "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
+  profile: Pick<ConfirmedProfile, "level" | "education" | "experience" | "projects">,
   parsedResume: ResumeProfile | null,
 ): ProfileDetails {
   return {

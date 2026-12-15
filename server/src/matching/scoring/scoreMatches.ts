@@ -1,6 +1,6 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import type { ResumeProfile, ScoringProfile } from "../profile/profileSchemas.js";
+import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
 import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
@@ -104,7 +104,7 @@ async function tellSaved(onEvent: (event: RunEvent) => unknown, runProgress: { f
 }
 
 export function scoringInputs(savedProfile: unknown, parsedResume: ResumeProfile | null, now: Date): ScoringInputs | null {
-  const profile = savedProfile as ScoringProfile | null;
+  const profile = savedProfile as (ConfirmedProfile & { role_summaries: (string | null)[]; profile_hash: string | null }) | null;
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
   const details = profileDetails(profile, parsedResume);
   const savedProfileHash = profile.profile_hash;

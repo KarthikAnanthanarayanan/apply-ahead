@@ -47,7 +47,6 @@ describe("loadResumeStatus", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }
   it("returns Gemini's reading once it's parsed", async () => {
     const resumeId = await parsing("10 minutes");
     await client.query("update resumes set parse_status = 'ready', gemini_profile = $2 where user_id = $1", [user, PROFILE]);
-    const { candidate_name: _, ...profile } = PROFILE; // the name is never kept
-    assert.deepEqual(await loadResumeStatus(user), { resumeId, status: "ready", profile });
+    assert.deepEqual(await loadResumeStatus(user), { resumeId, status: "ready", profile: PROFILE });
   });
 });

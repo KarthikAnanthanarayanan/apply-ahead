@@ -37,7 +37,7 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
 // server/src/matching/embedding/embedConfirmedProfile.ts.
 export async function saveProfile(
   userId: string,
-  profile: { level: string; education?: unknown[]; experience?: unknown[]; projects?: unknown[] },
+  profile: { level: string; education?: unknown[] | null; experience?: unknown[] | null; projects?: unknown[] | null },
 ): Promise<void> {
   const { level, education, experience, projects } = profile;
   const { error } = await supabase.from("profiles").upsert({ id: userId, level, education, experience, projects }, { onConflict: "id" });

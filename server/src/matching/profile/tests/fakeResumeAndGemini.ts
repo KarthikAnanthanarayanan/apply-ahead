@@ -82,5 +82,4 @@ export const PROFILE = {
   experience: [],
   education: [],
   projects: [],
-  candidate_name: null,
 };

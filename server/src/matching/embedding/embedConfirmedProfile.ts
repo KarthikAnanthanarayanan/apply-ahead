@@ -4,7 +4,7 @@ import { embedContent } from "./embedWithGemini.js";
 import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { databasePool } from "../../../../database/client.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
-import type { ScoringProfile } from "../profile/profileSchemas.js";
+import type { ConfirmedProfile } from "../profile/profileSchemas.js";
 import { profileDetails, profileHash, profileText } from "./profileText.js";
 import { GRADE_WORDS, summaryText } from "./summaryText.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
@@ -30,7 +30,7 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
 // saved: what the profile held before. onDemand: the user is waiting on it.
 export async function embedConfirmedProfile(
   userId: string,
-  profile: Pick<ScoringProfile, "wanted_roles" | "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
+  profile: ConfirmedProfile,
   previousProfile: { wanted_roles?: string[] | null; role_summaries?: (string | null)[] | null; profile_hash?: string | null } | null,
   onDemand: boolean,
 ): Promise<{ changed: boolean; errors: string[] }> {

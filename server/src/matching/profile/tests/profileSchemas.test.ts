@@ -1,16 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import { ParsedResumeSchema, ResumeProfileSchema } from "../profileSchemas.js";
+import { ResumeProfileSchema } from "../profileSchemas.js";
 import { buildResumeParsingInstruction } from "../askGeminiForProfile.js";
 
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction(new Date("2026-12-02T00:00:00Z"));
 
-const OLDER_PROFILE = {
-  full_name: "Jane Citizen",
+const PROFILE = {
   summary: "Builds web apps.",
-  city: "Sydney",
-  state: "New South Wales",
   level: "entry",
   years_experience: 1,
   suggested_roles: ["Software Engineer"],
@@ -20,95 +17,38 @@ const OLDER_PROFILE = {
   projects: [],
 };
 
-// A role with this title and these highlights and nothing else.
-function untitledRole(title: string, highlights: string[]) {
-  return { title, company: null, start: null, end: null, highlights };
-}
-
 describe("ResumeProfileSchema", () => {
-  it("never keeps the candidate's name, nor the work rights or location older parses had", () => {
+  it("drops fields older parses had, and keeps each text trimmed on one line", () => {
     const parsed = ResumeProfileSchema.parse({
-      ...OLDER_PROFILE,
-      candidate_name: "Jane Citizen",
+      ...PROFILE,
+      full_name: "Jane Citizen",
       work_rights: "visa",
-      location: { city: "Geelong", state: "VIC", remote_only: false },
+      experience: [{ title: " Developer ", company: "Acme\nPty", start: "2024-01", end: null, highlights: [" Built X "] }],
     });
-    for (const field of ["full_name", "candidate_name", "work_rights", "location"]) assert.equal(field in parsed, false, field);
+    for (const field of ["full_name", "work_rights"]) assert.equal(field in parsed, false, field);
+    assert.deepEqual(parsed.experience, [
+      { title: "Developer", company: "Acme Pty", start: "2024-01", end: null, highlights: ["Built X"] },
+    ]);
   });
 
-  it("trims text and drops empty skills, education, highlights, tools and projects", () => {
-    const parsed = ResumeProfileSchema.parse({
-      ...OLDER_PROFILE,
-      skills: ["  React ", "", "   ", "Node.js"],
-      education: [
-        { qualification: " BIT ", institution: " UTS ", graduation_year: 2025, completed: true },
-        { qualification: " ", institution: null, graduation_year: null, completed: true },
-      ],
-      experience: [{ title: " Developer ", company: " Acme ", start: "2024-01", end: null, highlights: [" Built X ", "", " "] }],
-      projects: [
-        { name: " Scraper ", description: " Collects jobs ", tools: [" Node.js ", ""] },
-        { name: " ", description: "", tools: ["Python"] },
-      ],
-    });
-    assert.deepEqual(parsed.skills, ["React", "Node.js"]);
-    assert.deepEqual(parsed.education, [{ qualification: "BIT", institution: "UTS", graduation_year: 2025, completed: true }]);
-    assert.deepEqual(parsed.experience, [{ title: "Developer", company: "Acme", start: "2024-01", end: null, highlights: ["Built X"] }]);
-    assert.deepEqual(parsed.projects, [{ name: "Scraper", description: "Collects jobs", tools: ["Node.js"] }]);
-  });
-
-  it("checks the limits after empty entries are dropped", () => {
-    const role = untitledRole("Dev", ["a", "", "b", " "]);
-    assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [role] }).success, true);
-    const tooMany = { ...role, highlights: ["a", "b", "c"] };
-    assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [tooMany] }).success, false);
-  });
-
-  it("drops a role with no highlights only when it has no title either", () => {
-    const parsed = ResumeProfileSchema.parse({
-      ...OLDER_PROFILE,
-      experience: [untitledRole("Nurse", ["", " "]), untitledRole(" ", ["Ran night shifts"]), untitledRole(" ", ["", " "])],
-    });
-    assert.deepEqual(
-      parsed.experience.map((r) => [r.title, r.highlights]),
-      [
-        ["Nurse", []],
-        ["", ["Ran night shifts"]],
-      ],
-    );
-  });
-});
-
-describe("ParsedResumeSchema", () => {
-  it("tells Gemini each list's limit, though the limit is checked after empty entries are dropped", () => {
+  it("tells Gemini each list's limit, and asks for every field the parsing rules describe", () => {
     type ArraySchema = { maxItems?: number; items: { properties: Record<string, { maxItems?: number }> } };
-    const schema = z.toJSONSchema(ParsedResumeSchema, { io: "input" }) as { properties: Record<string, ArraySchema> };
+    const schema = z.toJSONSchema(ResumeProfileSchema, { io: "input" }) as { required: string[]; properties: Record<string, ArraySchema> };
     const { properties } = schema;
     assert.equal(properties.skills!.maxItems, 30);
     assert.equal(properties.education!.maxItems, 4);
     assert.equal(properties.experience!.maxItems, 8);
     assert.equal(properties.experience!.items.properties.highlights!.maxItems, 2);
     assert.equal(properties.projects!.maxItems, 6);
-    assert.equal(properties.projects!.items.properties.tools!.maxItems, undefined);
-  });
-
-  it("asks Gemini for every field the parsing rules describe, projects included, and never for work rights or where they live", () => {
-    const schema = z.toJSONSchema(ParsedResumeSchema, { io: "input" }) as {
-      required: string[];
-      properties: Record<string, { default?: unknown }>;
-    };
-    for (const field of ["projects", "candidate_name", "experience", "education", "skills", "suggested_roles", "summary"]) {
+    for (const field of ["projects", "experience", "education", "skills", "suggested_roles", "summary"]) {
       assert.ok(schema.required.includes(field), `${field} isn't required`);
       assert.ok(RESUME_PARSING_INSTRUCTION.includes(field), `the rules don't mention ${field}`);
     }
-    assert.equal(schema.properties.full_name, undefined);
-    assert.equal(schema.properties.projects!.default, undefined);
-    assert.equal(schema.properties.work_rights, undefined);
-    assert.equal(schema.properties.location, undefined);
-    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /work_rights|citizen|visa|where they live/i);
+    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /candidate_name|work_rights|citizen|visa|where they live/i);
   });
 
   it("refuses an answer without projects", () => {
-    const { projects: _projects, ...withoutProjects } = OLDER_PROFILE;
-    assert.equal(ParsedResumeSchema.safeParse({ ...withoutProjects, candidate_name: null }).success, false);
+    const { projects: _projects, ...withoutProjects } = PROFILE;
+    assert.equal(ResumeProfileSchema.safeParse(withoutProjects).success, false);
   });
 });

@@ -1,5 +1,5 @@
 import type { Level } from "../../shared/levels.js";
-import type { Education } from "./profileSchemas.js";
+import type { ResumeProfile } from "./profileSchemas.js";
 
 // What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
 // requirement: a job asking for more years is only graded lower, by its level.
@@ -21,7 +21,7 @@ const NOT_STUDENT_STUDY = /\b(certificate (i{1,3}|iv|[1-4])|professional certifi
 // A person's stage from their tertiary qualifications: early while one in progress ends after the current academic year
 // (or gives no year), final-year while it ends in it, graduated with none in progress. School, trade and short courses
 // don't count (NOT_STUDENT_STUDY), and nor does study beside a career: someone mid-level or senior is judged as working.
-export function personStage(education: Education[], now: Date, level?: Level): PersonStage {
+export function personStage(education: ResumeProfile["education"], now: Date, level?: Level): PersonStage {
   if (level === "mid" || level === "senior") return "graduated";
   const studying = education.filter(
     (entry) => !entry.completed && !SCHOOL.test(entry.qualification) && !NOT_STUDENT_STUDY.test(entry.qualification),
