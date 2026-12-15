@@ -2,7 +2,7 @@ import { z } from "zod";
 import { countMatchViews, loadMatchRows } from "../../../../database/queries/matches.js";
 import { type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
 
-// The last row of a page: [applied_at, job_id], most recently applied first and validates it
+// The last row of a page: [applied_at, job_id], most recently applied first, and this parses it
 const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 
 // Applied: the jobs the user has applied to, most recently applied first, with every tab's count for the words and filters.

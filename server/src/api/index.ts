@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
-import { listYours, matchCards } from "../jobBoards/feed/matchFeed.js";
+import { listYours } from "../jobBoards/feed/matchFeed.js";
+import { toMatch } from "../jobBoards/feed/shared.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
 import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
@@ -19,7 +20,7 @@ import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js"
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/queries/feed.js";
-import { countMatches, countMatchViews, setApplied } from "../../../database/queries/matches.js";
+import { countMatches, countMatchViews, loadMatchCards, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
@@ -80,7 +81,7 @@ const app = createApp(
       runs: scoringRuns,
       isScoring: (userId) => isScoring(boss, userId),
       lastRunFailed: (userId) => newestUserJobFailed(boss.getDb(), SCORE_MATCHES, userId),
-      matchCards,
+      matchCards: async (userId, jobIds) => (await loadMatchCards(userId, jobIds)).map(toMatch),
       countMatchViews,
     },
     listFeed,

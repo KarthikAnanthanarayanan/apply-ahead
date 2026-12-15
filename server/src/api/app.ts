@@ -45,7 +45,7 @@ export interface JobStats {
 }
 
 export interface PublicServices {
-  listFeed: (query: Record<string, string[] | undefined>, userId: string | null) => Promise<FeedPage>; // userId's jobs left out
+  listFeed: (userId: string | null, query: Record<string, string[] | undefined>) => Promise<FeedPage>; // userId's jobs left out
   loadStats: () => Promise<JobStats>;
   clientAddress: (c: Context<ApiEnv>) => string;
 }
@@ -133,7 +133,7 @@ function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdF
     const signedIn = c.req.header("authorization") !== undefined;
     const userId = signedIn ? await tokenUserId(c, services.userIdFromToken) : null;
     if (signedIn && !userId) return c.json({ error: "Sign in to continue." }, 401);
-    const page = await services.listFeed(c.req.queries(), userId);
+    const page = await services.listFeed(userId, c.req.queries());
     if (!page.ok) return c.json({ error: page.reason }, 400);
     const counted = "total" in page ? { total: page.total } : { counts: page.counts };
     return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, ...counted });

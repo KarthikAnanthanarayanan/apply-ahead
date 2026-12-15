@@ -157,7 +157,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
   });
 
   it("returns a page of 30 jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
-    const page = await listFeed({ q: [word] }, null);
+    const page = await listFeed(null, { q: [word] });
     assert.ok(page.ok && "total" in page);
     assert.equal(page.total, 31);
     assert.deepEqual(page.jobs[0], {
@@ -178,7 +178,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
     );
 
     // On to the last page, which gives no cursor.
-    const last = await listFeed({ q: [word], cursor: [page.nextCursor!] }, null);
+    const last = await listFeed(null, { q: [word], cursor: [page.nextCursor!] });
     assert.ok(last.ok);
     assert.deepEqual(
       last.jobs.map((job) => job.jobId),
@@ -188,7 +188,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
   });
 
   it("lists a user's More roles with every tab's counts for the words", async () => {
-    const page = await listFeed({ q: [word] }, randomUUID());
+    const page = await listFeed(randomUUID(), { q: [word] });
     assert.ok(page.ok && "counts" in page);
     assert.equal(page.jobs.length, 30);
     assert.deepEqual(page.counts, { yours: 0, more: 31, applied: 0 });
@@ -205,7 +205,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
     [{ q: ["x".repeat(301)] }, /<=300/],
   ] as [Record<string, string[]>, RegExp][]) {
     it(`refuses ${JSON.stringify(query)}`, async () => {
-      const page = await listFeed(query, null);
+      const page = await listFeed(null, query);
       assert.ok(!page.ok);
       assert.match(page.reason, reason);
     });

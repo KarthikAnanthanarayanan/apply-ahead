@@ -331,7 +331,7 @@ describe("public routes", () => {
   it("passes the query to the job list and returns its page", async () => {
     let seen: Record<string, string[] | undefined> = {};
     const res = await app({
-      listFeed: async (query) => {
+      listFeed: async (_userId, query) => {
         seen = { ...query };
         return { ok: true as const, jobs: [], nextCursor: "next", total: 9 };
       },
@@ -476,7 +476,7 @@ describe("GET /api/jobs/more", () => {
     const seen: [string | null, Record<string, string[] | undefined>][] = [];
     const counts = { yours: 1, more: 2, applied: 3 };
     const api = app({
-      listFeed: async (query, userId) => {
+      listFeed: async (userId, query) => {
         seen.push([userId, { ...query }]);
         return userId ? { ok: true, jobs: [], nextCursor: "next", counts } : { ok: true, jobs: [], nextCursor: "next", total: 9 };
       },

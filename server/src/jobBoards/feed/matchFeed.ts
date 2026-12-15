@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
-import { type Match, type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
+import { countMatchViews, loadMatchRows } from "../../../../database/queries/matches.js";
+import { type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
 
-// The last row of a page: [match_score, job_id], best first and this validates it
+// The last row of a page: [match_score, job_id], best first, and this parses it
 const CursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
 
 // Yours: the user's matches not applied to, best score first, with every tab's count for the words and filters.
@@ -18,9 +18,4 @@ export async function listYours(userId: string, query: Query): Promise<MatchPage
   ]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [last.match_score, last.job_id]);
   return { ok: true, matches: page.map(toMatch), nextCursor, counts };
-}
-
-// The user's matches of these jobs, best first: the cards the live scoring stream sends as a run saves them.
-export async function matchCards(userId: string, jobIds: string[]): Promise<Match[]> {
-  return (await loadMatchCards(userId, jobIds)).map(toMatch);
 }
