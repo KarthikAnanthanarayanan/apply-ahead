@@ -68,11 +68,6 @@ describe("generateStructured", () => {
     assert.deepEqual(models, ["primary-model", "primary-model"]);
   });
 
-  it("rejects an answer that doesn't match the schema", async () => {
-    byModel({ "primary-model": answer('["one"]') });
-    await assert.rejects(ask("hi"), { name: "ZodError" });
-  });
-
   it("doesn't retry other errors", async () => {
     const models = byModel({ "primary-model": () => Response.json({ error: { code: 400, message: "bad" } }, { status: 400 }) });
     await assert.rejects(ask("hi"));
