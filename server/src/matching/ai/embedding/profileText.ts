@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { queryText } from "./embedAndSave.js";
-import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
-import { personGrade } from "../profile/personStageAndGrade.js";
+import type { ConfirmedProfile, ResumeProfile } from "../../profile/profileSchemas.js";
+import { personGrade } from "../../profile/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
 
 type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "skills" | "experience" | "education" | "projects">;

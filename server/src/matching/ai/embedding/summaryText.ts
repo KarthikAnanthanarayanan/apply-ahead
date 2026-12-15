@@ -1,4 +1,4 @@
-import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
+import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts). The model was fitted on these as they
 // are: a change to them means retraining and, for a job's, embedding every job's again (update jobs set

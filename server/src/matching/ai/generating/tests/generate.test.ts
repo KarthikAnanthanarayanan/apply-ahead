@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { generateContent, FairLine } from "../generate.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../geminiClient.js";
-import { settings } from "../../../../../database/env.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../../setup/geminiClient.js";
+import { settings } from "../../../../../../database/env.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";

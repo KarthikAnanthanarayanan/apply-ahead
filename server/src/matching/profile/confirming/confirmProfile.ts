@@ -1,5 +1,5 @@
 import { loadProfileForScoring, saveProfile } from "../../../../../database/queries/profiles.js";
-import { embedConfirmedProfile } from "../../embedding/embedConfirmedProfile.js";
+import { embedConfirmedProfile } from "../../ai/embedding/embedConfirmedProfile.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "../profileSchemas.js";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 

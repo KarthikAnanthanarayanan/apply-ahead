@@ -1,7 +1,7 @@
 // Builds what's saved for a job (raw_data): only what has no column of its own.
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import { embeddingText } from "../../../matching/embedding/embedAndSave.js";
+import { embeddingText } from "../../../matching/ai/embedding/embedAndSave.js";
 import type { Level } from "../../../shared/levels.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";

@@ -6,7 +6,7 @@ import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../..
 import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
-import { profileDetails, profileHash, profileText } from "../embedding/profileText.js";
+import { profileDetails, profileHash, profileText } from "../ai/embedding/profileText.js";
 import {
   scoreAndSave,
   scoreChanged,

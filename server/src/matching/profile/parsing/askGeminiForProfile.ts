@@ -1,4 +1,4 @@
-import { generateStructured } from "../../gemini/generate.js";
+import { generateStructured } from "../../ai/generating/generate.js";
 import { academicYear } from "../personStageAndGrade.js";
 import { ResumeProfileSchema, type ResumeProfile } from "../profileSchemas.js";
 

@@ -1,15 +1,15 @@
-import { databasePool, supabase } from "../../../../database/client.js";
-import { quotedList, requestSizedBatches } from "../../../../database/queries/quotedList.js";
+import { databasePool, supabase } from "../../../../../database/client.js";
+import { quotedList, requestSizedBatches } from "../../../../../database/queries/quotedList.js";
 import {
   loadUnembeddedJobContents,
   loadUnembeddedJobSummaries,
   saveJobContentEmbeddings,
   saveJobSummaryEmbeddings,
-} from "../../../../database/queries/jobs.js";
-import { normaliseTitle } from "../../../../database/queries/titles.js";
+} from "../../../../../database/queries/jobs.js";
+import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { jobSummaryText } from "./summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./embedWithGemini.js";
-import { GeminiDailyQuotaError } from "../gemini/geminiClient.js";
+import { GeminiDailyQuotaError } from "../setup/geminiClient.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.

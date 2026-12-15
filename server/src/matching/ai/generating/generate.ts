@@ -10,8 +10,8 @@ import {
   GeminiRefusedError,
   retryAfterMs,
   retryDelayMs,
-} from "./geminiClient.js";
-import { settings } from "../../../../database/env.js";
+} from "../setup/geminiClient.js";
+import { settings } from "../../../../../database/env.js";
 
 const WINDOW_MS = 60_000;
 

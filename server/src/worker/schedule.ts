@@ -3,7 +3,7 @@ import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
-import { embedJobContents, embedJobSummaries, embedTitles } from "../matching/embedding/embedAndSave.js";
+import { embedJobContents, embedJobSummaries, embedTitles } from "../matching/ai/embedding/embedAndSave.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { retrainFromUsers } from "../matching/training/retrainFromUsers.js";
