@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { gemini, withRetriesAndFallback } from "../setup/geminiClient.js";
+import { gemini, withRetries } from "../setup/geminiClient.js";
 import { withEmbeddingLimit } from "./embeddingLimiter.js";
 import { settings } from "../../../../../database/env.js";
 
@@ -45,7 +45,7 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
 
 // One embedding per text, in one request.
 export async function embedContent(texts: string[]): Promise<number[][]> {
-  const response = await withRetriesAndFallback([settings.geminiEmbeddingModel], (model) =>
+  const response = await withRetries(settings.geminiEmbeddingModel, (model) =>
     withEmbeddingLimit(texts.length, () =>
       gemini.models.embedContent({
         model,

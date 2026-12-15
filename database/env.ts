@@ -50,9 +50,6 @@ const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requir
   "PROSPLE_CLIENT_ID",
   "PROSPLE_CLIENT_SECRET",
 );
-// Asked when GEMINI_MODEL keeps refusing a request (429 or 503): a stable paid model that takes the same request, thinking level
-// minimal included (gemini-3.8-flash and Gemini 4 refuse minimal). "none": no fallback.
-const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.6-flash";
 
 // Every tuning setting, documented in project/config/env/server/.env.example (connection and deployment settings, such
 // as DATABASE_URL and CORS_ORIGINS, are read where they're used). Read once when the process starts, so a missing
@@ -61,7 +58,6 @@ const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.6-f
 export const settings = {
   geminiApiKey,
   geminiModel,
-  geminiFallbackModel: fallbackModel.toLowerCase() === "none" || fallbackModel === geminiModel ? null : fallbackModel,
   geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-2",
   geminiRequestTimeoutMs: readPositiveInteger("GEMINI_REQUEST_TIMEOUT_MS") ?? 120_000,
   geminiEmbedTextsPerMinute: readPositiveInteger("GEMINI_EMBED_TEXTS_PER_MINUTE") ?? 1_000,

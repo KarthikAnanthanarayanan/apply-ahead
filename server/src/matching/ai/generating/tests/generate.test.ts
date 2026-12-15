@@ -8,7 +8,6 @@ const { dailyQuotaUsedUp } = await import("../../setup/geminiClient.js");
 const { settings } = await import("../../../../../../database/env.js");
 
 settings.geminiModel = "primary-model";
-settings.geminiFallbackModel = "fallback-model";
 const ask = (contents: string) => generateStructured(z.array(z.number()), "Answer with numbers.", contents);
 
 const answer =
@@ -74,44 +73,29 @@ describe("generateStructured", () => {
     assert.deepEqual(models, ["primary-model"]);
   });
 
-  it("asks the fallback model once the primary has refused 3 times", async () => {
-    const models = byModel({ "primary-model": () => tooMany(PER_MINUTE), "fallback-model": answer() });
-    assert.deepEqual(await ask("hi"), [1]);
-    assert.deepEqual(models, ["primary-model", "primary-model", "primary-model", "fallback-model"]);
-  });
-
-  it("fails with a clear error when every model keeps refusing", async () => {
-    settings.geminiFallbackModel = null;
-    try {
-      const models = byModel({ "primary-model": () => new Response("overloaded", { status: 503 }) });
-      await assert.rejects(ask("hi"), /Gemini refused the request on primary-model: .*503/);
-      assert.deepEqual(models, ["primary-model", "primary-model", "primary-model"]);
-    } finally {
-      settings.geminiFallbackModel = "fallback-model";
-    }
+  it("fails with a clear error when the model keeps refusing", async () => {
+    const models = byModel({ "primary-model": () => new Response("overloaded", { status: 503 }) });
+    await assert.rejects(ask("hi"), /Gemini refused the request on primary-model: .*503/);
+    assert.deepEqual(models, ["primary-model", "primary-model", "primary-model"]);
   });
 });
 
 // Runs last: a used-up daily quota is skipped for an hour.
 describe("daily quota", () => {
-  it("skips a model for an hour after its daily 429, without retrying it, and asks the fallback", async () => {
-    const models = byModel({ "primary-model": () => tooMany(PER_DAY), "fallback-model": answer() });
-    await quietly(() => ask("hi"));
-    await quietly(() => ask("again"));
-    assert.deepEqual(models, ["primary-model", "fallback-model", "fallback-model"]);
-    const now = Date.now();
-    mock.method(Date, "now", () => now + 60 * 60_000 + 1);
-    await quietly(() => ask("an hour later"));
-    assert.deepEqual(models, ["primary-model", "fallback-model", "fallback-model", "primary-model", "fallback-model"]);
-  });
-
-  it("stops generation once every model's daily quota is used up", async () => {
-    const models = byModel({ "primary-model": answer(), "fallback-model": () => tooMany(PER_DAY) });
+  it("stops generation after a daily 429, without retrying, and tries again an hour later", async () => {
+    const models = byModel({ "primary-model": () => tooMany(PER_DAY) });
     await assert.rejects(
       quietly(() => ask("hi")),
       dailyQuotaUsedUp,
     );
     await assert.rejects(ask("again"), dailyQuotaUsedUp);
-    assert.deepEqual(models, ["fallback-model"]);
+    assert.deepEqual(models, ["primary-model"]);
+    const now = Date.now();
+    mock.method(Date, "now", () => now + 60 * 60_000 + 1);
+    await assert.rejects(
+      quietly(() => ask("an hour later")),
+      dailyQuotaUsedUp,
+    );
+    assert.deepEqual(models, ["primary-model", "primary-model"]);
   });
 });
