@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ConfirmedProfileSchema } from "../../resumes/profile.js";
+import { ConfirmedProfileSchema } from "../../matching/resumes/profile.js";
 import { validIdAndTitle } from "../../jobBoards/clients/common/http.js";
 
 describe("titles and roles", () => {

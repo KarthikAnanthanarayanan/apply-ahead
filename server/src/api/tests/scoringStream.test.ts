@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Match } from "../../jobBoards/feed/shared.js";
-import type { ScoringEvent } from "../../matching/scoringEvents.js";
+import type { ScoringEvent } from "../../matching/scoring/scoringEvents.js";
 import { createApp, type SignedInServices, type PublicServices } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
 import { RUN_FAILED, ScoringRelay } from "../scoringStream.js";

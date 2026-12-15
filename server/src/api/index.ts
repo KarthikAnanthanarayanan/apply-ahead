@@ -2,10 +2,10 @@ import { serve } from "@hono/node-server";
 import { listYours } from "../jobBoards/feed/matchFeed.js";
 import { toMatch } from "../jobBoards/feed/shared.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
-import { listenForScoring } from "../matching/scoringEvents.js";
-import { confirmProfile } from "../resumes/confirmProfile.js";
-import { loadResumeStatus } from "../resumes/resumes.js";
-import { uploadResume } from "../resumes/uploadResume.js";
+import { listenForScoring } from "../matching/scoring/scoringEvents.js";
+import { confirmProfile } from "../matching/resumes/confirmProfile.js";
+import { loadResumeStatus } from "../matching/resumes/resumes.js";
+import { uploadResume } from "../matching/resumes/uploadResume.js";
 import {
   API_BOSS_OPTIONS,
   isScoring,
@@ -24,7 +24,7 @@ import { countMatches, countMatchViews, loadMatchCards, setApplied } from "../..
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
-import { ConfirmedProfileSchema } from "../resumes/profile.js";
+import { ConfirmedProfileSchema } from "../matching/resumes/profile.js";
 import { DAY_MS } from "../shared/utils.js";
 import { ScoringRelay } from "./scoringStream.js";
 

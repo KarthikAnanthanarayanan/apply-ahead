@@ -2,16 +2,16 @@ import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
-import { embedJobContents, embedJobSummaries, embedTitles } from "../ai/embedAndSave.js";
+import { embedJobContents, embedJobSummaries, embedTitles } from "../matching/ai/embedAndSave.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { DAY_MS } from "../shared/utils.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
-import { scoreAndTell } from "../matching/scoringEvents.js";
-import { fillMissingSummaries } from "../matching/prepareScoring.js";
-import { retrainFromUsers } from "../matching/retrainFromUsers.js";
-import { parseResume } from "../resumes/parseResume.js";
-import { readers } from "../resumes/extractText.js";
-import type { ParseResumeData } from "../resumes/resumes.js";
+import { scoreAndTell } from "../matching/scoring/scoringEvents.js";
+import { fillMissingSummaries } from "../matching/scoring/prepareScoring.js";
+import { retrainFromUsers } from "../matching/model/retrainFromUsers.js";
+import { parseResume } from "../matching/resumes/parseResume.js";
+import { readers } from "../matching/resumes/extractText.js";
+import type { ParseResumeData } from "../matching/resumes/resumes.js";
 import {
   CLEANSE_DATA,
   DISCOVER_COMPANIES,
@@ -135,7 +135,7 @@ try {
   console.error("Working out role summaries failed:", err);
 }
 
-// Each run tells the API how it's going (matching/scoringEvents.ts), for users watching it.
+// Each run tells the API how it's going (matching/scoring/scoringEvents.ts), for users watching it.
 // At most four users scored at once, sharing the DATABASE_CONNECTIONS; the queue runs one job a user at a time
 // (stately).
 const scoreOptions = { includeMetadata: true, localConcurrency: 4 } as const;

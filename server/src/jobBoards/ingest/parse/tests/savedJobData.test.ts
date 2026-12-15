@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { embeddingText } from "../../../../ai/embedAndSave.js";
+import { embeddingText } from "../../../../matching/ai/embedAndSave.js";
 import type { JobBoard } from "../../../clients/common/types.js";
 import { paragraphKey } from "../adWithoutBoilerplate.js";
 import { jobDataToSave } from "../savedJobData.js";

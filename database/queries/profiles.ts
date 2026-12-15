@@ -34,7 +34,7 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
 }
 
 // Saves the profile's level and details. The user's roles are saved with their summaries by
-// server/src/matching/prepareScoring.ts.
+// server/src/matching/scoring/prepareScoring.ts.
 export async function saveProfile(
   userId: string,
   profile: { level: string; education?: unknown[]; experience?: unknown[]; projects?: unknown[] },

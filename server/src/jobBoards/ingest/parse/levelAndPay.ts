@@ -1,4 +1,4 @@
-import type { Level } from "../../../resumes/profile.js";
+import type { Level } from "../../../matching/resumes/profile.js";
 
 type Seniority = (typeof SENIORITIES)[number];
 
