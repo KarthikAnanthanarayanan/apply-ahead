@@ -1,22 +1,9 @@
-import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 import { type Requester, generateStructured } from "../gemini/generate.js";
-import { academicYear, personStage } from "./personStageAndGrade.js";
+import { academicYear } from "./personStageAndGrade.js";
 import { ResumeProfileSchema, type ResumeProfile } from "./profileSchemas.js";
 
-// A student more than a year from finishing (personStage's early) is after internships only: a plain, graduate or junior
-// title becomes its internship ("Graduate Software Engineer" is "Software Engineer Intern"), and titles that then read the
-// same are one.
 export async function askGeminiForProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
-  const profile = await generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, { requester });
-  if (personStage(profile.education, new Date(), profile.level) !== "early") return profile;
-  const interns = profile.suggested_roles.map((role) => {
-    if (/\bintern(ship)?s?\b/i.test(role)) return role;
-    const base = baseTitle(role.toLowerCase());
-    const at = role.toLowerCase().indexOf(base);
-    return `${at < 0 ? role : role.slice(at, at + base.length)} Intern`;
-  });
-  profile.suggested_roles = interns.filter((role, i) => interns.findIndex((other) => other.toLowerCase() === role.toLowerCase()) === i);
-  return profile;
+  return generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, { requester });
 }
 
 // Today's date comes last, so everything before it is the same in every request and Gemini's implicit cache serves it.

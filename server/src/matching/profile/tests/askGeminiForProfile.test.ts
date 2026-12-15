@@ -1,13 +1,7 @@
 import assert from "node:assert/strict";
-import { afterEach, describe, it } from "node:test";
-import { askGeminiForProfile, buildResumeParsingInstruction } from "../askGeminiForProfile.js";
+import { describe, it } from "node:test";
+import { buildResumeParsingInstruction } from "../askGeminiForProfile.js";
 import { academicYear } from "../personStageAndGrade.js";
-import { answerWith, gemini } from "./fakeResumeAndGemini.js";
-
-const realFetch = globalThis.fetch;
-afterEach(() => {
-  globalThis.fetch = realFetch;
-});
 
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
 
@@ -45,57 +39,14 @@ describe("buildResumeParsingInstruction", () => {
   });
 });
 
-const parsed = (graduationYear: number, roles: string[]) => ({
-  summary: "Studies computer science.",
-  level: "entry",
-  years_experience: 0,
-  suggested_roles: roles,
-  skills: [],
-  experience: [],
-  education: [{ qualification: "Bachelor of Computer Science", institution: null, graduation_year: graduationYear, completed: false }],
-  projects: [],
-});
-const roles = async (graduationYear: number, suggested: string[]) => {
-  gemini(() => answerWith(parsed(graduationYear, suggested)));
-  return (await askGeminiForProfile("Resume: ...")).suggested_roles;
-};
-
 describe("a student's suggested roles", () => {
-  const thisAcademicYear = academicYear(new Date());
-
-  it("are internships only, more than a year from finishing: a plain, graduate or junior title becomes its internship", async () => {
-    assert.deepEqual(
-      await roles(thisAcademicYear + 1, [
-        "Software Engineer Intern",
-        "Software Engineer",
-        "Graduate Data Analyst",
-        "Junior UX Designer",
-        "Cybersecurity Internship",
-      ]),
-      ["Software Engineer Intern", "Data Analyst Intern", "UX Designer Intern", "Cybersecurity Internship"],
-    );
-  });
-
-  it("keep graduate and entry roles within a year of finishing, and for anyone not studying", async () => {
-    const suggested = ["Software Engineer Intern", "Software Engineer", "Data Analyst"];
-    assert.deepEqual(await roles(thisAcademicYear, suggested), suggested);
-    gemini(() => answerWith({ ...parsed(2020, suggested), education: [] }));
-    assert.deepEqual((await askGeminiForProfile("Resume: ...")).suggested_roles, suggested);
-  });
-
   it("are asked for as at least 3 distinct internship tracks, with the first graduation year that's more than a year away", () => {
     assert.match(
       RESUME_PARSING_INSTRUCTION,
-      new RegExp(`finish in ${thisAcademicYear + 1} or later is more than a year from finishing\\.$`),
+      new RegExp(`finish in ${academicYear(new Date()) + 1} or later is more than a year from finishing\\.$`),
     );
     assert.match(RESUME_PARSING_INSTRUCTION, /internships only/);
     assert.match(RESUME_PARSING_INSTRUCTION, /at least 3 tracks/);
     assert.match(RESUME_PARSING_INSTRUCTION, /never a specialisation or subset of another/);
-  });
-
-  it("read the same once made internships are one", async () => {
-    assert.deepEqual(await roles(thisAcademicYear + 1, ["Software Engineer", "Graduate Software Engineer", "software engineer intern"]), [
-      "Software Engineer Intern",
-    ]);
   });
 });
