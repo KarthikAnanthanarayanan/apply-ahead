@@ -15,17 +15,13 @@ export interface ParseResumeData {
 
 const MAX_TEXT_CHARS = 30_000; // 10 pages is max to keep gemini req small
 
-// Parses the user's one resume, then deletes its file: only the parse is kept. An error fails the job for pg-boss to try
-// again, and on the last attempt marks the resume failed, so the user is asked for it again. Saving and deleting check
-// the row's file hash and status, so the parse of an upload replaced while it parsed is neither saved nor deletes the
-// newer upload's file.
+// Parse resume for
 export async function parseResume({ userId }: ParseResumeData, lastAttempt: boolean): Promise<void> {
   const { file_path, file_hash } = (await loadResume(userId))!;
   try {
     const bytes = (await downloadResumeFile(file_path))!;
     const text = await readers.read(bytes, detectFormat(bytes)!);
-    // Under 200 characters is a scan. A resume names a year and two of its headings, or one and a way to contact them:
-    // an invoice, essay or form doesn't.
+    // just some validation
     if (
       text.length < 200 ||
       !YEAR.test(text) ||
