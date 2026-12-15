@@ -1,5 +1,4 @@
-import { databasePool, supabase } from "../../../../../database/client.js";
-import { quotedList, requestSizedBatches } from "../../../../../database/queries/quotedList.js";
+import { databasePool } from "../../../../../database/client.js";
 import {
   loadUnembeddedJobContents,
   loadUnembeddedJobSummaries,
@@ -10,6 +9,7 @@ import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { jobSummaryText } from "./summaryText.js";
 import { embedByBatch, embedContent } from "./embedWithGemini.js";
 import { dailyQuotaUsedUp } from "../setup/geminiClient.js";
+import { embedIfNew } from "./embedIfNew.js";
 
 const MAX_TEXTS_PER_REQUEST = 100; // the most texts one embedContent request takes
 
@@ -78,7 +78,7 @@ export function toVector(values: number[]): string {
 // What's kept of a summary's embedding (jobs.summary_embedding, role_summaries): its first dimensions, which rank jobs
 // by summary as the whole embedding does (Gemini's embeddings put the most in the first), in a fraction of the space.
 export const SUMMARY_DIMENSIONS = 128;
-const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
+export const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
 
 // Embeds the titles titleMatch compares that title_embeddings doesn't have yet (null: every job title without one).
 export async function embedTitles(titles: string[] | null, batchSize: number | null = null): Promise<number> {
@@ -91,39 +91,12 @@ export async function embedTitles(titles: string[] | null, batchSize: number | n
         [],
       )
     ).rows.map((row) => row.title);
-  return embedNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize);
-}
-
-// Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, saving each batch as it's
-// embedded, and says how many it embedded. Throws once every batch was tried when one failed or Gemini's daily quota ran
-// out: the batches saved stay. A text another save added first keeps its own embedding.
-export async function embedNew(texts: string[], table: string, key: string, label: string, batchSize: number | null): Promise<number> {
-  const distinct = [...new Set(texts)];
-  const stored = new Set<string>();
-  for (const batch of requestSizedBatches(distinct)) {
-    const { data, error } = await supabase.from(table).select(key).filter(key, "in", quotedList(batch));
-    if (error) throw new Error(`Could not load ${table}: ${error.message}`);
-    for (const row of data as unknown as Record<string, string>[]) stored.add(row[key]!);
-  }
-  const result = await embedInBatches(
-    distinct.filter((text) => !stored.has(text)),
-    similarityText,
-    async (batch, vectors) => {
-      const rows = batch.map((text, i) => ({ [key]: text, embedding: summaryVector(vectors[i]!) }));
-      const { error } = await supabase.from(table).upsert(rows, { onConflict: key, ignoreDuplicates: true });
-      if (error) throw new Error(`Could not save ${table}: ${error.message}`);
-    },
-    label,
-    batchSize,
-  );
-  if (result.errors.length > 0) throw new Error(result.errors.join("; "));
-  if (result.quotaReached) throw dailyQuotaUsedUp;
-  return result.embedded;
+  return embedIfNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize);
 }
 
 // Embeds the summaries of jobs still without a summary embedding (of jobs with these clean titles, or every job), once
 // each, and gives each summary's embedding to all its jobs. A summary is built from the job's row (jobSummaryText), and
-// embedded as role summaries are (embedNew), so the two compare. page: clean titles a page.
+// embedded as role summaries are (embedIfNew), so the two compare. page: clean titles a page.
 export async function embedJobSummaries(
   cleanTitles: string[] | null = null,
   { page = 500, batch = false } = {},
@@ -158,7 +131,7 @@ export async function embedJobSummaries(
 
 // batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: MAX_TEXTS_PER_REQUEST
 // a request through embedContent.
-async function embedInBatches<T>(
+export async function embedInBatches<T>(
   items: T[],
   toText: (item: T) => string,
   save: (items: T[], vectors: number[][]) => Promise<void>,
@@ -188,6 +161,6 @@ async function embedInBatches<T>(
 // SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
 // users want (role_summaries), each a one-line summary (summaryText.ts).
 //   "task: sentence similarity | query: Role: backend engineer. Level: senior."
-function similarityText(text: string): string {
+export function similarityText(text: string): string {
   return `task: sentence similarity | query: ${text}`;
 }

@@ -1,5 +1,6 @@
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
+import { embedTitles as embedTitlesIfNew, queryText, toVector } from "./embedAndSave.js";
+import { embedIfNew as embedSummaryIfNew } from "./embedIfNew.js";
 import { embedContent } from "./embedWithGemini.js";
 import { databasePool } from "../../../../../database/client.js";
 import { personGrade } from "../../profile/helpers/personStageAndGrade.js";
@@ -18,9 +19,9 @@ export async function embedConfirmedProfile(userId: string, profile: ConfirmedPr
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role))); // ["Software Engineer Intern", "Data Analyst Intern"] -> ["software engineer", "data analyst"]
 
   await Promise.all([
-    embedNew(summaries, "role_summaries", "summary", "role summaries", null), // saves each new summary's embedding and throws on a failure
-    embedTitles(titles), // saves each new title's embedding and throws on a failure
-    embedProfile(userId, profileText(profile)), // saves the profile's embedding and throws on a failure for PGBOSS
+    embedSummaryIfNew(summaries, "role_summaries", "summary", "role summaries", null), // role_summaries
+    embedTitlesIfNew(titles), // title_embeddings
+    embedProfile(userId, profileText(profile)), // profiles
   ]);
 
   // Only once all three succeeded: the roles' summaries and the hash that marks this profile as embedded.
