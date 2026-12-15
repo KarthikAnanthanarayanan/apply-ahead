@@ -1,4 +1,4 @@
-import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
+import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 
 // The one-line summaries whose embeddings roleMatch compares (matchFormula.ts). The model was fitted on these as they
 // are: a change to them means retraining and, for a job's, embedding every job's again (update jobs set
@@ -17,4 +17,15 @@ export function jobSummaryText(normalisedTitle: string, level: string | undefine
 // A job's summary (jobSummaryText), or a user's role at their grade (GRADE_WORDS), from a normalised title.
 export function summaryText(title: string, level: string): string {
   return `Role: ${baseTitle(title)}. Level: ${level}.`;
+}
+
+// gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
+// "Task types with Embeddings 2"). Each prefix stands for the task type gemini-embedding-001 would be given: this one,
+// the profile's (profiles/profileText.ts: queryText) and a job's content (jobs/jobContents.ts: embeddingText).
+
+// SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
+// users want (role_summaries), each a one-line summary (summaryText).
+//   "task: sentence similarity | query: Role: backend engineer. Level: senior."
+export function similarityText(text: string): string {
+  return `task: sentence similarity | query: ${text}`;
 }

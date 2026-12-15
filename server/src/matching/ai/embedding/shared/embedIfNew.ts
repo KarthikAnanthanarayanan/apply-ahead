@@ -1,7 +1,8 @@
-import { supabase } from "../../../../../database/client.js";
-import { quotedList, requestSizedBatches } from "../../../../../database/queries/quotedList.js";
-import { dailyQuotaUsedUp } from "../setup/geminiClient.js";
-import { embedInBatches, similarityText, summaryVector } from "./embedAndSave.js";
+import { supabase } from "../../../../../../database/client.js";
+import { quotedList, requestSizedBatches } from "../../../../../../database/queries/quotedList.js";
+import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
+import { embedInBatches, summaryVector } from "./embedInBatches.js";
+import { similarityText } from "./summaryText.js";
 
 // Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, saving each batch as it's
 // embedded, and says how many it embedded. Throws once every batch was tried when one failed or Gemini's daily quota ran

@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { gemini, withRetries } from "../setup/geminiClient.js";
+import { gemini, withRetries } from "../../setup/geminiClient.js";
 import { withEmbeddingLimit } from "./embeddingLimiter.js";
-import { settings } from "../../../../../database/env.js";
+import { settings } from "../../../../../../database/env.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 

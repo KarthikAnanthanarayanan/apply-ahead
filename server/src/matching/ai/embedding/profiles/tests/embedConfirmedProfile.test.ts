@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
-import "../../../../../../database/env.js";
+import "../../../../../../../database/env.js";
 import pg from "pg";
-import { loadProfile, loadProfileForMatching, areMatchesStale, saveProfile } from "../../../../../../database/queries/profiles.js";
+import { loadProfile, loadProfileForMatching, areMatchesStale, saveProfile } from "../../../../../../../database/queries/profiles.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;

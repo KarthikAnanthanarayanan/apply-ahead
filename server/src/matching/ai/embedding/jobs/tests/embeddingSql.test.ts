@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import "../../../../../../database/env.js";
+import "../../../../../../../database/env.js";
 import pg from "pg";
 import {
   loadUnembeddedJobContents,
   loadUnembeddedJobSummaries,
   saveJobContentEmbeddings,
   saveJobSummaryEmbeddings,
-} from "../../../../../../database/queries/jobs.js";
-import { normaliseTitle } from "../../../../../../database/queries/titles.js";
+} from "../../../../../../../database/queries/jobs.js";
+import { normaliseTitle } from "../../../../../../../database/queries/titles.js";
 
 const { DATABASE_URL } = process.env;
 

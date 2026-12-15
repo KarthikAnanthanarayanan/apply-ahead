@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import { embeddingText } from "../../../matching/ai/embedding/embedAndSave.js";
+import { embeddingText } from "../../../matching/ai/embedding/jobs/jobContents.js";
 import type { Level } from "../../../shared/levels.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { hasSeparateDescriptions } from "../../clients/index.js";

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { loadProfile, loadProfileForMatching, saveProfile } from "../../../../../database/queries/profiles.js";
-import { embedConfirmedProfile } from "../../ai/embedding/embedConfirmedProfile.js";
+import { embedConfirmedProfile } from "../../ai/embedding/profiles/embedConfirmedProfile.js";
 import { scoreMatches } from "../../matching/scoreMatches.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "../helpers/profileSchemas.js";
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { embedContent } from "../embedWithGemini.js";
-import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
+import { dailyQuotaUsedUp } from "../../../setup/geminiClient.js";
 
 const embeddings = (count: number) => Response.json({ embeddings: Array.from({ length: count }, () => ({ values: Array(768).fill(0) })) });
 const realFetch = globalThis.fetch;

@@ -1,4 +1,4 @@
-import { settings } from "../../../../../database/env.js";
+import { settings } from "../../../../../../database/env.js";
 
 const MAX_IN_FLIGHT = 12;
 const WINDOW_MS = 60_000; // the per-minute limit's minute

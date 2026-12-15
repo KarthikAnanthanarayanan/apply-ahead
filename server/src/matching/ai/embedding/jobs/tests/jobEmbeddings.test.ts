@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
-import "../../../../../../database/env.js";
+import "../../../../../../../database/env.js";
 import pg from "pg";
-import { embedJobContents, embedJobSummaries, embedTitles, SUMMARY_DIMENSIONS } from "../embedAndSave.js";
-import { embedIfNew } from "../embedIfNew.js";
-import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
+import { embedJobContents } from "../jobContents.js";
+import { embedJobSummaries } from "../jobSummaries.js";
+import { SUMMARY_DIMENSIONS } from "../../shared/embedInBatches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -62,8 +62,6 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
 
   after(async () => {
     await client.query("delete from companies where id = $1", [companyId]);
-    await client.query("delete from role_summaries where summary like $1", [`%${run}%`]);
-    await client.query("delete from title_embeddings where title like $1", [`%${run}%`]);
     await client.end();
   });
 
@@ -107,28 +105,8 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     );
   });
 
-  it("embeds the role summaries role_summaries doesn't have, once each, in one request, and makes none when it has them all", async () => {
-    const [chef, nurse, midwife] = [`Role: chef ${run}.`, `Role: nurse ${run}.`, `Role: midwife ${run}.`];
-    await client.query("insert into role_summaries (summary, embedding) values ($1, $2)", [chef, `[${Array(SUMMARY_DIMENSIONS).fill(1)}]`]);
-    geminiEmbeds();
-    assert.equal(await embedIfNew([nurse, chef, nurse, midwife], "role_summaries", "summary", "role summaries", null), 2);
-    assert.deepEqual(asked, [[`task: sentence similarity | query: ${nurse}`, `task: sentence similarity | query: ${midwife}`]]);
-    const { rows } = await client.query<{ e: string }>("select embedding::text as e from role_summaries where summary = $1", [nurse]);
-    assert.equal(rows[0]!.e, kept);
-    await embedIfNew([chef], "role_summaries", "summary", "role summaries", null);
-    await embedIfNew([], "role_summaries", "summary", "role summaries", null);
-    assert.equal(asked.length, 1);
-  });
-
-  it("embeds the titles given that title_embeddings doesn't have", async () => {
-    geminiEmbeds();
-    assert.equal(await embedTitles([`nurse ${run}`, `nurse ${run}`]), 1);
-    assert.equal(await embedTitles([`nurse ${run}`]), 0);
-    assert.deepEqual(asked, [[`task: sentence similarity | query: nurse ${run}`]]);
-  });
-
   // Runs last: the client skips a used-up daily quota for an hour.
-  it("stops when Gemini's daily quota runs out, leaving the rest for the next run, and throws it for role summaries", async () => {
+  it("stops when Gemini's daily quota runs out, leaving the rest for the next run", async () => {
     const [a, b] = [`qa-${run}`, `qb-${run}`];
     const ids = await addJobs([
       { title: "Chef", content_key: a, ad: "Cook." },
@@ -148,7 +126,5 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     }
     const { rows } = await client.query("select id from jobs where id = any($1) and content_embedding is not null", [ids]);
     assert.equal(rows.length, 0);
-    const chef = `Role: chef ${run}.`; // stored by the role summaries test
-    await assert.rejects(embedIfNew([chef, `Role: baker ${run}.`], "role_summaries", "summary", "role summaries", null), dailyQuotaUsedUp);
   });
 });
