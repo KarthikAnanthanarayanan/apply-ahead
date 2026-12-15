@@ -1,6 +1,5 @@
 import { serve } from "@hono/node-server";
-import { listYours, matchCards } from "../jobBoards/feed/matchFeed.js";
-import { listApplied } from "../jobBoards/feed/appliedFeed.js";
+import { listApplied, listYours, matchCards } from "../jobBoards/feed/matchFeed.js";
 import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
