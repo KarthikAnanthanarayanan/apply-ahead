@@ -577,12 +577,13 @@ describe("feedback for retraining", () => {
     assert.deepEqual(seen, [["alice", [JOB, other]]]);
   });
 
-  it("refuses a seen batch with bad ids, or of more than 50", async () => {
+  it("refuses a seen batch with bad ids, and takes the first 50 of a bigger one", async () => {
     const { seen, feedback } = recorder();
     assert.equal((await postSeen(feedback, { jobIds: [] })).status, 400);
     assert.equal((await postSeen(feedback, { jobIds: ["not-a-job"] })).status, 400);
-    const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    assert.equal((await postSeen(feedback, { jobIds: many })).status, 400);
     assert.deepEqual(seen, []);
+    const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+    assert.deepEqual(await (await postSeen(feedback, { jobIds: many })).json(), { recorded: 50 });
+    assert.deepEqual(seen, [["alice", many.slice(0, 50)]]);
   });
 });

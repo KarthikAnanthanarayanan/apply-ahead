@@ -161,7 +161,7 @@ describe("ConfirmedProfileSchema text", () => {
 
   it("keeps a role to one line and 100 characters", () => {
     assert.deepEqual(parseWith({ wanted_roles: ["Nurse\tICU"] }).data?.wanted_roles, ["Nurse ICU"]);
-    assert.equal(parseWith({ wanted_roles: ["x".repeat(101)] }).success, false);
+    assert.deepEqual(parseWith({ wanted_roles: ["x".repeat(101)] }).data?.wanted_roles, ["x".repeat(100)]);
     assert.equal(parseWith({ wanted_roles: ["Café manager 👩‍🍳"] }).success, true);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { upTo, textUpTo } from "../../shared/cut.js";
 import { LEVELS } from "../../shared/levels.js";
 
 // Trimmed, on one line: control characters, line breaks and broken unicode become spaces.
@@ -27,20 +28,18 @@ export const ResumeProfileSchema = z.object({
   summary: text,
   level: z.enum(LEVELS),
   years_experience: z.number().min(0).max(60).nullable(),
-  suggested_roles: z.array(text.min(1)).min(1).max(5).meta({ minItems: 3 }),
-  skills: z.array(text).max(30),
-  experience: z.array(role.extend({ highlights: z.array(text).max(2) })).max(8),
-  education: z.array(education).max(4),
-  projects: z.array(project).max(6),
+  suggested_roles: upTo(text.min(1), 5).check(z.minLength(1)).meta({ minItems: 3 }),
+  skills: upTo(text, 30),
+  experience: upTo(role.extend({ highlights: upTo(text, 2) }), 8),
+  education: upTo(education, 4),
+  projects: upTo(project, 6),
 });
 export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
 
 // What the user confirms, saved to profiles. Details left out are taken from their newest parsed resume.
 export const ConfirmedProfileSchema = z.object({
-  wanted_roles: z
-    .array(text.min(1).max(100))
-    .min(1)
-    .max(5)
+  wanted_roles: upTo(text.min(1).pipe(textUpTo(100)), 5)
+    .check(z.minLength(1))
     .transform((roles) => [...new Set(roles)]),
   level: z.enum(LEVELS),
   education: z.array(education).nullish(),

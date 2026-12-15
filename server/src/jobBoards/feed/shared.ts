@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { upTo, textUpTo } from "../../shared/cut.js";
 import type { FeedRow, JobFilters } from "../../../../database/queries/feed.js";
 import type { MatchRow } from "../../../../database/queries/matches.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
@@ -17,10 +18,10 @@ const TYPES = ["internship", "graduate", "full_time", "part_time", "contract", "
 
 // object that is passed into filter (text + fitlers)
 const FiltersSchema = z.object({
-  q: z.string().max(300).optional(), // search box text
-  state: z.array(z.enum(STATES)).max(STATES.length).default([]),
-  mode: z.array(z.enum(MODES)).max(MODES.length).default([]), // can be any number of filters as an array | it has to be in the array | max array length
-  type: z.array(z.enum(TYPES)).max(TYPES.length).default([]),
+  q: textUpTo(300).optional(), // search box text
+  state: upTo(z.enum(STATES), STATES.length).default([]),
+  mode: upTo(z.enum(MODES), MODES.length).default([]), // can be any number of filters as an array | it has to be in the array | max array length
+  type: upTo(z.enum(TYPES), TYPES.length).default([]),
 });
 
 // The request's query: each name's values, in order.

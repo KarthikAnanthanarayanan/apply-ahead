@@ -39,6 +39,12 @@ describe("readJobFilters", () => {
     assert.deepEqual(filters.args.p_words, ["(^|\\W)react", "(^|\\W)100", "(^|\\W)off", "(^|\\W)c\\+\\+"]);
   });
 
+  it("cuts the keywords to 300 characters", () => {
+    const filters = readJobFilters({ q: ["x".repeat(301)] });
+    assert.ok(filters.ok);
+    assert.deepEqual(filters.args.p_words, [`(^|\\W)${"x".repeat(300)}`]);
+  });
+
   it("reads keywords without case or surrounding spaces", () => {
     const filters = readJobFilters({ q: [" Nurse "] });
     assert.ok(filters.ok);
@@ -202,7 +208,6 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
       /cursor isn't valid/,
     ],
     [{ cursor: [Buffer.from(JSON.stringify([0, "2026-12-01T01:02:03Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
-    [{ q: ["x".repeat(301)] }, /<=300/],
   ] as [Record<string, string[]>, RegExp][]) {
     it(`refuses ${JSON.stringify(query)}`, async () => {
       const page = await listFeed(null, query);
