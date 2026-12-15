@@ -22,14 +22,14 @@ export interface FeedRow {
   pay: string | null;
 }
 
-// Newest posted first. after: the last row of the page before, as [posted_at, job_id]. excludedUserId: leave out the jobs
-// graded for this user. posted_at comes back as ISO 8601 text to the microsecond (a Date keeps milliseconds), so a cursor
-// finds its row again. A remote job passes every state.
+// Newest posted first. after: the last row of the page before, as [posted_at, job_id]. userId: a signed-in user, whose
+// graded jobs are left out; null for a visitor. posted_at comes back as ISO 8601 text to the microsecond (a Date keeps
+// milliseconds), so a cursor finds its row again. A remote job passes every state.
 export async function loadFeedRows(
   filters: JobFilters,
   limit: number,
   after: [string, string] | null,
-  excludedUserId: string | null,
+  userId: string | null,
   db: Database = databasePool(),
 ): Promise<FeedRow[]> {
   const { rows } = await db.query<FeedRow>(
@@ -46,7 +46,7 @@ export async function loadFeedRows(
        and ($7::uuid is null or (j.posted_at, j.id) < ($6::timestamptz, $7))
      order by j.posted_at desc, j.id desc
      limit $8`,
-    [filters.p_words, filters.p_states, filters.p_modes, filters.p_types, excludedUserId, after?.[0] ?? null, after?.[1] ?? null, limit],
+    [filters.p_words, filters.p_states, filters.p_modes, filters.p_types, userId, after?.[0] ?? null, after?.[1] ?? null, limit],
   );
   return rows;
 }

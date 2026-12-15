@@ -106,7 +106,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
   });
 
   it("returns a page of 30 jobs with where each is shown, its pay, the total, and a cursor when more follow", async () => {
-    const page = await listFeed({ q: [word] });
+    const page = await listFeed({ q: [word] }, null);
     assert.ok(page.ok);
     assert.equal(page.total, 31);
     assert.deepEqual(page.jobs[0], {
@@ -127,7 +127,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
     );
 
     // On to the last page, which gives no cursor.
-    const last = await listFeed({ q: [word], cursor: [page.nextCursor!] });
+    const last = await listFeed({ q: [word], cursor: [page.nextCursor!] }, null);
     assert.ok(last.ok);
     assert.deepEqual(
       last.jobs.map((job) => job.jobId),
@@ -154,7 +154,7 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
     [{ q: ["x".repeat(301)] }, /<=300/],
   ] as [Record<string, string[]>, RegExp][]) {
     it(`refuses ${JSON.stringify(query)}`, async () => {
-      const page = await listFeed(query);
+      const page = await listFeed(query, null);
       assert.ok(!page.ok);
       assert.match(page.reason, reason);
     });

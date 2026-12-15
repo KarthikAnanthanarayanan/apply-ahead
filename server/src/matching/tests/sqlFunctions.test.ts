@@ -31,9 +31,9 @@ async function viewIds(name: string) {
   return (await appliedView(name)).map((r) => r.job_id);
 }
 
-// The test's jobs in the feed, leaving out those graded for exclude.
-async function feedIds(exclude: string | null) {
-  return (await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${title}`] }, 100000, null, exclude, client)).map((r) => r.job_id).sort();
+// The test's jobs in the feed, leaving out those graded for userId.
+async function feedIds(userId: string | null) {
+  return (await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${title}`] }, 100000, null, userId, client)).map((r) => r.job_id).sort();
 }
 
 // Runs the match and feed queries against the database inside a transaction that is rolled back.

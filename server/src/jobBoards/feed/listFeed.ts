@@ -9,15 +9,15 @@ const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
 export type FeedPage = { ok: true; jobs: FeedJob[]; nextCursor: string | null; total: number | null } | Refused;
 
 // called by the list API to get jobs filter OR NO filter
-export async function listFeed(query: Query, excludeUser: string | null = null): Promise<FeedPage> {
+export async function listFeed(query: Query, userId: string | null): Promise<FeedPage> {
   const filters = readJobFilters(query); // parses query into a postgres format
   if (!filters.ok) return filters;
   const cursor = readCursor(query, CursorSchema); // after is the next job (server sets 30 for 27-30)
   if (!cursor.ok) return cursor;
 
   const [rows, total] = await Promise.all([
-    loadFeedRows(filters.args, PAGE_SIZE + 1, cursor.after, excludeUser),
-    excludeUser ? null : countFeed(filters.args),
+    loadFeedRows(filters.args, PAGE_SIZE + 1, cursor.after, userId),
+    userId ? null : countFeed(filters.args),
   ]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [last.posted_at, last.job_id]);
   return {
