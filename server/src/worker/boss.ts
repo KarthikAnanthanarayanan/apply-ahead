@@ -32,8 +32,7 @@ export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () =
     });
 }
 
-// Settles a sync job, then queues embed-jobs if no sync job is left. Settling first means the last of two syncs
-// finishing together on different workers sees the other settled.
+// Settles a sync job, then queues embed-jobs if no sync job is left.
 export async function queueEmbeddingIfSyncsDone(boss: PgBoss, job: { name: string; id: string; retryCount: number }, error: unknown) {
   const attempt = { id: job.id, retryCount: job.retryCount };
   if (error === null) await boss.complete(job.name, attempt);
