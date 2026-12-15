@@ -4,14 +4,12 @@ import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { streamSSE } from "hono/streaming";
 import type { ConfirmResult } from "../matching/profile/confirming/confirmProfile.js";
 import type { ResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/profile/parsing/uploadResume.js";
 import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/profile/profileSchemas.js";
-import { type ScoringStreamServices, streamScoring } from "./scoringStream.js";
 import { rateLimit } from "./middleware.js";
 import { upTo } from "../shared/cut.js";
 
@@ -25,16 +23,15 @@ export interface SignedInServices {
   listApplied: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
   // The applied_at after the change (null once moved back), or undefined when the job doesn't exist.
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<string | null | undefined>;
-  // Queues a scoring run for the user straight away, so Yours is back to its size rule after a job leaves or rejoins it.
-  topUpYours: (userId: string) => Promise<void>;
+  // Scores the user again, so Yours is back to its size rule after a job leaves or rejoins it.
+  topUpYours: (userId: string) => Promise<unknown>;
   // What the user does with the jobs they're shown (job_matches' feedback), for retraining the match model.
   feedback: {
     seen: (userId: string, jobIds: string[]) => Promise<number>; // the number recorded: those in the top 20 of Yours
     applied: (userId: string, jobId: string) => Promise<void>; // the best place the job reached in Yours
   };
   // matches: graded so far
-  loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number; scoring: boolean }>;
-  scoring: ScoringStreamServices; // GET /jobs/stream
+  loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>;
 }
 
 export interface JobStats {
@@ -196,7 +193,7 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
   const bodySizeLimit = bodyLimit({ maxSize: 64 * 1024, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
-  // Each confirmation can embed new role summaries and the profile, and queues a scoring run.
+  // Each confirmation can embed new role summaries and the profile, and scores every open job.
   const confirmRate = rateLimit({ name: "confirm", limit: 20, windowMs: 60 * 60_000 });
 
   const readRate = rateLimit({ name: "profile", limit: 120, windowMs: 60_000 });
@@ -210,6 +207,7 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
       ok: true,
       unmappedRoles: [], // always empty: every role is matched by its summary
       errors: result.errors.length > 0 ? [ROLE_LOOKUP_FAILED] : [],
+      yours: result.yours,
     });
   });
 
@@ -228,7 +226,7 @@ const appliedRoute = (services: SignedInServices, applied: boolean) => async (c:
   const appliedAt = await services.setApplied(userId, parsedJobId.data, applied);
   if (appliedAt === undefined) return c.json({ error: "That job is no longer open." }, 404);
   // Neither failure fails the move: each is only logged.
-  await services.topUpYours(userId).catch((err: unknown) => console.error("Queueing a top-up of Yours failed:", err));
+  await services.topUpYours(userId).catch((err: unknown) => console.error("Topping up Yours failed:", err));
   if (applied)
     await services.feedback.applied(userId, parsedJobId.data).catch((err: unknown) => console.error("Recording an apply failed:", err));
   return c.json({ jobId: parsedJobId.data, appliedAt });
@@ -251,10 +249,6 @@ function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
     if (!page.ok) return c.json({ error: page.reason }, 400);
     return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
   });
-
-  // The user's scoring run as it goes (api/scoringStream.ts). A page opens it after confirming, or on loading mid-run.
-  const streamRate = rateLimit({ name: "match stream", limit: 60, windowMs: 60_000 });
-  routes.get("/jobs/stream", streamRate, (c) => streamSSE(c, (sse) => streamScoring(sse, c.get("userId"), services.scoring)));
 
   const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: 60_000 });
   routes.post("/jobs/:jobId/applied", appliedRate, appliedRoute(services, true));

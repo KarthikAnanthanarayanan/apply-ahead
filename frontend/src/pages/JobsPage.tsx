@@ -38,9 +38,8 @@ export function JobsPage(props: {
   counts: Record<Tab, number> | null;
   items: (Job | Match)[];
   clickedAt: Record<string, string>;
-  scoring: boolean; // live scoring: rows arrive one at a time
+  scoring: boolean; // the profile's save is scoring: the list waits for its rows
   run: ScoringRun; // the scoring run, for the headline and the banner under it
-  arriving: Set<string>;
   leaving: Set<string>;
   loading: boolean;
   error: string | null;
@@ -52,7 +51,7 @@ export function JobsPage(props: {
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, scoring, arriving, leaving, loading, error, sentinel, run } = props;
+  const { ready, name, search, tab, onTab, counts, items, clickedAt, scoring, leaving, loading, error, sentinel, run } = props;
   const { filters, kinds, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -107,11 +106,11 @@ export function JobsPage(props: {
     return () => follow.disconnect();
   }, []);
 
-  const lines = headlineLines({ ready, scoring: run.running, totalJobs: kinds?.jobs ?? null, found: run.found });
+  const lines = headlineLines({ ready, scoring: run.running, totalJobs: kinds?.jobs ?? null });
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
   const lineState = !ready ? "visitor" : run.running ? "scoring" : "ready";
 
-  const waitingForRows = scoring && tab !== "clicked"; // live scoring: an empty list fills as jobs are scored
+  const waitingForRows = scoring && tab !== "clicked"; // an empty list fills once the jobs are scored
   const showSkeleton = loading && items.length === 0 && !waitingForRows;
   return (
     <>
@@ -289,7 +288,6 @@ export function JobsPage(props: {
                     )
                   : null
               }
-              arriving={arriving.has(job.jobId)}
               leaving={leaving.has(job.jobId)}
               onApply={props.onApply}
               onMoveBack={props.onMoveBack}

@@ -68,7 +68,7 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, null), { changed: true, errors: [] });
+    assert.deepEqual(await embedConfirmedProfile(user, profile, null), []);
     const { wanted_roles, role_summaries, profile_hash } = await saved(client, user);
     assert.deepEqual(wanted_roles, profile.wanted_roles);
     const [nurse, midwife] = role_summaries;
@@ -79,22 +79,17 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     assert.deepEqual(asked.map((texts) => texts.length).sort(), [1, 2, 2], "two summaries, two titles and the profile's text, each once");
   });
 
-  it("changes nothing a run sees when the summaries and the profile's text are as saved", async () => {
+  it("embeds nothing when the summaries and the profile's text are as saved", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, await saved(client, user)), { changed: false, errors: [] });
+    assert.deepEqual(await embedConfirmedProfile(user, profile, (await saved(client, user)).profile_hash), []);
     assert.deepEqual(asked, []);
   });
 
   it("saves a role whose summary or title couldn't be embedded without one, keeps the profile's embedding, and says so", async () => {
     gemini(true);
     const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const result = await embedConfirmedProfile(user, roles, {
-      wanted_roles: roles.wanted_roles,
-      role_summaries: [null],
-      profile_hash: "older",
-    });
-    assert.equal(result.changed, false);
-    assert.deepEqual(result.errors.map((error) => error.split(" failed")[0]).sort(), [
+    const errors = await embedConfirmedProfile(user, roles, "older");
+    assert.deepEqual(errors.map((error) => error.split(" failed")[0]).sort(), [
       "embedding their profile",
       "embedding their role summaries",
       "embedding their role titles",

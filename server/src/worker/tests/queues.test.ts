@@ -5,7 +5,6 @@ import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
 import { settings } from "../../../../database/env.js";
 import {
   PARSE_RESUME,
-  SCORE_MATCHES,
   QUEUE_SETTINGS,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
@@ -15,22 +14,20 @@ import {
   WORKER_BOSS_OPTIONS,
 } from "../queues.js";
 import { queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
-import { isScoring, queueForUser, scoreIfStale } from "../userJobs.js";
-import { countUnfinishedJobs, newestUserJobFailed } from "../../../../database/queries/pgboss.js";
+import { queueForUser } from "../userJobs.js";
+import { countUnfinishedJobs } from "../../../../database/queries/pgboss.js";
 
 describe("Gemini steps' expiry", () => {
   it("outlasts a step's worst case, so pg-boss never starts it again while it's still running", () => {
     const geminiWorstMs = 4 * settings.geminiRequestTimeoutMs + (2_000 + 4_000 + 8_000) * 1.25;
     const extractionMs = 30_000;
     assert.ok(QUEUE_SETTINGS[PARSE_RESUME]!.expireInSeconds! * 1000 > geminiWorstMs + extractionMs);
-    assert.ok(QUEUE_SETTINGS[SCORE_MATCHES]!.expireInSeconds! * 1000 > geminiWorstMs);
   });
 });
 
 describe("finished jobs kept", () => {
-  it("are two days of sync jobs, while a user's scoring runs keep pg-boss's default for lastScoringFailed", () => {
+  it("are two days of sync jobs", () => {
     for (const queue of Object.values(SYNC_JOBS_QUEUES)) assert.equal(QUEUE_SETTINGS[queue]!.deleteAfterSeconds, 2 * 24 * 60 * 60);
-    assert.equal(QUEUE_SETTINGS[SCORE_MATCHES]!.deleteAfterSeconds, undefined);
   });
 });
 
@@ -77,11 +74,6 @@ async function newBoss(options: Partial<ConstructorOptions> = {}) {
 // Creates a real queue the way the worker does, unless the database has it.
 async function ensureQueue(boss: PgBoss, name: string) {
   if (!(await boss.getQueue(name))) await boss.createQueue(name, QUEUE_SETTINGS[name]!);
-}
-
-// Deletes the jobs of these users in a queue.
-function deleteUserJobs(boss: PgBoss, queue: string, userIds: string[]) {
-  return boss.getDb().executeSql("delete from pgboss.job where name = $1 and data->>'userId' = any($2)", [queue, userIds]);
 }
 
 // How many jobs of this name pg-boss holds.
@@ -168,17 +160,13 @@ describe("a parse queued", { skip: !process.env.DATABASE_URL && "DATABASE_URL is
   });
 });
 
-function setJobState(boss: PgBoss, jobId: string | null, state: string) {
-  return boss.getDb().executeSql("update pgboss.job set state = $2::pgboss.job_state where id = $1", [jobId, state]);
-}
-
 // The data of a user's jobs in the queue.
 async function userJobs(boss: PgBoss, queue: string, userId: string) {
   return (await boss.getDb().executeSql("select data from pgboss.job where name = $1 and data->>'userId' = $2", [queue, userId])).rows;
 }
 
-describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  const queue = `test-score-${randomUUID().slice(0, 8)}`;
+describe("queueForUser", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  const queue = `test-parse-${randomUUID().slice(0, 8)}`;
   let boss: PgBoss;
 
   before(async () => {
@@ -191,82 +179,19 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
     await boss.stop({ graceful: false });
   });
 
-  it("turns a waiting incremental run into a full one when the user confirms", async () => {
-    await boss.send(queue, { userId: "u1", incremental: true }, { singletonKey: "user:u1" });
-    await queueForUser(boss, queue, { userId: "u1" });
-    assert.deepEqual(await userJobs(boss, queue, "u1"), [{ data: { userId: "u1" } }]);
+  it("gives a waiting job the newest data", async () => {
+    await boss.send(queue, { userId: "u1", resumeId: "old" }, { singletonKey: "user:u1" });
+    await queueForUser(boss, queue, { userId: "u1", resumeId: "new" });
+    assert.deepEqual(await userJobs(boss, queue, "u1"), [{ data: { userId: "u1", resumeId: "new" } }]);
   });
 
-  it("starts a run straight away, and keeps one waiting run when the user saves again", async () => {
+  it("starts a job straight away, and keeps one waiting job when the user uploads again", async () => {
     await queueForUser(boss, queue, { userId: "u4" });
     await queueForUser(boss, queue, { userId: "u4" });
     const { rows } = await boss
       .getDb()
       .executeSql("select start_after <= now() as now from pgboss.job where name = $1 and data->>'userId' = 'u4'", [queue]);
     assert.deepEqual(rows, [{ now: true }]);
-  });
-
-  it("says a user is being scored while their job is queued or running, and not once it's done", async () => {
-    const [scored, other] = [`test-${randomUUID()}`, `test-${randomUUID()}`];
-    await ensureQueue(boss, SCORE_MATCHES);
-    try {
-      const id = await boss.send(SCORE_MATCHES, { userId: scored }, { singletonKey: `user:${scored}` });
-      assert.equal(await isScoring(boss, scored), true);
-      assert.equal(await isScoring(boss, other), false);
-      await setJobState(boss, id, "active");
-      assert.equal(await isScoring(boss, scored), true);
-      await setJobState(boss, id, "completed");
-      assert.equal(await isScoring(boss, scored), false);
-    } finally {
-      await deleteUserJobs(boss, SCORE_MATCHES, [scored]);
-    }
-  });
-
-  it("says a user's last run failed only while their newest job is the failed one", async () => {
-    assert.equal(await newestUserJobFailed(boss.getDb(), queue, "u5"), false, "no run yet");
-    const first = await boss.send(queue, { userId: "u5" }, { singletonKey: "user:u5" });
-    await setJobState(boss, first, "failed");
-    assert.equal(await newestUserJobFailed(boss.getDb(), queue, "u5"), true);
-    assert.equal(await newestUserJobFailed(boss.getDb(), queue, "u6"), false, "another user's failure");
-    const second = await boss.send(queue, { userId: "u5" }, { singletonKey: "user:u5" });
-    assert.equal(await newestUserJobFailed(boss.getDb(), queue, "u5"), false, "a run queued after it");
-    await setJobState(boss, second, "completed");
-    assert.equal(await newestUserJobFailed(boss.getDb(), queue, "u5"), false, "a run that finished after it");
-  });
-});
-
-describe("scoreIfStale", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  const [s1, s2, s3] = [1, 2, 3].map(() => `test-${randomUUID()}`) as [string, string, string];
-  let boss: PgBoss;
-
-  before(async () => {
-    boss = await newBoss();
-    await ensureQueue(boss, SCORE_MATCHES);
-  });
-
-  after(async () => {
-    await deleteUserJobs(boss, SCORE_MATCHES, [s1, s2, s3]);
-    await boss.stop({ graceful: false });
-  });
-
-  it("queues an incremental run for a user whose matches are stale", async () => {
-    assert.equal(await scoreIfStale(boss, s1, async () => true), true);
-    assert.deepEqual(await userJobs(boss, SCORE_MATCHES, s1), [{ data: { userId: s1, incremental: true } }]);
-  });
-
-  it("queues nothing for a user whose matches are up to date", async () => {
-    assert.equal(await scoreIfStale(boss, s2, async () => false), false);
-    assert.deepEqual(await userJobs(boss, SCORE_MATCHES, s2), []);
-  });
-
-  it("queues one run however many tabs open at once, and none while one is queued or going", async () => {
-    let checked = 0;
-    assert.deepEqual(await Promise.all([1, 2, 3].map(() => scoreIfStale(boss, s3, async () => (checked++, true)))), [true, true, true]);
-    assert.equal((await userJobs(boss, SCORE_MATCHES, s3)).length, 1);
-    const before = checked;
-    assert.equal(await scoreIfStale(boss, s3, async () => (checked++, true)), true);
-    assert.equal(checked, before, "a run already queued isn't checked again");
-    assert.equal((await userJobs(boss, SCORE_MATCHES, s3)).length, 1);
   });
 });
 
@@ -348,10 +273,9 @@ function sortedNs(jobs: { data: object }[]) {
   return jobs.map((job) => (job.data as { n: number }).n).sort();
 }
 
-// However many workers poll and however many jobs each takes at once, a user is scored, or has a resume parsed, once at
-// a time: their next job waits until the running one is done, retries included, while other users' run.
+// However many workers poll and however many jobs each takes at once, a user has a resume parsed once at a time: their next job waits until the running one is done, retries included, while other users' run.
 describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  for (const real of [SCORE_MATCHES, PARSE_RESUME]) {
+  for (const real of [PARSE_RESUME]) {
     it(`in ${real}`, async () => {
       const queue = `test-once-${randomUUID().slice(0, 8)}`;
       const [first, second] = [await newBoss(), await newBoss()];

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
-import { confirmProfile, type ScoringQueue } from "../confirmProfile.js";
+import { confirmProfile } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../../profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
@@ -31,8 +31,8 @@ const PARSED = {
 const ACCOUNTANT = { wanted_roles: ["Accountant"], level: "mid" as const, ...PARSED };
 const { education: _e, experience: _x, projects: _p, ...WITHOUT_DETAILS } = ACCOUNTANT;
 
-// A user with a parsed resume, and confirm, which records the runs it queues. lastRunFailed: their newest run failed.
-async function newUser(lastRunFailed = false) {
+// A user with a parsed resume, and confirm.
+async function newUser() {
   const user = randomUUID();
   users.push(user);
   await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
@@ -42,9 +42,7 @@ async function newUser(lastRunFailed = false) {
     user,
     resume,
   ]);
-  const queued: string[] = [];
-  const queue: ScoringQueue = { queue: async (userId) => void queued.push(userId), lastRunFailed: async () => lastRunFailed };
-  return { queued, confirm: (body: unknown) => confirmProfile(queue, user, body), saved: () => profileOf(user) };
+  return { user, confirm: (body: unknown) => confirmProfile(user, body), saved: () => profileOf(user) };
 }
 
 async function profileOf(user: string) {
@@ -84,64 +82,26 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.deepEqual(await saved(), { ...ACCOUNTANT, experience: [], projects: [] });
   });
 
-  // Without details: details read back from the database come with their keys in jsonb's order, which the comparison
-  // with the confirmed ones counts as a change.
-  const PLAIN = { ...ACCOUNTANT, education: [], experience: [], projects: [] };
-
-  it("queues scoring on the user's first confirm, and nothing for the same profile again", async () => {
-    const { confirm, queued } = await newUser();
-    assert.deepEqual(await confirm(PLAIN), { ok: true, errors: [] });
-    assert.equal(queued.length, 1);
-    await confirm(PLAIN);
-    assert.equal(queued.length, 1);
+  it("scores the user's matches on every confirm, leaving state for the incremental runs", async () => {
+    const { user, confirm } = await newUser();
+    const result = await confirm(ACCOUNTANT);
+    assert.ok(result.ok && result.errors.length === 0 && result.yours >= 0);
+    const { rows } = await client.query("select scored_state is not null as scored from profiles where id = $1", [user]);
+    assert.equal(rows[0].scored, true);
   });
 
-  it("ignores a city or state an older client still sends: nothing queued", async () => {
-    const { confirm, queued } = await newUser();
-    await confirm(PLAIN);
-    await confirm({ ...PLAIN, city: "Parramatta", state: "VIC" });
-    assert.equal(queued.length, 1);
+  it("ignores a city or state an older client still sends", async () => {
+    const { confirm, saved } = await newUser();
+    assert.equal((await confirm({ ...ACCOUNTANT, city: "Parramatta", state: "VIC" })).ok, true);
+    assert.deepEqual(await saved(), ACCOUNTANT);
   });
 
-  it("queues scoring on a save with no change when the last run failed", async () => {
-    const { confirm, queued } = await newUser(true);
-    await confirm(PLAIN);
-    await confirm(PLAIN);
-    assert.equal(queued.length, 2);
-  });
-
-  it("queues one run for an added role, one for a removed one, and one when it's added back", async () => {
-    const { confirm, queued } = await newUser();
-    await confirm(PLAIN);
-    await confirm({ ...PLAIN, wanted_roles: ["Accountant", "Bookkeeper"] });
-    await confirm(PLAIN);
-    await confirm({ ...PLAIN, wanted_roles: ["Accountant", "Bookkeeper"] });
-    assert.equal(queued.length, 4);
-  });
-
-  it("queues a run when the experience, education, projects or level changes", async () => {
-    const { confirm, queued } = await newUser();
-    await confirm(ACCOUNTANT);
-    for (const edited of [
-      { ...ACCOUNTANT, experience: [{ ...PARSED.experience[0]!, highlights: ["Prepared statements", "Ran payroll"] }] },
-      { ...ACCOUNTANT, education: [{ ...PARSED.education[0]!, qualification: "Master of Accounting" }] },
-      { ...ACCOUNTANT, education: [] },
-      { ...ACCOUNTANT, projects: [{ name: "Budget app", description: "A household budget tracker", tools: ["Excel"] }] },
-      { ...ACCOUNTANT, level: "senior" as const },
-    ]) {
-      const before = queued.length;
-      await confirm(edited);
-      assert.equal(queued.length, before + 1, JSON.stringify(edited));
-    }
-  });
-
-  it("passes on what couldn't be embedded, and still queues the run", async () => {
-    const { confirm, queued } = await newUser();
+  it("passes on what couldn't be embedded, and still scores", async () => {
+    const { confirm } = await newUser();
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
       String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
     const result = await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
-    assert.ok(result.ok && result.errors.length > 0);
-    assert.equal(queued.length, 1);
+    assert.ok(result.ok && result.errors.length > 0 && result.yours >= 0);
   });
 });
 

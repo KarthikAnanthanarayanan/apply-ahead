@@ -73,7 +73,7 @@ async function applyFirst(page: Page) {
 }
 
 // Against the real local API, worker, database and Gemini (the resume parse and the embeddings when the profile is
-// confirmed); scoring streams to the page. Moving a job shows at once, and what the user sees and does is recorded.
+// confirmed); confirming scores the matches. Moving a job shows at once, and what the user sees and does is recorded.
 test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Apply and undoes, edits the profile, signs out and logs in again", async ({
   page,
 }) => {
@@ -173,6 +173,6 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(dialog.getByRole("heading", { name: "Log in" })).toBeVisible();
   expect(await signInAs(page, email, "Microsoft")).toBe("email profile"); // Microsoft is asked for the email address
   await expect(page.getByRole("status").filter({ hasText: `Signed in as ${email}.` })).toBeVisible();
-  // The rescore from the profile edit may still be going: it's picked up, and the headline settles once it's done.
+  // The headline settles on the shortlist once the profile is loaded.
   await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible({ timeout: 8 * 60 * 1000 });
 });

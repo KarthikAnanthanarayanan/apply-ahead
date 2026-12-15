@@ -366,9 +366,9 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <rect x="1968" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="2063" y="1863" class="t">Stale matches?</text>
 <text x="2063" y="1885" class="s">no run · job · model newer</text>
-<rect x="2207" y="1830" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="2302" y="1863" class="t">Queue scoring</text>
-<text x="2302" y="1885" class="s">changed jobs · one per user</text>
+<rect x="2207" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="1863" class="t">Score now</text>
+<text x="2302" y="1885" class="s">changed jobs only</text>
 <path d="M246,1868 L295,1868" class="a"/>
 <path d="M485,1868 L534,1868" class="a"/>
 <path d="M724,1868 L773,1868" class="a"/>
@@ -468,11 +468,8 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="1824" y="2391" class="t">Save roles</text>
 <text x="1824" y="2413" class="s">with their summaries</text>
 <rect x="1968" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2063" y="2391" class="t">Changed?</text>
-<text x="2063" y="2413" class="s">roles · level · failed run</text>
-<rect x="2207" y="2358" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="2302" y="2391" class="t">Queue scoring</text>
-<text x="2302" y="2413" class="s">full run · one per user</text>
+<text x="2063" y="2391" class="t">Score now</text>
+<text x="2063" y="2413" class="s">every job · in the request</text>
 <path d="M246,2396 L295,2396" class="a"/>
 <path d="M485,2396 L534,2396" class="a"/>
 <path d="M724,2396 L773,2396" class="a"/>
@@ -481,13 +478,12 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1441,2396 L1490,2396" class="a"/>
 <path d="M1680,2396 L1729,2396" class="a"/>
 <path d="M1919,2396 L1968,2396" class="a"/>
-<path d="M2158,2396 L2207,2396" class="a"/>
 <text x="56" y="2512" class="h">SCORING</text>
-<rect x="56" y="2534" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="151" y="2567" class="t">Score queue</text>
-<text x="151" y="2589" class="s">stately · 15 min · 1 retry 5 s</text>
-<rect x="295" y="2534" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="390" y="2567" class="t">4 scoring workers</text>
+<rect x="56" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="2567" class="t">In the API</text>
+<text x="151" y="2589" class="s">confirm · open · apply</text>
+<rect x="295" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="2567" class="t">Database pool</text>
 <text x="390" y="2589" class="s">6 shared connections</text>
 <rect x="534" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="629" y="2567" class="t">Read profile</text>
@@ -522,34 +518,22 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1680,2572 L1729,2572" class="a"/>
 <path d="M1919,2572 L1968,2572" class="a"/>
 <path d="M2158,2572 L2207,2572" class="a"/>
-<text x="56" y="2688" class="h">SCORING: SAVE AND TELL</text>
+<text x="56" y="2688" class="h">SCORING: SAVE</text>
 <rect x="56" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="151" y="2743" class="t">Yours</text>
 <text x="151" y="2765" class="s">score ≥ 30 · at least 250</text>
 <rect x="295" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="390" y="2743" class="t">Best 30 first</text>
-<text x="390" y="2765" class="s">then 100 a batch</text>
+<text x="390" y="2743" class="t">Save in batches</text>
+<text x="390" y="2765" class="s">100 each · at once</text>
 <rect x="534" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="629" y="2743" class="t">Remove the rest</text>
 <text x="629" y="2765" class="s">rows with feedback kept</text>
 <rect x="773" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="868" y="2743" class="t">Save state</text>
 <text x="868" y="2765" class="s">key · averages · time</text>
-<rect x="1012" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1107" y="2743" class="t">Tell the API</text>
-<text x="1107" y="2765" class="s">NOTIFY · progress · saved</text>
-<rect x="1251" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1346" y="2743" class="t">API relays</text>
-<text x="1346" y="2765" class="s">LISTEN · forgets in 30 min</text>
-<rect x="1490" y="2710" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
-<text x="1585" y="2743" class="t">Live matches</text>
-<text x="1585" y="2765" class="s">SSE · a card every 90 ms</text>
 <path d="M246,2748 L295,2748" class="a"/>
 <path d="M485,2748 L534,2748" class="a"/>
 <path d="M724,2748 L773,2748" class="a"/>
-<path d="M963,2748 L1012,2748" class="a"/>
-<path d="M1202,2748 L1251,2748" class="a"/>
-<path d="M1441,2748 L1490,2748" class="a"/>
 <text x="56" y="2864" class="h">SIGNED-IN REQUESTS</text>
 <rect x="56" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
 <text x="151" y="2919" class="t">Browse matches</text>
@@ -561,31 +545,24 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="629" y="2919" class="t">More roles</text>
 <text x="629" y="2941" class="s">GET /jobs/more</text>
 <rect x="773" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="868" y="2919" class="t">Watch the run</text>
-<text x="868" y="2941" class="s">stream · 60 a minute</text>
+<text x="868" y="2919" class="t">Seen jobs</text>
+<text x="868" y="2941" class="s">top 20 · 800 ms on screen</text>
 <rect x="1012" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1107" y="2919" class="t">Lost stream</text>
-<text x="1107" y="2941" class="s">retry 1, 2, 4, 8, 8 s</text>
+<text x="1107" y="2919" class="t">Send seen</text>
+<text x="1107" y="2941" class="s">every 15 s · 50 ids · 30/min</text>
 <rect x="1251" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="1346" y="2919" class="t">Seen jobs</text>
-<text x="1346" y="2941" class="s">top 20 · 800 ms on screen</text>
+<text x="1346" y="2919" class="t">Apply or undo</text>
+<text x="1346" y="2941" class="s">120 a minute</text>
 <rect x="1490" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1585" y="2919" class="t">Send seen</text>
-<text x="1585" y="2941" class="s">every 15 s · 50 ids · 30/min</text>
-<rect x="1729" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="1824" y="2919" class="t">Apply or undo</text>
-<text x="1824" y="2941" class="s">120 a minute</text>
-<rect x="1968" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2063" y="2919" class="t">Record apply</text>
-<text x="2063" y="2941" class="s">feedback for retraining</text>
-<rect x="2207" y="2886" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="2302" y="2919" class="t">Top up Yours</text>
-<text x="2302" y="2941" class="s">score-matches · full run</text>
+<text x="1585" y="2919" class="t">Record apply</text>
+<text x="1585" y="2941" class="s">feedback for retraining</text>
+<rect x="1729" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="2919" class="t">Top up Yours</text>
+<text x="1824" y="2941" class="s">full run · in the request</text>
 <path d="M246,2924 L295,2924" class="a"/>
 <path d="M963,2924 L1012,2924" class="a"/>
 <path d="M1441,2924 L1490,2924" class="a"/>
-<path d="M1919,2924 L1968,2924" class="a"/>
-<path d="M2158,2924 L2207,2924" class="a"/>
+<path d="M1680,2924 L1729,2924" class="a"/>
 <text x="56" y="3040" class="h">SIGNED OUT</text>
 <rect x="56" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
 <text x="151" y="3095" class="t">Open the site</text>
@@ -675,11 +652,8 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="1824" y="3623" class="t">API pg-boss</text>
 <text x="1824" y="3645" class="s">2 · sends jobs only</text>
 <rect x="1968" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2063" y="3623" class="t">API LISTEN</text>
-<text x="2063" y="3645" class="s">scoring channel · 1</text>
-<rect x="2207" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2302" y="3623" class="t">Left for scripts</text>
-<text x="2302" y="3645" class="s">2 · migrations by hand</text>
+<text x="2063" y="3623" class="t">Left for scripts</text>
+<text x="2063" y="3645" class="s">3 · migrations by hand</text>
 <path d="M2302,146 L2302,194 L28,194 L28,284 L56,284" class="a"/>
 <path d="M1346,322 L1346,370 L629,370 L629,422" class="a"/>
 <text x="987" y="363" class="l" style="text-anchor:middle">new companies join the next sync</text>
@@ -716,12 +690,12 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="567" y="1947" class="l" style="text-anchor:middle">new user</text>
 <path d="M1585,2082 L1585,2130 L28,2130 L28,2220 L56,2220" class="a"/>
 <path d="M2063,2258 L2063,2306 L28,2306 L28,2396 L56,2396" class="a"/>
-<path d="M2302,2434 L2302,2458 L176,2458 L176,2534" class="a"/>
+<path d="M2063,2434 L2063,2458 L176,2458 L176,2534" class="a"/>
 <text x="1107" y="2451" class="l" style="text-anchor:middle">full run, right away</text>
 <path d="M2397,1868 L2425,1868 L2425,2484 L216,2484 L216,2534" class="a"/>
 <text x="1824" y="2477" class="l" style="text-anchor:middle">if stale: changed jobs only</text>
 <path d="M2302,2610 L2302,2658 L28,2658 L28,2748 L56,2748" class="a"/>
-<path d="M1585,2786 L1585,2834 L28,2834 L28,2924 L56,2924" class="a"/>
+<path d="M868,2786 L868,2834 L28,2834 L28,2924 L56,2924" class="a"/>
 <rect x="56" y="3756" width="28" height="20" rx="5" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
 <text x="96" y="3771" class="l" style="text-anchor:start">What a user does</text>
 <rect x="416" y="3756" width="28" height="20" rx="5" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>

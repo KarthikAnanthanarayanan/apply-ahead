@@ -33,5 +33,4 @@ export interface ConfirmedProfile {
 export interface SavedProfile {
   profile: ConfirmedProfile | null;
   matches: number; // jobs scored so far
-  scoring: boolean;
 }

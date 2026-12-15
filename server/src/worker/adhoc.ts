@@ -1,25 +1,14 @@
 import type { JobWithMetadata, PgBoss } from "pg-boss";
-import { scoreAndTell } from "../matching/scoring/scoringEvents.js";
 import { parseResume, type ParseResumeData } from "../matching/profile/parsing/parseResume.js";
-import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, SCORE_MATCHES } from "./queues.js";
+import { NOTIFY_POLLING_SECONDS, PARSE_RESUME } from "./queues.js";
 import { isLastAttempt, logFailure } from "./boss.js";
-import { queueForUser } from "./userJobs.js";
 import { settings } from "../../../database/env.js";
 
-// The work the API queues for a user for scoring their matches and parsing their resume.
+// The work the API queues for a user: parsing their resume.
 export async function startAdhocWork(boss: PgBoss): Promise<void> {
   await boss.work(
     PARSE_RESUME,
     { includeMetadata: true, localConcurrency: settings.resumeParseConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
     ([job]: JobWithMetadata<ParseResumeData>[]) => logFailure(job!.name, () => parseResume(job!.data, isLastAttempt(job!))),
-  );
-
-  await boss.work(
-    SCORE_MATCHES,
-    { includeMetadata: true, localConcurrency: 4 },
-    ([job]: JobWithMetadata<{ userId: string; incremental?: boolean }>[]) => {
-      const { userId, incremental } = job!.data;
-      return logFailure(job!.name, () => scoreAndTell({ userId, incremental, runId: job!.id, lastAttempt: isLastAttempt(job!) }));
-    },
   );
 }

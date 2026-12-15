@@ -27,7 +27,6 @@ function renderCard(locked: boolean, job: Job | Match = JOB, appliedOn: string |
     <JobCard
       job={job}
       appliedOn={appliedOn}
-      arriving={false}
       leaving={false}
       onApply={vi.fn()}
       onMoveBack={vi.fn()}

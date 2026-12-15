@@ -25,14 +25,10 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
     },
   );
 
-// Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
-// a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
-// previousProfile: what the profile held before.
-export async function embedConfirmedProfile(
-  userId: string,
-  profile: ConfirmedProfile,
-  previousProfile: { wanted_roles?: string[] | null; role_summaries?: (string | null)[] | null; profile_hash?: string | null } | null,
-): Promise<{ changed: boolean; errors: string[] }> {
+// Embeds only what's new for the confirmed profile, returning what couldn't be embedded. A role whose summary or title
+// couldn't be embedded is saved without a summary, and the next confirm tries again. previousHash: the profile's
+// embedding's hash before.
+export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, previousHash: string | null): Promise<string[]> {
   const errors: string[] = [];
   const parsedResume = await loadResumeProfile(userId).catch((err) => {
     errors.push(`loading their resume failed: ${(err as Error).message}`);
@@ -48,26 +44,19 @@ export async function embedConfirmedProfile(
   const hash = profileHash(text);
 
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
-  const [storedSummaries, storedTitles, embeddedProfile] = await Promise.all([
+  const [storedSummaries, storedTitles] = await Promise.all([
     storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null)),
     storedAfter(errors, "role titles", embedTitles(titles)),
-    hash === previousProfile?.profile_hash
-      ? false
-      : embedContent([queryText(text)])
-          .then(([vector]) =>
-            databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
-              userId,
-              toVector(vector!),
-              hash,
-            ]),
-          )
-          .then(
-            () => true,
-            (err) => {
-              errors.push(`embedding their profile failed: ${(err as Error).message}`);
-              return false;
-            },
-          ),
+    hash !== previousHash &&
+      embedContent([queryText(text)])
+        .then(([vector]) =>
+          databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
+            userId,
+            toVector(vector!),
+            hash,
+          ]),
+        )
+        .catch((err) => errors.push(`embedding their profile failed: ${(err as Error).message}`)),
   ]);
 
   const roles = profile.wanted_roles.map((title, i) => ({
@@ -79,7 +68,5 @@ export async function embedConfirmedProfile(
     roles.map((role) => role.title),
     roles.map((role) => role.summary),
   ]);
-  const before = new Map((previousProfile?.wanted_roles ?? []).map((title, i) => [title, previousProfile?.role_summaries?.[i] ?? null]));
-  const summaryChanged = roles.some((role) => before.get(role.title) !== role.summary);
-  return { changed: embeddedProfile || summaryChanged, errors };
+  return errors;
 }

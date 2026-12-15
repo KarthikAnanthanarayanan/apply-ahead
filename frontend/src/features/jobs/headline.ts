@@ -5,12 +5,10 @@ export function headlineLines({
   ready,
   scoring,
   totalJobs,
-  found,
 }: {
   ready: boolean; // a confirmed profile
   scoring: boolean; // a scoring run is going
   totalJobs: number | null; // open jobs, from /stats
-  found: number; // matches saved so far in this run
 }): string[] {
   if (!ready)
     return ["Straight from Aus employers", "The best side of the job market", "Shortlisted for you", "Your next role starts here"];
@@ -19,7 +17,7 @@ export function headlineLines({
       totalJobs ? `Reading ${countFormatter(totalJobs)} jobs for you` : "Reading every open job for you",
       "Matching each one to your profile",
       "Putting your best fits first",
-      found ? `${countFormatter(found)} ${found === 1 ? "match" : "matches"} found so far` : "Finding your first matches",
+      "Finding your first matches",
     ];
   return [
     "Your shortlist is ready",

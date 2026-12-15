@@ -6,7 +6,6 @@ import { settings } from "../../../database/env.js";
 export const DISPATCH_JOB_SYNCS = "dispatch-job-syncs";
 export const EMBED_JOBS = "embed-jobs";
 export const CLEANSE_DATA = "cleanse-data";
-export const SCORE_MATCHES = "score-matches";
 export const PARSE_RESUME = "parse-resume";
 export const RECALIBRATE_MATCHING = "recalibrate-matching";
 export const DISCOVER_COMPANIES = "discover-companies";
@@ -58,7 +57,6 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
   [RECALIBRATE_MATCHING]: step(HOUR),
   [DISCOVER_COMPANIES]: step(12 * HOUR, HOUR),
   // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify).
-  [SCORE_MATCHES]: { policy: "stately", retryLimit: 1, retryDelay: 5, expireInSeconds: 15 * 60, notify: true },
   [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, notify: true },
 };
 

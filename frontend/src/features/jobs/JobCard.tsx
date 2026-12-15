@@ -54,7 +54,6 @@ const watchTeasers = sharedObserver({ threshold: 0.9 });
 export const JobCard = memo(function JobCard({
   job,
   appliedOn,
-  arriving,
   leaving,
   onApply,
   onMoveBack,
@@ -63,7 +62,6 @@ export const JobCard = memo(function JobCard({
 }: {
   job: Job | Match;
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
-  arriving: boolean; // just scored: rises from further down with a flash
   leaving: boolean; // sliding out
   onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
   onMoveBack: (job: Job | Match) => void;
@@ -112,7 +110,7 @@ export const JobCard = memo(function JobCard({
             : "2+ months ago";
   const applied = appliedOn !== null;
 
-  const classes = ["job", arriving && "arrive", phase !== "waiting" && "in", phase === "instant" && "instant", leaving && "leaving"];
+  const classes = ["job", phase !== "waiting" && "in", phase === "instant" && "instant", leaving && "leaving"];
   return (
     <article ref={ref} className={classes.filter(Boolean).join(" ")} data-id={job.jobId}>
       <div className="head">

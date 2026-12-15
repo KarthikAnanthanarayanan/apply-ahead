@@ -11,7 +11,6 @@ import {
   scoreAndSave,
   scoreChanged,
   type Role,
-  type SavingProgress,
   type ScoredJob,
   type ScoringArgs,
 } from "../scoringSql.js";
@@ -466,10 +465,9 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     close(stats.resumeMean, 0.5);
   });
 
-  it("saves the best 30 of Yours first, best first, then the rest in batches, each told once it's saved", async () => {
+  it("saves Yours and the jobs applied to in batches of 100, up to concurrency at once", async () => {
     await steppedJobs(300);
     await q("insert into job_matches (user_id, job_id, match_score, applied_at) values ($1, $2, 50, now())", [user, ids.get("t299")]);
-    const told: SavingProgress[] = [];
     const saved: number[] = [];
     const tracking = {
       query: async (text: string, values: unknown[]) => {
@@ -478,44 +476,12 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
         return result as never;
       },
     };
-    const stats = await scoreAndSave(tracking, args(["nurse"], { formula: BY_TITLE() }), {
-      onSaved: (progress) => void told.push(structuredClone(progress)),
-      concurrency: 3,
-    });
-    assert.deepEqual(saved, [30, 100, 100, 21], "30 first, then the other 220 of Yours and the applied job in batches of 100");
-    assert.deepEqual(
-      told.map((t) => [t.saved.length, t.scored]),
-      [
-        [30, 300],
-        [100, 300],
-        [100, 300],
-        [21, 300],
-      ],
-    );
-    const first = told[0]!.saved;
-    assert.ok(first.every((k) => k.inYours));
-    assert.deepEqual(
-      first.map((k) => k.id),
-      [...first].sort((a, b) => b.score - a.score || (a.id < b.id ? 1 : -1)).map((k) => k.id),
-      "best score first, then job id as the list orders a run's matches",
-    );
-    const all = told.flatMap((t) => t.saved);
-    assert.equal(new Set(all.map((k) => k.id)).size, 251);
-    assert.ok(
-      Math.min(...first.map((k) => k.score)) >=
-        Math.max(
-          ...all
-            .slice(30)
-            .filter((k) => k.inYours)
-            .map((k) => k.score),
-        ),
-    );
-    assert.deepEqual(all.at(-1)!, { id: ids.get("t299"), score: all.at(-1)!.score, inYours: false });
+    const stats = await scoreAndSave(tracking, args(["nurse"], { formula: BY_TITLE() }), 3);
+    assert.deepEqual(saved.sort(), [100, 100, 51], "the 250 of Yours and the applied job");
     assert.equal(stats.yours, 250);
     assert.equal(stats.applied, 1);
     assert.equal(stats.saved, 251, "every batch's rows counted, the batches saved at once");
-    const rows = await matches();
-    assert.equal(rows.size, 251);
+    assert.equal((await matches()).size, 251);
   });
 
   it("stops saving after a failed statement and fails the run", async () => {
@@ -527,7 +493,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
         return (await q(text, values)) as never;
       },
     };
-    await assert.rejects(scoreAndSave(failing, args(["nurse"], { formula: BY_TITLE() }), { concurrency: 1 }), /connection lost/);
+    await assert.rejects(scoreAndSave(failing, args(["nurse"], { formula: BY_TITLE() }), 1), /connection lost/);
     assert.equal(inserts, 2, "no batch starts after the failure");
   });
 });
@@ -561,7 +527,7 @@ describe("inParallel", () => {
 });
 
 describe("scoreChanged", () => {
-  it("saves and tells the changed matches in batches of 100, so each event fits a notification", async () => {
+  it("saves the changed matches", async () => {
     const kept = Array.from({ length: 250 }, () => [randomUUID(), 90, true]);
     const saved: number[] = [];
     const db = {
@@ -571,15 +537,12 @@ describe("scoreChanged", () => {
         return { rows: [], rowCount: (values[1] as string[]).length } as never;
       },
     };
-    const told: number[] = [];
     const stats = await scoreChanged(
       db,
       { userId: randomUUID(), roles: [roleOf("nurse")], useProfile: true, grade: 0, stage: "graduated", formula: MODEL },
       { key: "k", at: new Date().toISOString(), resumeMean: null, resumeSd: null },
-      { onSaved: (progress) => void told.push(progress.saved.length) },
     );
-    assert.deepEqual(saved, [100, 100, 50]);
-    assert.deepEqual(told, [100, 100, 50]);
+    assert.deepEqual(saved, [250]);
     assert.equal(stats.saved, 250);
   });
 });

@@ -6,8 +6,6 @@ import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
-import { EventSourceParserStream } from "eventsource-parser/stream";
-import { scoringEvent, SCORING_FAILED, type ScoringProgress } from "./api/scoringStream";
 import { HERO_ART } from "./components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
 import { callbackProblem, SIGN_IN_FAILED } from "./features/auth/signIn";
@@ -20,7 +18,6 @@ import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFro
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./features/profile/ParsingDialog";
 import { SESSION_KEY_PATTERN, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
 import { introState, endIntro, startIntro } from "./lib/cinematicIntro";
-import { config } from "./lib/config";
 import { initialsOf } from "./lib/format";
 import { prefersReducedMotion, wait } from "./lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
@@ -253,10 +250,6 @@ function openedText(job: Job): string {
 
 const isoNow = () => new Date().toISOString();
 
-const RETRY_MS = [1000, 2000, 4000, 8000, 8000]; // the waits before opening a dropped scoring stream again
-
-const NO_PROGRESS: ScoringProgress = { scored: 0, total: 0, found: 0 };
-
 const SEEN_KEY = "applyahead.seen";
 
 export default function App() {
@@ -312,7 +305,7 @@ export default function App() {
   const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
-  const [clickedWhileScoring, setClickedWhileScoring] = useState<Set<string>>(() => new Set()); // clicked while live scoring
+  const [scoring, setScoring] = useState(false); // the profile's save is scoring the jobs, until the lists have loaded again
   const [finished, setFinished] = useState<number | null>(null); // a scoring run just finished: the jobs in Yours
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
@@ -736,172 +729,6 @@ export default function App() {
     );
   }, []);
 
-  const [settling, setSettling] = useState(false); // a run has ended: its rows stay up until Yours has loaded again
-  // A run has ended: every tab loads again, its rows staying up meanwhile.
-  const settle = useCallback(() => {
-    setSettling(true);
-    setSavedProfile((s) => s && { ...s, scoring: false });
-    void refresh().then(() => {
-      setClickedWhileScoring(new Set());
-      setSettling(false);
-    });
-  }, [refresh]);
-
-  // --- live scoring
-
-  // A scoring run, live (GET /jobs/stream): matches queue best first and are released a few at a time, so the first
-  // screen's cards come in one by one. A dropped connection is opened again; the server resends what's saved so far.
-  const [scoringRunning, setScoringRunning] = useState(false);
-  // fresh: a new profile's matches, shown only as they're released; resume: a run already going when the page opened
-  // (or a profile changed), whose new matches join the list already loaded
-  const [scoringMode, setScoringMode] = useState<"fresh" | "resume">("fresh");
-  const [released, setReleased] = useState<Match[]>([]);
-  const [progress, setProgress] = useState<ScoringProgress>(NO_PROGRESS);
-  const [scoringRuns, setScoringRuns] = useState(0);
-  const scoringQueue = useRef<Match[]>([]);
-  const releasedCount = useRef(0); // cards released this run
-  const scoringKnown = useRef<Set<string>>(new Set());
-  const scoringDone = useRef<MatchCounts | null>(null);
-  const scoringGate = useRef<Promise<unknown>>(Promise.resolve()); // the stream opens once this has passed
-
-  const finishScoring = useCallback(
-    (counts: MatchCounts) => {
-      settle();
-      setFinished(counts.yours);
-      // The matches count, for How.
-      if (token) request<SavedProfile>("/profile", { token }).then(setSavedProfile, () => undefined);
-      void import("./lib/celebrate").then((m) => m.celebrate());
-    },
-    [settle, token],
-  );
-
-  const failScoring = useCallback(
-    (error: string) => {
-      scoringQueue.current = [];
-      scoringDone.current = null;
-      setScoringRunning(false);
-      settle();
-      showToast(error);
-    },
-    [settle, showToast],
-  );
-
-  // The stream, opened again (after a growing wait) each time it drops, until the run ends or is stopped.
-  useEffect(() => {
-    if (!scoringRunning || !token) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    let heard = 0;
-    void (async () => {
-      try {
-        await scoringGate.current;
-      } catch {
-        return; // the profile wasn't saved: no run to follow
-      }
-      let tries = 0;
-      while (!signal.aborted) {
-        const before = heard;
-        // fetch, not EventSource, so the request can carry the Authorization header. A 4xx ends the run with its
-        // sentence; a lost connection (or a 5xx) is opened again.
-        const res = await fetch(`${config.apiBase}/jobs/stream`, {
-          headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" },
-          cache: "no-store",
-          signal,
-        }).catch(() => null);
-        if (res && res.status >= 400 && res.status < 500) {
-          const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
-          if (!signal.aborted) failScoring(typeof body?.error === "string" ? body.error : SCORING_FAILED);
-          return;
-        }
-        if (res?.ok && res.body) {
-          const reader = res.body.pipeThrough(new TextDecoderStream()).pipeThrough(new EventSourceParserStream()).getReader();
-          const reading = new AbortController();
-          signal.addEventListener("abort", () => void reader.cancel().catch(() => undefined), { signal: reading.signal });
-          try {
-            for (;;) {
-              const { value, done } = await reader.read();
-              if (done || signal.aborted) break;
-              const event = scoringEvent(value);
-              if (!event) continue;
-              heard++;
-              if (event.type === "progress") setProgress({ scored: event.scored, total: event.total, found: event.found });
-              else if (event.type === "matches") {
-                const fresh = event.matches.filter((m) => !scoringKnown.current.has(m.jobId));
-                for (const m of fresh) scoringKnown.current.add(m.jobId);
-                scoringQueue.current = [...scoringQueue.current, ...fresh].sort((a, b) => (b.matchScore ?? 0) - (a.matchScore ?? 0));
-              } else if (event.type === "done") scoringDone.current = event.counts;
-              else failScoring(event.error);
-              if (event.type === "done" || event.type === "failed") {
-                void reader.cancel().catch(() => undefined);
-                return;
-              }
-            }
-          } catch {
-            // dropped: opened again below
-          } finally {
-            reading.abort();
-          }
-        }
-        if (signal.aborted) return;
-        tries = heard > before ? 0 : tries + 1;
-        if (tries >= RETRY_MS.length) {
-          failScoring("We lost touch with your scoring run. Your matches will be here when you come back.");
-          return;
-        }
-        await wait(RETRY_MS[tries]!);
-      }
-    })();
-    return () => controller.abort();
-  }, [scoringRunning, token, scoringRuns, failScoring]);
-
-  // Releases the next card each tick; once the run is done and every card is out, scoring's over.
-  useEffect(() => {
-    if (!scoringRunning) return;
-    const timer = setInterval(
-      () => {
-        if (scoringQueue.current.length) {
-          const room = 30 - releasedCount.current; // the cards a page shows first: once they're out, the rest (below them) go at once
-          // A long queue goes out a few cards a tick, so the first screen fills within a few ticks
-          const count =
-            prefersReducedMotion() || room <= 0 ? scoringQueue.current.length : Math.min(room, Math.ceil(scoringQueue.current.length / 30));
-          const next = scoringQueue.current.splice(0, count);
-          releasedCount.current += next.length;
-          setReleased((r) => [...r, ...next]);
-          return;
-        }
-        const counts = scoringDone.current;
-        if (!counts) return;
-        scoringDone.current = null;
-        setScoringRunning(false);
-        finishScoring(counts);
-      },
-      prefersReducedMotion() ? 16 : 90,
-    ); // a tick every 90ms, so the cards arrive a few at a time
-    return () => clearInterval(timer);
-  }, [scoringRunning, finishScoring]);
-
-  // after: the save the run waits for (the stream opens once it's in).
-  const beginScoring = useCallback((next: "fresh" | "resume", after: Promise<unknown> = Promise.resolve()) => {
-    scoringQueue.current = [];
-    releasedCount.current = 0;
-    scoringKnown.current = new Set();
-    scoringDone.current = null;
-    scoringGate.current = after;
-    setScoringMode(next);
-    setReleased([]);
-    setProgress(NO_PROGRESS);
-    setScoringRunning(true);
-    setScoringRuns((n) => n + 1);
-  }, []);
-
-  const stopScoring = useCallback(() => {
-    scoringQueue.current = [];
-    scoringDone.current = null;
-    setScoringRunning(false);
-    setReleased([]);
-    setProgress(NO_PROGRESS);
-  }, []);
-
   useEffect(() => {
     if (finished === null) return;
     const timer = setTimeout(() => setFinished(null), 5200); // the banner's fade (app.css) takes 5s
@@ -939,18 +766,11 @@ export default function App() {
     [readyToken],
   );
 
-  // Rows clicked while live scoring are kept out of the arriving matches too.
   const moveJob = useCallback(
     (job: Job | Match, from: Tab, to: Tab, appliedAt?: string) => {
       removeJob(from, job.jobId);
       insertJob(to, job, appliedAt);
       moveCount(from, to, job);
-      setClickedWhileScoring((s) => {
-        const next = new Set(s);
-        if (to === "clicked") next.add(job.jobId);
-        else next.delete(job.jobId);
-        return next;
-      });
     },
     [removeJob, insertJob, moveCount],
   );
@@ -1059,14 +879,13 @@ export default function App() {
     setSavedProfile(null);
     setResume(null);
     setFinished(null);
-    setSettling(false);
+    setScoring(false);
     setReviewing(false);
     setDraftState(blankDraft);
     setSavedDraft(blankDraft);
-    stopScoring();
-  }, [stopScoring]);
+  }, []);
 
-  // Signed in: loads the profile, or the newest parsed resume to review, and picks up a scoring run already going.
+  // Signed in: loads the profile, or the newest parsed resume to review.
   useEffect(() => {
     if (!authReady) return;
     if (!userId || !token) {
@@ -1087,7 +906,6 @@ export default function App() {
           setDraftState(fromProfile);
           setSavedDraft(fromProfile);
           setReviewing(false);
-          if (loadedProfile.scoring) beginScoring("resume");
         } else if (fromResume) {
           setDraftState(draftFromResume(fromResume));
           setReviewing(true);
@@ -1101,7 +919,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, token, resetSignedOut, beginScoring, showToast]);
+  }, [authReady, userId, token, resetSignedOut, showToast]);
 
   // --- dialogs
 
@@ -1200,8 +1018,9 @@ export default function App() {
 
   // --- confirming and saving the profile
 
-  // Saving shows its result at once: Jobs opens on Yours with the run, which follows the stream once the save is in. If
-  // the save fails, everything goes back as it was and the profile page returns with the draft to save again.
+  // Saving shows its result at once: Jobs opens on Yours, scoring, and every list loads again once the save (which scores
+  // the jobs) is in. If the save fails, everything goes back as it was and the profile page returns with the draft to save
+  // again.
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
       if (toSave.roles.length === 0) {
@@ -1220,31 +1039,32 @@ export default function App() {
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
-      const saving = request("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
+      const saving = request<{ yours: number }>("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
       // Inside the page swap, so the bar the save was made from is still in the old page's picture.
       go("jobs", () => {
-        setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0, scoring: true }));
+        setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
-        setClickedWhileScoring(new Set());
         setFinished(null);
         shownCards.clear();
-        beginScoring(kind === "save" ? "resume" : "fresh", saving);
+        setScoring(true);
         setTab("yours");
         setQueryText("");
         setSearchWords("");
       });
       try {
-        await saving;
-        // A changed profile: every list loads again from nothing.
-        if (kind === "save" && run === profileSaves.current) {
-          loadRuns.current = {};
-          setLists({});
-        }
+        const { yours } = await saving;
+        if (run !== profileSaves.current) return; // a newer save is on its way
+        await refresh();
+        setScoring(false);
+        setFinished(yours);
+        // The matches count, for How.
+        request<SavedProfile>("/profile", { token: accessToken }).then(setSavedProfile, () => undefined);
+        void import("./lib/celebrate").then((m) => m.celebrate());
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
-        stopScoring();
+        setScoring(false);
         setSavedProfile(savedProfile);
         setSavedDraft(savedDraft);
         setReviewing(reviewing);
@@ -1254,7 +1074,7 @@ export default function App() {
         showToast(errorMessage(err));
       }
     },
-    [token, draft, savedProfile, savedDraft, reviewing, openDialog, go, beginScoring, stopScoring, showToast],
+    [token, draft, savedProfile, savedDraft, reviewing, openDialog, go, refresh, showToast],
   );
 
   // --- signing in with Google or Microsoft, then carrying on with what the visitor was doing
@@ -1346,9 +1166,9 @@ export default function App() {
 
   // --- the list shown
 
-  // Scored jobs arrive in Yours; More roles lists the jobs not scored, so it's reloaded once scoring's done. When a run
-  // ends, its rows stay as they are until Yours has loaded again, so the list never blinks back to the skeleton.
-  const scoringHere = (scoringRunning || settling) && tab === "yours";
+  // While the save scores the jobs, Yours keeps the rows it has until it has loaded again, so the list never blinks back
+  // to the skeleton.
+  const scoringHere = scoring && tab === "yours";
   const canLoadMore = !!shownList.nextCursor && !shownList.loading && !shownList.error && !scoringHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1364,15 +1184,7 @@ export default function App() {
     return () => observer.disconnect();
   }, [canLoadMore, view, tab, showingTabRows, searchWords, shownList.nextCursor, loadList]);
 
-  const arrived = released.filter((m) => !clickedWhileScoring.has(m.jobId) && matchesSearch(m, searchWords) && passesFilters(m, filters));
-  let items: (Job | Match)[] = shownList.items;
-  if (scoringHere && scoringMode === "fresh") items = arrived;
-  else if (scoringHere) {
-    const known = new Set(shownList.items.map((item) => item.jobId));
-    items = [...shownList.items, ...arrived.filter((m) => !known.has(m.jobId))].sort(
-      (a, b) => (isMatch(b) ? b.matchScore : 0) - (isMatch(a) ? a.matchScore : 0),
-    );
-  }
+  const items: (Job | Match)[] = shownList.items;
 
   // --- which of the top jobs in Yours the user looks at, for retraining the match model (no change on screen)
 
@@ -1419,7 +1231,7 @@ export default function App() {
     if (!watchingSeen) flushSeen.current();
   }, [watchingSeen]);
 
-  // Watches the top cards while Yours is showing, again as they change (live scoring fills the list as it goes).
+  // Watches the top cards while Yours is showing, again as they change.
   const topIds = items
     .slice(0, 20) // only the top of Yours counts
     .map((item) => item.jobId)
@@ -1458,12 +1270,6 @@ export default function App() {
       for (const timer of timers.values()) clearTimeout(timer);
     };
   }, [readyToken, watchingSeen, topIds, seenJobIds]);
-
-  // Cards that came from the stream flash as they arrive; one the list already showed (a run picked up again) doesn't.
-  const arriving = useMemo(() => {
-    const listed = new Set(shownList.items.map((item) => item.jobId));
-    return new Set(released.filter((m) => !listed.has(m.jobId)).map((m) => m.jobId));
-  }, [released, shownList.items]);
 
   // --- the profile bars
 
@@ -1608,8 +1414,7 @@ export default function App() {
                 items={items}
                 clickedAt={shownList.clickedAt}
                 scoring={scoringHere}
-                run={{ running: scoringRunning, ...progress, finished }}
-                arriving={arriving}
+                run={{ running: scoring, finished }}
                 leaving={leaving}
                 loading={!scoringHere && shownList.loading}
                 error={(!scoringHere && shownList.error) || null}

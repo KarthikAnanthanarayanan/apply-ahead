@@ -238,16 +238,9 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .scan-row{display:flex;align-items:center;gap:10px}
 .scan-msg{flex:1;min-width:0}
 .scan-num{color:var(--slate);font-variant-numeric:tabular-nums;white-space:nowrap}
-.scan-num b{color:var(--navy);font-weight:600}
 .scan-dot{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:var(--brand)}
 .scan-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--brand);animation:ping 1.6s var(--ease) infinite}
 @keyframes ping{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(3)}}
-.scan-bar{margin-top:12px;height:8px;border-radius:var(--r-full);background:var(--tint-2);overflow:hidden}
-.scan-bar i{position:relative;display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb, var(--brand) 70%, #7FB0FF),var(--brand));transform-origin:left center;transform:scaleX(var(--b,0));animation:barGrow 640ms var(--ease) both;overflow:hidden}
-/* a soft light sweeps along the filled part while scoring is under way */
-.scan[data-state="busy"] .scan-bar i::after{content:"";position:absolute;inset:0;width:40%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);animation:sweep 1.2s var(--ease-io) infinite}
-@keyframes sweep{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
-@keyframes barGrow{from{transform:scaleX(var(--a,0))}}
 .scan[data-state="done"]{background:var(--c-new-bg);color:var(--c-new-fg);animation:scanOut 5s var(--ease) forwards}
 .scan[data-state="done"] .scan-num{color:var(--c-new-fg)}
 .scan-tick{flex:none;display:inline-flex}.scan-tick svg{width:16px;height:16px}
@@ -268,11 +261,8 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .job::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:var(--line);transition:opacity var(--t-press) linear}
 /* the row's hover and press tint is a layer that fades (opacity only) */
 .job::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb, var(--brand) 4%, var(--surface));opacity:0;transition:opacity var(--t-press) linear;pointer-events:none}
-.job.arrive:not(.in){transform:translateY(22px) scale(.985)}
 .job.in{opacity:1;transform:none}
 .job.in.instant{transition:none}
-.job.arrive.in::after{z-index:0;background:none;border:1.5px solid var(--brand);animation:flash 1300ms var(--ease) 120ms both}
-@keyframes flash{0%{opacity:0}20%,55%{opacity:.85}100%{opacity:0}}
 .job.leaving{transition:opacity 200ms var(--ease-exit),transform 200ms var(--ease-exit)!important;opacity:0!important;transform:translateX(24px)!important}
 .head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 18px}
 .tile{flex:0 0 52px;width:52px;height:52px;margin-top:2px;display:flex;align-items:center;justify-content:center}
@@ -605,7 +595,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
   .search:hover,.input:hover,.select:hover,.chipbox input:hover,.lvl .seg:hover{border-color:color-mix(in srgb, var(--slate) 58%, var(--surface))}
   .input:focus,.select:focus,.chipbox input:focus,.lvl .seg[aria-checked="true"]:hover{border-color:var(--brand)}
   .job.in:hover::after{opacity:1}
-  .job.arrive.in:hover::after{opacity:0}
   .job:hover::before,.job:hover + .job::before{opacity:0}
   .row-btns .ibtn{opacity:.6}
   .item:hover .row-btns .ibtn,.row-btns .ibtn:focus-visible{opacity:1}

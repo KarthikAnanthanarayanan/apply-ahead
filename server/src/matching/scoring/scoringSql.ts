@@ -111,29 +111,19 @@ interface KeptMatch {
   inYours: boolean;
 }
 
-export interface SavingProgress {
-  scored: number; // open jobs the run scored
-  saved: KeptMatch[]; // this batch
-}
-
-const FIRST_SAVED = 30; // saved and told first, so the best cards show at once
-const BATCH_SIZE = 100; // matches saved by each later statement
+const BATCH_SIZE = 100; // matches saved by each statement
 
 // queryAll runs the scoring statement (queryInParallel lets it use parallel workers); query runs the saves.
 interface ScoringDb extends Queryable {
   queryAll?: Queryable["query"];
 }
 
-// Scores every open job for the user and saves their matches: the best FIRST_SAVED of Yours first, then the rest in
-// batches, up to concurrency statements at once, while matches no longer kept are removed.
-export async function scoreAndSave(
-  db: ScoringDb,
-  args: ScoringArgs,
-  { onSaved = async () => {}, concurrency = 1 }: { onSaved?: (progress: SavingProgress) => unknown; concurrency?: number } = {},
-): Promise<ScoringStats> {
+// Scores every open job for the user and saves their matches in batches, up to concurrency statements at once, while
+// matches no longer kept are removed.
+export async function scoreAndSave(db: ScoringDb, args: ScoringArgs, concurrency = 1): Promise<ScoringStats> {
   // Saves nothing, so Postgres can scan the jobs with parallel workers. kept: Yours best first, then the jobs applied to.
   const { rows } = await (db.queryAll ?? db.query)<{
-    stats: Omit<ScoringStats, "yours" | "applied" | "saved" | "removed"> & { scored: number };
+    stats: Omit<ScoringStats, "yours" | "applied" | "saved" | "removed">;
     kept: [string, number, boolean][];
   }>(
     `${scoredCtes(args.roles.length)},
@@ -154,7 +144,6 @@ select json_build_object(
          'resumeMean', o.resume_mean,
          'resumeSd', o.resume_sd,
          'at', ${RUN_AT},
-         'scored', (select count(*) from graded)::int,
          'overCutoff', (select count(*) from ranked, params where ranked.score >= params.cutoff)::int
        ) as stats,
        (select coalesce(json_agg(json_build_array(k.id, k.score, k.in_yours)
@@ -167,27 +156,23 @@ from own o`,
   const kept: KeptMatch[] = keptRows.map(([id, score, inYours]) => ({ id, score, inYours }));
 
   const yoursCount = kept.filter((k) => k.inYours).length;
-  const batches = [kept.slice(0, Math.min(FIRST_SAVED, yoursCount))];
-  for (let start = batches[0]!.length; start < kept.length; start += BATCH_SIZE) batches.push(kept.slice(start, start + BATCH_SIZE));
   let rowsWritten = 0;
-
-  rowsWritten += await saveMatches(db, args.userId, batches[0]!);
-  await onSaved({ scored: stats.scored, saved: batches[0]! });
   let removed = 0;
   const tasks: (() => Promise<void>)[] = [
     async () => {
       const { rows } = await db.query<{ removed: number }>(REMOVE_SQL, [args.userId, kept.map((k) => k.id)]);
       removed = rows[0].removed;
     },
-    ...batches.slice(1).map((batch) => async () => {
-      const written = await saveMatches(db, args.userId, batch); // not saved += await: the batches run at once
-      rowsWritten += written;
-      await onSaved({ scored: stats.scored, saved: batch });
-    }),
   ];
+  for (let start = 0; start < kept.length; start += BATCH_SIZE) {
+    const batch = kept.slice(start, start + BATCH_SIZE);
+    tasks.push(async () => {
+      const written = await saveMatches(db, args.userId, batch); // not rowsWritten += await: the batches run at once
+      rowsWritten += written;
+    });
+  }
   await inParallel(tasks, concurrency);
-  const { scored: _scored, ...fromStatement } = stats;
-  return { ...fromStatement, yours: yoursCount, applied: kept.length - yoursCount, saved: rowsWritten, removed };
+  return { ...stats, yours: yoursCount, applied: kept.length - yoursCount, saved: rowsWritten, removed };
 }
 
 // Runs the tasks in order, up to limit at once. After a failure no more start, and the first failure is thrown once the
@@ -232,15 +217,10 @@ export const scoringKey = (args: ScoringArgs) =>
 
 // Grades only the jobs changed since the state's run, against its averages: a changed job is saved when it scores the
 // cutoff or more, was applied to, or is already a match. Nothing is removed: a full run does that.
-export async function scoreChanged(
-  db: ScoringDb,
-  args: ScoringArgs,
-  state: ScoredState,
-  { onSaved = async () => {} }: { onSaved?: (progress: SavingProgress) => unknown } = {},
-): Promise<ScoringStats> {
-  const { rows } = await (db.queryAll ?? db.query)<{ at: string | Date; scored: number; kept: [string, number, boolean][] }>(
+export async function scoreChanged(db: ScoringDb, args: ScoringArgs, state: ScoredState): Promise<ScoringStats> {
+  const { rows } = await (db.queryAll ?? db.query)<{ at: string | Date; kept: [string, number, boolean][] }>(
     `${scoredCtes(args.roles.length, true)}
-select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
+select ${RUN_AT} as at,
        (select coalesce(json_agg(json_build_array(g.id, g.score, g.id not in (select id from applied))
                                  order by g.score desc, g.id desc), '[]')
         from graded g, params
@@ -251,13 +231,7 @@ select ${RUN_AT} as at, (select count(*) from graded)::int as scored,
   );
   const row = rows[0]!;
   const kept: KeptMatch[] = row.kept.map(([id, score, inYours]) => ({ id, score, inYours }));
-  let rowsWritten = 0;
-  // In batches like a full run's, so each batch's event fits a notification (Postgres's NOTIFY takes at most 8000 bytes).
-  for (let start = 0; start < kept.length; start += BATCH_SIZE) {
-    const batch = kept.slice(start, start + BATCH_SIZE);
-    rowsWritten += await saveMatches(db, args.userId, batch);
-    await onSaved({ scored: row.scored, saved: batch });
-  }
+  const rowsWritten = await saveMatches(db, args.userId, kept);
   const yoursCount = kept.filter((k) => k.inYours).length;
   return {
     at: new Date(row.at).toISOString(),
