@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { embedBatchSize, embedContent, MAX_IN_FLIGHT, RESERVED_FOR_ON_DEMAND, withGeminiSlot } from "../geminiEmbed.js";
-import { generateContent } from "../generate.js";
-import { GeminiDailyQuotaError } from "../gemini.js";
+import { generateContent } from "../../generate.js";
+import { GeminiDailyQuotaError } from "../../gemini.js";
 
 const answer = () => Response.json({ candidates: [{ content: { parts: [{ text: "[]" }] } }] });
 // A 429 as Gemini sends it, naming the quota that was hit.

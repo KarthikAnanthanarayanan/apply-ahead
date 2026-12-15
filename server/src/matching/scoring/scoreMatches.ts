@@ -1,14 +1,14 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import type { ResumeProfile } from "../resumes/profile.js";
-import { loadLatestResumeProfile } from "../resumes/resumes.js";
+import type { ResumeProfile } from "../profile/profile.js";
+import { loadLatestResumeProfile } from "../profile/resumes.js";
 import { runQuery, queryInParallel } from "../../env/database.js";
 import { DATABASE_CONNECTIONS } from "../../../../database/client.js";
 import { errorMessage } from "../../env/errorMessage.js";
-import { personGrade, personStage, type PersonFacts } from "../resumes/personStageAndGrade.js";
-import type { MatchFormula } from "../model/matchFormula.js";
-import { modelInUse } from "../model/modelInUse.js";
-import { profileDetails, profileHash, profileText, ScoringProfileSchema } from "./profileText.js";
+import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
+import type { MatchFormula } from "./matchFormula.js";
+import { modelInUse } from "./modelInUse.js";
+import { profileDetails, profileHash, profileText, ScoringProfileSchema } from "../embedding/profileText.js";
 import {
   scoreAndSave,
   scoreChanged,

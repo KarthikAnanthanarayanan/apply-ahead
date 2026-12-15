@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { geminiClient, checkDailyQuota, markDailyQuotaUsedUp, GeminiBusyError, retryAfterMs, retryDelayMs } from "./gemini.js";
+import { geminiClient, checkDailyQuota, markDailyQuotaUsedUp, GeminiBusyError, retryAfterMs, retryDelayMs } from "../gemini.js";
 import { settings } from "../../env/settings.js";
 import { errorMessage } from "../../env/errorMessage.js";
 

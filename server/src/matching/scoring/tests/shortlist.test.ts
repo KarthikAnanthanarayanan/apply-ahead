@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
-import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature } from "../../model/matchFormula.js";
+import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature } from "../matchFormula.js";
 import {
   featuresOf,
   inParallel,

@@ -1,5 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
-import { settings } from "../../env/settings.js";
+import { settings } from "../env/settings.js";
 
 // Generation and embeddings have separate quotas, so running out of one leaves the other working
 type GeminiWork = "generation" | "embedding";

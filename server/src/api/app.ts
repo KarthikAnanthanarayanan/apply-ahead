@@ -5,12 +5,12 @@ import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { streamSSE } from "hono/streaming";
-import type { ConfirmResult } from "../matching/resumes/confirmProfile.js";
-import type { ResumeStatus } from "../matching/resumes/resumes.js";
-import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/resumes/uploadResume.js";
+import type { ConfirmResult } from "../matching/profile/confirmProfile.js";
+import type { ResumeStatus } from "../matching/profile/resumes.js";
+import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/profile/uploadResume.js";
 import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
-import type { ConfirmedProfile } from "../matching/resumes/profile.js";
+import type { ConfirmedProfile } from "../matching/profile/profile.js";
 import { type ScoringStreamServices, streamScoring } from "./scoringStream.js";
 import { rateLimit } from "./middleware.js";
 

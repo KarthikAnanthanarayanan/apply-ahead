@@ -11,7 +11,7 @@ import {
   retryAfterMs,
   retryDelayMs,
 } from "./gemini.js";
-import { settings } from "../../env/settings.js";
+import { settings } from "../env/settings.js";
 
 // Who a request is for. key: the user (one request of theirs is sent at a time); again: a retry or a second read of a
 // resume, which waits behind every first try.

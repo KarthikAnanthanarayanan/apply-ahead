@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { queryText } from "../ai/embedAndSave.js";
-import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../resumes/profile.js";
-import { personGrade } from "../resumes/personStageAndGrade.js";
+import { queryText } from "./embedAndSave.js";
+import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../profile/profile.js";
+import { personGrade } from "../profile/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
 
 // A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;

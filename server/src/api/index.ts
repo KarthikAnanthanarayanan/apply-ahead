@@ -3,9 +3,9 @@ import { listYours } from "../jobBoards/feed/matchFeed.js";
 import { toMatch } from "../jobBoards/feed/shared.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
 import { listenForScoring } from "../matching/scoring/scoringEvents.js";
-import { confirmProfile } from "../matching/resumes/confirmProfile.js";
-import { loadResumeStatus } from "../matching/resumes/resumes.js";
-import { uploadResume } from "../matching/resumes/uploadResume.js";
+import { confirmProfile } from "../matching/profile/confirmProfile.js";
+import { loadResumeStatus } from "../matching/profile/resumes.js";
+import { uploadResume } from "../matching/profile/uploadResume.js";
 import {
   API_BOSS_OPTIONS,
   isScoring,
@@ -24,7 +24,7 @@ import { countMatches, countMatchViews, loadMatchCards, setApplied } from "../..
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
-import { ConfirmedProfileSchema } from "../matching/resumes/profile.js";
+import { ConfirmedProfileSchema } from "../matching/profile/profile.js";
 import { ScoringRelay } from "./scoringStream.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);

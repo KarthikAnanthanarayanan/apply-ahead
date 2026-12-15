@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
 import { listYours } from "../../jobBoards/feed/matchFeed.js";
-import type { ResumeStatus } from "../../matching/resumes/resumes.js";
-import { uploadResume } from "../../matching/resumes/uploadResume.js";
+import type { ResumeStatus } from "../../matching/profile/resumes.js";
+import { uploadResume } from "../../matching/profile/uploadResume.js";
 import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
 
@@ -187,7 +187,7 @@ describe("POST /api/resume", () => {
 
 describe("POST /api/profile/confirm", () => {
   it("returns 400 with the validation message for invalid input", async () => {
-    const { confirmProfile } = await import("../../matching/resumes/confirmProfile.js");
+    const { confirmProfile } = await import("../../matching/profile/confirmProfile.js");
     const res = await app({
       // The real validation runs first and returns before touching the database.
       confirmProfile: (userId, body) => confirmProfile(undefined as never, userId, body),

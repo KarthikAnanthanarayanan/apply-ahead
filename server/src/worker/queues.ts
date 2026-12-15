@@ -16,7 +16,7 @@ export const EMBED_JOBS = "embed-jobs";
 export const CLEANSE_DATA = "cleanse-data";
 export const SCORE_MATCHES = "score-matches";
 export const PARSE_RESUME = "parse-resume";
-// Retrains the match model from what users did (matching/model/retrainFromUsers.ts) and saves a new version when it makes no
+// Retrains the match model from what users did (matching/training/retrainFromUsers.ts) and saves a new version when it makes no
 // more mistakes than the one in use.
 export const RECALIBRATE_MATCHING = "recalibrate-matching";
 // Finds new company boards in Common Crawl's newest snapshot and saves those with an Australian job.

@@ -7,9 +7,9 @@ import {
   saveJobSummaryEmbeddings,
 } from "../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { jobSummaryText } from "../scoring/summaryText.js";
+import { jobSummaryText } from "./summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./geminiEmbed.js";
-import { GeminiDailyQuotaError } from "./gemini.js";
+import { GeminiDailyQuotaError } from "../gemini.js";
 import { errorMessage } from "../../env/errorMessage.js";
 import { runQuery } from "../../env/database.js";
 

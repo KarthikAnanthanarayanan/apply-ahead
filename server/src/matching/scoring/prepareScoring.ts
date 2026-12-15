@@ -1,13 +1,13 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { embedNew, embedTitles, queryText, toVector } from "../ai/embedAndSave.js";
-import { embedContent } from "../ai/geminiEmbed.js";
-import { loadLatestResumeProfile } from "../resumes/resumes.js";
+import { embedNew, embedTitles, queryText, toVector } from "../embedding/embedAndSave.js";
+import { embedContent } from "../embedding/geminiEmbed.js";
+import { loadLatestResumeProfile } from "../profile/resumes.js";
 import { runQuery } from "../../env/database.js";
 import { errorMessage } from "../../env/errorMessage.js";
-import { personGrade } from "../resumes/personStageAndGrade.js";
-import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "./profileText.js";
-import { GRADE_WORDS, summaryText } from "./summaryText.js";
+import { personGrade } from "../profile/personStageAndGrade.js";
+import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "../embedding/profileText.js";
+import { GRADE_WORDS, summaryText } from "../embedding/summaryText.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 
 // What a scoring run compares, embedded when the user confirms their profile so the run itself calls no AI: each role's

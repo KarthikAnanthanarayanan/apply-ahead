@@ -1,10 +1,10 @@
 import { supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
-import { loadLatestResumeProfile } from "../resumes/resumes.js";
+import { loadLatestResumeProfile } from "../profile/resumes.js";
 import { runQuery, queryInParallel } from "../../env/database.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
-import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "./matchFormula.js";
-import { modelInUse, type MatchModelRow } from "./modelInUse.js";
+import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
+import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";
 import { scoringArgs, scoringInputs } from "../scoring/scoreMatches.js";
 import { featuresOf, loadJobFeatures, type ScoredJob } from "../scoring/shortlist.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./userFeedback.js";

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { generateContent, FairLine, type Requester } from "../generate.js";
 import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini.js";
-import { settings } from "../../../env/settings.js";
+import { settings } from "../../env/settings.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -233,7 +233,7 @@ describe("FairLine", () => {
   });
 });
 
-const SRC = path.resolve(import.meta.dirname, "../../..");
+const SRC = path.resolve(import.meta.dirname, "../..");
 const AI = path.resolve(import.meta.dirname, "..");
 
 function sourceFiles(dir: string): string[] {
