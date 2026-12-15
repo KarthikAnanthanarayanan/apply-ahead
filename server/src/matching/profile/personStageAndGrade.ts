@@ -1,4 +1,5 @@
-import type { Education, Level } from "./profileSchemas.js";
+import type { Level } from "../../shared/levels.js";
+import type { Education } from "./profileSchemas.js";
 
 // What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
 // requirement: a job asking for more years is only graded lower, by its level.

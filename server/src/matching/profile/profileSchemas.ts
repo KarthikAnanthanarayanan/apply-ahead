@@ -1,220 +1,111 @@
 import { z } from "zod";
+import { LEVELS, type Level } from "../../shared/levels.js";
 
-// Entry covers students, interns, graduates and juniors; senior covers leads, managers and executives.
-export const LEVELS = ["entry", "mid", "senior"] as const;
-export type Level = (typeof LEVELS)[number];
+const text = z.string().trim();
 
-// Levels saved before there were three, as they map now.
-const LEGACY_LEVELS: Record<string, Level> = { junior: "entry", lead: "senior", executive: "senior" };
-
-export function readLevel(value: unknown): unknown {
-  return typeof value === "string" && value in LEGACY_LEVELS ? LEGACY_LEVELS[value] : value;
-}
-
-// The most entries Gemini is asked for. The limit is checked again after empty entries are dropped.
-const withMax = <T extends z.ZodArray>(schema: T, max: number) => (Number.isFinite(max) ? schema.meta({ maxItems: max }) : schema);
-
-// Trimmed, with empty entries dropped before any limit is checked.
-const textList = (max = Infinity) =>
-  withMax(z.array(z.string()), max)
-    .transform((items) => items.map((item) => item.trim()).filter(Boolean))
-    .refine((items) => items.length <= max, `at most ${max} entries`);
-const text = z.string().transform((value) => value.trim());
-const optionalText = text.nullable();
-
-// Entries that say nothing (a role with neither a title nor a highlight) are dropped before the limit is checked.
-const listOf = <T extends z.ZodType>(entry: T, max: number, what: string, saysSomething: (entry: z.output<T>) => unknown) =>
-  withMax(z.array(entry), max)
-    .transform((entries) => entries.filter(saysSomething))
-    .refine((entries) => entries.length <= max, `at most ${max} ${what}`);
-// Roles with at most this many highlights each: Gemini gives each role one dense sentence, two when it holds two
-// distinct achievements, however long the resume's account of it, so a parse's output stays about the same size.
-const experienceList = (maxHighlights: number) =>
-  listOf(
-    z.object({
-      title: text,
-      company: optionalText,
-      start: optionalText, // "YYYY-MM", or "YYYY" when the resume gives only the year
-      end: optionalText, // null when it's the current role
-      highlights: textList(maxHighlights),
-    }),
-    8,
-    "roles",
-    (role) => role.title || role.highlights.length > 0,
-  );
-const projectList = listOf(
-  z.object({ name: text, description: text, tools: textList() }),
-  6,
-  "projects",
-  (project) => project.name || project.description,
-);
-
-// One qualification, in the parts the profile shows: completed is false while they're still studying for it, and
-// graduation_year is then the year they expect to finish.
-export const EducationSchema = z.object({
-  qualification: text,
-  institution: optionalText,
-  graduation_year: z.number().int().min(1950).max(2100).nullable(),
-  completed: z.boolean(),
-});
-export type Education = z.infer<typeof EducationSchema>;
-const educationList = listOf(EducationSchema, 4, "education entries", (entry) => entry.qualification || entry.institution);
-
-// Gemini's reading of a resume, as it's asked for it and saved to resumes.gemini_profile. The user confirms its roles,
-// level, education, experience and projects. candidate_name is only used to check the summary leaves it out, and isn't
-// saved. suggested_roles asks for 3 to 5; fewer is still kept, rather than failing a parse that found fewer.
+// What gemini outputs after reading and destructuring a resume
 export const ParsedResumeSchema = z.object({
   summary: z.string(),
   level: z.enum(LEVELS),
   years_experience: z.number().min(0).max(60).nullable(),
   suggested_roles: z.array(z.string().min(1)).min(1).max(5).meta({ minItems: 3, maxItems: 5 }),
-  skills: textList(30),
-  experience: experienceList(2),
-  education: educationList,
-  projects: projectList,
+  skills: list(text, 30),
+  experience: list(
+    z.object({
+      title: text,
+      company: text.nullable(),
+      start: text.nullable(), // "YYYY-MM", or "YYYY" when the resume gives only the year
+      end: text.nullable(), // null when it's the current role
+      highlights: list(text, 2),
+    }),
+    8,
+    (role) => role.title || role.highlights.length > 0,
+  ),
+  education: list(
+    z.object({
+      qualification: text,
+      institution: text.nullable(),
+      graduation_year: z.number().int().min(1950).max(2100).nullable(),
+      completed: z.boolean(),
+    }),
+    4,
+    (entry) => entry.qualification || entry.institution,
+  ),
+  projects: list(z.object({ name: text, description: text, tools: list(text) }), 6, (project) => project.name || project.description),
   candidate_name: z.string().nullable(),
 });
 
-// A parse as stored: one saved before projects has none, one saved with a level from before there were three reads
-// as the level it became, and one saved before highlights were cut to two has up to four a role.
-export const ResumeProfileSchema = ParsedResumeSchema.omit({ candidate_name: true }).extend({
-  level: z.preprocess(readLevel, z.enum(LEVELS)),
-  experience: experienceList(4),
-  projects: projectList.default([]),
-});
-export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
-
-// What the user confirms on the confirm page: the level, details and roles are saved to profiles.
-export const ConfirmedProfileSchema = z.object(
-  {
-    wanted_roles: z
-      .array(
-        z
-          .string({ message: "Each wanted role must be text." })
-          .transform(withoutLineBreaksOrTabs) // a role is one line: its chip, and the first line of its summary
-          .pipe(
-            z
-              .string()
-              .trim()
-              .min(1, { message: "A wanted role can't be empty." })
-              .max(100, {
-                message: "A wanted role can be at most 100 characters.",
-              })
-              .refine(isPrintable, { message: "A wanted role can't contain control characters." }),
-          ),
-        { message: "wanted_roles must be a list of roles." },
-      )
-      .min(1, { message: "Choose at least 1 wanted role." })
-      .max(5, { message: "Choose at most 5 wanted roles." })
-      .transform((roles) => [...new Set(roles)]),
-    level: z.preprocess(
-      readLevel,
-      z.enum(LEVELS, {
-        message: `level must be one of ${LEVELS.join(", ")}.`,
-      }),
-    ),
-    // What the user confirmed or edited on their profile, in the parse's shapes. Left out, confirming takes them from
-    // their newest parsed resume.
-    education: optionalList(
-      z
-        .array(
-          z.object({
-            qualification: editedText("A qualification", 200),
-            institution: editedText("An institution", 200).nullable(),
-            graduation_year: z
-              .number({ message: "A graduation year must be a number." })
-              .int({ message: "A graduation year must be a whole year." })
-              .min(1950, { message: "A graduation year must be 1950 or later." })
-              .max(2100, { message: "A graduation year must be 2100 or earlier." })
-              .nullable(),
-            completed: z.boolean({ message: "completed must be true or false." }),
-          }),
-          { message: "education must be a list of qualifications." },
-        )
-        .max(8, { message: "Add at most 8 education entries." }),
-    ),
-    experience: optionalList(
-      z
-        .array(
-          z.object({
-            title: editedText("A role's title", 200),
-            company: editedText("A role's company", 200).nullable(),
-            start: editedText("A role's start", 40).nullable(),
-            end: editedText("A role's end", 40).nullable(),
-            highlights: z.array(editedText("Each thing you did", 500)).max(10, { message: "Add at most 10 points to a role." }),
-          }),
-          { message: "experience must be a list of roles." },
-        )
-        .max(12, { message: "Add at most 12 roles." }),
-    ),
-    projects: optionalList(
-      z
-        .array(
-          z.object({
-            name: editedText("A project's name", 200),
-            description: editedText("A project's description", 1000),
-            tools: z.array(editedText("Each tool", 100)).max(20, { message: "Add at most 20 tools to a project." }),
-          }),
-          { message: "projects must be a list of projects." },
-        )
-        .max(10, { message: "Add at most 10 projects." }),
-    ),
-  },
-  { message: "The body must be a JSON object." },
-);
-
-// One line of text the user typed, trimmed, at most max characters.
-function editedText(what: string, max: number) {
+// Gemini is told the most entries it may give, and the limit is checked again once empty entries are dropped.
+function list<T extends z.ZodType>(entry: T, max?: number, saysSomething: (entry: z.output<T>) => unknown = Boolean) {
   return z
-    .string({ message: `${what} must be text.` })
-    .transform(withoutLineBreaksOrTabs)
-    .pipe(
-      z
-        .string()
-        .trim()
-        .max(max, { message: `${what} can be at most ${max} characters.` })
-        .refine(isPrintable, { message: `${what} can't contain control characters.` }),
-    );
+    .array(entry)
+    .meta({ maxItems: max })
+    .transform((entries) => entries.filter(saysSomething))
+    .refine((entries) => !max || entries.length <= max);
+}
+
+export const ResumeProfileSchema = ParsedResumeSchema.omit({ candidate_name: true });
+export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
+export type Education = ResumeProfile["education"][number];
+
+// Structure when user confirms
+export const ConfirmedProfileSchema = z.object({
+  wanted_roles: z
+    .array(line(100).min(1))
+    .min(1)
+    .max(5)
+    .transform((roles) => [...new Set(roles)]),
+  level: z.enum(LEVELS),
+  education: optionalList(
+    z.object({
+      qualification: line(200),
+      institution: line(200).nullable(),
+      graduation_year: z.number().int().min(1950).max(2100).nullable(),
+      completed: z.boolean(),
+    }),
+    8,
+  ),
+  experience: optionalList(
+    z.object({
+      title: line(200),
+      company: line(200).nullable(),
+      start: line(40).nullable(),
+      end: line(40).nullable(),
+      highlights: z.array(line(500)).max(10),
+    }),
+    12,
+  ),
+  projects: optionalList(z.object({ name: line(200), description: line(1000), tools: z.array(line(100)).max(20) }), 10),
+});
+export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;
+
+// One line the user typed: control characters, line breaks and broken unicode become spaces, and it's trimmed.
+function line(max: number) {
+  return z
+    .string()
+    .overwrite((value) => value.replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]+/gu, " "))
+    .trim()
+    .max(max);
 }
 
 // A list the body may leave out (a stored profile has null until it's confirmed with one).
-function optionalList<T extends z.ZodType>(schema: T) {
-  return schema
+function optionalList<T extends z.ZodType>(entry: T, max: number) {
+  return z
+    .array(entry)
+    .max(max)
     .nullish()
     .transform((value) => value ?? undefined)
     .optional();
 }
 
-export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;
-
-function withoutLineBreaksOrTabs(text: string): string {
-  return text.replace(/[\r\n\v\f\u0085\u2028\u2029]+|\t/g, " ");
+// A confirmed profile as scoring reads it from profiles. Its education, experience and projects replace the resume
+// parse's; null on a profile confirmed before it had them.
+export interface ScoringProfile {
+  wanted_roles: string[];
+  role_summaries: (string | null)[]; // wanted_roles[i]'s summary, null while it isn't worked out
+  level: Level;
+  education: Education[] | null;
+  experience: ResumeProfile["experience"] | null;
+  projects: ResumeProfile["projects"] | null;
+  profile_hash: string | null;
 }
-
-function isPrintable(text: string): boolean {
-  return !/[\u0000-\u001f\u007f]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/.test(text);
-}
-
-// A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;
-// null on a profile saved before it had them.
-const orNull = <T extends z.ZodType>(schema: T) => schema.nullish().transform((value) => value ?? null);
-export const ScoringProfileSchema = z.object({
-  wanted_roles: z.array(z.string()).min(1), // the user's roles, in their order
-  role_summaries: z.array(z.string().nullable()).default([]), // each role's summary, null while it isn't worked out
-  level: z.preprocess(readLevel, z.enum(LEVELS)),
-  education: orNull(z.array(EducationSchema)),
-  experience: orNull(
-    z.array(
-      z.object({
-        title: z.string(),
-        company: z.string().nullable(),
-        start: z.string().nullable(),
-        end: z.string().nullable(),
-        highlights: z.array(z.string()),
-      }),
-    ),
-  ),
-  projects: orNull(z.array(z.object({ name: z.string(), description: z.string(), tools: z.array(z.string()) }))),
-  profile_hash: orNull(z.string()),
-});
-export type ScoringProfile = z.infer<typeof ScoringProfileSchema>;

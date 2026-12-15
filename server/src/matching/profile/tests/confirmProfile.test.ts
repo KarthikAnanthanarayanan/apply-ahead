@@ -8,16 +8,13 @@ import { ConfirmedProfileSchema } from "../profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
 
-const messages = (input: unknown) => ConfirmedProfileSchema.safeParse(input).error!.issues.map((i) => i.message);
+const failedPaths = (input: unknown) => ConfirmedProfileSchema.safeParse(input).error!.issues.map((i) => i.path.join("."));
 
-describe("ConfirmedProfileSchema messages", () => {
-  it("names the field in every message", () => {
-    assert.deepEqual(messages([1, 2]), ["The body must be a JSON object."]);
-    assert.deepEqual(messages({ wanted_roles: [], level: "boss" }), [
-      "Choose at least 1 wanted role.",
-      "level must be one of entry, mid, senior.",
-    ]);
-    assert.deepEqual(messages({ wanted_roles: "Nurse", level: "mid" }), ["wanted_roles must be a list of roles."]);
+describe("ConfirmedProfileSchema", () => {
+  it("refuses a body that isn't a profile, naming each field that's wrong", () => {
+    assert.deepEqual(failedPaths([1, 2]), [""]);
+    assert.deepEqual(failedPaths({ wanted_roles: [], level: "junior" }), ["wanted_roles", "level"]);
+    assert.deepEqual(failedPaths({ wanted_roles: "Nurse", level: "mid" }), ["wanted_roles"]);
   });
 });
 
@@ -83,14 +80,6 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.deepEqual(await saved(), ACCOUNTANT);
     await confirm({ ...ACCOUNTANT, experience: [], projects: [] });
     assert.deepEqual(await saved(), { ...ACCOUNTANT, experience: [], projects: [] });
-  });
-
-  it("reads a level saved before there were three", async () => {
-    const { confirm, saved } = await newUser();
-    await confirm({ ...ACCOUNTANT, level: "junior" });
-    assert.equal((await saved()).level, "entry");
-    await confirm({ ...ACCOUNTANT, level: "executive" });
-    assert.equal((await saved()).level, "senior");
   });
 
   // Without details: details read back from the database come with their keys in jsonb's order, which the comparison
@@ -164,12 +153,10 @@ describe("ConfirmedProfileSchema text", () => {
     assert.deepEqual(parsed.wanted_roles, ["Pastry Chef 0: Pilot"]);
   });
 
-  it("refuses NUL, other control characters and broken unicode, which the database can't store", () => {
-    for (const bad of [{ wanted_roles: ["Nur\u0000se"] }, { wanted_roles: ["Nur\u0007se"] }, { wanted_roles: ["Nurse \ud800"] }]) {
-      const parsed = parseWith(bad);
-      assert.equal(parsed.success, false, JSON.stringify(bad));
-      assert.match(parsed.error!.issues.map((issue) => issue.message).join("; "), /control characters/);
-    }
+  it("turns NUL, other control characters and broken unicode, which the database can't store, into spaces", () => {
+    for (const role of ["Nur\u0000se", "Nur\u0007se", "Nur\ud800se"])
+      assert.deepEqual(parseWith({ wanted_roles: [role] }).data?.wanted_roles, ["Nur se"]);
+    assert.equal(parseWith({ wanted_roles: ["\u0000"] }).success, false);
   });
 
   it("keeps a role to one line and 100 characters", () => {

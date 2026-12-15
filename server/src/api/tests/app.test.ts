@@ -198,7 +198,7 @@ describe("POST /api/profile/confirm", () => {
     });
     assert.equal(res.status, 400);
     const { error } = (await res.json()) as { error: string };
-    assert.match(error, /level must be one of/);
+    assert.match(error, /Invalid option: expected one of "entry"\|"mid"\|"senior"/);
   });
 
   it("returns 400 for a body that isn't JSON", async () => {

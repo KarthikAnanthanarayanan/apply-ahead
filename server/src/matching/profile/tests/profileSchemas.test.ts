@@ -11,12 +11,13 @@ const OLDER_PROFILE = {
   summary: "Builds web apps.",
   city: "Sydney",
   state: "New South Wales",
-  level: "junior",
+  level: "entry",
   years_experience: 1,
   suggested_roles: ["Software Engineer"],
   skills: ["React"],
   experience: [],
   education: [{ qualification: "Bachelor of IT", institution: "UTS", graduation_year: 2025, completed: true }],
+  projects: [],
 };
 
 // A role with this title and these highlights and nothing else.
@@ -25,10 +26,6 @@ function untitledRole(title: string, highlights: string[]) {
 }
 
 describe("ResumeProfileSchema", () => {
-  it("reads a profile parsed before projects were asked for", () => {
-    assert.deepEqual(ResumeProfileSchema.parse(OLDER_PROFILE).projects, []);
-  });
-
   it("never keeps the candidate's name, nor the work rights or location older parses had", () => {
     const parsed = ResumeProfileSchema.parse({
       ...OLDER_PROFILE,
@@ -55,16 +52,14 @@ describe("ResumeProfileSchema", () => {
     });
     assert.deepEqual(parsed.skills, ["React", "Node.js"]);
     assert.deepEqual(parsed.education, [{ qualification: "BIT", institution: "UTS", graduation_year: 2025, completed: true }]);
-    assert.equal(parsed.level, "entry", "a junior saved before there were three levels");
     assert.deepEqual(parsed.experience, [{ title: "Developer", company: "Acme", start: "2024-01", end: null, highlights: ["Built X"] }]);
     assert.deepEqual(parsed.projects, [{ name: "Scraper", description: "Collects jobs", tools: ["Node.js"] }]);
   });
 
-  it("checks the limits after empty entries are dropped, with up to four highlights a role in a parse saved before two", () => {
-    const highlights = ["a", "", "b", " ", "c", "d"];
-    const role = { title: "Dev", company: null, start: null, end: null, highlights };
+  it("checks the limits after empty entries are dropped", () => {
+    const role = untitledRole("Dev", ["a", "", "b", " "]);
     assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [role] }).success, true);
-    const tooMany = { ...role, highlights: ["a", "b", "c", "d", "e"] };
+    const tooMany = { ...role, highlights: ["a", "b", "c"] };
     assert.equal(ResumeProfileSchema.safeParse({ ...OLDER_PROFILE, experience: [tooMany] }).success, false);
   });
 
@@ -113,6 +108,7 @@ describe("ParsedResumeSchema", () => {
   });
 
   it("refuses an answer without projects", () => {
-    assert.equal(ParsedResumeSchema.safeParse(OLDER_PROFILE).success, false);
+    const { projects: _projects, ...withoutProjects } = OLDER_PROFILE;
+    assert.equal(ParsedResumeSchema.safeParse({ ...withoutProjects, candidate_name: null }).success, false);
   });
 });

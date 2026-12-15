@@ -1,6 +1,6 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { ScoringProfileSchema, type ResumeProfile } from "../profile/profileSchemas.js";
+import type { ResumeProfile, ScoringProfile } from "../profile/profileSchemas.js";
 import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
@@ -104,16 +104,16 @@ async function tellSaved(onEvent: (event: RunEvent) => unknown, runProgress: { f
 }
 
 export function scoringInputs(savedProfile: unknown, parsedResume: ResumeProfile | null, now: Date): ScoringInputs | null {
-  const profile = ScoringProfileSchema.safeParse(savedProfile);
-  if (!profile.success) return null;
-  const details = profileDetails(profile.data, parsedResume);
-  const savedProfileHash = profile.data.profile_hash;
+  const profile = savedProfile as ScoringProfile | null;
+  if (!profile?.level || profile.wanted_roles.length === 0) return null;
+  const details = profileDetails(profile, parsedResume);
+  const savedProfileHash = profile.profile_hash;
   // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
   // wanted_roles[i]'s).
   const summaryOf = new Map<string, string | null>();
-  profile.data.wanted_roles.forEach((role, i) => {
+  profile.wanted_roles.forEach((role, i) => {
     const title = normaliseTitle(role);
-    if (title && !summaryOf.has(title)) summaryOf.set(title, profile.data.role_summaries[i] ?? null);
+    if (title && !summaryOf.has(title)) summaryOf.set(title, profile.role_summaries[i] ?? null);
   });
   return {
     roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
