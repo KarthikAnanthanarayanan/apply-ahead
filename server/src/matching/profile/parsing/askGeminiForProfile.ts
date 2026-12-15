@@ -1,9 +1,9 @@
-import { type Requester, generateStructured } from "../../gemini/generate.js";
+import { generateStructured } from "../../gemini/generate.js";
 import { academicYear } from "../personStageAndGrade.js";
 import { ResumeProfileSchema, type ResumeProfile } from "../profileSchemas.js";
 
-export async function askGeminiForProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
-  return generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, { requester });
+export async function askGeminiForProfile(contents: string, requester?: string): Promise<ResumeProfile> {
+  return generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, requester);
 }
 
 // Today's date comes last, so everything before it is the same in every request and Gemini's implicit cache serves it.

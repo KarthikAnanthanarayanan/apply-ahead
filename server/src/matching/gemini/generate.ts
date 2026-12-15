@@ -13,13 +13,6 @@ import {
 } from "./geminiClient.js";
 import { settings } from "../../../../database/env.js";
 
-// Who a request is for. key: the user (one request of theirs is sent at a time); again: a retry or a second read of a
-// resume, which waits behind every first try.
-export interface Requester {
-  key: string;
-  again?: boolean;
-}
-
 const WINDOW_MS = 60_000;
 
 // One line for every request of a kind in this process. A request starts once fewer than maxInFlight are in flight,
@@ -37,19 +30,21 @@ export class FairLine {
   // maxInFlight: requests sent at once; perWindow: requests sent in any one window (a minute).
   constructor(private readonly limits: () => { maxInFlight: number; perWindow: number }) {}
 
-  async run<T>(requester: Requester, request: () => Promise<T>): Promise<T> {
+  // key: who the request is for, such as the user (one request of theirs is sent at a time). again: a retry, which waits
+  // behind every first try.
+  async run<T>(key: string, request: () => Promise<T>, again = false): Promise<T> {
     await new Promise<void>((start) => {
-      const queues = this.waiting[requester.again ? 1 : 0];
-      const queue = queues.get(requester.key) ?? [];
+      const queues = this.waiting[again ? 1 : 0];
+      const queue = queues.get(key) ?? [];
       queue.push(start);
-      queues.set(requester.key, queue);
+      queues.set(key, queue);
       this.pump();
     });
     try {
       return await request();
     } finally {
       this.inFlight--;
-      this.busyKeys.delete(requester.key);
+      this.busyKeys.delete(key);
       this.pump();
     }
   }
@@ -102,7 +97,7 @@ export async function generateStructured<T extends z.ZodType>(
   schema: T,
   systemInstruction: string,
   contents: string,
-  { requester }: { requester?: Requester } = {}, // whose request it is, for its place in the line (FairLine)
+  requester?: string, // whose request it is, for its place in the line (FairLine)
 ): Promise<z.infer<T>> {
   const response = await generateContent(
     {
@@ -137,7 +132,7 @@ export async function generateStructured<T extends z.ZodType>(
 // Throws GeminiRefusedError when every model refused, GeminiDailyQuotaError when every model's daily quota is used up.
 export async function generateContent(
   params: Omit<GenerateContentParameters, "model">,
-  requester: Requester = { key: `unnamed:${++unnamed}` },
+  requester = `unnamed:${++unnamed}`,
 ): Promise<GenerateContentResponse> {
   const ai = geminiClient();
   const models = settings.geminiFallbackModel ? [settings.geminiModel, settings.geminiFallbackModel] : [settings.geminiModel];
@@ -151,9 +146,7 @@ export async function generateContent(
         checkDailyQuota("generation", model);
         try {
           // Waiting for a retry doesn't hold a place in the line, and the retry waits behind first tries.
-          return await line.run(index === 0 && attempt === 1 ? requester : { ...requester, again: true }, () =>
-            ai.models.generateContent({ ...params, model }),
-          );
+          return await line.run(requester, () => ai.models.generateContent({ ...params, model }), index > 0 || attempt > 1);
         } catch (err) {
           if (!(err instanceof GeminiBusyError)) throw err;
           const askedWaitMs = retryAfterMs(err.body);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { generateContent, FairLine, type Requester } from "../generate.js";
+import { generateContent, FairLine } from "../generate.js";
 import { GeminiDailyQuotaError, GeminiRefusedError } from "../geminiClient.js";
 import { settings } from "../../../../../database/env.js";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -175,14 +175,15 @@ class Harness {
     this.line = new FairLine(() => ({ maxInFlight, perWindow: 1_000 }));
   }
 
-  send(name: string, requester: Requester) {
+  send(name: string, key: string, again = false) {
     return this.line.run(
-      requester,
+      key,
       () =>
         new Promise<void>((resolve) => {
           this.started.push(name);
           this.finishers.set(name, resolve);
         }),
+      again,
     );
   }
 
@@ -195,7 +196,7 @@ class Harness {
 describe("FairLine", () => {
   it("sends one request per user at a time, letting other users' go meanwhile", async () => {
     const h = new Harness(3);
-    const done = [h.send("a1", { key: "a" }), h.send("a2", { key: "a" }), h.send("b1", { key: "b" })];
+    const done = [h.send("a1", "a"), h.send("a2", "a"), h.send("b1", "b")];
     await sleep(0);
     assert.deepEqual(h.started, ["a1", "b1"]); // a slot is free, but a2 waits for a1
     await h.finish("a1");
@@ -208,13 +209,13 @@ describe("FairLine", () => {
   it("sends first tries before retries, and users take turns within each", async () => {
     const h = new Harness(1);
     const done = [
-      h.send("x", { key: "x" }), // holds the only slot while the rest arrive
-      h.send("a-retry", { key: "a", again: true }),
-      h.send("b1", { key: "b" }),
-      h.send("b2", { key: "b" }),
-      h.send("a1", { key: "a" }),
-      h.send("c1", { key: "c" }),
-      h.send("c-retry", { key: "c", again: true }),
+      h.send("x", "x"), // holds the only slot while the rest arrive
+      h.send("a-retry", "a", true),
+      h.send("b1", "b"),
+      h.send("b2", "b"),
+      h.send("a1", "a"),
+      h.send("c1", "c"),
+      h.send("c-retry", "c", true),
     ];
     await sleep(0);
     for (const name of ["x", "b1", "a1", "c1", "b2", "a-retry", "c-retry"]) await h.finish(name);
@@ -226,10 +227,10 @@ describe("FairLine", () => {
   it("frees a request's place when it fails", async () => {
     const line = new FairLine(() => ({ maxInFlight: 1, perWindow: 100 }));
     await assert.rejects(
-      line.run({ key: "a" }, async () => Promise.reject(new Error("boom"))),
+      line.run("a", async () => Promise.reject(new Error("boom"))),
       /boom/,
     );
-    assert.equal(await line.run({ key: "a" }, async () => "next"), "next");
+    assert.equal(await line.run("a", async () => "next"), "next");
   });
 });
 
