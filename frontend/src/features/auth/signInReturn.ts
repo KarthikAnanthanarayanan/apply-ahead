@@ -1,4 +1,4 @@
-import { viewFromHash, type View } from "../../lib/router";
+import type { View } from "../../lib/router";
 import { readStored, writeStored } from "../../lib/storage";
 import type { Draft } from "../profile/draft";
 
@@ -32,19 +32,8 @@ export function takeSignInReturn(now = Date.now()): SignInReturn | null {
   const text = readStored("session", KEY);
   if (text === null) return null;
   writeStored("session", KEY, null);
-  try {
-    const back = JSON.parse(text) as Partial<SignInReturn> & { at?: unknown };
-    if (typeof back.at !== "number" || now - back.at > 30 * 60 * 1000) return null;
-    if (typeof back.draft !== "object" || back.draft === null || !Array.isArray(back.draft.roles)) return null;
-    return {
-      view: viewFromHash(`#${String(back.view)}`),
-      draft: back.draft,
-      pending: back.pending === "file" || back.pending === "basics" ? back.pending : null,
-      returning: back.returning === true,
-    };
-  } catch {
-    return null;
-  }
+  const { at, ...signInReturn } = JSON.parse(text) as SignInReturn & { at: number };
+  return now - at > 30 * 60 * 1000 ? null : signInReturn;
 }
 
 export function forgetSignInReturn(): void {

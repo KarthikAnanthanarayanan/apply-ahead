@@ -15,9 +15,9 @@ export function profileDetails(
     level: profile.level,
     years_experience: parsedResume?.years_experience ?? null,
     skills: parsedResume?.skills ?? [],
-    experience: profile.experience ?? parsedResume?.experience ?? [],
-    education: profile.education ?? parsedResume?.education ?? [],
-    projects: profile.projects ?? parsedResume?.projects ?? [],
+    experience: profile.experience,
+    education: profile.education,
+    projects: profile.projects,
   };
 }
 

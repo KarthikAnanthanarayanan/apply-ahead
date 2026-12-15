@@ -25,9 +25,9 @@ export interface ProfileProject {
 export interface ConfirmedProfile {
   wanted_roles: string[]; // 1-5
   level: Level;
-  education?: Education[];
-  experience?: ProfileRole[];
-  projects?: ProfileProject[];
+  education: Education[];
+  experience: ProfileRole[];
+  projects: ProfileProject[];
 }
 
 export interface SavedProfile {

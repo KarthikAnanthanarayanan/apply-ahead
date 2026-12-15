@@ -29,12 +29,11 @@ describe("scoringEvent", () => {
 
   it("takes CRLF line ends, joined data lines and comments, and skips what it doesn't know", async () => {
     const text =
-      ': keep-alive\r\n\r\nevent: done\r\ndata: {"counts":\r\ndata: {"yours":3,"more":9,"applied":1}}\r\n\r\nevent: odd\ndata: {}\n\nevent: progress\ndata: not json\n\n';
+      ': keep-alive\r\n\r\nevent: done\r\ndata: {"counts":\r\ndata: {"yours":3,"more":9,"applied":1}}\r\n\r\nevent: odd\ndata: {}\n\n';
     expect(await read(text)).toEqual([{ type: "done", counts: { yours: 3, more: 9, applied: 1 } }]);
   });
 
-  it("gives a failed run a calm sentence even when the server sends none", async () => {
-    expect(await read(sse("failed", {}))).toEqual([{ type: "failed", error: expect.stringContaining("couldn’t finish scoring") }]);
+  it("passes on a failed run's sentence", async () => {
     expect(await read(sse("failed", { error: "Scoring stopped." }))).toEqual([{ type: "failed", error: "Scoring stopped." }]);
   });
 });

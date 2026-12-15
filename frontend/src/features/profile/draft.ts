@@ -80,7 +80,7 @@ export function draftFromProfile(profile: ConfirmedProfile): Draft {
   return {
     roles: profile.wanted_roles,
     level: profile.level,
-    ...details(profile.education ?? [], profile.experience ?? [], profile.projects ?? []),
+    ...details(profile.education, profile.experience, profile.projects),
   };
 }
 

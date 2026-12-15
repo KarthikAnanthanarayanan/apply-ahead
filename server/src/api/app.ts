@@ -150,7 +150,7 @@ async function tokenUserId(c: Context<ApiEnv>, userIdFromToken: SignedInServices
   return scheme.toLowerCase() === "bearer" && token ? await userIdFromToken(token) : null;
 }
 
-const UploadSchema = z.object({ file: z.instanceof(File, { message: 'Upload the resume as multipart form data in the "file" field.' }) });
+const UploadSchema = z.object({ file: z.instanceof(File) });
 
 function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
@@ -179,7 +179,7 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
 
   routes.post("/resume", uploadRate, uploadSizeLimit, async (c) => {
     const upload = UploadSchema.safeParse(await c.req.parseBody().catch(() => ({})));
-    if (!upload.success) return c.json({ error: upload.error.issues.map((issue) => issue.message).join("; ") }, 400);
+    if (!upload.success) return c.json({ error: z.prettifyError(upload.error) }, 400);
     const bytes = new Uint8Array(await upload.data.file.arrayBuffer());
     const result = await services.uploadResume(c.get("userId"), bytes);
     if (!result.ok) return c.json({ error: result.reason }, 400);
@@ -203,13 +203,7 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
   routes.get("/profile", readRate, async (c) => c.json(await services.loadProfile(c.get("userId"))));
 
   routes.post("/profile/confirm", confirmRate, bodySizeLimit, async (c) => {
-    let body: unknown;
-    try {
-      body = await c.req.json();
-    } catch {
-      return c.json({ error: "The request body must be JSON." }, 400);
-    }
-    const result = await services.confirmProfile(c.get("userId"), body);
+    const result = await services.confirmProfile(c.get("userId"), await c.req.json().catch(() => null));
     if (!result.ok) return c.json({ error: result.reason }, 400);
     for (const error of result.errors) console.warn(`${c.req.method} ${c.req.path}: ${error}`);
     return c.json({
@@ -224,12 +218,12 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
 
 const MAX_SEEN_JOB_IDS = 50; // job ids in one POST /jobs/seen
 
-const SeenSchema = z.object({ jobIds: upTo(z.uuid(), MAX_SEEN_JOB_IDS).check(z.minLength(1)) });
+const SeenSchema = z.object({ jobIds: upTo(z.uuid(), MAX_SEEN_JOB_IDS) });
 
 // Marks the user's own match applied (POST) or moves it back to their open matches (DELETE).
 const appliedRoute = (services: SignedInServices, applied: boolean) => async (c: Context<ApiEnv>) => {
   const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
-  if (!parsedJobId.success) return c.json({ error: "jobId must be a job's id." }, 400);
+  if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
   const userId = c.get("userId");
   const appliedAt = await services.setApplied(userId, parsedJobId.data, applied);
   if (appliedAt === undefined) return c.json({ error: "That job is no longer open." }, 404);
@@ -272,7 +266,7 @@ function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
   const seenSizeLimit = bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
   routes.post("/jobs/seen", seenRate, seenSizeLimit, async (c) => {
     const parsedBody = SeenSchema.safeParse(await c.req.json().catch(() => null));
-    if (!parsedBody.success) return c.json({ error: `jobIds must be 1 to ${MAX_SEEN_JOB_IDS} job ids.` }, 400);
+    if (!parsedBody.success) return c.json({ error: z.prettifyError(parsedBody.error) }, 400);
     const recorded = await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
     return c.json({ recorded });
   });

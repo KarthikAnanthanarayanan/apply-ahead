@@ -1383,13 +1383,7 @@ export default function App() {
   seenToken.current = readyToken;
   const seenBuffer = useRef<string[]>([]);
   // The jobs seen this session (this tab, until it closes), so each one is sent once.
-  const [seenJobIds] = useState<Set<string>>(() => {
-    try {
-      return new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]);
-    } catch {
-      return new Set();
-    }
-  });
+  const [seenJobIds] = useState(() => new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]));
 
   const flushSeen = useRef(() => {
     const ids = seenBuffer.current.splice(0);

@@ -55,16 +55,6 @@ describe("profileText", () => {
   it("names an entry-level person with a year or more of experience junior", () => {
     assert.match(profileText(profileDetails(PROFILE, { ...RESUME, years_experience: 2 })), /^Level: junior$/m);
   });
-
-  it("uses the resume's details for a profile saved before it had its own", () => {
-    const text = profileText(
-      profileDetails(
-        { ...PROFILE, education: null, experience: null, projects: null },
-        { ...RESUME, education: [{ qualification: "Diploma of IT", institution: null, graduation_year: null, completed: true }] },
-      ),
-    );
-    assert.match(text, /Education: Diploma of IT/);
-  });
 });
 
 describe("profileHash", () => {

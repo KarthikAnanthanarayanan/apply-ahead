@@ -29,7 +29,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       if (!detail.ok && detail.status === 404) continue; // closed since the list was read
       if (!detail.ok) return detail;
       const found = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
-      if (!isRecord(found)) return { ok: false, reason: "unexpected response shape: expected { result: { jobOpening: {...} } }" };
+      if (!isRecord(found)) continue;
       opening = found;
     }
     const place = isRecord(opening.location) ? opening.location : {};

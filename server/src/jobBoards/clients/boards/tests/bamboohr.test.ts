@@ -58,6 +58,19 @@ describe("bamboohr placing a job from its detail", () => {
     );
   });
 
+  it("skips a job whose detail has another shape and keeps the rest", async () => {
+    serve([job("60"), job("61")], { "60": { city: "Riverstone", state: null, postalCode: "2765", addressCountry: "Australia" } });
+    const served = globalThis.fetch;
+    globalThis.fetch = ((url: string) =>
+      url.endsWith("/61/detail") ? Promise.resolve(json({ result: [] })) : served(url)) as typeof fetch;
+    const res = await fetchJobs("nwcc");
+    assert.ok(res.ok);
+    assert.deepEqual(
+      res.jobs.map((j) => j.boardJobId),
+      ["60"],
+    );
+  });
+
   it("sends no detail request for a stored job: its list town places it and ingest keeps its description", async () => {
     const requested: string[] = [];
     globalThis.fetch = (async (url: string) => {

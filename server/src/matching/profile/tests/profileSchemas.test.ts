@@ -47,6 +47,13 @@ describe("ResumeProfileSchema", () => {
     assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /candidate_name|work_rights|citizen|visa|where they live/i);
   });
 
+  it("keeps years of experience from 0 to 60, and leaves out blank suggested roles", () => {
+    const parsed = ResumeProfileSchema.parse({ ...PROFILE, years_experience: 75, suggested_roles: ["Software Engineer", " "] });
+    assert.equal(parsed.years_experience, 60);
+    assert.equal(ResumeProfileSchema.parse({ ...PROFILE, years_experience: -2 }).years_experience, 0);
+    assert.deepEqual(parsed.suggested_roles, ["Software Engineer"]);
+  });
+
   it("refuses an answer without projects", () => {
     const { projects: _projects, ...withoutProjects } = PROFILE;
     assert.equal(ResumeProfileSchema.safeParse(withoutProjects).success, false);

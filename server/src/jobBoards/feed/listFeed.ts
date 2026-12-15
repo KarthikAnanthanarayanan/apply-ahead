@@ -22,13 +22,12 @@ export type FeedPage = ({ ok: true; jobs: FeedJob[]; nextCursor: string | null }
 // More: every open job for a visitor, the jobs not matched to a signed-in user, newest first, with the total or every tab's count.
 export async function listFeed(userId: string | null, query: Query): Promise<FeedPage> {
   const filters = readJobFilters(query);
-  if (!filters.ok) return filters;
   const cursor = readCursor(query, CursorSchema);
   if (!cursor.ok) return cursor;
 
   const [rows, counted] = await Promise.all([
-    loadFeedRows(filters.args, PAGE_SIZE + 1, cursor.after, userId),
-    userId ? countMatchViews(userId, filters.args) : countFeed(filters.args),
+    loadFeedRows(filters, PAGE_SIZE + 1, cursor.after, userId),
+    userId ? countMatchViews(userId, filters) : countFeed(filters),
   ]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [last.posted_at, last.job_id]);
   return {

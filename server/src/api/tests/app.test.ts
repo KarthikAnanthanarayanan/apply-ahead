@@ -165,7 +165,7 @@ describe("POST /api/resume", () => {
       body: "{}",
     });
     assert.equal(res.status, 400);
-    assert.match(((await res.json()) as { error: string }).error, /"file" field/);
+    assert.match(((await res.json()) as { error: string }).error, /expected File/);
   });
 
   it("uploads for the token's user and returns the resume's status", async () => {
@@ -202,12 +202,13 @@ describe("POST /api/profile/confirm", () => {
   });
 
   it("returns 400 for a body that isn't JSON", async () => {
-    const res = await app().request("/api/profile/confirm", {
-      method: "POST",
-      headers: { ...auth("alice-token"), "content-type": "application/json" },
-      body: "{not json",
-    });
+    const { confirmProfile } = await import("../../matching/profile/confirmProfile.js");
+    const res = await app({ confirmProfile: (userId, body) => confirmProfile(undefined as never, userId, body) }).request(
+      "/api/profile/confirm",
+      { method: "POST", headers: { ...auth("alice-token"), "content-type": "application/json" }, body: "{not json" },
+    );
     assert.equal(res.status, 400);
+    assert.match(((await res.json()) as { error: string }).error, /expected object/);
   });
 
   it("confirms for the token's user and returns the result", async () => {
@@ -376,7 +377,7 @@ describe("GET /profile", () => {
       loadProfile: async (userId) => {
         seen.push(userId);
         return {
-          profile: { wanted_roles: ["Electrician"], level: "mid" as const },
+          profile: { wanted_roles: ["Electrician"], level: "mid" as const, education: [], experience: [], projects: [] },
           matches: 4,
           scoring: true,
         };
@@ -384,7 +385,7 @@ describe("GET /profile", () => {
     }).request("/api/profile", { headers: auth("bob-token") });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), {
-      profile: { wanted_roles: ["Electrician"], level: "mid" },
+      profile: { wanted_roles: ["Electrician"], level: "mid", education: [], experience: [], projects: [] },
       matches: 4,
       scoring: true,
     });
@@ -579,11 +580,16 @@ describe("feedback for retraining", () => {
 
   it("refuses a seen batch with bad ids, and takes the first 50 of a bigger one", async () => {
     const { seen, feedback } = recorder();
-    assert.equal((await postSeen(feedback, { jobIds: [] })).status, 400);
     assert.equal((await postSeen(feedback, { jobIds: ["not-a-job"] })).status, 400);
+    assert.equal((await postSeen(feedback, {})).status, 400);
     assert.deepEqual(seen, []);
     const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
     assert.deepEqual(await (await postSeen(feedback, { jobIds: many })).json(), { recorded: 50 });
     assert.deepEqual(seen, [["alice", many.slice(0, 50)]]);
+  });
+
+  it("takes an empty seen batch, recording nothing", async () => {
+    const { feedback } = recorder();
+    assert.deepEqual(await (await postSeen(feedback, { jobIds: [] })).json(), { recorded: 0 });
   });
 });

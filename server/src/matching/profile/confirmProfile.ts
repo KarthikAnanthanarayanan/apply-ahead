@@ -2,18 +2,11 @@ import { loadProfileForScoring, saveProfile } from "../../../../database/queries
 import { embedConfirmedProfile } from "../embedding/embedConfirmedProfile.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profileSchemas.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { loadResumeProfile } from "./loadParsedResume.js";
 
 export type ConfirmResult = { ok: true; errors: string[] } | { ok: false; reason: string };
 
-// What decides a profile's matches. A profile stored before it had details has them null.
-type MatchedFields = Pick<ConfirmedProfile, "wanted_roles" | "level"> & {
-  education?: unknown[] | null;
-  experience?: unknown[] | null;
-  projects?: unknown[] | null;
-};
 // A saved profile: with its roles' summaries and its embedding's hash.
-type SavedProfile = MatchedFields & { role_summaries?: (string | null)[] | null; profile_hash?: string | null };
+type SavedProfile = ConfirmedProfile & { role_summaries: (string | null)[]; profile_hash: string | null };
 
 // The user's scoring runs, through pg-boss.
 export interface ScoringQueue {
@@ -21,9 +14,10 @@ export interface ScoringQueue {
   lastRunFailed: (userId: string) => Promise<boolean>; // their newest run failed its last attempt
 }
 
-const rolesKey = (profile: MatchedFields) =>
-  JSON.stringify([...new Set((profile.wanted_roles ?? []).map(normaliseTitle).filter(Boolean))].sort());
-const detailsKey = (profile: MatchedFields) => JSON.stringify(normalisedContent([profile.education, profile.experience, profile.projects]));
+const rolesKey = (profile: ConfirmedProfile) =>
+  JSON.stringify([...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))].sort());
+const detailsKey = (profile: ConfirmedProfile) =>
+  JSON.stringify(normalisedContent([profile.education, profile.experience, profile.projects]));
 
 // Saves what the user confirmed, with what scoring compares (embedConfirmedProfile.ts: their roles' summaries and their profile's
 // embedding, each embedded only when new), then queues a scoring run when anything that decides their matches changed.
@@ -33,25 +27,16 @@ export async function confirmProfile(scoring: ScoringQueue, userId: string, inpu
   const parsed = ConfirmedProfileSchema.safeParse(input); // checks user input (mostly Gemini suggestions + their edits)
   if (!parsed.success) return { ok: false, reason: parsed.error.issues.map((issue) => issue.message).join("; ") };
   const confirmed = parsed.data;
-  // A client that leaves out the details confirms what their newest resume parse found.
-  if (!confirmed.education || !confirmed.experience || !confirmed.projects) {
-    const resume = await loadResumeProfile(userId);
-    confirmed.education ??= resume?.education ?? [];
-    confirmed.experience ??= resume?.experience ?? [];
-    confirmed.projects ??= resume?.projects ?? [];
-  }
 
   const previous = (await loadProfileForScoring(userId)) as SavedProfile | null;
   // Whether the roles (normalised, in any order, without blanks or repeats), level or details changed (spacing alone
-  // isn't a change). A profile stored before it had details (null) only changes when the roles or level do. A profile
-  // never confirmed (no level or roles) has changed: a confirmed one always has both.
-  const hadDetails = previous?.education != null && previous.experience != null && previous.projects != null;
+  // isn't a change). A profile never confirmed (no level or roles) has changed: a confirmed one always has both.
   const changed =
     !previous ||
-    (previous.wanted_roles ?? []).length === 0 ||
+    previous.wanted_roles.length === 0 ||
     rolesKey(previous) !== rolesKey(confirmed) ||
     previous.level !== confirmed.level ||
-    (hadDetails && detailsKey(previous) !== detailsKey(confirmed));
+    detailsKey(previous) !== detailsKey(confirmed);
   await saveProfile(userId, confirmed);
   const prepared = await embedConfirmedProfile(userId, confirmed, previous, true);
 

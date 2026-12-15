@@ -1,5 +1,5 @@
 import { loadResume, type ParseStatus, type ResumeRow } from "../../../../database/queries/resumes.js";
-import { ResumeProfileSchema, type ResumeProfile } from "./profileSchemas.js";
+import type { ResumeProfile } from "./profileSchemas.js";
 
 const STALE_PARSE_MS = 60 * 60_000;
 
@@ -29,7 +29,5 @@ export async function loadResumeProfile(userId: string): Promise<ResumeProfile |
 
 // Gemini's reading of the resume, once it's parsed.
 function profileOf(resume: ResumeRow | null): ResumeProfile | null {
-  if (resume?.parse_status !== "ready") return null;
-  const parsed = ResumeProfileSchema.safeParse(resume.gemini_profile);
-  return parsed.success ? parsed.data : null;
+  return resume?.parse_status === "ready" ? (resume.gemini_profile as ResumeProfile) : null;
 }

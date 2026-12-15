@@ -17,7 +17,7 @@ import { countMatches, countMatchViews, loadMatchCards, setApplied } from "../..
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
-import { ConfirmedProfileSchema } from "../matching/profile/profileSchemas.js";
+import type { ConfirmedProfile } from "../matching/profile/profileSchemas.js";
 import { ScoringRelay } from "./scoringStream.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
@@ -66,8 +66,9 @@ const app = createApp(
         countMatches(userId),
         scoreIfStale(boss, userId, areMatchesStale),
       ]);
-      const parsed = ConfirmedProfileSchema.safeParse(savedProfile);
-      return { profile: parsed.success ? parsed.data : null, matches, scoring };
+      // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
+      const profile = savedProfile as ConfirmedProfile | null;
+      return { profile: profile?.level && profile.wanted_roles.length > 0 ? profile : null, matches, scoring };
     },
     scoring: {
       runs: scoringRuns,

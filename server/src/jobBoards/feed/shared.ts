@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { upTo, textUpTo } from "../../shared/cut.js";
+import type { z } from "zod";
 import type { FeedRow, JobFilters } from "../../../../database/queries/feed.js";
 import type { MatchRow } from "../../../../database/queries/matches.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
@@ -10,19 +9,11 @@ import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js"
 export const PAGE_SIZE = 30;
 
 const MAX_WORDS = 8;
+const MAX_QUERY_CHARS = 300;
 
-// need to convert those types to an array as zod needs them
 const STATES = Object.keys(STATE_NAMES) as (keyof typeof STATE_NAMES)[];
 const MODES = ["on_site", "hybrid", "remote"] as const;
 const TYPES = ["internship", "graduate", "full_time", "part_time", "contract", "casual"] as const;
-
-// object that is passed into filter (text + fitlers)
-const FiltersSchema = z.object({
-  q: textUpTo(300).optional(), // search box text
-  state: upTo(z.enum(STATES), STATES.length).default([]),
-  mode: upTo(z.enum(MODES), MODES.length).default([]), // can be any number of filters as an array | it has to be in the array | max array length
-  type: upTo(z.enum(TYPES), TYPES.length).default([]),
-});
 
 // The request's query: each name's values, in order.
 export type Query = Record<string, string[] | undefined>;
@@ -41,34 +32,37 @@ export interface FeedJob {
   postedAt: string | null;
 }
 
-// Read and output the filters in the zod defined format
+// The search words and filters in the query, a value no filter has (state=XYZ) left out:
 // /jobs?q=Graduate C++&state=NSW&state=VIC&mode=hybrid
 //   in:  { q: ["Graduate C++"], state: ["NSW", "VIC"], mode: ["hybrid"], type: undefined }
-//   out: { ok: true, args: { p_words: ["(^|\\W)graduate", "(^|\\W)c\\+\\+"], p_states: ["New South Wales", "Victoria"],
-//          p_modes: ["hybrid"], p_types: null } }
-// Invalid input (state=XYZ) -> { ok: false, reason: "state must be one of NSW, VIC, ..." }
-export function readJobFilters(query: Query): { ok: true; args: JobFilters } | Refused {
-  const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state, mode: query.mode, type: query.type });
-  if (!parsed.success) return { ok: false, reason: parsed.error.issues.map((issue) => issue.message).join("; ") };
+//   out: { p_words: ["(^|\\W)graduate", "(^|\\W)c\\+\\+"], p_states: ["New South Wales", "Victoria"], p_modes: ["hybrid"],
+//          p_types: null }
+export function readJobFilters(query: Query): JobFilters {
   // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
   const words = [
     ...new Set(
-      (parsed.data.q ?? "")
+      (query.q?.at(-1)?.slice(0, MAX_QUERY_CHARS) ?? "")
         .toLowerCase()
         .split(/[^\p{L}\p{N}+#.&'-]+/u)
         .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
         .filter((word) => word.length > 0),
     ),
   ].slice(0, MAX_WORDS);
-  const { state, mode, type } = parsed.data;
-  const args: JobFilters = {
+  const states = known(query.state, STATES);
+  const modes = known(query.mode, MODES);
+  const types = known(query.type, TYPES);
+  return {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
     p_words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
-    p_states: state.length ? state.map((code) => STATE_NAMES[code]) : null,
-    p_modes: mode.length ? mode : null,
-    p_types: type.length ? type : null,
+    p_states: states.length ? states.map((code) => STATE_NAMES[code]) : null,
+    p_modes: modes.length ? modes : null,
+    p_types: types.length ? types : null,
   };
-  return { ok: true, args };
+}
+
+// The values that are one of the filter's, in the query's order, at most as many as it has.
+function known<T extends string>(values: string[] | undefined, allowed: readonly T[]): T[] {
+  return (values ?? []).filter((value): value is T => allowed.includes(value as T)).slice(0, allowed.length);
 }
 
 // The cursor in ?cursor=: the last row of the page before, as the schema reads it, or null on the first page.

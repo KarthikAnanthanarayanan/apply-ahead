@@ -74,9 +74,11 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     await client.end();
   });
 
-  it("saves the details the user confirmed, or the newest parse's when the body leaves them out", async () => {
+  it("saves the details the user confirmed, or none when the body leaves them out", async () => {
     const { confirm, saved } = await newUser();
     await confirm(WITHOUT_DETAILS);
+    assert.deepEqual(await saved(), { ...ACCOUNTANT, education: [], experience: [], projects: [] });
+    await confirm(ACCOUNTANT);
     assert.deepEqual(await saved(), ACCOUNTANT);
     await confirm({ ...ACCOUNTANT, experience: [], projects: [] });
     assert.deepEqual(await saved(), { ...ACCOUNTANT, experience: [], projects: [] });
@@ -157,6 +159,16 @@ describe("ConfirmedProfileSchema text", () => {
     for (const role of ["Nur\u0000se", "Nur\u0007se", "Nur\ud800se"])
       assert.deepEqual(parseWith({ wanted_roles: [role] }).data?.wanted_roles, ["Nur se"]);
     assert.equal(parseWith({ wanted_roles: ["\u0000"] }).success, false);
+  });
+
+  it("leaves out blank and repeated roles", () => {
+    assert.deepEqual(parseWith({ wanted_roles: [" ", "Nurse", "Nurse "] }).data?.wanted_roles, ["Nurse"]);
+  });
+
+  it("drops a graduation year that isn't one, keeping the rest of the education", () => {
+    const study = { qualification: "Bachelor of Nursing", institution: null, completed: true };
+    for (const graduation_year of [20255, 2025.5, "2025"])
+      assert.deepEqual(parseWith({ education: [{ ...study, graduation_year }] }).data?.education, [{ ...study, graduation_year: null }]);
   });
 
   it("keeps a role to one line and 100 characters", () => {

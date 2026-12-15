@@ -24,13 +24,6 @@ describe("signInReturn", () => {
     expect(takeSignInReturn(Date.now() + 31 * 60 * 1000)).toBeNull();
   });
 
-  it("ignores what it can't read, and an unknown page becomes Jobs", () => {
-    window.sessionStorage.setItem("applyahead:signInReturn", "{not json");
-    expect(takeSignInReturn()).toBeNull();
-    window.sessionStorage.setItem("applyahead:signInReturn", JSON.stringify({ view: "admin", draft, pending: "x", at: Date.now() }));
-    expect(takeSignInReturn()).toEqual({ view: "jobs", draft, pending: null, returning: false });
-  });
-
   it("forgets a saved return", async () => {
     await saveSignInReturn({ view: "jobs", draft, pending: null, returning: true }, null);
     forgetSignInReturn();
