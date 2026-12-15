@@ -56,16 +56,16 @@ export async function queryInParallel<R extends object>(text: string, values: un
   }
 }
 
-const RETRY_DELAYS_MS = [1_000, 2_000];
+const RETRIES = 3;
 
-// A save that threw is tried twice more, after 1s then 2s; the last attempt's error is thrown.
+// Expo backoff for retrying queries safely
 export async function retrySave<T>(save: () => Promise<T>): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try {
       return await save();
     } catch (err) {
-      if (attempt >= RETRY_DELAYS_MS.length) throw err;
+      if (attempt >= RETRIES) throw err;
     }
-    await sleep(RETRY_DELAYS_MS[attempt]!);
+    await sleep(1_000 * 2 ** attempt); // 1s, 2s, 4s
   }
 }

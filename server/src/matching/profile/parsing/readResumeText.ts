@@ -63,7 +63,9 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
   }
 }
 
+// reader thread and the above function doesn't run as its only defined when a file loads in that thread
 if (workerData === READER) {
+  // flag / name doesn't matter as A reader thread never has to know "I'm number 3". It only ever does one thing: read whatever file it is sent, and reply to whoever started it.
   parentPort!.once("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
     extractText(bytes, format).then(
       (text) => parentPort!.postMessage({ ok: true, text }),
