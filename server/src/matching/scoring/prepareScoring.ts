@@ -1,4 +1,3 @@
-import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "../embedding/embedAndSave.js";
 import { embedContent } from "../embedding/geminiEmbed.js";
@@ -6,7 +5,7 @@ import { loadLatestResumeProfile } from "../profile/resumes.js";
 import { runQuery } from "../../env/database.js";
 import { errorMessage } from "../../env/errorMessage.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
-import { profileDetails, profileHash, profileText, ScoringProfileSchema, type ScoringProfile } from "../embedding/profileText.js";
+import { profileDetails, profileHash, profileText, type ScoringProfile } from "../embedding/profileText.js";
 import { GRADE_WORDS, summaryText } from "../embedding/summaryText.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 
@@ -25,20 +24,6 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
       return new Set<string>();
     },
   );
-
-// Embeds the missing role summaries at the worker's start: those whose embedding failed at confirm, or a migration cleared.
-export async function fillMissingSummaries(): Promise<{ users: number; errors: string[] }> {
-  const { rows } = await runQuery<{ id: string }>("select id from profiles where array_position(role_summaries, null) is not null", []);
-  const userIds = rows.map((row) => row.id);
-  const errors: string[] = [];
-  for (const userId of userIds) {
-    const profile = ScoringProfileSchema.safeParse(await loadProfileForScoring(userId));
-    if (!profile.success) continue;
-    const prepared = await prepareScoring(userId, profile.data, profile.data, false);
-    errors.push(...prepared.errors.map((error) => `user ${userId}: ${error}`));
-  }
-  return { users: userIds.length, errors };
-}
 
 // Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
 // a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
