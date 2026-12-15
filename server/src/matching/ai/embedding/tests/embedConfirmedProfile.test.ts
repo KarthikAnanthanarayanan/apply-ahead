@@ -70,7 +70,7 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, null), []);
+    assert.deepEqual(await embedConfirmedProfile(user, profile, profileText(profile)), []);
     const { wanted_roles, role_summaries, profile_hash } = await saved(client, user);
     assert.deepEqual(wanted_roles, profile.wanted_roles);
     const [nurse, midwife] = role_summaries;
@@ -83,14 +83,14 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("embeds nothing when the summaries and the profile's text are as saved", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, (await saved(client, user)).profile_hash), []);
+    assert.deepEqual(await embedConfirmedProfile(user, profile, null), []);
     assert.deepEqual(asked, []);
   });
 
   it("saves a role whose summary or title couldn't be embedded without one, keeps the profile's embedding, and says so", async () => {
     gemini(true);
     const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const errors = await embedConfirmedProfile(user, roles, "older");
+    const errors = await embedConfirmedProfile(user, roles, profileText(roles));
     assert.deepEqual(errors.map((error) => error.split(" failed")[0]).sort(), [
       "embedding their profile",
       "embedding their role summaries",

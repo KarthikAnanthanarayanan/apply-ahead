@@ -37,6 +37,11 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   it("scores nothing without a confirmed profile", async () => {
     assert.equal(await scoreMatches(randomUUID()), null);
     assert.equal(await scoreMatches(user), null, "a profile without roles");
+    await client.query("update profiles set wanted_roles = '{Nurse}', role_summaries = '{NULL}', profile_hash = null where id = $1", [
+      user,
+    ]);
+    assert.equal(await scoreMatches(user), null, "nothing embedded: no role summary, no profile embedding");
+    await client.query("update profiles set wanted_roles = '{}', role_summaries = '{}', profile_hash = 'h' where id = $1", [user]);
   });
 
   it("scores every job, and leaves its key, read time and averages for the incremental runs", async () => {

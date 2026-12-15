@@ -19,7 +19,8 @@ const saveScoredState = (userId: string, state: ScoredState | null) =>
 
 const formatSimilarity = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
-// Scores every open job for the user and saves their matches (scoringSql.ts), or null without a confirmed profile. SQL
+// Scores every open job for the user and saves their matches (scoringSql.ts), or null without a confirmed profile or
+// anything embedded to score by. SQL
 // only, no AI call: confirming the profile embedded what it compares (embedConfirmedProfile.ts). An incremental run (a
 // stale user opening the app) with the last full run's inputs and model grades only the jobs changed since.
 export async function scoreMatches(userId: string, incremental = false): Promise<ScoringStats | null> {
@@ -61,11 +62,15 @@ export function scoringInputs(savedProfile: unknown, now: Date): ScoringInputs |
     const title = normaliseTitle(role);
     if (title && !summaryOf.has(title)) summaryOf.set(title, profile.role_summaries[i] ?? null);
   });
+  const roles = [...summaryOf].map(([title, summary]) => ({ title, summary }));
+  const useProfile = profile.profile_hash !== null;
+  // Nothing embedded to compare jobs with: no role with a summary and no profile embedding.
+  if (!useProfile && roles.every((role) => role.summary === null)) return null;
   return {
-    roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
+    roles,
     grade: personGrade(profile.level, profile.years_experience),
     stage: personStage(profile.education, now, profile.level),
-    useProfile: profile.profile_hash !== null,
+    useProfile,
   };
 }
 

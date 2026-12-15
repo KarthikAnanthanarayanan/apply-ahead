@@ -4,7 +4,7 @@ import { embedContent } from "./embedWithGemini.js";
 import { databasePool } from "../../../../../database/client.js";
 import { personGrade } from "../../profile/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../profile/profileSchemas.js";
-import { profileHash, profileText } from "./profileText.js";
+import { profileHash } from "./profileText.js";
 import { GRADE_WORDS, summaryText } from "./summaryText.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 
@@ -25,29 +25,27 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
   );
 
 // Embeds only what's new for the confirmed profile, returning what couldn't be embedded. A role whose summary or title
-// couldn't be embedded is saved without a summary, and the next confirm tries again. previousHash: the profile's
-// embedding's hash before.
-export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, previousHash: string | null): Promise<string[]> {
+// couldn't be embedded is saved without a summary, and the next confirm tries again. newText: the profile's text to
+// embed, or null when its embedding is of this text already.
+export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, newText: string | null): Promise<string[]> {
   const errors: string[] = [];
   // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
   const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
   const grade = personGrade(profile.level, profile.years_experience);
   const summaryOf = new Map(normalised.map((title) => [title, summaryText(title, GRADE_WORDS[grade])]));
   const summaries = profile.wanted_roles.map((role) => summaryOf.get(normaliseTitle(role))!);
-  const text = profileText(profile);
-  const hash = profileHash(text);
 
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
   const [storedSummaries, storedTitles] = await Promise.all([
     storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null)),
     storedAfter(errors, "role titles", embedTitles(titles)),
-    hash !== previousHash &&
-      embedContent([queryText(text)])
+    newText !== null &&
+      embedContent([queryText(newText)])
         .then(([vector]) =>
           databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
             userId,
             toVector(vector!),
-            hash,
+            profileHash(newText),
           ]),
         )
         .catch((err) => errors.push(`embedding their profile failed: ${(err as Error).message}`)),

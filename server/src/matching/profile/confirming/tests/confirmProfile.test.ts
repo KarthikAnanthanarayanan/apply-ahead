@@ -95,18 +95,39 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.equal(rows[0].scored, true);
   });
 
+  it("saves and embeds nothing when the profile is as saved, and scores again", async () => {
+    const { user, confirm } = await newUser();
+    await confirm(ACCOUNTANT);
+    const writes: string[] = [];
+    const embedding = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === "POST" || String(input).includes(":batchEmbedContents")) writes.push(String(input));
+      return embedding(input, init);
+    }) as typeof fetch;
+    await client.query("update profiles set scored_state = null where id = $1", [user]);
+    assert.ok((await confirm(ACCOUNTANT)).ok);
+    assert.deepEqual(writes, []);
+    const { rows } = await client.query("select scored_state is not null as scored from profiles where id = $1", [user]);
+    assert.equal(rows[0].scored, true);
+  });
+
   it("ignores a city or state an older client still sends", async () => {
     const { confirm, saved } = await newUser();
     assert.equal((await confirm({ ...ACCOUNTANT, city: "Parramatta", state: "VIC" })).ok, true);
     assert.deepEqual(await saved(), ACCOUNTANT);
   });
 
-  it("passes on what couldn't be embedded, and still scores", async () => {
-    const { confirm } = await newUser();
-    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+  it("scores with what was embedded, passing on what wasn't, and refuses when nothing was", async () => {
+    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
       String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
-    const result = await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
+    const embedded = await newUser();
+    await embedded.confirm(ACCOUNTANT); // the profile's text embedded
+    globalThis.fetch = failing;
+    const result = await embedded.confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
     assert.ok(result.ok && result.errors.length > 0 && result.yours >= 0);
+
+    const { confirm } = await newUser();
+    assert.equal((await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] })).ok, false);
   });
 });
 
