@@ -4,7 +4,6 @@ import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
 import { loadProfile, loadProfileForScoring, areMatchesStale } from "../../../../../../database/queries/profiles.js";
-import { profileHash, profileText } from "../profileText.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
@@ -34,11 +33,11 @@ function gemini(failing = false) {
   }) as typeof fetch;
 }
 
-// The user's saved roles, summaries and profile hash.
+// The user's saved roles, summaries and whether their profile has an embedding.
 async function saved(client: pg.Client, user: string) {
   return (
-    await client.query<{ wanted_roles: string[]; role_summaries: (string | null)[]; profile_hash: string | null }>(
-      "select wanted_roles, role_summaries, profile_hash from profiles where id = $1",
+    await client.query<{ wanted_roles: string[]; role_summaries: (string | null)[]; embedded: boolean }>(
+      "select wanted_roles, role_summaries, profile_embedding is not null as embedded from profiles where id = $1",
       [user],
     )
   ).rows[0]!;
@@ -49,7 +48,6 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   const user = randomUUID();
   const run = `t${user.replace(/-/g, "").slice(0, 10)}`; // in every role, so the summaries and titles are this test's own
   const profile = { ...PROFILE, wanted_roles: [`Registered Nurse ${run}`, `Midwife ${run}`, `registered  nurse ${run}`] };
-  const hash = profileHash(profileText(profile));
 
   before(async () => {
     await client.connect();
@@ -70,34 +68,37 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, profileText(profile)), []);
-    const { wanted_roles, role_summaries, profile_hash } = await saved(client, user);
+    assert.deepEqual(await embedConfirmedProfile(user, profile), []);
+    const { wanted_roles, role_summaries, embedded } = await saved(client, user);
     assert.deepEqual(wanted_roles, profile.wanted_roles);
     const [nurse, midwife] = role_summaries;
     assert.match(nurse!, new RegExp(`^Role: registered nurse ${run}\\..* Level: entry\\.$`), "entry, with no resume's years");
     assert.match(midwife!, new RegExp(`^Role: midwife ${run}\\.`));
     assert.deepEqual(role_summaries, [nurse, midwife, nurse], "a role written twice has one summary");
-    assert.equal(profile_hash, hash);
+    assert.equal(embedded, true);
     assert.deepEqual(asked.map((texts) => texts.length).sort(), [1, 2, 2], "two summaries, two titles and the profile's text, each once");
   });
 
-  it("embeds nothing when the summaries and the profile's text are as saved", async () => {
+  it("embeds only the profile's text when the summaries and titles are stored", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, null), []);
-    assert.deepEqual(asked, []);
+    assert.deepEqual(await embedConfirmedProfile(user, profile), []);
+    assert.deepEqual(
+      asked.map((texts) => texts.length),
+      [1],
+    );
   });
 
   it("saves a role whose summary or title couldn't be embedded without one, keeps the profile's embedding, and says so", async () => {
     gemini(true);
     const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const errors = await embedConfirmedProfile(user, roles, profileText(roles));
+    const errors = await embedConfirmedProfile(user, roles);
     assert.deepEqual(errors.map((error) => error.split(" failed")[0]).sort(), [
       "embedding their profile",
       "embedding their role summaries",
       "embedding their role titles",
     ]);
     assert.deepEqual((await saved(client, user)).role_summaries, [null]);
-    assert.equal((await saved(client, user)).profile_hash, hash);
+    assert.equal((await saved(client, user)).embedded, true);
   });
 });
 

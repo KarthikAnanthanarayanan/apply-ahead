@@ -54,6 +54,10 @@ async function profileOf(user: string) {
   ).rows[0];
 }
 
+async function summaries(user: string): Promise<(string | null)[]> {
+  return (await client.query("select role_summaries from profiles where id = $1", [user])).rows[0].role_summaries;
+}
+
 // Against the database, each test with a user of its own, Gemini's embeddings stubbed.
 describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(() => client.connect());
@@ -111,13 +115,47 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.equal(rows[0].scored, true);
   });
 
+  it("saves a profile whose only change is a highlight", async () => {
+    const { confirm, saved } = await newUser();
+    await confirm(ACCOUNTANT);
+    const experience = [{ ...ACCOUNTANT.experience[0]!, highlights: ["Prepared statements for 40 clients"] }];
+    await confirm({ ...ACCOUNTANT, experience });
+    assert.deepEqual(await saved(), { ...ACCOUNTANT, experience });
+  });
+
+  it("saves and embeds new wanted roles", async () => {
+    const { user, confirm, saved } = await newUser();
+    await confirm(ACCOUNTANT);
+    const asked: string[] = [];
+    const embedding = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes(":batchEmbedContents"))
+        for (const request of JSON.parse(String(init!.body)).requests) asked.push(request.content.parts[0].text);
+      return embedding(input, init);
+    }) as typeof fetch;
+    const auditor = `Auditor t${randomUUID().replace(/-/g, "").slice(0, 10)}`;
+    await confirm({ ...ACCOUNTANT, wanted_roles: [auditor] });
+    assert.deepEqual((await saved()).wanted_roles, [auditor]);
+    const summary = (await summaries(user))[0]!;
+    assert.match(summary, new RegExp(`^Role: ${auditor.toLowerCase()}\\.`));
+    assert.ok(asked.some((text) => text.includes(summary)), "the new role's summary embedded");
+  });
+
+  it("embeds again a role saved without a summary", async () => {
+    const { user, confirm } = await newUser();
+    await confirm(ACCOUNTANT);
+    await client.query("update profiles set role_summaries = '{NULL}' where id = $1", [user]);
+    await confirm(ACCOUNTANT);
+    assert.equal((await summaries(user))[0] !== null, true);
+  });
+
   it("ignores a city or state an older client still sends", async () => {
     const { confirm, saved } = await newUser();
     assert.equal((await confirm({ ...ACCOUNTANT, city: "Parramatta", state: "VIC" })).ok, true);
     assert.deepEqual(await saved(), ACCOUNTANT);
   });
 
-  it("scores with what was embedded, passing on what wasn't, and refuses when nothing was", async () => {
+  it("scores with what was embedded, passing on what wasn't", async () => {
     const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
       String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
     const embedded = await newUser();
@@ -127,7 +165,8 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.ok(result.ok && result.errors.length > 0 && result.yours >= 0);
 
     const { confirm } = await newUser();
-    assert.equal((await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] })).ok, false);
+    const nothingEmbedded = await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
+    assert.ok(nothingEmbedded.ok && nothingEmbedded.errors.length > 0 && nothingEmbedded.yours === 0);
   });
 });
 

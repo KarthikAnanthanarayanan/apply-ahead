@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { profileHash, profileText } from "../profileText.js";
+import { profileText } from "../profileText.js";
 
 const PROFILE = {
   wanted_roles: ["Software Engineer"],
@@ -41,12 +41,5 @@ describe("profileText", () => {
 
   it("names an entry-level person with a year or more of experience junior", () => {
     assert.match(profileText({ ...PROFILE, years_experience: 2 }), /^Level: junior$/m);
-  });
-});
-
-describe("profileHash", () => {
-  it("is the same for the same text only", () => {
-    assert.equal(profileHash("Level: entry"), profileHash("Level: entry"));
-    assert.notEqual(profileHash("Level: entry"), profileHash("Level: mid"));
   });
 });

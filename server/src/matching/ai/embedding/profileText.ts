@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-import { queryText } from "./embedAndSave.js";
 import type { ConfirmedProfile } from "../../profile/profileSchemas.js";
 import { personGrade } from "../../profile/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
@@ -32,12 +30,6 @@ export function profileText(details: Omit<ConfirmedProfile, "wanted_roles">): st
     .filter(Boolean)
     .map((line) => line.replace(CONTACT, "").replace(/\s+/g, " ").trim())
     .join("\n");
-}
-
-// profiles.profile_hash: of the text as embedded, task prefix included, so a profile embedded for another task is
-// embedded again.
-export function profileHash(text: string): string {
-  return createHash("sha256").update(queryText(text)).digest("hex");
 }
 
 function cut(text: string, max: number): string {
