@@ -13,12 +13,9 @@ import {
   EMBED_JOBS,
   NOTIFY_POLLING_SECONDS,
   WORKER_BOSS_OPTIONS,
-  isScoring,
-  queueForUser,
-  queueEmbeddingIfSyncsDone,
-  runStep,
-  scoreIfStale,
 } from "../queues.js";
+import { queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
+import { isScoring, queueForUser, scoreIfStale } from "../userJobs.js";
 import { countUnfinishedJobs, newestUserJobFailed } from "../../../../database/queries/pgboss.js";
 
 describe("Gemini steps' expiry", () => {

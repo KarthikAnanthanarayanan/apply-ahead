@@ -16,12 +16,8 @@ import {
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
   SYNC_JOBS_QUEUES,
-  isLastAttempt,
-  logFailure,
-  queueEmbeddingIfSyncsDone,
-  queueNext,
-  runStep,
 } from "./queues.js";
+import { isLastAttempt, logFailure, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
 import { settings } from "../env/settings.js";
 
 // A company whose fetch failed this many nights in a row is deleted with its jobs

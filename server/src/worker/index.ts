@@ -1,4 +1,5 @@
-import { WORKER_BOSS_OPTIONS, startBoss, stopOnSignals } from "./queues.js";
+import { WORKER_BOSS_OPTIONS } from "./queues.js";
+import { startBoss, stopOnSignals } from "./boss.js";
 import { startScheduledWork } from "./schedule.js";
 import { startAdhocWork } from "./adhoc.js";
 import { closeDatabasePool } from "../../../database/client.js";

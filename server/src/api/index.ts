@@ -6,16 +6,9 @@ import { listenForScoring } from "../matching/scoring/scoringEvents.js";
 import { confirmProfile } from "../matching/profile/confirmProfile.js";
 import { loadResumeStatus } from "../matching/profile/resumes.js";
 import { uploadResume } from "../matching/profile/uploadResume.js";
-import {
-  API_BOSS_OPTIONS,
-  isScoring,
-  PARSE_RESUME,
-  queueForUser,
-  SCORE_MATCHES,
-  scoreIfStale,
-  startBoss,
-  stopOnSignals,
-} from "../worker/queues.js";
+import { API_BOSS_OPTIONS, PARSE_RESUME, SCORE_MATCHES } from "../worker/queues.js";
+import { startBoss, stopOnSignals } from "../worker/boss.js";
+import { isScoring, queueForUser, scoreIfStale } from "../worker/userJobs.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";

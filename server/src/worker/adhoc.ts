@@ -3,7 +3,9 @@ import { scoreAndTell } from "../matching/scoring/scoringEvents.js";
 import { parseResume } from "../matching/profile/parseResume.js";
 import { readers } from "../matching/profile/extractText.js";
 import type { ParseResumeData } from "../matching/profile/resumes.js";
-import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, SCORE_MATCHES, isLastAttempt, logFailure, queueForUser } from "./queues.js";
+import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, SCORE_MATCHES } from "./queues.js";
+import { isLastAttempt, logFailure } from "./boss.js";
+import { queueForUser } from "./userJobs.js";
 import { settings } from "../env/settings.js";
 
 // The work the API queues for a user for scoring their matches and parsing their resume.
