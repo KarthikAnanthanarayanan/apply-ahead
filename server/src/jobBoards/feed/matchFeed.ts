@@ -2,10 +2,8 @@ import { z } from "zod";
 import { countMatchViews, loadMatchCards, loadMatchRows, type MatchRow, type MatchView } from "../../../../database/queries/matches.js";
 import { type FeedJob, PAGE_SIZE, type Query, type Refused, pageAndNextCursor, readCursor, readJobFilters, toFeedJob } from "./shared.js";
 
-// The last row of a Yours page: [match_score, job_id], best first, and this validates it
-const YoursCursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
-// The last row of an Applied page: [applied_at, job_id], most recently applied first, and this validates it
-const AppliedCursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+// The last row of a page: [match_score, job_id], best first and this validates it
+const CursorSchema = z.tuple([z.number().int().min(0).max(100), z.uuid()]);
 
 export interface Match extends FeedJob {
   matchScore: number | null; // null for a More roles job applied to before it was scored
@@ -26,19 +24,11 @@ export function listYours(
   load: typeof loadMatchRows = loadMatchRows,
   countViews: typeof countMatchViews = countMatchViews,
 ): Promise<MatchPage> {
-  return listMatchView(userId, query, "yours", YoursCursorSchema, load, countViews);
+  return listMatchView(userId, query, "yours", CursorSchema, load, countViews);
 }
 
-export function listApplied(
-  userId: string,
-  query: Query,
-  load: typeof loadMatchRows = loadMatchRows,
-  countViews: typeof countMatchViews = countMatchViews,
-): Promise<MatchPage> {
-  return listMatchView(userId, query, "applied", AppliedCursorSchema, load, countViews);
-}
-
-async function listMatchView(
+// One page of a view of the user's matches, and every tab's count: listYours here, listApplied in appliedFeed.ts.
+export async function listMatchView(
   userId: string,
   query: Query,
   view: MatchView,

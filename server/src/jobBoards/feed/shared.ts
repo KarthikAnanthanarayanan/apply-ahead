@@ -3,8 +3,8 @@ import type { FeedRow, JobFilters } from "../../../../database/queries/feed.js";
 import { validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
 
-// What the job feed (listFeed.ts) and the match feeds (matchFeed.ts) share: the page size, the filters and cursor in the
-// query, and the job card.
+// What the job feed (listFeed.ts) and the match feeds (matchFeed.ts, appliedFeed.ts) share: the page size, the filters
+// and cursor in the query, and the job card.
 
 export const PAGE_SIZE = 30;
 
