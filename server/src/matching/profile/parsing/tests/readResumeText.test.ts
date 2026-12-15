@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deflateRawSync, deflateSync } from "node:zlib";
-import { detectFormat, docxSizeProblem, READERS, readers } from "../readResumeText.js";
+import { detectFormat, readResumeText } from "../readResumeText.js";
 import { pdfWith } from "./fakeResumeAndGemini.js";
 
 // The start of a zip holding the named entry: enough for detectFormat, which only reads entry names.
@@ -30,23 +30,23 @@ function header(signature: number, size: number) {
   return h;
 }
 
-// A zip of the given parts, each deflated. declaredSize overrides the size the zip claims for a part.
-function zip(parts: { name: string; content: Buffer; declaredSize?: number }[]): Uint8Array {
+// A zip of the given parts, each deflated.
+function zip(parts: { name: string; content: Buffer }[]): Uint8Array {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
-  for (const { name, content, declaredSize } of parts) {
-    const data = deflateRawSync(content);
+  for (const { name, content } of parts) {
+    const data = deflateRawSync(content, { level: 1 });
     const nameBytes = Buffer.from(name);
     const local = header(0x04034b50, 30);
     local.writeUInt16LE(8, 8);
     local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(declaredSize ?? content.length, 22);
+    local.writeUInt32LE(content.length, 22);
     local.writeUInt16LE(nameBytes.length, 26);
     const entry = header(0x02014b50, 46);
     entry.writeUInt16LE(8, 10);
     entry.writeUInt32LE(data.length, 20);
-    entry.writeUInt32LE(declaredSize ?? content.length, 24);
+    entry.writeUInt32LE(content.length, 24);
     entry.writeUInt16LE(nameBytes.length, 28);
     entry.writeUInt32LE(offset, 42);
     locals.push(local, nameBytes, data);
@@ -63,75 +63,33 @@ function zip(parts: { name: string; content: Buffer; declaredSize?: number }[]):
   return new Uint8Array(Buffer.concat([...locals, directory, end]));
 }
 
-describe("docxSizeProblem", () => {
-  const big = Buffer.alloc(30 * 1024 * 1024, "a"); // deflates to about 30 KB
-
-  it("passes a document of ordinary size", () => {
-    assert.equal(docxSizeProblem(zip([{ name: "word/document.xml", content: Buffer.from("<w:document/>") }])), null);
-  });
-
-  it("refuses a part that unzips to more than the limit (a zip bomb)", () => {
-    assert.match(docxSizeProblem(zip([{ name: "word/document.xml", content: big }])) ?? "", /too large/);
-  });
-
-  it("refuses a part that unzips to more than the small size it declares, without unzipping all of it", () => {
-    const bomb = zip([{ name: "word/document.xml", content: big, declaredSize: 1024 }]);
-    assert.match(docxSizeProblem(bomb) ?? "", /too large/);
-  });
-
-  it("refuses a zip whose end record points the zip library at another directory than the one checked", () => {
-    const ok = Buffer.from(zip([{ name: "word/document.xml", content: Buffer.from("<w:document/>") }]));
-    const end = ok.length - 22;
-    // A zip64 marker: the library would read the zip64 directory instead.
-    const zip64 = Buffer.from(ok);
-    zip64.writeUInt16LE(0xffff, end + 10);
-    assert.match(docxSizeProblem(new Uint8Array(zip64)) ?? "", /can't read|isn't one/);
-    // Bytes between the directory and the end record: the library would shift every offset by them.
-    const shifted = Buffer.concat([ok.subarray(0, end), Buffer.alloc(64), ok.subarray(end)]);
-    assert.match(docxSizeProblem(new Uint8Array(shifted)) ?? "", /isn't one/);
-  });
-
-  it("checks every directory header the zip library reads, not just as many as the end record counts", () => {
-    const bomb = Buffer.from(zip([{ name: "word/document.xml", content: big, declaredSize: 10 }]));
-    for (const count of [0, 1]) {
-      const lying = Buffer.from(bomb);
-      lying.writeUInt16LE(count, lying.length - 22 + 8);
-      lying.writeUInt16LE(count, lying.length - 22 + 10);
-      const twoHeaders =
-        count === 1
-          ? zip([
-              { name: "a.xml", content: Buffer.from("x") },
-              { name: "word/document.xml", content: big, declaredSize: 10 },
-            ])
-          : null;
-      if (twoHeaders) Buffer.from(twoHeaders.buffer).writeUInt16LE(1, twoHeaders.byteLength - 22 + 10);
-      assert.match(docxSizeProblem(new Uint8Array(twoHeaders ?? lying)) ?? "", /too large/, `count ${count}`);
-    }
-  });
-
-  it("refuses parts that together unzip to more than the limit", () => {
-    const parts = Array.from({ length: 6 }, (_, i) => ({ name: `word/part${i}.xml`, content: big.subarray(0, 18 * 1024 * 1024) }));
-    assert.match(docxSizeProblem(zip(parts)) ?? "", /too large/);
-  });
-});
-
 const PDF = { mime: "application/pdf", extension: "pdf" } as const;
+const DOCX = { mime: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", extension: "docx" } as const;
 const NURSE = pdfWith(deflateSync(Buffer.from("BT /F1 12 Tf 10 700 Td (Registered nurse) Tj ET")));
+// A .docx with the paragraph count times.
+const docx = (paragraph: string, count = 1) =>
+  zip([
+    {
+      name: "word/document.xml",
+      content: Buffer.from(
+        `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${`<w:p><w:r><w:t>${paragraph}</w:t></w:r></w:p>`.repeat(count)}</w:body></w:document>`,
+      ),
+    },
+  ]);
 
-describe("readers", () => {
-  it("reads a PDF's text in a worker thread, and a file after the first doesn't wait for a thread to start", async () => {
-    assert.match(await readers.read(NURSE, PDF), /Registered nurse/);
-    const started = performance.now();
-    assert.match(await readers.read(NURSE, PDF), /Registered nurse/);
-    assert.ok(performance.now() - started < 200, "a warm reader answers in well under the time a thread takes to start");
+describe("readResumeText", () => {
+  it("reads a PDF's and a .docx's text", async () => {
+    assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
+    assert.equal(await readResumeText(docx("Registered nurse"), DOCX), "Registered nurse");
   });
 
-  it("reads many files at once, more than it has readers, each once", async () => {
-    const texts = await Promise.all(
-      Array.from({ length: READERS * 3 }, (_, i) =>
-        readers.read(pdfWith(deflateSync(Buffer.from(`BT /F1 12 Tf 10 700 Td (Nurse ${i}) Tj ET`))), PDF),
-      ),
-    );
-    texts.forEach((text, i) => assert.match(text, new RegExp(`Nurse ${i}\\b`)));
+  it("fails a zip bomb on its own when it runs out of memory, and reads the next file", async () => {
+    await assert.rejects(readResumeText(docx("Registered nurse", 3_000_000), DOCX), /too much memory/);
+    assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
+  });
+
+  it("fails a file that takes too long, and reads the next file", async () => {
+    await assert.rejects(readResumeText(NURSE, PDF, 1), /took longer than/);
+    assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
   });
 });

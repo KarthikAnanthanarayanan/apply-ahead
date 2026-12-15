@@ -7,7 +7,7 @@ import {
   saveParsedProfile,
 } from "../../../../../database/queries/resumes.js";
 import { askGeminiForProfile } from "./askGeminiForProfile.js";
-import { detectFormat, readers } from "./readResumeText.js";
+import { detectFormat, readResumeText } from "./readResumeText.js";
 
 export interface ParseResumeData {
   userId: string;
@@ -20,7 +20,7 @@ export async function parseResume({ userId }: ParseResumeData, lastAttempt: bool
   const { file_hash } = (await loadResume(userId))!;
   try {
     const bytes = (await downloadResumeFile(userId))!;
-    const text = await readers.read(bytes, detectFormat(bytes)!);
+    const text = await readResumeText(bytes, detectFormat(bytes)!);
     // just some validation
     if (
       text.length < 200 ||
