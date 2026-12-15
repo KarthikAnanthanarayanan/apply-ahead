@@ -4,12 +4,14 @@ import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
 import { loadProfile, loadProfileForScoring, areMatchesStale } from "../../../../../../database/queries/profiles.js";
-import { profileDetails, profileHash, profileText } from "../profileText.js";
+import { profileHash, profileText } from "../profileText.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
 const PROFILE = {
   level: "entry" as const,
+  years_experience: null,
+  skills: [],
   education: [{ qualification: "Bachelor of Nursing", institution: "Deakin University", graduation_year: 2025, completed: true }],
   experience: [],
   projects: [],
@@ -47,7 +49,7 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   const user = randomUUID();
   const run = `t${user.replace(/-/g, "").slice(0, 10)}`; // in every role, so the summaries and titles are this test's own
   const profile = { ...PROFILE, wanted_roles: [`Registered Nurse ${run}`, `Midwife ${run}`, `registered  nurse ${run}`] };
-  const hash = profileHash(profileText(profileDetails(profile, null)));
+  const hash = profileHash(profileText(profile));
 
   before(async () => {
     await client.connect();

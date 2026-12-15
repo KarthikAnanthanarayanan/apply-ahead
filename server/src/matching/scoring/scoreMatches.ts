@@ -1,12 +1,10 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
-import { loadResumeProfile } from "../profile/parsing/loadParsedResume.js";
+import type { ConfirmedProfile } from "../profile/profileSchemas.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
-import { profileDetails, profileHash, profileText } from "../ai/embedding/profileText.js";
 import { scoreAndSave, scoreChanged, scoringKey, type Role, type ScoredState, type ScoringArgs, type ScoringStats } from "./scoringSql.js";
 
 interface ScoringInputs {
@@ -14,7 +12,6 @@ interface ScoringInputs {
   grade: number;
   stage: PersonStage;
   useProfile: boolean;
-  staleProfile: boolean; // its embedding is of text the profile no longer has (a resume parsed since they confirmed)
 }
 
 const saveScoredState = (userId: string, state: ScoredState | null) =>
@@ -26,10 +23,8 @@ const formatSimilarity = (value: number | null) => (value === null ? "none" : va
 // only, no AI call: confirming the profile embedded what it compares (embedConfirmedProfile.ts). An incremental run (a
 // stale user opening the app) with the last full run's inputs and model grades only the jobs changed since.
 export async function scoreMatches(userId: string, incremental = false): Promise<ScoringStats | null> {
-  const [savedProfile, parsedResume] = await Promise.all([loadProfileForScoring(userId), loadResumeProfile(userId)]);
-  const inputs = scoringInputs(savedProfile, parsedResume, new Date());
+  const inputs = scoringInputs(await loadProfileForScoring(userId), new Date());
   if (!inputs) return null;
-  if (inputs.staleProfile) console.log(`user ${userId}: their profile's embedding is of the profile they last confirmed`);
 
   // Read once a run, so every job in it is graded by one model version.
   const args = scoringArgs(userId, inputs, (await modelInUse()).formula);
@@ -56,11 +51,9 @@ export async function scoreMatches(userId: string, incremental = false): Promise
   return stats;
 }
 
-export function scoringInputs(savedProfile: unknown, parsedResume: ResumeProfile | null, now: Date): ScoringInputs | null {
+export function scoringInputs(savedProfile: unknown, now: Date): ScoringInputs | null {
   const profile = savedProfile as (ConfirmedProfile & { role_summaries: (string | null)[]; profile_hash: string | null }) | null;
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
-  const details = profileDetails(profile, parsedResume);
-  const savedProfileHash = profile.profile_hash;
   // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
   // wanted_roles[i]'s).
   const summaryOf = new Map<string, string | null>();
@@ -70,10 +63,9 @@ export function scoringInputs(savedProfile: unknown, parsedResume: ResumeProfile
   });
   return {
     roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
-    grade: personGrade(details.level, details.years_experience),
-    stage: personStage(details.education, now, details.level),
-    useProfile: savedProfileHash !== null,
-    staleProfile: savedProfileHash !== null && savedProfileHash !== profileHash(profileText(details)),
+    grade: personGrade(profile.level, profile.years_experience),
+    stage: personStage(profile.education, now, profile.level),
+    useProfile: profile.profile_hash !== null,
   };
 }
 

@@ -28,8 +28,8 @@ const PARSED = {
   ],
   projects: [],
 };
-const ACCOUNTANT = { wanted_roles: ["Accountant"], level: "mid" as const, ...PARSED };
-const { education: _e, experience: _x, projects: _p, ...WITHOUT_DETAILS } = ACCOUNTANT;
+const ACCOUNTANT = { wanted_roles: ["Accountant"], level: "mid" as const, years_experience: 1, skills: ["Xero"], ...PARSED };
+const { education: _e, experience: _x, projects: _p, years_experience: _y, skills: _s, ...WITHOUT_DETAILS } = ACCOUNTANT;
 
 // A user with a parsed resume, and confirm.
 async function newUser() {
@@ -46,7 +46,12 @@ async function newUser() {
 }
 
 async function profileOf(user: string) {
-  return (await client.query("select wanted_roles, level, education, experience, projects from profiles where id = $1", [user])).rows[0];
+  return (
+    await client.query(
+      "select wanted_roles, level, years_experience, skills, education, experience, projects from profiles where id = $1",
+      [user],
+    )
+  ).rows[0];
 }
 
 // Against the database, each test with a user of its own, Gemini's embeddings stubbed.
@@ -75,7 +80,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
   it("saves the details the user confirmed, or none when the body leaves them out", async () => {
     const { confirm, saved } = await newUser();
     await confirm(WITHOUT_DETAILS);
-    assert.deepEqual(await saved(), { ...ACCOUNTANT, education: [], experience: [], projects: [] });
+    assert.deepEqual(await saved(), { ...ACCOUNTANT, years_experience: null, skills: [], education: [], experience: [], projects: [] });
     await confirm(ACCOUNTANT);
     assert.deepEqual(await saved(), ACCOUNTANT);
     await confirm({ ...ACCOUNTANT, experience: [], projects: [] });

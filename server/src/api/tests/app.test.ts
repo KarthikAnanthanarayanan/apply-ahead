@@ -372,14 +372,30 @@ describe("GET /profile", () => {
       loadProfile: async (userId) => {
         seen.push(userId);
         return {
-          profile: { wanted_roles: ["Electrician"], level: "mid" as const, education: [], experience: [], projects: [] },
+          profile: {
+            wanted_roles: ["Electrician"],
+            level: "mid" as const,
+            years_experience: 4,
+            skills: ["Wiring"],
+            education: [],
+            experience: [],
+            projects: [],
+          },
           matches: 4,
         };
       },
     }).request("/api/profile", { headers: auth("bob-token") });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), {
-      profile: { wanted_roles: ["Electrician"], level: "mid", education: [], experience: [], projects: [] },
+      profile: {
+        wanted_roles: ["Electrician"],
+        level: "mid",
+        years_experience: 4,
+        skills: ["Wiring"],
+        education: [],
+        experience: [],
+        projects: [],
+      },
       matches: 4,
     });
     assert.deepEqual(seen, ["bob"]);

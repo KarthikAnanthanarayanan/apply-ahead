@@ -5,6 +5,8 @@ import { draftChanged, draftFromProfile, profileFromDraft } from "../draft";
 const saved: ConfirmedProfile = {
   wanted_roles: ["Registered Nurse"],
   level: "entry",
+  years_experience: 2,
+  skills: ["Wound care", "Medication administration"],
   education: [
     { qualification: "Bachelor of Nursing", institution: "Western Sydney University", graduation_year: 2026, completed: false },
     { qualification: "Basic Life Support certificate", institution: null, graduation_year: null, completed: true },
@@ -39,6 +41,7 @@ describe("profile draft", () => {
 
   it("sends back what it was given when nothing changed", () => {
     const sent = profileFromDraft(draftFromProfile(saved));
+    expect([sent.years_experience, sent.skills]).toEqual([saved.years_experience, saved.skills]);
     expect(sent.education).toEqual(saved.education);
     expect(sent.experience).toEqual(saved.experience);
     expect(sent.projects).toEqual([

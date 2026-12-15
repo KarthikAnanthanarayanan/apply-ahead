@@ -4,6 +4,8 @@ import type { Education, Level, ProfileProject, ProfileRole } from "./profile";
 export interface ResumeProfile {
   level: Level;
   suggested_roles: string[]; // 3-5 distinct titles; a student's intern titles first
+  years_experience: number | null;
+  skills: string[];
   experience: ProfileRole[];
   education: Education[];
   projects: ProfileProject[];

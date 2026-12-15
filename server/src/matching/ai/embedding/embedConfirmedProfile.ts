@@ -1,11 +1,10 @@
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
 import { embedContent } from "./embedWithGemini.js";
-import { loadResumeProfile } from "../../profile/parsing/loadParsedResume.js";
 import { databasePool } from "../../../../../database/client.js";
 import { personGrade } from "../../profile/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../profile/profileSchemas.js";
-import { profileDetails, profileHash, profileText } from "./profileText.js";
+import { profileHash, profileText } from "./profileText.js";
 import { GRADE_WORDS, summaryText } from "./summaryText.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 
@@ -30,17 +29,12 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
 // embedding's hash before.
 export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, previousHash: string | null): Promise<string[]> {
   const errors: string[] = [];
-  const parsedResume = await loadResumeProfile(userId).catch((err) => {
-    errors.push(`loading their resume failed: ${(err as Error).message}`);
-    return null;
-  });
-  const details = profileDetails(profile, parsedResume);
   // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
   const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
-  const grade = personGrade(details.level, details.years_experience);
+  const grade = personGrade(profile.level, profile.years_experience);
   const summaryOf = new Map(normalised.map((title) => [title, summaryText(title, GRADE_WORDS[grade])]));
   const summaries = profile.wanted_roles.map((role) => summaryOf.get(normaliseTitle(role))!);
-  const text = profileText(details);
+  const text = profileText(profile);
   const hash = profileHash(text);
 
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));

@@ -23,6 +23,8 @@ export interface RoleDraft {
 export interface Draft {
   roles: string[];
   level: Level;
+  yearsExperience: number | null; // from the resume, not on the page, saved with the profile for matching
+  skills: string[];
   institution: string;
   degree: string; // the qualification
   gradYear: string;
@@ -35,6 +37,8 @@ export interface Draft {
 export const blankDraft: Draft = {
   roles: [],
   level: "entry",
+  yearsExperience: null,
+  skills: [],
   institution: "",
   degree: "",
   gradYear: "",
@@ -80,6 +84,8 @@ export function draftFromProfile(profile: ConfirmedProfile): Draft {
   return {
     roles: profile.wanted_roles,
     level: profile.level,
+    yearsExperience: profile.years_experience,
+    skills: profile.skills,
     ...details(profile.education, profile.experience, profile.projects),
   };
 }
@@ -88,6 +94,8 @@ export function draftFromResume(resume: ResumeProfile): Draft {
   return {
     roles: resume.suggested_roles.slice(0, MAX_ROLES),
     level: resume.level,
+    yearsExperience: resume.years_experience,
+    skills: resume.skills,
     ...details(resume.education, resume.experience, resume.projects),
   };
 }
@@ -99,7 +107,7 @@ export function draftChanged(draft: Draft, original: Draft): boolean {
 // What the profile would save, so blank rows and spacing don't count as a change.
 function saved(draft: Draft): string {
   const profile = profileFromDraft(draft);
-  return JSON.stringify([profile.wanted_roles, profile.level, profile.education, profile.experience, profile.projects]);
+  return JSON.stringify(profile);
 }
 
 export function profileFromDraft(draft: Draft): ConfirmedProfile {
@@ -109,6 +117,8 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
   return {
     wanted_roles: draft.roles,
     level: draft.level,
+    years_experience: draft.yearsExperience,
+    skills: draft.skills,
     education: [
       ...(qualification || institution || year
         ? [{ qualification, institution: institution || null, graduation_year: year || null, completed: draft.completed }]

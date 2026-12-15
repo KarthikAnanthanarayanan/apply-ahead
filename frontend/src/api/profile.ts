@@ -25,6 +25,8 @@ export interface ProfileProject {
 export interface ConfirmedProfile {
   wanted_roles: string[]; // 1-5
   level: Level;
+  years_experience: number | null; // from the resume, not shown: what matching reads
+  skills: string[];
   education: Education[];
   experience: ProfileRole[];
   projects: ProfileProject[];

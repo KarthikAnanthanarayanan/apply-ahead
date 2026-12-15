@@ -23,15 +23,17 @@ const role = z.object({
 });
 const project = z.object({ name: text, description: text, tools: z.array(text) });
 
+const years = z
+  .number()
+  .nullable()
+  .transform((value) => (value === null ? null : Math.min(Math.max(value, 0), 60)))
+  .meta({ minimum: 0, maximum: 60 });
+
 // Gemini's reading of a resume, as it's asked for it (with the most entries of each list) and saved to resumes.gemini_profile.
 export const ResumeProfileSchema = z.object({
   summary: text,
   level: z.enum(LEVELS),
-  years_experience: z
-    .number()
-    .nullable()
-    .transform((years) => (years === null ? null : Math.min(Math.max(years, 0), 60)))
-    .meta({ minimum: 0, maximum: 60 }),
+  years_experience: years,
   suggested_roles: upTo(text, 5)
     .transform((roles) => roles.filter(Boolean))
     .meta({ minItems: 3 }),
@@ -48,6 +50,8 @@ export const ConfirmedProfileSchema = z.object({
     .transform((roles) => [...new Set(roles.filter(Boolean))])
     .check(z.minLength(1)),
   level: z.enum(LEVELS),
+  years_experience: years.default(null),
+  skills: upTo(text, 30).default([]),
   education: z.array(education).default([]),
   experience: z.array(role).default([]),
   projects: z.array(project).default([]),

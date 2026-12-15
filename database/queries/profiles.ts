@@ -25,7 +25,7 @@ export const loadProfile = (userId: string) => selectProfile(userId, "level, edu
 
 // The profile with the hash of the text its embedding was made from.
 export const loadProfileForScoring = (userId: string) =>
-  selectProfile(userId, "level, education, experience, projects, profile_hash, wanted_roles, role_summaries");
+  selectProfile(userId, "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries");
 
 async function selectProfile(userId: string, columns: string): Promise<unknown> {
   const { data, error } = await supabase.from("profiles").select(columns).eq("id", userId).maybeSingle();
@@ -37,9 +37,18 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
 // server/src/matching/ai/embedding/embedConfirmedProfile.ts.
 export async function saveProfile(
   userId: string,
-  profile: { level: string; education: unknown[]; experience: unknown[]; projects: unknown[] },
+  profile: {
+    level: string;
+    years_experience: number | null;
+    skills: string[];
+    education: unknown[];
+    experience: unknown[];
+    projects: unknown[];
+  },
 ): Promise<void> {
-  const { level, education, experience, projects } = profile;
-  const { error } = await supabase.from("profiles").upsert({ id: userId, level, education, experience, projects }, { onConflict: "id" });
+  const { level, years_experience, skills, education, experience, projects } = profile;
+  const { error } = await supabase
+    .from("profiles")
+    .upsert({ id: userId, level, years_experience, skills, education, experience, projects }, { onConflict: "id" });
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }

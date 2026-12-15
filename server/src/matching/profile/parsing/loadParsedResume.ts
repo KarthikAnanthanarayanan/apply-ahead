@@ -13,21 +13,13 @@ export interface ResumeStatus {
 export async function loadResumeStatus(userId: string): Promise<ResumeStatus | null> {
   const resume = await loadResume(userId);
   if (!resume) return null;
-  return { resumeId: resume.id, status: statusOf(resume), profile: profileOf(resume) };
+  // Gemini's reading of the resume, once it's parsed.
+  const profile = resume.parse_status === "ready" ? (resume.gemini_profile as ResumeProfile) : null;
+  return { resumeId: resume.id, status: statusOf(resume), profile };
 }
 
 // Checks whether status should be failed by seeing if its stale
 export function statusOf(resume: ResumeRow): ParseStatus {
   const stale = resume.parse_status === "parsing" && Date.now() - Date.parse(resume.uploaded_at) > STALE_PARSE_MS;
   return stale ? "failed" : resume.parse_status;
-}
-
-// The user's parsed resume and is called everywhere
-export async function loadResumeProfile(userId: string): Promise<ResumeProfile | null> {
-  return profileOf(await loadResume(userId));
-}
-
-// Gemini's reading of the resume, once it's parsed.
-function profileOf(resume: ResumeRow | null): ResumeProfile | null {
-  return resume?.parse_status === "ready" ? (resume.gemini_profile as ResumeProfile) : null;
 }
