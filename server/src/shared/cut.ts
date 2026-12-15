@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Lists and text over their limit are cut to it, not refused. maxItems still tells Gemini the limit.
+// cuts for zod
 export const upTo = <T extends z.ZodType>(entry: T, max: number) =>
   z
     .array(entry)
