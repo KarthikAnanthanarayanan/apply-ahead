@@ -1,7 +1,7 @@
 import { type GenerateContentParameters, type GenerateContentResponse, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { geminiClient, withRetriesAndFallback } from "../setup/geminiClient.js";
-import { generationLimiter } from "./generationLimiter.js";
+import { withGenerationLimit } from "./generationLimiter.js";
 import { settings } from "../../../../../database/env.js";
 
 // Asks Gemini to output JSON matching the schema, and validates its answer with it.
@@ -9,7 +9,7 @@ export async function generateStructured<T extends z.ZodType>(
   schema: T,
   systemInstruction: string,
   contents: string,
-  requester?: string, // unused: requests wait first come, first served
+  requester?: string, // unused
 ): Promise<z.infer<T>> {
   const response = await generateContent({
     contents,
@@ -40,7 +40,5 @@ export async function generateStructured<T extends z.ZodType>(
 // Asks GEMINI_MODEL, then GEMINI_FALLBACK_MODEL with the same request if it keeps refusing.
 export async function generateContent(params: Omit<GenerateContentParameters, "model">): Promise<GenerateContentResponse> {
   const models = settings.geminiFallbackModel ? [settings.geminiModel, settings.geminiFallbackModel] : [settings.geminiModel];
-  return withRetriesAndFallback(models, (model) =>
-    generationLimiter.run(() => geminiClient().models.generateContent({ ...params, model })),
-  );
+  return withRetriesAndFallback(models, (model) => withGenerationLimit(() => geminiClient().models.generateContent({ ...params, model })));
 }

@@ -1,18 +1,19 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
 import { generateContent } from "../generate.js";
-import { GeminiRefusedError } from "../../setup/geminiClient.js";
+import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
 import { settings } from "../../../../../../database/env.js";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 settings.geminiModel = "primary-model";
 settings.geminiFallbackModel = "fallback-model";
+settings.geminiRequestTimeoutMs = 50; // read once, when the client is made
 
 const answer = () => Response.json({ candidates: [{ content: { parts: [{ text: "[]" }] } }] });
 // A 429 as Gemini sends it, naming the quota that was hit and how long to wait.
 const tooMany = (quotaId: string, retryDelay = "0s") =>
-  new Response(JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId }] }, { retryDelay }] } }), { status: 429 });
+  Response.json({ error: { code: 429, details: [{ violations: [{ quotaId }] }, { retryDelay }] } }, { status: 429 });
 const PER_MINUTE = "GenerateRequestsPerMinutePerProjectPerModel";
 const PER_DAY = "GenerateRequestsPerDayPerProjectPerModel";
 // Answers each request by the model in its URL, recording which model each went to.
@@ -42,15 +43,9 @@ afterEach(() => {
 
 describe("generateContent", () => {
   it("abandons a request Gemini never answers", async () => {
-    const timeoutMs = settings.geminiRequestTimeoutMs;
-    settings.geminiRequestTimeoutMs = 50;
-    try {
-      globalThis.fetch = ((_input: unknown, init?: RequestInit) =>
-        new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
-      await assert.rejects(generateContent({ contents: "hi" }), { name: "TimeoutError" });
-    } finally {
-      settings.geminiRequestTimeoutMs = timeoutMs;
-    }
+    globalThis.fetch = ((_input: unknown, init?: RequestInit) =>
+      new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(init.signal!.reason)))) as typeof fetch;
+    await assert.rejects(generateContent({ contents: "hi" }), { name: "AbortError" });
   });
 
   it("retries a 503 on the same model", async () => {
@@ -81,11 +76,11 @@ describe("generateContent", () => {
     assert.deepEqual(models, ["primary-model", "primary-model", "primary-model", "fallback-model"]);
   });
 
-  it("fails with GeminiRefusedError when every model keeps refusing", async () => {
+  it("fails with a clear error when every model keeps refusing", async () => {
     settings.geminiFallbackModel = null;
     try {
       const models = byModel({ "primary-model": () => new Response("overloaded", { status: 503 }) });
-      await assert.rejects(generateContent({ contents: "hi" }), (err) => err instanceof GeminiRefusedError && !err.daily);
+      await assert.rejects(generateContent({ contents: "hi" }), /Gemini refused the request on primary-model: .*503/);
       assert.deepEqual(models, ["primary-model", "primary-model", "primary-model"]);
     } finally {
       settings.geminiFallbackModel = "fallback-model";
@@ -110,9 +105,9 @@ describe("daily quota", () => {
     const models = byModel({ "primary-model": answer, "fallback-model": () => tooMany(PER_DAY) });
     await assert.rejects(
       quietly(() => generateContent({ contents: "hi" })),
-      (err) => err instanceof GeminiRefusedError && err.daily,
+      dailyQuotaUsedUp,
     );
-    await assert.rejects(generateContent({ contents: "again" }), GeminiRefusedError);
+    await assert.rejects(generateContent({ contents: "again" }), dailyQuotaUsedUp);
     assert.deepEqual(models, ["fallback-model"]);
   });
 });

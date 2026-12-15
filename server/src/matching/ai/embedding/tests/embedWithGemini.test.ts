@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { embedBatchSize, embedContent } from "../embedWithGemini.js";
 import { generateContent } from "../../generating/generate.js";
-import { GeminiRefusedError } from "../../setup/geminiClient.js";
+import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
 
 const answer = () => Response.json({ candidates: [{ content: { parts: [{ text: "[]" }] } }] });
 const embeddings = (count: number) => Response.json({ embeddings: Array.from({ length: count }, () => ({ values: Array(768).fill(0) })) });
@@ -35,17 +35,17 @@ describe("daily quota", () => {
       if (!String(input).includes("Embed")) return answer();
       embedCalls++;
       const quotaId = "EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier";
-      return new Response(JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId }] }] } }), { status: 429 });
+      return Response.json({ error: { code: 429, details: [{ violations: [{ quotaId }] }] } }, { status: 429 });
     }) as typeof fetch;
     const warn = console.warn;
     console.warn = () => {};
     try {
-      await assert.rejects(embedContent(["nurse"], false), (err) => err instanceof GeminiRefusedError && err.daily);
+      await assert.rejects(embedContent(["nurse"], false), dailyQuotaUsedUp);
     } finally {
       console.warn = warn;
     }
     assert.equal(embedCalls, 1);
-    await assert.rejects(embedContent(["doctor"], false), GeminiRefusedError);
+    await assert.rejects(embedContent(["doctor"], false), dailyQuotaUsedUp);
     assert.equal(embedCalls, 1); // the second call never reached Gemini
     assert.equal((await generateContent({ contents: "hi" })).text, "[]");
   });

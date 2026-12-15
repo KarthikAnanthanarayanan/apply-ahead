@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
 import { geminiClient, withRetriesAndFallback } from "../setup/geminiClient.js";
-import { embeddingLimiter } from "./embeddingLimiter.js";
+import { withEmbeddingLimit } from "./embeddingLimiter.js";
 import { settings } from "../../../../../database/env.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
@@ -48,17 +48,15 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   return checked(vectors, texts, `Gemini batch ${batchJob.name}`);
 }
 
-// One embedding per text, in one request. onDemand is unused: requests wait first come, first served.
+// One embedding per text, in one request. onDemand is unused.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {
   const response = await withRetriesAndFallback([settings.geminiEmbeddingModel], (model) =>
-    embeddingLimiter.run(
-      () =>
-        geminiClient().models.embedContent({
-          model,
-          contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
-          config: { outputDimensionality: EMBEDDING_DIMENSIONS },
-        }),
-      texts.length,
+    withEmbeddingLimit(texts.length, () =>
+      geminiClient().models.embedContent({
+        model,
+        contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
+        config: { outputDimensionality: EMBEDDING_DIMENSIONS },
+      }),
     ),
   );
   return checked(
@@ -75,7 +73,7 @@ function checked(vectors: number[][], texts: string[], source: string): number[]
   return vectors;
 }
 
-// At most a minute's texts, so a request always fits in the limiter's window. onDemand is unused.
+// At most a minute's texts, so a request always fits in the limit. onDemand is unused.
 export function embedBatchSize(onDemand: boolean): number {
   return Math.min(MAX_EMBED_TEXTS, settings.geminiEmbedTextsPerMinute);
 }
