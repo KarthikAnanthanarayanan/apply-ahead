@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { Education } from "../profile.js";
+import type { Education } from "../profileSchemas.js";
 import { personGrade, personStage } from "../personStageAndGrade.js";
 
 const DEC_2026 = new Date("2026-12-04T00:00:00Z");

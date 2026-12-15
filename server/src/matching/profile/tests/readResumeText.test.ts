@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { deflateRawSync, deflateSync } from "node:zlib";
-import { detectFormat, docxSizeProblem, READERS, readers } from "../extractText.js";
-import { pdfWith } from "./resumeText.js";
+import { detectFormat, docxSizeProblem, READERS, readers } from "../readResumeText.js";
+import { pdfWith } from "./fakeResumeAndGemini.js";
 
 // The start of a zip holding the named entry: enough for detectFormat, which only reads entry names.
 function zipWith(entry: string): Uint8Array {

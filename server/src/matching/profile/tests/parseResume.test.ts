@@ -6,37 +6,14 @@ import pg from "pg";
 import "../../../../../database/env.js";
 import { supabase } from "../../../../../database/client.js";
 import { downloadResumeFile, uploadResumeFile, type ResumeRow } from "../../../../../database/queries/resumes.js";
-import { internshipsOnly, parseResume, readProfile, summaryNamesCandidate } from "../parseResume.js";
-import { academicYear } from "../personStageAndGrade.js";
-import { buildResumeParsingInstruction } from "../resumeParsing.js";
-import { pdfWith, RESUME_TEXT } from "./resumeText.js";
+import { parseResume } from "../parseResume.js";
+import { answerWith, gemini, pdfWith, PROFILE, quietly, RESUME_TEXT } from "./fakeResumeAndGemini.js";
 
 const { DATABASE_URL } = process.env;
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
-
-// Gemini answers every request with answer(), counted; every other request (Supabase) goes through.
-const gemini = (answer: () => Response | Promise<Response>) => {
-  const calls = { count: 0 };
-  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-    if (!String(input instanceof Request ? input.url : input).includes("generativelanguage.googleapis.com")) return realFetch(input, init);
-    calls.count++;
-    return answer();
-  }) as typeof fetch;
-  return calls;
-};
-const answerWith = (profile: unknown) => Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(profile) }] } }] });
-const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
-  const { log, warn } = console;
-  console.log = console.warn = () => {};
-  try {
-    return await run();
-  } finally {
-    Object.assign(console, { log, warn });
-  }
-};
 
 // A PDF of the text, a line at a time.
 const pdfOf = (text: string) =>
@@ -50,18 +27,6 @@ const pdfOf = (text: string) =>
       ),
     ),
   );
-
-const PROFILE = {
-  summary: "Electrician of eight years.",
-  level: "mid",
-  years_experience: 8,
-  suggested_roles: ["Electrician"],
-  skills: [],
-  experience: [],
-  education: [],
-  projects: [],
-  candidate_name: null,
-};
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const user = randomUUID();
@@ -148,108 +113,5 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     });
     await parse(row);
     assert.deepEqual([await statusOf(row), await downloadResumeFile(row.file_path)], [undefined, null]);
-  });
-});
-
-const parsed = (graduationYear: number, roles: string[]) => ({
-  summary: "Studies computer science.",
-  level: "entry",
-  years_experience: 0,
-  suggested_roles: roles,
-  skills: [],
-  experience: [],
-  education: [{ qualification: "Bachelor of Computer Science", institution: null, graduation_year: graduationYear, completed: false }],
-  projects: [],
-  candidate_name: null,
-});
-const roles = async (graduationYear: number, suggested: string[]) => {
-  gemini(() => answerWith(parsed(graduationYear, suggested)));
-  return (await readProfile("Resume: ...")).suggested_roles;
-};
-
-describe("a student's suggested roles", () => {
-  const thisAcademicYear = academicYear(new Date());
-
-  it("are internships only, more than a year from finishing: a plain, graduate or junior title becomes its internship", async () => {
-    assert.deepEqual(
-      await roles(thisAcademicYear + 1, [
-        "Software Engineer Intern",
-        "Software Engineer",
-        "Graduate Data Analyst",
-        "Junior UX Designer",
-        "Cybersecurity Internship",
-      ]),
-      ["Software Engineer Intern", "Data Analyst Intern", "UX Designer Intern", "Cybersecurity Internship"],
-    );
-  });
-
-  it("keep graduate and entry roles within a year of finishing, and for anyone not studying", async () => {
-    const suggested = ["Software Engineer Intern", "Software Engineer", "Data Analyst"];
-    assert.deepEqual(await roles(thisAcademicYear, suggested), suggested);
-    gemini(() => answerWith({ ...parsed(2020, suggested), education: [] }));
-    assert.deepEqual((await readProfile("Resume: ...")).suggested_roles, suggested);
-  });
-
-  it("are asked for as at least 3 distinct internship tracks, with the first graduation year that's more than a year away", () => {
-    const instruction = buildResumeParsingInstruction(new Date("2026-12-06T00:00:00+11:00"));
-    assert.match(instruction, /A student expecting to finish in 2028 or later is more than a year from finishing\.$/);
-    assert.match(buildResumeParsingInstruction(new Date("2026-06-15T00:00:00+10:00")), /finish in 2027 or later/);
-    assert.match(instruction, /internships only/);
-    assert.match(instruction, /at least 3 tracks/);
-    assert.match(instruction, /never a specialisation or subset of another/);
-  });
-
-  it("read the same once made internships are one", () => {
-    assert.deepEqual(internshipsOnly(["Software Engineer", "Graduate Software Engineer", "software engineer intern"]), [
-      "Software Engineer Intern",
-    ]);
-  });
-});
-
-describe("summaryNamesCandidate", () => {
-  it("finds any part of the name, or he or she", () => {
-    assert.equal(summaryNamesCandidate("Liam Nguyen studies CS at UNSW.", "Liam Nguyen"), true);
-    assert.equal(summaryNamesCandidate("Nguyen builds web apps.", "Liam Nguyen"), true);
-    assert.equal(summaryNamesCandidate("CS student at UNSW. He is strongest at React.", null), true);
-    assert.equal(summaryNamesCandidate("Strongest at her ward's wound care.", null), true);
-  });
-
-  it("leaves a subjectless summary alone, and a name that is also a word", () => {
-    assert.equal(summaryNamesCandidate("CS student at UNSW. Strongest at React.", "Liam Nguyen"), false);
-    assert.equal(summaryNamesCandidate("Engineer who will grant access fast.", "Will Grant"), false);
-    assert.equal(summaryNamesCandidate("Shell scripting and theming.", "He Li"), false);
-  });
-});
-
-// Gemini answers each request with the next of these summaries, in a profile naming Jane Citizen.
-const geminiSummaries = (...summaries: string[]) => {
-  let i = 0;
-  return gemini(() => answerWith({ ...PROFILE, summary: summaries[i++], candidate_name: "Jane Citizen" }));
-};
-
-describe("readProfile", () => {
-  it("asks once when the summary leaves the name out, and never stores the name", async () => {
-    const calls = geminiSummaries("CPA in retail. Strongest at close.");
-    const result = await readProfile("Resume");
-    assert.equal(calls.count, 1);
-    assert.equal(result.summary, "CPA in retail. Strongest at close.");
-    assert.equal("candidate_name" in result, false);
-  });
-
-  it("asks again when the summary names them", async () => {
-    const calls = geminiSummaries("Jane Citizen is a CPA.", "CPA in retail. Strongest at close.");
-    assert.equal((await quietly(() => readProfile("Resume"))).summary, "CPA in retail. Strongest at close.");
-    assert.equal(calls.count, 2);
-  });
-
-  it("drops only the sentences that name them when the second answer names them too", async () => {
-    const calls = geminiSummaries("Jane is a CPA.", "Jane Citizen is a CPA. Strongest at month-end close. She cut it to 6 days.");
-    assert.equal((await quietly(() => readProfile("Resume"))).summary, "Strongest at month-end close.");
-    assert.equal(calls.count, 2);
-  });
-
-  it("keeps a number's decimal point inside its sentence", async () => {
-    geminiSummaries("Jane is a CPA.", "Jane is a CPA. Cut close by 4.5 days in Xero.");
-    assert.equal((await quietly(() => readProfile("Resume"))).summary, "Cut close by 4.5 days in Xero.");
   });
 });

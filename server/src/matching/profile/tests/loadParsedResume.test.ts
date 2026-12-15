@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it, after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { fileNameOf, resumeFilePath, loadResumeStatus } from "../resumes.js";
+import { fileNameOf, loadResumeStatus } from "../loadParsedResume.js";
+import { resumeFilePath } from "../uploadResume.js";
 import "../../../../../database/env.js";
 
 describe("resumeFilePath and fileNameOf", () => {

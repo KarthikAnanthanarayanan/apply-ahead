@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { appliesInABurst, lessonsByUser, type FeedbackRow } from "../userFeedback.js";
+import { appliesInABurst, lessonsByUser, type FeedbackRow } from "../lessonsFromFeedback.js";
 
 const NOW = new Date("2026-12-06T00:00:00Z");
 const OLD_ACCOUNT = new Date("2026-11-01T00:00:00Z");

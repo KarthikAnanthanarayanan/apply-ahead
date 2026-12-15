@@ -4,8 +4,8 @@ import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { loadProfile, loadProfileForScoring, areMatchesStale } from "../../../../../database/queries/profiles.js";
-import { profileDetails, profileHash, profileText } from "../../embedding/profileText.js";
-import { prepareScoring } from "../prepareScoring.js";
+import { profileDetails, profileHash, profileText } from "../profileText.js";
+import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
 const PROFILE = {
@@ -42,7 +42,7 @@ async function saved(client: pg.Client, user: string) {
   ).rows[0]!;
 }
 
-describe("prepareScoring", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const client = new pg.Client({ connectionString: DATABASE_URL });
   const user = randomUUID();
   const run = `t${user.replace(/-/g, "").slice(0, 10)}`; // in every role, so the summaries and titles are this test's own
@@ -68,7 +68,7 @@ describe("prepareScoring", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
 
   it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
     gemini();
-    assert.deepEqual(await prepareScoring(user, profile, null, false), { changed: true, errors: [] });
+    assert.deepEqual(await embedConfirmedProfile(user, profile, null, false), { changed: true, errors: [] });
     const { wanted_roles, role_summaries, profile_hash } = await saved(client, user);
     assert.deepEqual(wanted_roles, profile.wanted_roles);
     const [nurse, midwife] = role_summaries;
@@ -81,14 +81,14 @@ describe("prepareScoring", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
 
   it("changes nothing a run sees when the summaries and the profile's text are as saved", async () => {
     gemini();
-    assert.deepEqual(await prepareScoring(user, profile, await saved(client, user), false), { changed: false, errors: [] });
+    assert.deepEqual(await embedConfirmedProfile(user, profile, await saved(client, user), false), { changed: false, errors: [] });
     assert.deepEqual(asked, []);
   });
 
   it("saves a role whose summary or title couldn't be embedded without one, keeps the profile's embedding, and says so", async () => {
     gemini(true);
     const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const result = await prepareScoring(
+    const result = await embedConfirmedProfile(
       user,
       roles,
       { wanted_roles: roles.wanted_roles, role_summaries: [null], profile_hash: "older" },

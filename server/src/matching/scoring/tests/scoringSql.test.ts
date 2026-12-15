@@ -14,7 +14,7 @@ import {
   type SavingProgress,
   type ScoredJob,
   type ScoringArgs,
-} from "../shortlist.js";
+} from "../scoringSql.js";
 
 const { DATABASE_URL } = process.env;
 

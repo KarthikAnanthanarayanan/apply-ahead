@@ -1,12 +1,13 @@
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { embedNew, embedTitles, queryText, toVector } from "../embedding/embedAndSave.js";
-import { embedContent } from "../embedding/geminiEmbed.js";
-import { loadLatestResumeProfile } from "../profile/resumes.js";
+import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
+import { embedContent } from "./embedWithGemini.js";
+import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
 import { runQuery } from "../../env/database.js";
 import { errorMessage } from "../../env/errorMessage.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
-import { profileDetails, profileHash, profileText, type ScoringProfile } from "../embedding/profileText.js";
-import { GRADE_WORDS, summaryText } from "../embedding/summaryText.js";
+import type { ScoringProfile } from "../profile/profileSchemas.js";
+import { profileDetails, profileHash, profileText } from "./profileText.js";
+import { GRADE_WORDS, summaryText } from "./summaryText.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 
 // What a scoring run compares, embedded when the user confirms their profile so the run itself calls no AI: each role's
@@ -28,7 +29,7 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
 // Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
 // a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
 // saved: what the profile held before. onDemand: the user is waiting on it.
-export async function prepareScoring(
+export async function embedConfirmedProfile(
   userId: string,
   profile: Pick<ScoringProfile, "wanted_roles" | "level"> & Partial<Pick<ScoringProfile, "education" | "experience" | "projects">>,
   previousProfile: { wanted_roles?: string[] | null; role_summaries?: (string | null)[] | null; profile_hash?: string | null } | null,

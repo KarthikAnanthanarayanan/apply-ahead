@@ -48,3 +48,39 @@ export function pdfWith(content: Buffer): Uint8Array {
   chunks.push(Buffer.from(`${xref}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${length}\n%%EOF\n`));
   return new Uint8Array(Buffer.concat(chunks));
 }
+
+const realFetch = globalThis.fetch;
+
+// Gemini answers every request with answer(), counted; every other request (Supabase) goes through.
+export const gemini = (answer: () => Response | Promise<Response>) => {
+  const calls = { count: 0 };
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    if (!String(input instanceof Request ? input.url : input).includes("generativelanguage.googleapis.com")) return realFetch(input, init);
+    calls.count++;
+    return answer();
+  }) as typeof fetch;
+  return calls;
+};
+export const answerWith = (profile: unknown) =>
+  Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(profile) }] } }] });
+export const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
+  const { log, warn } = console;
+  console.log = console.warn = () => {};
+  try {
+    return await run();
+  } finally {
+    Object.assign(console, { log, warn });
+  }
+};
+
+export const PROFILE = {
+  summary: "Electrician of eight years.",
+  level: "mid",
+  years_experience: 8,
+  suggested_roles: ["Electrician"],
+  skills: [],
+  experience: [],
+  education: [],
+  projects: [],
+  candidate_name: null,
+};

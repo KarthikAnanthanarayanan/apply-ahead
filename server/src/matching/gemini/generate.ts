@@ -10,8 +10,8 @@ import {
   GeminiRefusedError,
   retryAfterMs,
   retryDelayMs,
-} from "./gemini.js";
-import { settings } from "../env/settings.js";
+} from "./geminiClient.js";
+import { settings } from "../../env/settings.js";
 
 // Who a request is for. key: the user (one request of theirs is sent at a time); again: a retry or a second read of a
 // resume, which waits behind every first try.
@@ -172,7 +172,7 @@ export async function generateContent(
       if (!(err instanceof GeminiDailyQuotaError || (err instanceof GeminiBusyError && err.status === 429))) throw err;
       refusals.push(err);
       const next = models[index + 1];
-      // A daily quota is logged once, when it's used up (gemini.ts).
+      // A daily quota is logged once, when it's used up (geminiClient.ts).
       if (next && err instanceof GeminiBusyError) console.warn(`Gemini refused ${model} (HTTP 429), asking ${next}`);
     }
   }

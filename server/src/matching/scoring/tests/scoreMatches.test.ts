@@ -6,7 +6,7 @@ import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
 import { scoreMatches, type RunEvent } from "../scoreMatches.js";
-import type { ScoredState } from "../shortlist.js";
+import type { ScoredState } from "../scoringSql.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -74,6 +74,6 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 describe("scoreMatches and Gemini", () => {
   it("imports no embedding or Gemini code", () => {
     const source = readFileSync(new URL("../scoreMatches.ts", import.meta.url), "utf8");
-    assert.doesNotMatch(source, /from "\.\.\/ai\//);
+    assert.doesNotMatch(source, /from "\.\.\/gemini\//);
   });
 });

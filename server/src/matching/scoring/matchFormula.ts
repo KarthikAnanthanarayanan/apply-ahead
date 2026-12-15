@@ -2,13 +2,13 @@
 // type, pay, posting date, company or logo (the user filters on those). Every signal is in FEATURES, and the nightly
 // recalibration only reweights them (modelInUse.ts takes a saved model only with a weight for exactly these).
 //
-// Scoring (shortlist.ts: SQL, no AI call) works out each open job's signals for the user. Its evidence total is the
+// Scoring (scoringSql.ts: SQL, no AI call) works out each open job's signals for the user. Its evidence total is the
 // starting point plus each signal times its weight, and its score is that total read off SCORE_CURVE. The signals:
 //   roleMatch     cosine similarity of the job's summary (jobSummaryText) and the nearest of the user's role summaries
 //   titleMatch    the same for its title and the nearest of the user's roles (baseTitle), without level
 //   resumeFitVsYourAverage  standard deviations its ad's similarity to the resume is above the mean over every ad; 0
 //                 when it has no ad
-//   notYourLevel  1 when it's two or more grades from the user (shortlist.ts: JOB_GRADES; personGrade), or its stage doesn't
+//   notYourLevel  1 when it's two or more grades from the user (scoringSql.ts: JOB_GRADES; personGrade), or its stage doesn't
 //                 suit theirs (personStage): a student and it's neither internship nor graduate program, an internship
 //                 and they aren't studying, or a graduate program and they're early in study or grade 2 or more
 // Yours is every job not applied to scoring cutoff or more, topped up with the next best to minYours.

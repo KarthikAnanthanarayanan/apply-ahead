@@ -1,13 +1,13 @@
 import { supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
-import { loadLatestResumeProfile } from "../profile/resumes.js";
+import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
 import { runQuery, queryInParallel } from "../../env/database.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
 import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";
 import { scoringArgs, scoringInputs } from "../scoring/scoreMatches.js";
-import { featuresOf, loadJobFeatures, type ScoredJob } from "../scoring/shortlist.js";
-import { lessonsByUser, type FeedbackRow, type Lesson } from "./userFeedback.js";
+import { featuresOf, loadJobFeatures, type ScoredJob } from "../scoring/scoringSql.js";
+import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
 
 // Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new
 // weights as a new match_models version when, held within 20% of the current ones, they make no more mistakes on the

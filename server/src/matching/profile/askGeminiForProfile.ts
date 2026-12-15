@@ -1,4 +1,56 @@
-import { academicYear } from "./personStageAndGrade.js";
+import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
+import { type Requester, generateStructured } from "../gemini/generate.js";
+import { academicYear, personStage } from "./personStageAndGrade.js";
+import { ParsedResumeSchema, type ResumeProfile } from "./profileSchemas.js";
+
+// Asks Gemini once more when the summary names the candidate (behind first tries, as a retry). If that one does too,
+// the sentences that do are dropped.
+export async function askGeminiForProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
+  const now = new Date();
+  const instruction = buildResumeParsingInstruction(now);
+  let parsed = await generateStructured(ParsedResumeSchema, instruction, contents, { requester });
+  if (summaryNamesCandidate(parsed.summary, parsed.candidate_name)) {
+    console.warn("resume summary named the candidate, asking again");
+    parsed = await generateStructured(ParsedResumeSchema, instruction, contents, {
+      requester: requester && { ...requester, again: true },
+    });
+  }
+  const { candidate_name: candidateName, ...profile } = parsed;
+  if (summaryNamesCandidate(profile.summary, candidateName)) {
+    profile.summary = profile.summary
+      .split(/(?<=[.!?])\s+/)
+      .map((sentence) => sentence.trim())
+      .filter((sentence) => sentence && !summaryNamesCandidate(sentence, candidateName))
+      .join(" ");
+  }
+  if (personStage(profile.education, now, profile.level) === "early") profile.suggested_roles = internshipsOnly(profile.suggested_roles);
+  return profile;
+}
+
+const PRONOUNS = /\b(he|she|him|his|her|hers|himself|herself)\b/i;
+
+// Whether a summary names the candidate or calls them he or she. Each part of the name counts on its own, matched as
+// written (capitalised), so "Will" the name doesn't match "will" the word.
+export function summaryNamesCandidate(summary: string, candidateName: string | null): boolean {
+  if (PRONOUNS.test(summary)) return true;
+  const parts = (candidateName ?? "").split(/[\s,.()]+/).filter((part) => part.length >= 2);
+  return parts.some((part) => new RegExp(`(^|[^\\p{L}])${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u").test(summary));
+}
+
+// The roles for a student more than a year from finishing (personStage's early), who is after internships only: a
+// plain, graduate or junior title among them becomes its internship ("Graduate Software Engineer" is "Software Engineer
+// Intern"), and titles that then read the same are one.
+export function internshipsOnly(roles: string[]): string[] {
+  const interns = roles.map((role) => {
+    if (/\bintern(ship)?s?\b/i.test(role)) return role;
+    const lower = role.toLowerCase();
+    const base = baseTitle(lower);
+    const at = lower.indexOf(base);
+    return `${at >= 0 ? role.slice(at, at + base.length) : role} Intern`;
+  });
+  const seen = new Set<string>();
+  return interns.filter((role) => !seen.has(role.toLowerCase()) && seen.add(role.toLowerCase()));
+}
 
 const SYDNEY_DATE = new Intl.DateTimeFormat("en-AU", {
   day: "numeric",

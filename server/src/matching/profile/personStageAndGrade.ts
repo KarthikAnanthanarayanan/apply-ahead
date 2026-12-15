@@ -1,4 +1,4 @@
-import type { Education, Level } from "./profile.js";
+import type { Education, Level } from "./profileSchemas.js";
 
 // What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
 // requirement: a job asking for more years is only graded lower, by its level.
@@ -35,7 +35,7 @@ export function academicYear(now: Date): number {
   return now.getMonth() >= 10 ? now.getFullYear() + 1 : now.getFullYear();
 }
 
-// How senior the person is on the finer scale scoring compares jobs on (shortlist.ts: JOB_GRADES): entry under a year of
+// How senior the person is on the finer scale scoring compares jobs on (scoringSql.ts: JOB_GRADES): entry under a year of
 // experience 0 and from a year 1, mid 2, senior 3.
 export function personGrade(level: Level, yearsExperience: number | null): number {
   if (level === "entry") return (yearsExperience ?? 0) >= 1 ? 1 : 0;

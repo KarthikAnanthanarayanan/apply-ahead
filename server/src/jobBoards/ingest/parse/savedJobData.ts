@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { embeddingText } from "../../../matching/embedding/embedAndSave.js";
-import type { Level } from "../../../matching/profile/profile.js";
+import type { Level } from "../../../matching/profile/profileSchemas.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
 import { jobDescription } from "./descriptionText.js";

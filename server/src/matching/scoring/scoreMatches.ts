@@ -1,14 +1,14 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import type { ResumeProfile } from "../profile/profile.js";
-import { loadLatestResumeProfile } from "../profile/resumes.js";
+import { ScoringProfileSchema, type ResumeProfile } from "../profile/profileSchemas.js";
+import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
 import { runQuery, queryInParallel } from "../../env/database.js";
 import { DATABASE_CONNECTIONS } from "../../../../database/client.js";
 import { errorMessage } from "../../env/errorMessage.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
-import { profileDetails, profileHash, profileText, ScoringProfileSchema } from "../embedding/profileText.js";
+import { profileDetails, profileHash, profileText } from "../embedding/profileText.js";
 import {
   scoreAndSave,
   scoreChanged,
@@ -18,7 +18,7 @@ import {
   type SavingProgress,
   type ScoringArgs,
   type ScoringStats,
-} from "./shortlist.js";
+} from "./scoringSql.js";
 
 // What a run tells as it goes (scoringEvents.ts sends it on to the API).
 export type RunEvent = { kind: "progress"; scored: number; total: number; found: number } | { kind: "saved"; jobIds: string[] };
@@ -35,8 +35,8 @@ const saveScoredState = (userId: string, state: ScoredState | null) =>
 
 const formatSimilarity = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
-// Scores every open job for the user and saves their matches (shortlist.ts). SQL only, no AI call: confirming the profile
-// embedded what it compares (prepareScoring.ts). A run with errors fails its queue job, so pg-boss tries it again.
+// Scores every open job for the user and saves their matches (scoringSql.ts). SQL only, no AI call: confirming the profile
+// embedded what it compares (embedConfirmedProfile.ts). A run with errors fails its queue job, so pg-boss tries it again.
 export async function scoreMatches(
   userId: string,
   { onEvent = async () => {}, incremental = false }: { onEvent?: (event: RunEvent) => unknown; incremental?: boolean } = {},

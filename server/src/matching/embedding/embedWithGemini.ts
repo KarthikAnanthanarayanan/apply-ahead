@@ -1,6 +1,13 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
-import { geminiClient, checkDailyQuota, markDailyQuotaUsedUp, GeminiBusyError, retryAfterMs, retryDelayMs } from "../gemini.js";
+import {
+  geminiClient,
+  checkDailyQuota,
+  markDailyQuotaUsedUp,
+  GeminiBusyError,
+  retryAfterMs,
+  retryDelayMs,
+} from "../gemini/geminiClient.js";
 import { settings } from "../../env/settings.js";
 import { errorMessage } from "../../env/errorMessage.js";
 
@@ -114,7 +121,7 @@ export function embedBatchSize(onDemand: boolean): number {
   return onDemand ? MAX_EMBED_TEXTS : Math.min(MAX_EMBED_TEXTS, usableLimit(settings.geminiEmbedTextsPerMinute, false));
 }
 
-// Embedding requests only: generation waits in its own line (generate.ts).
+// Embedding requests only: generation waits in its own line (gemini/generate.ts).
 export const MAX_IN_FLIGHT = 12; // embedding requests to the Gemini API at once
 export const RESERVED_FOR_ON_DEMAND = 2; // of which these are always open for on demand
 

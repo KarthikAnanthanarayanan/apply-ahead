@@ -9,16 +9,18 @@ import {
   type ResumeRow,
   saveParsedProfile,
 } from "../../../../database/queries/resumes.js";
-import { buildResumeParsingInstruction } from "./resumeParsing.js";
-import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
-import { personStage } from "./personStageAndGrade.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini.js";
-import { FairLine, type Requester, generateStructured } from "../generate.js";
-import { detectFormat, READERS, readers } from "./extractText.js";
-import { ParsedResumeSchema, type ResumeProfile } from "./profile.js";
-import type { ParseResumeData } from "./resumes.js";
+import { askGeminiForProfile } from "./askGeminiForProfile.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini/geminiClient.js";
+import { FairLine } from "../gemini/generate.js";
+import { detectFormat, READERS, readers } from "./readResumeText.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
 import { errorMessage } from "../../env/errorMessage.js";
+
+export interface ParseResumeData {
+  userId: string;
+  resumeId: string;
+  reparse?: boolean; // a file read before and failed, uploaded again: its Gemini request waits behind first uploads
+}
 
 const MIN_TEXT_CHARS = 200; // less than this is a scanned or image-only resume
 const MAX_TEXT_CHARS = 30_000; // about 10 pages, keeps one Gemini request small
@@ -30,7 +32,7 @@ const NOT_A_RESUME = "This doesn't look like a resume. Upload one with your expe
 const FILE_GONE = "We couldn't find the file. Please upload it again.";
 class UnparseableResume extends Error {}
 
-// Files read at once, one per reader thread of up to 256 MB (extractText.ts): reading a file takes a few
+// Files read at once, one per reader thread of up to 256 MB (readResumeText.ts): reading a file takes a few
 // milliseconds once its thread is up, so many uploads at once queue here briefly, the user's first upload first.
 const reading = new FairLine(() => ({ maxInFlight: READERS, perWindow: Number.MAX_SAFE_INTEGER }));
 
@@ -76,7 +78,7 @@ export async function parseResume(
     });
     const requester = { key: userId, again: reparse === true || askedBefore.has(resume.id) };
     askedBefore.add(resume.id);
-    profile = await readProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`, requester);
+    profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`, requester);
   } catch (err) {
     if (err instanceof UnparseableResume) {
       await markResumeFailed(resume.id, err.message);
@@ -114,45 +116,6 @@ export async function parseResume(
   console.log(`user ${userId}: resume ${resume.id} parsed`);
 }
 
-// Asks Gemini once more when the summary names the candidate (behind first tries, as a retry). If that one does too,
-// the sentences that do are dropped.
-export async function readProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
-  const now = new Date();
-  const instruction = buildResumeParsingInstruction(now);
-  let parsed = await generateStructured(ParsedResumeSchema, instruction, contents, { requester });
-  if (summaryNamesCandidate(parsed.summary, parsed.candidate_name)) {
-    console.warn("resume summary named the candidate, asking again");
-    parsed = await generateStructured(ParsedResumeSchema, instruction, contents, {
-      requester: requester && { ...requester, again: true },
-    });
-  }
-  const { candidate_name: candidateName, ...profile } = parsed;
-  if (summaryNamesCandidate(profile.summary, candidateName)) {
-    profile.summary = profile.summary
-      .split(/(?<=[.!?])\s+/)
-      .map((sentence) => sentence.trim())
-      .filter((sentence) => sentence && !summaryNamesCandidate(sentence, candidateName))
-      .join(" ");
-  }
-  if (personStage(profile.education, now, profile.level) === "early") profile.suggested_roles = internshipsOnly(profile.suggested_roles);
-  return profile;
-}
-
-// The roles for a student more than a year from finishing (personStage's early), who is after internships only: a
-// plain, graduate or junior title among them becomes its internship ("Graduate Software Engineer" is "Software Engineer
-// Intern"), and titles that then read the same are one.
-export function internshipsOnly(roles: string[]): string[] {
-  const interns = roles.map((role) => {
-    if (/\bintern(ship)?s?\b/i.test(role)) return role;
-    const lower = role.toLowerCase();
-    const base = baseTitle(lower);
-    const at = lower.indexOf(base);
-    return `${at >= 0 ? role.slice(at, at + base.length) : role} Intern`;
-  });
-  const seen = new Set<string>();
-  return interns.filter((role) => !seen.has(role.toLowerCase()) && seen.add(role.toLowerCase()));
-}
-
 // The headings a resume has, at least two of which it names.
 const RESUME_SECTIONS: RegExp[] = [
   /\b(work |professional |employment |career |relevant )?(experience|employment|work history|career history)\b/i,
@@ -187,13 +150,3 @@ async function deleteFile(resume: ResumeRow): Promise<void> {
 }
 
 const READER_REASONS = [/^reading it took longer than/, /^it needed too much memory$/, /^the reader stopped/, /^The file/];
-
-const PRONOUNS = /\b(he|she|him|his|her|hers|himself|herself)\b/i;
-
-// Whether a summary names the candidate or calls them he or she. Each part of the name counts on its own, matched as
-// written (capitalised), so "Will" the name doesn't match "will" the word.
-export function summaryNamesCandidate(summary: string, candidateName: string | null): boolean {
-  if (PRONOUNS.test(summary)) return true;
-  const parts = (candidateName ?? "").split(/[\s,.()]+/).filter((part) => part.length >= 2);
-  return parts.some((part) => new RegExp(`(^|[^\\p{L}])${part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}])`, "u").test(summary));
-}

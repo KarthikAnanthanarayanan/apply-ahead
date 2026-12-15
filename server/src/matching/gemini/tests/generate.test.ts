@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { generateContent, FairLine, type Requester } from "../generate.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini.js";
-import { settings } from "../../env/settings.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../geminiClient.js";
+import { settings } from "../../../env/settings.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -233,8 +233,8 @@ describe("FairLine", () => {
   });
 });
 
-const SRC = path.resolve(import.meta.dirname, "../..");
-const AI = path.resolve(import.meta.dirname, "..");
+const SRC = path.resolve(import.meta.dirname, "../../..");
+const GEMINI = path.resolve(import.meta.dirname, "..");
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -247,10 +247,10 @@ function sourceFiles(dir: string): string[] {
 describe("Gemini pacing", () => {
   it("is left to the Gemini client: no module that sends Gemini requests waits between them itself", () => {
     const pacedOwn = sourceFiles(SRC)
-      .filter((file) => !file.startsWith(AI))
+      .filter((file) => !file.startsWith(GEMINI))
       .filter((file) => {
         const text = readFileSync(file, "utf8");
-        const sendsGemini = /from "[./]*(ai\/)?generate\.js"/.test(text);
+        const sendsGemini = /from "[./]*(gemini\/)?generate\.js"/.test(text);
         return sendsGemini && (/node:timers\/promises/.test(text) || /\bsetTimeout\(/.test(text));
       })
       .map((file) => path.relative(SRC, file));

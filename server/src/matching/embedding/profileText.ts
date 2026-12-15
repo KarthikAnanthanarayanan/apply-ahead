@@ -1,33 +1,8 @@
 import { createHash } from "node:crypto";
-import { z } from "zod";
 import { queryText } from "./embedAndSave.js";
-import { EducationSchema, LEVELS, readLevel, type ResumeProfile } from "../profile/profile.js";
+import type { ResumeProfile, ScoringProfile } from "../profile/profileSchemas.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import { GRADE_WORDS } from "./summaryText.js";
-
-// A saved profile as scoring reads it. Its confirmed education, experience and projects replace the resume parse's;
-// null on a profile saved before it had them.
-const orNull = <T extends z.ZodType>(schema: T) => schema.nullish().transform((value) => value ?? null);
-export const ScoringProfileSchema = z.object({
-  wanted_roles: z.array(z.string()).min(1), // the user's roles, in their order
-  role_summaries: z.array(z.string().nullable()).default([]), // each role's summary, null while it isn't worked out
-  level: z.preprocess(readLevel, z.enum(LEVELS)),
-  education: orNull(z.array(EducationSchema)),
-  experience: orNull(
-    z.array(
-      z.object({
-        title: z.string(),
-        company: z.string().nullable(),
-        start: z.string().nullable(),
-        end: z.string().nullable(),
-        highlights: z.array(z.string()),
-      }),
-    ),
-  ),
-  projects: orNull(z.array(z.object({ name: z.string(), description: z.string(), tools: z.array(z.string()) }))),
-  profile_hash: orNull(z.string()),
-});
-export type ScoringProfile = z.infer<typeof ScoringProfileSchema>;
 
 type ProfileDetails = Pick<ResumeProfile, "level" | "years_experience" | "skills" | "experience" | "education" | "projects">;
 

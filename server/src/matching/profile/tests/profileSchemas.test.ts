@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import { ParsedResumeSchema, ResumeProfileSchema } from "../profile.js";
-import { buildResumeParsingInstruction } from "../resumeParsing.js";
+import { ParsedResumeSchema, ResumeProfileSchema } from "../profileSchemas.js";
+import { buildResumeParsingInstruction } from "../askGeminiForProfile.js";
 
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction(new Date("2026-12-02T00:00:00Z"));
 
@@ -79,46 +79,6 @@ describe("ResumeProfileSchema", () => {
         ["Nurse", []],
         ["", ["Ran night shifts"]],
       ],
-    );
-  });
-});
-
-describe("buildResumeParsingInstruction", () => {
-  it("gives today's date in Sydney and has years worked out from the role dates", () => {
-    const instruction = buildResumeParsingInstruction(new Date("2026-12-01T14:00:00Z"));
-    assert.match(instruction, /Today is 2 December 2026\./);
-    assert.match(instruction, /calculated from the start and end dates of the roles in experience, counting a current role up to today/);
-    assert.match(instruction, /Never copy a number the resume states about itself/);
-    assert.match(instruction, /level is the seniority .* the years_experience you calculated second/);
-  });
-
-  it("is the same on every day up to the date at its end, so Gemini can cache it", () => {
-    const one = buildResumeParsingInstruction(new Date("2026-12-01T00:00:00Z"));
-    const other = buildResumeParsingInstruction(new Date("2027-03-15T00:00:00Z"));
-    const prefix = one.slice(0, one.lastIndexOf("Today is"));
-    assert.ok(prefix.length > 1000);
-    assert.ok(other.startsWith(prefix));
-  });
-
-  it("keeps suggested roles at or above their current role, distinct, and at least 3", () => {
-    assert.match(RESUME_PARSING_INSTRUCTION, /never a title more junior than their current one/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /Never return synonyms, spelling variants, abbreviations/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /Always return at least 3 and at most 5\./);
-    assert.match(RESUME_PARSING_INSTRUCTION, /"Software Engineer Intern", "Software Engineer", "Data Analyst Intern", "Data Analyst"/);
-  });
-
-  it("asks for a summary without a subject, name or pronouns", () => {
-    assert.match(RESUME_PARSING_INSTRUCTION, /summary is two sentences without a subject/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /Never their name, and never a pronoun for them/);
-    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /third person/);
-  });
-
-  it("asks for each qualification in parts, and puts every licence and certification in skills, exactly as named", () => {
-    assert.match(RESUME_PARSING_INSTRUCTION, /qualification: the qualification as named/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /completed: false while they're still studying for it/);
-    assert.match(
-      RESUME_PARSING_INSTRUCTION,
-      /Every licence, registration, clearance and certification the resume names always goes in skills/,
     );
   });
 });

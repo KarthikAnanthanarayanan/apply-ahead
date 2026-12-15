@@ -1,4 +1,4 @@
-import type { Level } from "../../../matching/profile/profile.js";
+import type { Level } from "../../../matching/profile/profileSchemas.js";
 
 type Seniority = (typeof SENIORITIES)[number];
 

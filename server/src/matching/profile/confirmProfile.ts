@@ -1,8 +1,8 @@
 import { loadProfileForScoring, saveProfile } from "../../../../database/queries/profiles.js";
-import { prepareScoring } from "../scoring/prepareScoring.js";
-import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profile.js";
+import { embedConfirmedProfile } from "../embedding/embedConfirmedProfile.js";
+import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profileSchemas.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { loadLatestResumeProfile } from "./resumes.js";
+import { loadLatestResumeProfile } from "./loadParsedResume.js";
 
 export type ConfirmResult = { ok: true; errors: string[] } | { ok: false; reason: string };
 
@@ -25,7 +25,7 @@ const rolesKey = (profile: MatchedFields) =>
   JSON.stringify([...new Set((profile.wanted_roles ?? []).map(normaliseTitle).filter(Boolean))].sort());
 const detailsKey = (profile: MatchedFields) => JSON.stringify(normalisedContent([profile.education, profile.experience, profile.projects]));
 
-// Saves what the user confirmed, with what scoring compares (prepareScoring.ts: their roles' summaries and their profile's
+// Saves what the user confirmed, with what scoring compares (embedConfirmedProfile.ts: their roles' summaries and their profile's
 // embedding, each embedded only when new), then queues a scoring run when anything that decides their matches changed.
 // The run is SQL alone, so it starts at once. errors: what couldn't be embedded (the run scores without it, and the
 // next confirm tries again).
@@ -53,7 +53,7 @@ export async function confirmProfile(scoring: ScoringQueue, userId: string, inpu
     previous.level !== confirmed.level ||
     (hadDetails && detailsKey(previous) !== detailsKey(confirmed));
   await saveProfile(userId, confirmed);
-  const prepared = await prepareScoring(userId, confirmed, previous, true);
+  const prepared = await embedConfirmedProfile(userId, confirmed, previous, true);
 
   // Any change rescores the user's whole list. A run that last failed is tried again on any save.
   if (changed || prepared.changed || (await scoring.lastRunFailed(userId))) await scoring.queue(userId);

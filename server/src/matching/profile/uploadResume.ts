@@ -9,8 +9,8 @@ import {
   updateResume,
   uploadResumeFile,
 } from "../../../../database/queries/resumes.js";
-import { detectFormat } from "./extractText.js";
-import { resumeFilePath, type ParseResumeData } from "./resumes.js";
+import { detectFormat } from "./readResumeText.js";
+import type { ParseResumeData } from "./parseResume.js";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // the bucket's file_size_limit
 
@@ -24,7 +24,7 @@ export type UploadResult = { ok: true; resumeId: string; status: "parsing" | "re
 
 // Stores a resume and queues it for parseResume. A file the user uploaded before (the same bytes) reuses its parse; a new
 // one is a new row of theirs in resumes, and they may add DAILY_PARSES in 24 hours. Its file is stored under the name
-// they uploaded it under (resumes.ts), which stays the row's once the file is deleted.
+// they uploaded it under (resumeFilePath), which stays the row's once the file is deleted.
 export async function uploadResume(
   queueParse: (data: ParseResumeData) => Promise<void>,
   userId: string,
@@ -80,4 +80,33 @@ export async function uploadResume(
 
   await queueParse({ userId, resumeId: row.id, ...(reparse && { reparse }) });
   return { ok: true, resumeId: row.id, status: "parsing" };
+}
+
+// A resume's file is stored as <user id>/<the name it was uploaded under>, so its path carries its name (resumes has no
+// other column for it). Storage takes only some characters in a key: every other one is written as its UTF-8 bytes,
+// each =XX, and "=" itself as =3D, so "Résumé.pdf" is stored as "R=C3=A9sum=C3=A9.pdf". Migration 0097 encodes the
+// names stored before it the same way.
+
+const KEPT = /^[A-Za-z0-9 ._()!'&@,;$-]$/;
+const MAX_KEY_PART = 255; // a key's last part can be no longer
+
+// Where an upload's file is stored: the name it was uploaded under, without a folder, on one line and at most 255
+// characters, encoded; or resume.<extension> when it came without one (or with only dots).
+export function resumeFilePath(userId: string, fileName: string | null, extension: string): string {
+  const name = (fileName ?? "")
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 255);
+  let encoded = "";
+  for (const char of name) {
+    const part = KEPT.test(char)
+      ? char
+      : [...Buffer.from(char, "utf8")].map((byte) => `=${byte.toString(16).toUpperCase().padStart(2, "0")}`).join("");
+    if (encoded.length + part.length > MAX_KEY_PART) break;
+    encoded += part;
+  }
+  return `${userId}/${/^\.*$/.test(encoded) ? `resume.${extension}` : encoded}`;
 }

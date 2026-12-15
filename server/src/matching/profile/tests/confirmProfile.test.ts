@@ -4,7 +4,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { confirmProfile, type ScoringQueue } from "../confirmProfile.js";
-import { ConfirmedProfileSchema } from "../profile.js";
+import { ConfirmedProfileSchema } from "../profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
 
