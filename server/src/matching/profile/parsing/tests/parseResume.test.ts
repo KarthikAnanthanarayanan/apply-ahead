@@ -45,7 +45,7 @@ const resume = async (file: Uint8Array | null): Promise<ResumeRow> => {
 };
 const status = async () =>
   (await client.query<{ parse_status: string }>("select parse_status from resumes where user_id = $1", [user])).rows[0]?.parse_status;
-const parse = () => quietly(() => parseResume({ userId: user }, false));
+const parse = (lastAttempt = false) => quietly(() => parseResume({ userId: user }, lastAttempt));
 
 // Against the database and Storage: a user's resumes, each with its file stored, parsed with Gemini's answers stubbed.
 describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
@@ -68,7 +68,7 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.deepEqual([calls.count, await status(), await downloadResumeFile(row.file_path)], [1, "ready", null]);
   });
 
-  it("fails an invoice, a letter, an essay and a recipe without asking Gemini, and deletes the file", async () => {
+  it("fails an invoice, a letter, an essay and a recipe on its last attempt without asking Gemini, and deletes the file", async () => {
     const calls = gemini(() => answerWith(PROFILE));
     for (const text of [
       `TAX INVOICE\nInvoice number 10423\nDate 12/03/2026\nWidget x 4 $120.00\nTotal $132.00\n${"Payment due in 30 days\n".repeat(8)}`,
@@ -77,16 +77,17 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       `Banana bread recipe from 2019.\n${"Mash the bananas and fold in the flour.\n".repeat(10)}`,
     ]) {
       const row = await resume(pdfOf(text));
-      await parse();
+      await assert.rejects(parse());
+      await parse(true);
       assert.deepEqual([await status(), await downloadResumeFile(row.file_path)], ["failed", null], text.slice(0, 30));
     }
     assert.equal(calls.count, 0);
   });
 
-  it("fails one whose file is already gone, asking for it again", async () => {
+  it("fails one whose file is already gone on its last attempt, asking for it again", async () => {
     const calls = gemini(() => answerWith(PROFILE));
     await resume(null);
-    await parse();
+    await parse(true);
     assert.deepEqual([calls.count, await status()], [0, "failed"]);
   });
 
@@ -109,13 +110,13 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.equal(await status(), "parsing");
   });
 
-  it("stops quietly when the resume was deleted while it was parsed", async () => {
+  it("deletes the file on the last attempt when the resume was deleted while it was parsed", async () => {
     const row = await resume(pdfOf(RESUME_TEXT));
     gemini(async () => {
       await client.query("delete from resumes where user_id = $1", [user]);
       return new Response("{}", { status: 500 });
     });
-    await parse();
+    await parse(true);
     assert.deepEqual([await status(), await downloadResumeFile(row.file_path)], [undefined, null]);
   });
 });

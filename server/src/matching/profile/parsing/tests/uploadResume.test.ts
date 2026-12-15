@@ -70,7 +70,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       assert.deepEqual(result, { ok: true, resumeId: id, status: "parsing" });
     });
 
-    it("parses it again, as a re-parse, when it failed or its parse was lost over an hour ago", async () => {
+    it("parses it again when it failed or its parse was lost over an hour ago", async () => {
       for (const [status, age] of [
         ["failed", "1 hour"],
         ["parsing", "2 hours"],
@@ -80,8 +80,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
         const { queued, queueParse } = queuer();
         const result = await uploadResume(queueParse, user, PDF);
         assert.deepEqual(result, { ok: true, resumeId: id, status: "parsing" });
-        // A re-parse: its Gemini request waits behind first uploads.
-        assert.deepEqual(queued, [{ userId: user, reparse: true }]);
+        assert.deepEqual(queued, [{ userId: user }]);
         assert.deepEqual(await rows(user), [{ id, parse_status: "parsing" }]);
         assert.ok(await isStored(user));
       }

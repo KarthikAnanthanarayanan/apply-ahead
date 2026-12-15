@@ -8,7 +8,7 @@ import { statusOf } from "./loadParsedResume.js";
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // the bucket's file_size_limit for each resume
 
 // Sentinel errors
-export const UNSUPPORTED_FILE = "Please upload a PDF or Word (.docx) file.";
+const UNSUPPORTED_FILE = "Please upload a PDF or Word (.docx) file.";
 export const FILE_TOO_LARGE = "The file is larger than 10 MB.";
 export const DAILY_LIMIT = "You've uploaded 5 resumes in the last 24 hours. Upload this one again tomorrow.";
 
@@ -46,6 +46,6 @@ export async function uploadResume(
   }
 
   // Queue parsing for gemini by putting message in PARSE_RESUME
-  await queueParse({ userId, ...(current?.file_hash === fileHash && { reparse: true }) });
+  await queueParse({ userId });
   return { ok: true, resumeId: row.id, status: "parsing" };
 }
