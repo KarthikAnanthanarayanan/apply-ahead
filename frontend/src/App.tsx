@@ -698,9 +698,11 @@ export default function App() {
           if (!key.startsWith(prefix) || !l.loaded || (words && !matchesSearch(job, words)) || !passesFilters(job, l.filters))
             return [key, l];
           const rest = l.items.filter((item) => item.jobId !== job.jobId);
-          // Where it goes: Yours by score, More roles newest first, Applied at the top.
+          // Where it goes: Yours by score then job id (as the server orders it), More roles newest first, Applied at the top.
           const after = rest.findIndex((other) =>
-            t === "yours" && isMatch(job) && isMatch(other) ? other.matchScore < job.matchScore : other.postedAt < job.postedAt,
+            t === "yours" && isMatch(job) && isMatch(other)
+              ? other.matchScore < job.matchScore || (other.matchScore === job.matchScore && other.jobId < job.jobId)
+              : other.postedAt < job.postedAt,
           );
           const at = t === "clicked" ? 0 : after === -1 ? rest.length : after;
           if (at === rest.length && l.nextCursor) return [key, { ...l, items: rest }]; // it belongs on a page not loaded yet
