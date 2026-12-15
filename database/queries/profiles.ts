@@ -1,4 +1,5 @@
 import { type Database, databasePool, supabase } from "../client.js";
+import type { ConfirmedProfile } from "../../server/src/matching/profile/profileSchemas.js";
 
 // resumes.user_id references profiles, so create profile first.
 export async function createProfileIfMissing(userId: string): Promise<void> {
@@ -22,32 +23,24 @@ export async function areMatchesStale(userId: string, db: Database = databasePoo
 
 // The profile the user confirmed, with wanted_roles in the order the user gave them.
 export const loadProfile = (userId: string) =>
-  selectProfile(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
+  selectProfile<ConfirmedProfile>(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
 
 // The profile with its roles' summaries and the hash of the profile whose embedding is saved.
 export const loadProfileForMatching = (userId: string) =>
-  selectProfile(userId, "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries");
+  selectProfile<ConfirmedProfile & { profile_hash: string | null; role_summaries: (string | null)[] }>(
+    userId,
+    "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries",
+  );
 
-async function selectProfile(userId: string, columns: string): Promise<unknown> {
-  const { data, error } = await supabase.from("profiles").select(columns).eq("id", userId).maybeSingle();
+async function selectProfile<Profile>(userId: string, columns: string): Promise<Profile | null> {
+  const { data, error } = await supabase.from("profiles").select(columns).eq("id", userId).maybeSingle<Profile>();
   if (error) throw new Error(`Could not load profile: ${error.message}`);
   return data;
 }
 
 // Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
 // summaries, and the profile's hash with its embedding, are saved by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
-export async function saveProfile(
-  userId: string,
-  profile: {
-    wanted_roles: string[];
-    level: string;
-    years_experience: number | null;
-    skills: string[];
-    education: unknown[];
-    experience: unknown[];
-    projects: unknown[];
-  },
-): Promise<void> {
+export async function saveProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const { wanted_roles, level, years_experience, skills, education, experience, projects } = profile;
   const role_summaries = wanted_roles.map(() => null);
   const { error } = await supabase

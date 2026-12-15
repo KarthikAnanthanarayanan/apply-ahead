@@ -5,7 +5,6 @@ import pg from "pg";
 import "../../../../../../database/env.js";
 import { supabase } from "../../../../../../database/client.js";
 import { downloadResumeFile } from "../../../../../../database/queries/resumes.js";
-import type { ParseResumeData } from "../parseResume.js";
 import { uploadResume } from "../uploadResume.js";
 
 const { DATABASE_URL } = process.env;
@@ -38,8 +37,8 @@ const rows = async (user: string) => {
 };
 const isStored = async (path: string) => (await downloadResumeFile(path)) !== null;
 const queuer = () => {
-  const queued: ParseResumeData[] = [];
-  return { queued, queueParse: async (data: ParseResumeData) => void queued.push(data) };
+  const queued: string[] = [];
+  return { queued, queueParse: async (userId: string) => void queued.push(userId) };
 };
 
 // Against the database and Storage, each test with a user of its own, deleted after with their files.
@@ -80,7 +79,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
         const { queued, queueParse } = queuer();
         const result = await uploadResume(queueParse, user, PDF);
         assert.deepEqual(result, { ok: true, resumeId: id, status: "parsing" });
-        assert.deepEqual(queued, [{ userId: user }]);
+        assert.deepEqual(queued, [user]);
         assert.deepEqual(await rows(user), [{ id, parse_status: "parsing" }]);
         assert.ok(await isStored(user));
       }
@@ -93,7 +92,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const { queued, queueParse } = queuer();
       const result = await uploadResume(queueParse, user, PDF);
       assert.equal(result.ok && result.status, "parsing");
-      assert.deepEqual(queued, [{ userId: user }]);
+      assert.deepEqual(queued, [user]);
       assert.ok(await isStored(user));
     });
 
@@ -103,7 +102,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const { queued, queueParse } = queuer();
       const result = await uploadResume(queueParse, user, PDF);
       assert.deepEqual(result, { ok: true, resumeId: id, status: "parsing" });
-      assert.deepEqual(queued, [{ userId: user }]);
+      assert.deepEqual(queued, [user]);
       assert.deepEqual(await rows(user), [{ id, parse_status: "parsing" }]);
     });
 

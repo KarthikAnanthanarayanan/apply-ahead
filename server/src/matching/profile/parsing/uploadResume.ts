@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { createProfileIfMissing } from "../../../../../database/queries/profiles.js";
 import { loadResume, markResumeFailed, replaceResume, uploadResumeFile } from "../../../../../database/queries/resumes.js";
 import { detectFormat } from "./readResumeText.js";
-import type { ParseResumeData } from "./parseResume.js";
 import { statusOf } from "./loadParsedResume.js";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // the bucket's file_size_limit for each resume
@@ -17,7 +16,7 @@ export const DAILY_PARSES = process.env.APP_ENV === "local" ? 1_000_000 : 5; // 
 export type UploadResult = { ok: true; resumeId: string; status: "parsing" | "ready" } | { ok: false; reason: string }; // parsing | ready | error
 
 export async function uploadResume(
-  queueParse: (data: ParseResumeData) => Promise<void>,
+  queueParse: (userId: string) => Promise<void>,
   userId: string,
   bytes: Uint8Array,
 ): Promise<UploadResult> {
@@ -46,6 +45,6 @@ export async function uploadResume(
   }
 
   // Queue parsing for gemini by putting message in PARSE_RESUME
-  await queueParse({ userId });
+  await queueParse(userId);
   return { ok: true, resumeId: row.id, status: "parsing" };
 }

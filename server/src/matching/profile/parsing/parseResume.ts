@@ -9,14 +9,10 @@ import {
 import { askGeminiForProfile } from "./askGeminiForProfile.js";
 import { detectFormat, readResumeText } from "./readResumeText.js";
 
-export interface ParseResumeData {
-  userId: string;
-}
-
 const MAX_TEXT_CHARS = 30_000; // 10 pages is max to keep gemini req small
 
 // Parse resume for
-export async function parseResume({ userId }: ParseResumeData, lastAttempt: boolean): Promise<void> {
+export async function parseResume(userId: string, lastAttempt: boolean): Promise<void> {
   const { file_hash } = (await loadResume(userId))!;
   try {
     const bytes = (await downloadResumeFile(userId))!;

@@ -54,7 +54,7 @@ export const featuresOf = (job: ScoredJob): Record<Feature, number> => ({
 });
 
 interface Queryable {
-  query: <R extends object>(text: string, values: unknown[]) => Promise<{ rows: R[] }>;
+  query: <R extends object>(text: string, values: unknown[]) => Promise<{ rows: R[]; rowCount?: number | null }>;
 }
 
 const FIXED_PARAM_NAMES = ["user_id", "use_profile", "min_yours", "grade", "person_stage", "cutoff", "starting_point"] as const;
@@ -114,13 +114,13 @@ interface KeptMatch {
 const BATCH_SIZE = 100; // matches saved by each statement
 
 // queryAll runs the matching statement (queryInParallel lets it use parallel workers); query runs the saves.
-interface MatchingDb extends Queryable {
-  queryAll?: Queryable["query"];
-}
-
 // Scores every open job for the user and saves their matches in batches, up to concurrency statements at once, while
 // matches no longer kept are removed.
-export async function scoreAndSave(db: MatchingDb, args: MatchingArgs, concurrency = 1): Promise<MatchingStats> {
+export async function scoreAndSave(
+  db: Queryable & { queryAll?: Queryable["query"] },
+  args: MatchingArgs,
+  concurrency = 1,
+): Promise<MatchingStats> {
   // Saves nothing, so Postgres can scan the jobs with parallel workers. kept: Yours best first, then the jobs applied to.
   const { rows } = await (db.queryAll ?? db.query)<{
     stats: Omit<MatchingStats, "yours" | "applied" | "saved" | "removed">;
@@ -217,7 +217,11 @@ export const matchingKey = (args: MatchingArgs) =>
 
 // Grades only the jobs changed since the state's run, against its averages: a changed job is saved when it scores the
 // cutoff or more, was applied to, or is already a match. Nothing is removed: a full run does that.
-export async function scoreChanged(db: MatchingDb, args: MatchingArgs, state: ScoredState): Promise<MatchingStats> {
+export async function scoreChanged(
+  db: Queryable & { queryAll?: Queryable["query"] },
+  args: MatchingArgs,
+  state: ScoredState,
+): Promise<MatchingStats> {
   const { rows } = await (db.queryAll ?? db.query)<{ at: string | Date; kept: [string, number, boolean][] }>(
     `${scoredCtes(args.roles.length, true)}
 select ${RUN_AT} as at,
@@ -248,7 +252,7 @@ select ${RUN_AT} as at,
 }
 
 async function saveMatches(db: Queryable, userId: string, batch: KeptMatch[]): Promise<number> {
-  const result = (await db.query(SAVE_SQL, [userId, batch.map((k) => k.id), batch.map((k) => k.score)])) as { rowCount?: number | null };
+  const result = await db.query(SAVE_SQL, [userId, batch.map((k) => k.id), batch.map((k) => k.score)]);
   return result.rowCount ?? 0;
 }
 

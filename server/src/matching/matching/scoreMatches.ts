@@ -1,6 +1,5 @@
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import type { ConfirmedProfile } from "../profile/profileSchemas.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
@@ -63,8 +62,7 @@ export async function scoreMatches(userId: string, incremental = false): Promise
   return stats;
 }
 
-export function matchingInputs(savedProfile: unknown, now: Date): MatchingInputs | null {
-  const profile = savedProfile as (ConfirmedProfile & { role_summaries: (string | null)[]; profile_hash: string | null }) | null;
+export function matchingInputs(profile: Awaited<ReturnType<typeof loadProfileForMatching>>, now: Date): MatchingInputs | null {
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
   // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
   // wanted_roles[i]'s).

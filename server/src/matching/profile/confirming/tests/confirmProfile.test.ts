@@ -3,7 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
-import { confirmProfile, prepareMatches, type PrepareMatchesData } from "../confirmProfile.js";
+import { confirmProfile, prepareMatches } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../../profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
@@ -42,12 +42,12 @@ async function newUser() {
     user,
     resume,
   ]);
-  const queued: PrepareMatchesData[] = [];
+  const queued: string[] = [];
   return {
     user,
     queued,
-    confirm: (body: unknown) => confirmProfile(async (data) => void queued.push(data), user, body),
-    prepare: () => prepareMatches(queued.at(-1)!),
+    confirm: (body: unknown) => confirmProfile(async (userId) => void queued.push(userId), user, body),
+    prepare: () => prepareMatches(user),
     saved: () => profileOf(user),
   };
 }
@@ -117,7 +117,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     }) as typeof fetch;
     assert.deepEqual(await confirm(ACCOUNTANT), { ok: true });
     assert.deepEqual(asked, []);
-    assert.deepEqual(queued, [{ userId: user }]);
+    assert.deepEqual(queued, [user]);
     assert.deepEqual(await preparedState(user), { profile_hash: null, embedded: false, scored: false });
   });
 

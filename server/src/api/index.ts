@@ -1,7 +1,7 @@
 import { serve } from "@hono/node-server";
 import { listYours } from "../jobBoards/feed/matchFeed.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
-import { confirmProfile, type PrepareMatchesData } from "../matching/profile/confirming/confirmProfile.js";
+import { confirmProfile } from "../matching/profile/confirming/confirmProfile.js";
 import { loadResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../matching/profile/parsing/uploadResume.js";
 import { API_BOSS_OPTIONS, PARSE_RESUME, PREPARE_MATCHES } from "../worker/queues.js";
@@ -15,7 +15,6 @@ import { countActiveBoards, countJobs, loadJobKinds } from "../../../database/qu
 import { countMatches, setApplied } from "../../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
-import type { ConfirmedProfile } from "../matching/profile/profileSchemas.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
 // How many proxies in front of the API append to X-Forwarded-For, from TRUSTED_PROXY_HOPS (default 0, none).
@@ -38,8 +37,8 @@ const app = createApp(
   {
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
     loadResumeStatus,
-    uploadResume: (userId, bytes) => uploadResume((data) => queueForUser(boss, PARSE_RESUME, data), userId, bytes),
-    confirmProfile: (userId, body) => confirmProfile((data) => queueForUser(boss, PREPARE_MATCHES, data), userId, body),
+    uploadResume: (userId, bytes) => uploadResume((userId) => queueForUser(boss, PARSE_RESUME, userId), userId, bytes),
+    confirmProfile: (userId, body) => confirmProfile((userId) => queueForUser(boss, PREPARE_MATCHES, userId), userId, body),
     listYours,
     listApplied,
     setApplied: (userId, jobId, applied) => setApplied(userId, jobId, applied ? new Date().toISOString() : null),
@@ -48,9 +47,8 @@ const app = createApp(
     // Opening the app: a user whose matches are stale is scored first, grading only the jobs changed since their last run.
     loadProfile: async (userId) => {
       if (await areMatchesStale(userId)) await scoreMatches(userId, true);
-      const [savedProfile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
+      const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
       // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
-      const profile = savedProfile as ConfirmedProfile | null;
       return { profile: profile?.level && profile.wanted_roles.length > 0 ? profile : null, matches };
     },
     matchesPreparation: async (userId) => {
@@ -58,9 +56,9 @@ const app = createApp(
       return { preparing: state === "created" || state === "retry" || state === "active", failed: state === "failed" };
     },
     prepareMatchesAgain: async (userId) => {
-      const newest = (await boss.findJobs<PrepareMatchesData>(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1);
+      const newest = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1);
       if (newest?.state !== "failed") return false;
-      await queueForUser(boss, PREPARE_MATCHES, newest.data);
+      await queueForUser(boss, PREPARE_MATCHES, userId);
       return true;
     },
     listFeed,

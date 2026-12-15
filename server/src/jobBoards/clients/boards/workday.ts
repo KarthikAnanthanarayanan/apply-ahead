@@ -8,7 +8,6 @@ const PAGE_SIZE = 20; // Workday rejects a larger limit with 400.
 const MAX_POSTINGS = 2_000; // Workday's total stops here
 
 type AppliedFacets = Record<string, string[]>; // filter: value to match (e.g. location: AUS)
-type Failure = { ok: false; reason: string };
 
 export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   const boardParts = parseBoardId(companyBoardId);
@@ -129,7 +128,7 @@ export async function fetchDescription(companyBoardId: string, externalPath: str
 }
 
 // returns URL details
-function parseBoardId(companyBoardId: string): { ok: true; host: string; site: string; origin: string } | Failure {
+function parseBoardId(companyBoardId: string): { ok: true; host: string; site: string; origin: string } | { ok: false; reason: string } {
   const [, host, dataCentre, site] = companyBoardId.match(/^([a-z0-9-]+)\.(wd\d+)\/([\w-]+)$/i) ?? []; // ["canva.wd3/careers", "canva", "wd3", "careers"]
   if (!host || !dataCentre || !site) {
     return { ok: false, reason: `invalid board id "${companyBoardId}", expected "host.wd5/site"` };

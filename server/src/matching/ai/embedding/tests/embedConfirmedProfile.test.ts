@@ -126,12 +126,12 @@ describe("profiles' roles", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       ["Midwife", "Nurse"],
       [null, null],
     ]);
-    const profile = (await loadProfileForMatching(user)) as { wanted_roles: string[]; role_summaries: unknown[] };
+    const profile = (await loadProfileForMatching(user))!;
     assert.deepEqual(profile.wanted_roles, ["Midwife", "Nurse"]);
     assert.deepEqual(profile.role_summaries, [null, null]);
     assert.equal(await areMatchesStale(user), true, "a user with a level and roles, never scored, is scored");
     await client.query("update profiles set wanted_roles = '{}', role_summaries = '{}' where id = $1", [user]);
-    assert.deepEqual(((await loadProfile(user)) as { wanted_roles: string[] }).wanted_roles, []);
+    assert.deepEqual((await loadProfile(user))!.wanted_roles, []);
     assert.equal(await areMatchesStale(user), false, "not one without roles");
   });
 

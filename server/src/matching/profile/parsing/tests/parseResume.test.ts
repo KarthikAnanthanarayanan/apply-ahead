@@ -43,7 +43,7 @@ const resume = async (file: Uint8Array | null) => {
 };
 const status = async () =>
   (await client.query<{ parse_status: string }>("select parse_status from resumes where user_id = $1", [user])).rows[0]?.parse_status;
-const parse = (lastAttempt = false) => quietly(() => parseResume({ userId: user }, lastAttempt));
+const parse = (lastAttempt = false) => quietly(() => parseResume(user, lastAttempt));
 
 // Against the database and Storage: a user's resumes, each with its file stored, parsed with Gemini's answers stubbed.
 describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {

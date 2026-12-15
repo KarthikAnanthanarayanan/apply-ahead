@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
-import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature } from "../matchFormula.js";
+import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature, type MatchFormula } from "../matchFormula.js";
 import {
   featuresOf,
   inParallel,
@@ -46,9 +46,8 @@ function title({ nurse = 0, midwife = 0.6 * nurse, astronaut = 0 }: { nurse?: nu
 const close = (actual: number | null | undefined, expected: number, message?: string, within = 1e-4) =>
   assert.ok(actual !== null && actual !== undefined && Math.abs(actual - expected) < within, `${message ?? ""} ${actual} ≈ ${expected}`);
 
-type Formula = MatchingArgs["formula"];
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
-const MODEL: Formula = {
+const MODEL: MatchFormula = {
   ...MATCH_FORMULA,
   startingPoint: -10,
   weights: {
@@ -60,7 +59,7 @@ const MODEL: Formula = {
   minYours: 10,
 };
 // The score rises with the summary alone: one 0.95 near the role has an evidence total of 95 - 91.5 = 3.5, a score of 100.
-const BY_TITLE = (over: Partial<Formula> = {}): Formula => ({
+const BY_TITLE = (over: Partial<MatchFormula> = {}): MatchFormula => ({
   ...MATCH_FORMULA,
   startingPoint: -91.5,
   weights: { ...zero, roleMatch: 100 },

@@ -88,12 +88,6 @@ export function whyNotBetter(newMistakes: number, currentMistakes: number): stri
 
 // ---- Learning
 
-interface Pair {
-  good: number; // a GOOD job's place in signals
-  other: number; // a BAD job's place in signals
-  weight: number;
-}
-
 const dotProduct = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v * b[i]!, 0);
 
 // Learns a starting point and weights: a first guess from each label on its own (fitChanceOfGood), nudged to put as few
@@ -345,9 +339,9 @@ function averageAndSpread(rows: number[][]): { average: number[]; spread: number
   return { average, spread };
 }
 
-// Every GOOD-BAD pair of one person's labelled jobs. They count 1 in all for the person (as mistakeScore counts them),
-// shared out by the two jobs' own weights.
-export function pairsToOrder(person: Person): Pair[] {
+// Every GOOD-BAD pair of one person's labelled jobs (good: the GOOD job's place in signals, other: the BAD job's). They
+// count 1 in all for the person (as mistakeScore counts them), shared out by the two jobs' own weights.
+export function pairsToOrder(person: Person) {
   const goods = person.labelled.filter((item) => item.label === "GOOD");
   const bads = person.labelled.filter((item) => item.label === "BAD");
   const pairs = goods.flatMap((good) => bads.map((bad) => ({ good: good.job, other: bad.job, weight: good.weight * bad.weight })));

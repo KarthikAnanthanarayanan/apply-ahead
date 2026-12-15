@@ -10,8 +10,6 @@ export interface MatchRow extends FeedRow {
 
 // yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the feed's
 // other jobs.
-type MatchView = "yours" | "applied";
-
 // One page of a view: yours best score first, applied most recently applied first; any other view lists nothing.
 // after: where the page starts, the last row of the page before: [match_score, job_id] in Yours, [applied_at, job_id] in
 // Applied.
@@ -25,7 +23,7 @@ export async function loadMatchRows(
     filters,
   }: {
     userId: string;
-    view: MatchView;
+    view: "yours" | "applied";
     limit: number;
     after: [number | string, string] | null;
     filters: JobFilters;

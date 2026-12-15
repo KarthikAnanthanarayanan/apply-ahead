@@ -176,8 +176,8 @@ describe("queueForUser", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn'
   });
 
   it("starts a job straight away, and keeps one waiting job when the user uploads again", async () => {
-    await queueForUser(boss, queue, { userId: "u4" });
-    await queueForUser(boss, queue, { userId: "u4" });
+    await queueForUser(boss, queue, "u4");
+    await queueForUser(boss, queue, "u4");
     const { rows } = await boss
       .getDb()
       .executeSql("select start_after <= now() as now from pgboss.job where name = $1 and data->>'userId' = 'u4'", [queue]);
@@ -296,7 +296,7 @@ describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL i
     const boss = await newBoss();
     await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0 });
     try {
-      await queueForUser(boss, queue, { userId: "u1" });
+      await queueForUser(boss, queue, "u1");
       const newest = async (userId: string) => (await boss.findJobs(queue, { key: `user:${userId}` })).at(-1);
       assert.equal((await newest("u1"))?.state, "created");
       for (const state of ["retry", "failed"]) {
