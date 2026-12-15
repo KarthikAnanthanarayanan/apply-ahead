@@ -8,7 +8,7 @@ import {
 } from "../../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
 import { jobSummaryText } from "./summaryText.js";
-import { embedBatchSize, embedByBatch, embedContent } from "./embedWithGemini.js";
+import { embedByBatch, embedContent } from "./embedWithGemini.js";
 import { dailyQuotaUsedUp } from "../setup/geminiClient.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
@@ -52,7 +52,6 @@ export async function embedJobContents(
       },
       "job contents",
       batch ? page : null,
-      false,
     );
     result.embedded += done.embedded;
     result.errors.push(...done.errors);
@@ -83,7 +82,6 @@ const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMA
 export async function embedTitles(
   titles: string[] | null,
   batchSize: number | null = null,
-  onDemand = false,
 ): Promise<EmbedResult & { stored: Set<string> }> {
   const titlesToEmbed =
     titles ??
@@ -94,7 +92,7 @@ export async function embedTitles(
         [],
       )
     ).rows.map((row) => row.title);
-  return embedNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize, onDemand);
+  return embedNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize);
 }
 
 // Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, and says which of them it
@@ -105,7 +103,6 @@ export async function embedNew(
   key: string,
   label: string,
   batchSize: number | null,
-  onDemand: boolean,
 ): Promise<EmbedResult & { stored: Set<string> }> {
   const distinct = [...new Set(texts)];
   const stored = new Set<string>();
@@ -125,7 +122,6 @@ export async function embedNew(
     },
     label,
     batchSize,
-    onDemand,
   );
   return { ...result, stored };
 }
@@ -157,7 +153,6 @@ export async function embedJobSummaries(
       },
       "job summaries",
       batch ? page : null,
-      false,
     );
     result.embedded += done.embedded;
     result.errors.push(...done.errors);
@@ -166,23 +161,22 @@ export async function embedJobSummaries(
   return result;
 }
 
-// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: as many as one
-// embedContent request takes.
+// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: 100 a request, the
+// most one embedContent request takes.
 async function embedInBatches<T>(
   items: T[],
   toText: (item: T) => string,
   save: (items: T[], vectors: number[][]) => Promise<void>,
   label: string,
   batchSize: number | null,
-  onDemand: boolean,
 ): Promise<EmbedResult> {
   const result: EmbedResult = { embedded: 0, errors: [], quotaReached: false };
-  const size = batchSize ?? embedBatchSize(onDemand);
+  const size = batchSize ?? 100;
   for (let start = 0; start < items.length; start += size) {
     const batch = items.slice(start, start + size);
     try {
       const texts = batch.map(toText);
-      await save(batch, await (batchSize === null ? embedContent(texts, onDemand) : embedByBatch(texts)));
+      await save(batch, await (batchSize === null ? embedContent(texts) : embedByBatch(texts)));
       result.embedded += batch.length;
     } catch (err) {
       // avoids error being saved over and over again to errors across batches

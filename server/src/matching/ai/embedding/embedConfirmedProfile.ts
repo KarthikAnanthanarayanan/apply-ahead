@@ -27,12 +27,11 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
 
 // Embeds only what's new for the confirmed profile. A role whose summary or title couldn't be embedded is saved without
 // a summary, and the next confirm tries again. changed: a role's summary or the profile's embedding is new.
-// saved: what the profile held before. onDemand: the user is waiting on it.
+// previousProfile: what the profile held before.
 export async function embedConfirmedProfile(
   userId: string,
   profile: ConfirmedProfile,
   previousProfile: { wanted_roles?: string[] | null; role_summaries?: (string | null)[] | null; profile_hash?: string | null } | null,
-  onDemand: boolean,
 ): Promise<{ changed: boolean; errors: string[] }> {
   const errors: string[] = [];
   const parsedResume = await loadResumeProfile(userId).catch((err) => {
@@ -50,11 +49,11 @@ export async function embedConfirmedProfile(
 
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
   const [storedSummaries, storedTitles, embeddedProfile] = await Promise.all([
-    storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null, onDemand)),
-    storedAfter(errors, "role titles", embedTitles(titles, null, onDemand)),
+    storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null)),
+    storedAfter(errors, "role titles", embedTitles(titles)),
     hash === previousProfile?.profile_hash
       ? false
-      : embedContent([queryText(text)], onDemand)
+      : embedContent([queryText(text)])
           .then(([vector]) =>
             databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
               userId,

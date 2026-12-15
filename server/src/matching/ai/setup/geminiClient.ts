@@ -5,12 +5,7 @@ import { settings } from "../../../../../database/env.js";
 // Thrown while every model's daily quota is used up.
 export const dailyQuotaUsedUp = new Error("Gemini's daily quota is used up on every model");
 
-let client: GoogleGenAI | undefined;
-
-export function geminiClient(): GoogleGenAI {
-  client ??= new GoogleGenAI({ apiKey: settings.geminiApiKey, httpOptions: { timeout: settings.geminiRequestTimeoutMs } });
-  return client;
-}
+export const gemini = new GoogleGenAI({ apiKey: settings.geminiApiKey, httpOptions: { timeout: settings.geminiRequestTimeoutMs } });
 
 const MAX_ATTEMPTS = 3; // on each model
 const BASE_DELAY_MS = 1_000; // doubled after each failed attempt

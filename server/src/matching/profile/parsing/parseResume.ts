@@ -28,7 +28,7 @@ export async function parseResume({ userId }: ParseResumeData, lastAttempt: bool
       RESUME_SECTIONS.filter((section) => section.test(text)).length + Number(CONTACT.test(text)) < 2
     )
       throw new Error("not a resume");
-    const profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`, userId);
+    const profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`);
     await retrySave(() => saveParsedProfile(userId, file_hash, profile));
   } catch (err) {
     if (!lastAttempt) throw err;

@@ -38,7 +38,7 @@ export async function confirmProfile(scoring: ScoringQueue, userId: string, inpu
     previous.level !== confirmed.level ||
     detailsKey(previous) !== detailsKey(confirmed);
   await saveProfile(userId, confirmed);
-  const prepared = await embedConfirmedProfile(userId, confirmed, previous, true);
+  const prepared = await embedConfirmedProfile(userId, confirmed, previous);
 
   // Any change rescores the user's whole list. A run that last failed is tried again on any save.
   if (changed || prepared.changed || (await scoring.lastRunFailed(userId))) await scoring.queue(userId);
