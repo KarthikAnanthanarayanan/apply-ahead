@@ -11,6 +11,8 @@ import { jobSummaryText } from "./summaryText.js";
 import { embedByBatch, embedContent } from "./embedWithGemini.js";
 import { dailyQuotaUsedUp } from "../setup/geminiClient.js";
 
+const MAX_TEXTS_PER_REQUEST = 100; // the most texts one embedContent request takes
+
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.
 
@@ -161,8 +163,8 @@ export async function embedJobSummaries(
   return result;
 }
 
-// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: 100 a request, the
-// most one embedContent request takes.
+// batchSize: items embedded in one request through Gemini's Batch API (embedByBatch, nightly); null: MAX_TEXTS_PER_REQUEST
+// a request through embedContent.
 async function embedInBatches<T>(
   items: T[],
   toText: (item: T) => string,
@@ -171,7 +173,7 @@ async function embedInBatches<T>(
   batchSize: number | null,
 ): Promise<EmbedResult> {
   const result: EmbedResult = { embedded: 0, errors: [], quotaReached: false };
-  const size = batchSize ?? 100;
+  const size = batchSize ?? MAX_TEXTS_PER_REQUEST;
   for (let start = 0; start < items.length; start += size) {
     const batch = items.slice(start, start + size);
     try {
