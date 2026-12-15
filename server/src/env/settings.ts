@@ -40,7 +40,6 @@ export const settings = {
   // Resumes the worker parses at once, each a different user's: 50 people uploading together each wait only for
   // their own parse. Kept at or below geminiGenerateMaxInFlight.
   resumeParseConcurrency: readPositiveInteger("RESUME_PARSE_CONCURRENCY") ?? 50,
-  ingestLimit: readPositiveInteger("INGEST_LIMIT"),
   ingestSaveBatchSize: readPositiveInteger("INGEST_SAVE_BATCH_SIZE") ?? 50,
   // At most this many companies of one board synced at once, for a database too small for withBoardTurn's (null: no cap).
   syncConcurrencyMax: readPositiveInteger("SYNC_CONCURRENCY_MAX"),

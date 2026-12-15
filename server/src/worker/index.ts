@@ -36,30 +36,29 @@ import {
 import { settings } from "../env/settings.js";
 import { closeDatabasePool } from "../../../database/client.js";
 
-// WORKER_SCHEDULES=off (project/config/env/server/.env.local) keeps the nightly and weekly runs from starting by themselves, so a local
-// worker never sends Gemini a whole night's work.
-const schedulesOn = process.env.WORKER_SCHEDULES?.trim() !== "off";
-const boss = await startBoss({ schedule: schedulesOn, ...WORKER_BOSS_OPTIONS });
-if (!schedulesOn) console.log("WORKER_SCHEDULES=off: the nightly and weekly runs won't start on their own");
+// A company whose fetch failed this many nights in a row is deleted with its jobs
+const MAX_FETCH_FAILURES = 3;
+// Feedback (job_matches) unchanged for this many days is deleted: retraining reads only the recent past.
+const FEEDBACK_DAYS = 90;
 
-// The nightly chain starts at 3am; every later step is queued by the one before it.
+const boss = await startBoss(WORKER_BOSS_OPTIONS);
+
 for (const [queue, cron] of Object.entries(SCHEDULES))
   await boss.schedule(queue, cron, {}, { tz: SCHEDULE_TIME_ZONE, singletonKey: queue });
 
-// Reads the triggered message above and gets companies and puts them in job-specific queues.
+// Queues every company on its board's sync queue, one job per company.
 await boss.work(DISPATCH_JOB_SYNCS, () =>
   logFailure(DISPATCH_JOB_SYNCS, async () => {
-    const companies = await loadCompanies<Company>(settings.ingestLimit);
+    const companies = await loadCompanies<Company>();
     let queued = 0;
     for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
       for (let start = 0; start < boardCompanies.length; start += settings.syncInsertBatchSize) {
         const ids = await boss.insert(
           SYNC_JOBS_QUEUES[board],
-          boardCompanies.slice(start, start + settings.syncInsertBatchSize).map((company) => ({
-            data: company,
-            singletonKey: `company:${company.id}`, // per-company/board singleton key so same one isn't repeated concurrently.
-          })),
-          { returnId: true }, // without it insert resolves to null and the count below reads 0.
+          boardCompanies
+            .slice(start, start + settings.syncInsertBatchSize)
+            .map((company) => ({ data: company, singletonKey: `company:${company.id}` })),
+          { returnId: true }, // without it insert resolves to null and queued stays 0.
         );
         queued += ids?.length ?? 0;
       }
@@ -69,7 +68,6 @@ await boss.work(DISPATCH_JOB_SYNCS, () =>
   }),
 );
 
-// As many workers per board queue as withBoardTurn lets run at once
 for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, string][]) {
   const options = { includeMetadata: true, localConcurrency: syncConcurrency(board) } as const;
   await boss.work<Company, void, { includeMetadata: true }>(queue, options, ([job]) =>
@@ -84,18 +82,17 @@ for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, stri
   );
 }
 
-// Cleansing follows even when some contents, summaries or titles failed: they're tried again the next night.
+// Cleansing follows even when some embeddings failed: they're tried again the next night.
 await boss.work(EMBED_JOBS, { includeMetadata: true }, ([job]) =>
   runStep(
     job!,
     async () => {
-      // Nightly, everything ingest saved is embedded through the Batch API at half the price (embedByBatch).
       const contents = await embedJobContents(null, { page: 2000, batch: true });
-      console.log(`Embedded ${contents.embedded}/${contents.missing} job contents ingest left without one, for ${contents.jobs} jobs`);
+      console.log(`Embedded ${contents.embedded}/${contents.missing} job contents, for ${contents.jobs} jobs`);
       const summaries = await embedJobSummaries(null, { page: 5000, batch: true });
-      console.log(`Embedded ${summaries.embedded}/${summaries.missing} job summaries ingest left without one, for ${summaries.jobs} jobs`);
+      console.log(`Embedded ${summaries.embedded}/${summaries.missing} job summaries, for ${summaries.jobs} jobs`);
       const titles = await embedTitles(null, 5000);
-      console.log(`Embedded ${titles.embedded} job titles ingest left without one`);
+      console.log(`Embedded ${titles.embedded} job titles`);
       const errors = [...contents.errors, ...summaries.errors, ...titles.errors];
       if (errors.length > 0) throw new Error(errors.join("\n"));
     },
@@ -103,48 +100,33 @@ await boss.work(EMBED_JOBS, { includeMetadata: true }, ([job]) =>
   ),
 );
 
-// A company whose fetch failed this many nights in a row is deleted with its jobs. Until then its jobs are kept,
-// however old: ingestion keeps every job a board still lists.
-const MAX_FETCH_FAILURES = 3;
-// What users did with jobs (job_matches' feedback) is forgotten when it hasn't changed in this many days: retraining
-// reads only the recent past, and nothing is kept longer than it's useful.
-const FEEDBACK_DAYS = 90;
+await boss.work(CLEANSE_DATA, () =>
+  logFailure(CLEANSE_DATA, async () => {
+    const [companies, feedback] = await Promise.all([
+      deleteCompaniesWithFetchFailures(MAX_FETCH_FAILURES),
+      deleteFeedbackBefore(new Date(Date.now() - FEEDBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()),
+    ]);
+    const names = companies.map((c) => `${c.job_board}/${c.company_board_id}`).join(", ");
+    console.log(`Deleted ${companies.length} companies whose fetch failed ${MAX_FETCH_FAILURES} nights in a row: ${names}`);
+    console.log(`Deleted ${feedback} feedback rows not updated in ${FEEDBACK_DAYS} days`);
+  }),
+);
 
-// Deletes stale and bad data, both deletes at once.
-async function cleanseData(): Promise<void> {
-  const [companies, feedback] = await Promise.all([
-    deleteCompaniesWithFetchFailures(MAX_FETCH_FAILURES),
-    deleteFeedbackBefore(new Date(Date.now() - FEEDBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()),
-  ]);
-  const names = companies.map((c) => `${c.job_board}/${c.company_board_id}`).join(", ");
-  console.log(`Deleted ${companies.length} companies whose fetch failed ${MAX_FETCH_FAILURES} nights in a row${names ? `: ${names}` : ""}`);
-  console.log(`Deleted ${feedback} feedback rows not updated in ${FEEDBACK_DAYS} days`);
-}
-
-// The last step of the nightly chain: users are scored when they next open the app (worker/queues.ts scoreIfStale).
-await boss.work(CLEANSE_DATA, () => logFailure(CLEANSE_DATA, cleanseData));
-
-// A role whose summary isn't worked out (e.g. not embedded when its user confirmed) gets it before any scoring run starts
-// here, so runs stay SQL alone.
+// Role summaries that failed to embed when their user confirmed are embedded before any scoring run starts.
 try {
   const filled = await fillMissingSummaries();
-  if (filled.users > 0) console.log(`Worked out the role summaries of ${filled.users} users`);
   for (const error of filled.errors) console.error(`Working out role summaries: ${error}`);
 } catch (err) {
   console.error("Working out role summaries failed:", err);
 }
 
-// Each run tells the API how it's going (matching/scoring/scoringEvents.ts), for users watching it.
-// At most four users scored at once, sharing the DATABASE_CONNECTIONS; the queue runs one job a user at a time
-// (stately).
+// At most four users scored at once, sharing DATABASE_CONNECTIONS.
 const scoreOptions = { includeMetadata: true, localConcurrency: 4 } as const;
 await boss.work<{ userId: string; incremental?: boolean }, void, { includeMetadata: true }>(SCORE_MATCHES, scoreOptions, ([job]) => {
   const { userId, incremental } = job!.data;
   return logFailure(job!.name, () => scoreAndTell({ userId, incremental, runId: job!.id, lastAttempt: isLastAttempt(job!) }));
 });
 
-// A user is waiting on every parse, so its Gemini request goes ahead of nightly work; the resume readers start now, so
-// the first uploads don't wait for one.
 readers.warm();
 const parseOptions = {
   includeMetadata: true,
@@ -165,9 +147,7 @@ await boss.work(RECALIBRATE_MATCHING, () =>
   }),
 );
 
-console.log(
-  `Worker started: "${DISPATCH_JOB_SYNCS}" at 3am nightly, then syncs -> "${EMBED_JOBS}" -> "${CLEANSE_DATA}"; "${SCORE_MATCHES}" on a profile change or a stale open; "${PARSE_RESUME}" on upload; "${RECALIBRATE_MATCHING}" at 1am nightly; "${DISCOVER_COMPANIES}" Saturdays at 10am (${SCHEDULE_TIME_ZONE})`,
-);
+console.log("Worker started");
 
 stopOnSignals(boss, "pg-boss", {
   after: () => closeDatabasePool().catch((err) => console.error("The database pool did not close cleanly:", err)),

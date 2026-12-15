@@ -1,26 +1,14 @@
 import { supabase } from "../client.js";
-import { loadAllRows, PAGE_SIZE } from "./pages.js";
+import { loadAllRows } from "./pages.js";
 
 const UPSERT_BATCH_SIZE = 50;
 
-// Up to limit companies (all when null), by id.
-export async function loadCompanies<T>(limit: number | null): Promise<T[]> {
-  const companies: T[] = [];
-  for (let from = 0; ; from += PAGE_SIZE) {
-    const pageSize = limit ? Math.min(PAGE_SIZE, limit - companies.length) : PAGE_SIZE;
-    if (pageSize <= 0) break;
-
-    const { data, error } = await supabase
-      .from("companies")
-      .select("id, name, job_board, company_board_id, emptied_at")
-      .order("id")
-      .range(from, from + pageSize - 1);
-    if (error) throw new Error(`Could not load companies: ${error.message}`);
-
-    companies.push(...(data as T[]));
-    if (data.length < pageSize) break;
-  }
-  return companies;
+// Every company, by id.
+export async function loadCompanies<T>(): Promise<T[]> {
+  const rows = await loadAllRows("companies", (from, to) =>
+    supabase.from("companies").select("id, name, job_board, company_board_id, emptied_at").order("id").range(from, to),
+  );
+  return rows as T[];
 }
 
 // "job_board:company_board_id" of every saved company, so discovery doesn't verify them again.
