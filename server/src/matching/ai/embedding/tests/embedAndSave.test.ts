@@ -126,7 +126,7 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     assert.deepEqual(asked, [[`task: sentence similarity | query: nurse ${run}`]]);
   });
 
-  // Runs last: the client remembers a used-up quota for the rest of the day.
+  // Runs last: the client skips a used-up daily quota for an hour.
   it("stops when Gemini's daily quota runs out, leaving the rest for the next run, and says which summaries are stored", async () => {
     const [a, b] = [`qa-${run}`, `qb-${run}`];
     const ids = await addJobs([

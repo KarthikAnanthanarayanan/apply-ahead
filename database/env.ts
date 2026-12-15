@@ -50,7 +50,7 @@ const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requir
   "PROSPLE_CLIENT_ID",
   "PROSPLE_CLIENT_SECRET",
 );
-// Asked when GEMINI_MODEL refuses a request (429): a stable paid model that takes the same request, thinking level
+// Asked when GEMINI_MODEL keeps refusing a request (429 or 503): a stable paid model that takes the same request, thinking level
 // minimal included (gemini-3.8-flash and Gemini 4 refuse minimal). "none": no fallback.
 const fallbackModel = process.env.GEMINI_FALLBACK_MODEL?.trim() || "gemini-3.6-flash";
 
