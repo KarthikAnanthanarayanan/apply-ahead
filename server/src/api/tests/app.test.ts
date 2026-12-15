@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { loadMatchRows } from "../../../../database/queries/matches.js";
 import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
 import { listYours } from "../../jobBoards/feed/matchFeed.js";
 import type { ResumeStatus } from "../../resumes/resumes.js";
@@ -256,229 +255,45 @@ describe("POST /api/profile/confirm", () => {
   });
 });
 
-// Both users' matches in one table, as in job_matches; the fakes filter by user as loadMatchRows and appliedRoute do.
-const row = (user: string, job: string, score: number, appliedAt: string | null = null) => ({
-  user,
-  job_id: `00000000-0000-4000-8000-00000000000${job}`,
-  title: `${user} job ${job}`,
-  company: "Acme",
-  city: "Sydney",
-  state: "New South Wales",
-  apply_url: null,
-  match_score: score,
-  applied_at: appliedAt,
-  work_mode: "hybrid",
-  employment_type: "graduate",
-  posted_at: "2026-11-28T00:00:00+00:00",
-  pay: job === "1" ? "$40/hr" : null,
-});
-const fresh = () => [
-  row("alice", "1", 90),
-  row("bob", "2", 99),
-  row("alice", "3", 80),
-  row("bob", "4", 70),
-  row("alice", "5", 60),
-  row("alice", "6", 95, "2026-12-01T00:00:00+00:00"),
-  row("alice", "7", 50, "2026-12-02T00:00:00+00:00"),
-];
-let table = fresh();
-const asked: string[] = [];
-const load: typeof loadMatchRows = async ({ userId, view, limit, after }) => {
-  asked.push(userId);
-  const mine = table.filter((r) => r.user === userId && (view === "applied") === (r.applied_at !== null));
-  if (view === "applied")
-    return mine
-      .filter((r) => !after || r.applied_at! < after[0])
-      .sort((x, y) => y.applied_at!.localeCompare(x.applied_at!))
-      .slice(0, limit);
-  return mine
-    .filter((r) => !after || r.match_score < Number(after[0]))
-    .sort((x, y) => y.match_score - x.match_score)
-    .slice(0, limit);
-};
-const counts = async (userId: string) => ({
-  yours: table.filter((r) => r.user === userId && r.applied_at === null).length,
-  more: 0, // the feed's jobs not graded for the user, which this table doesn't hold
-  applied: table.filter((r) => r.user === userId && r.applied_at !== null).length,
-});
-const setApplied = async (userId: string, jobId: string, applied: boolean) => {
-  const match = table.find((r) => r.user === userId && r.job_id === jobId);
-  if (!match) return undefined;
-  match.applied_at = applied ? "2026-12-04T00:00:00+00:00" : null;
-  return match.applied_at;
-};
-const matchesApp = () =>
-  app({
-    listYours: (userId, query) => listYours(userId, query, load, counts),
-    listApplied: (userId, query) => listApplied(userId, query, load, counts),
-    setApplied,
-  });
-type Page = {
-  matches: { title: string; appliedAt: string | null }[];
-  nextCursor: string | null;
-  counts: { yours: number; more: number; applied: number };
-};
-const get = async (path: string, token = "alice-token") =>
-  (await (await matchesApp().request(path, { headers: auth(token) })).json()) as Page;
-
 const cursor = (value: unknown) => `cursor=${Buffer.from(JSON.stringify(value)).toString("base64url")}`;
-// Alice's 31 matches, one more than a page: job 0 scores 90 and was applied to first (when applied), job 30 last.
-const pageAndOne = (applied: boolean) =>
-  Array.from({ length: 31 }, (_, i) => ({
-    ...row("alice", "1", 90 - i, applied ? new Date(Date.UTC(2026, 11, 1, i)).toISOString() : null),
-    job_id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
-    title: `alice job ${i}`,
-  }));
 
 describe("GET /api/jobs/yours and /applied", () => {
-  it("never returns another user's matches, however the request names them", async () => {
-    table = fresh();
-    asked.length = 0;
-    const res = await matchesApp().request("/api/jobs/yours?userId=bob&user_id=bob", {
-      headers: { ...auth("alice-token"), "x-user-id": "bob" },
+  it("lists only the token's user's matches, however the request names another", async () => {
+    const asked: string[] = [];
+    const counts = { yours: 1, more: 2, applied: 3 };
+    const page = { ok: true as const, matches: [], nextCursor: null, counts };
+    const api = app({
+      listYours: async (userId) => (asked.push(userId), page),
+      listApplied: async (userId) => (asked.push(userId), page),
     });
-    assert.equal(res.status, 200);
-    const page = (await res.json()) as Page;
-    assert.deepEqual(
-      page.matches.map((m) => m.title),
-      ["alice job 1", "alice job 3", "alice job 5"],
-    );
-    assert.deepEqual(asked, ["alice"]);
-  });
-
-  it("lists Yours best score first, with both views' counts", async () => {
-    table = fresh();
-    const page = await get("/api/jobs/yours");
-    assert.deepEqual(
-      page.matches.map((m) => [m.title, m.appliedAt]),
-      [
-        ["alice job 1", null],
-        ["alice job 3", null],
-        ["alice job 5", null],
-      ],
-    );
-    assert.deepEqual(page.counts, { yours: 3, more: 0, applied: 2 });
-  });
-
-  it("lists every graded match in Yours whatever its score", async () => {
-    table = [...fresh(), row("alice", "8", 59), row("alice", "9", 30)];
-    const yours = await get("/api/jobs/yours");
-    assert.deepEqual(
-      yours.matches.map((m) => m.title),
-      ["alice job 1", "alice job 3", "alice job 5", "alice job 8", "alice job 9"],
-    );
-    assert.deepEqual(yours.counts, { yours: 5, more: 0, applied: 2 });
-  });
-
-  it("lists applied matches most recently applied first, and pages them", async () => {
-    table = fresh();
-    assert.deepEqual(
-      (await get("/api/jobs/applied")).matches.map((m) => [m.title, m.appliedAt]),
-      [
-        ["alice job 7", "2026-12-02T00:00:00+00:00"],
-        ["alice job 6", "2026-12-01T00:00:00+00:00"],
-      ],
-    );
-    table = pageAndOne(true);
-    const first = await get("/api/jobs/applied");
-    assert.equal(first.matches.length, 30);
-    assert.equal(first.matches[0]!.title, "alice job 30");
-    assert.deepEqual(first.counts, { yours: 0, more: 0, applied: 31 });
-    const second = await get(`/api/jobs/applied?cursor=${first.nextCursor}`);
-    assert.deepEqual(
-      second.matches.map((m) => m.title),
-      ["alice job 0"],
-    );
-    assert.equal(second.nextCursor, null);
-  });
-
-  it("pages with the cursor, still only the user's own", async () => {
-    table = [...pageAndOne(false), row("bob", "2", 99)];
-    const first = await get("/api/jobs/yours");
-    assert.equal(first.matches.length, 30);
-    assert.equal(first.matches[0]!.title, "alice job 0");
-    assert.ok(first.nextCursor);
-    const second = await get(`/api/jobs/yours?cursor=${first.nextCursor}`);
-    assert.deepEqual(
-      second.matches.map((m) => m.title),
-      ["alice job 30"],
-    );
-    assert.equal(second.nextCursor, null);
-  });
-
-  it("marks a match applied, moving it to the applied view, and moves it back on undo", async () => {
-    table = fresh();
-    const job = "00000000-0000-4000-8000-000000000003";
-    const res = await matchesApp().request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { jobId: job, appliedAt: "2026-12-04T00:00:00+00:00" });
-    let open = await get("/api/jobs/yours");
-    assert.deepEqual(
-      open.matches.map((m) => m.title),
-      ["alice job 1", "alice job 5"],
-    );
-    assert.deepEqual(open.counts, { yours: 2, more: 0, applied: 3 });
-    assert.equal((await get("/api/jobs/applied")).matches[0]!.title, "alice job 3");
-
-    const undo = await matchesApp().request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.equal(undo.status, 200);
-    assert.deepEqual(await undo.json(), { jobId: job, appliedAt: null });
-    open = await get("/api/jobs/yours");
-    assert.deepEqual(open.counts, { yours: 3, more: 0, applied: 2 });
-  });
-
-  it("won't let another user mark or unmark your match", async () => {
-    table = fresh();
-    const alices = "00000000-0000-4000-8000-000000000001";
-    for (const method of ["POST", "DELETE"]) {
-      const res = await matchesApp().request(`/api/jobs/${alices}/applied`, { method, headers: auth("bob-token") });
-      assert.equal(res.status, 404);
+    for (const tab of ["yours", "applied"]) {
+      const res = await api.request(`/api/jobs/${tab}?userId=bob&user_id=bob`, { headers: { ...auth("alice-token"), "x-user-id": "bob" } });
+      assert.equal(res.status, 200);
+      assert.deepEqual(await res.json(), { matches: [], nextCursor: null, counts });
     }
-    assert.equal(table.find((r) => r.job_id === alices)!.applied_at, null);
-    const applied = "00000000-0000-4000-8000-000000000006";
-    await matchesApp().request(`/api/jobs/${applied}/applied`, { method: "DELETE", headers: auth("bob-token") });
-    assert.notEqual(table.find((r) => r.job_id === applied)!.applied_at, null);
+    assert.deepEqual(asked, ["alice", "alice"]);
+  });
+
+  it("marks the user's own match applied and moves it back on undo, and no one else's", async () => {
+    const job = "00000000-0000-4000-8000-000000000003";
+    const api = app({
+      setApplied: async (userId, jobId, applied) =>
+        userId === "alice" && jobId === job ? (applied ? "2026-12-04T00:00:00+00:00" : null) : undefined,
+    });
+    const res = await api.request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
+    assert.deepEqual([res.status, await res.json()], [200, { jobId: job, appliedAt: "2026-12-04T00:00:00+00:00" }]);
+    const undo = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
+    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, appliedAt: null }]);
+    for (const method of ["POST", "DELETE"])
+      assert.equal((await api.request(`/api/jobs/${job}/applied`, { method, headers: auth("bob-token") })).status, 404);
   });
 
   it("needs a job id to mark a match", async () => {
-    const bad = await matchesApp().request("/api/jobs/not-a-job/applied", { method: "POST", headers: auth("alice-token") });
+    const bad = await app().request("/api/jobs/not-a-job/applied", { method: "POST", headers: auth("alice-token") });
     assert.equal(bad.status, 400);
   });
 
-  it("returns camelCase fields", async () => {
-    table = fresh();
-    const page = (await (await matchesApp().request("/api/jobs/yours", { headers: auth("bob-token") })).json()) as {
-      matches: Record<string, unknown>[];
-    };
-    assert.deepEqual(Object.keys(page.matches[0]!).sort(), [
-      "appliedAt",
-      "applyUrl",
-      "company",
-      "employmentType",
-      "jobId",
-      "location",
-      "matchScore",
-      "pay",
-      "postedAt",
-      "title",
-      "workMode",
-    ]);
-  });
-
-  it("gives each match one location to show, null when the job has none", async () => {
-    const placed = { ...row("carol", "1", 90), city: "Cairns", state: "Queensland" };
-    const unplaced = { ...row("carol", "2", 80), city: null, state: null };
-    const blank = { ...row("carol", "3", 70), city: " ", state: "" };
-    const res = await app({
-      listYours: (userId, query) => listYours(userId, query, async () => [placed, unplaced, blank], counts),
-    }).request("/api/jobs/yours", { headers: auth("alice-token") });
-    const page = (await res.json()) as { matches: { location: string | null }[] };
-    assert.deepEqual(
-      page.matches.map((m) => m.location),
-      ["Cairns QLD", null, null],
-    );
-  });
-
+  // listYours and listApplied refuse these before reading the database.
   const job = "00000000-0000-4000-8000-000000000001";
   for (const path of [
     "yours?cursor=nope",
@@ -495,7 +310,7 @@ describe("GET /api/jobs/yours and /applied", () => {
     `applied?${cursor(["Tue Dec 01 2026", job])}`,
   ]) {
     it(`returns 400 for ${path}`, async () => {
-      const res = await matchesApp().request(`/api/jobs/${path}`, { headers: auth("alice-token") });
+      const res = await app({ listYours, listApplied }).request(`/api/jobs/${path}`, { headers: auth("alice-token") });
       assert.equal(res.status, 400);
       assert.ok(((await res.json()) as { error: string }).error);
     });

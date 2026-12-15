@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it, after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
+import { listApplied } from "../appliedFeed.js";
 import { listFeed } from "../listFeed.js";
-import { readJobFilters } from "../shared.js";
+import { listYours } from "../matchFeed.js";
+import { readJobFilters, toMatch } from "../shared.js";
 import "../../../../../database/env.js";
 
 describe("readJobFilters", () => {
@@ -69,13 +71,48 @@ describe("readJobFilters", () => {
   });
 });
 
+describe("toMatch", () => {
+  const row = { job_id: "j", title: "Nurse", company: "Acme", apply_url: null, work_mode: null, employment_type: null };
+  const at = { posted_at: "2026-11-28T00:00:00+00:00", pay: null, match_score: 90, applied_at: null };
+
+  it("returns camelCase fields", () => {
+    assert.deepEqual(Object.keys(toMatch({ ...row, ...at, city: "Sydney", state: "New South Wales" })).sort(), [
+      "appliedAt",
+      "applyUrl",
+      "company",
+      "employmentType",
+      "jobId",
+      "location",
+      "matchScore",
+      "pay",
+      "postedAt",
+      "title",
+      "workMode",
+    ]);
+  });
+
+  it("gives each match one location to show, null when the job has none", () => {
+    const places = [
+      ["Cairns", "Queensland"],
+      [null, null],
+      [" ", ""],
+    ];
+    assert.deepEqual(
+      places.map(([city, state]) => toMatch({ ...row, ...at, city, state }).location),
+      ["Cairns QLD", null, null],
+    );
+  });
+});
+
 const { DATABASE_URL } = process.env;
 
-describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const client = new pg.Client({ connectionString: DATABASE_URL });
   const run = randomUUID().slice(0, 8);
   const word = `feedtest${run}`; // in every test job's title, so ?q= finds only them
   const ids: string[] = [];
+  const scorer = randomUUID(); // every test job in Yours, ids[0] best
+  const applier = randomUUID(); // every test job in Applied, ids[0] most recently applied
 
   before(async () => {
     await client.connect();
@@ -98,9 +135,23 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       );
       ids.push(rows[0]!.id);
     }
+    for (const user of [scorer, applier]) {
+      await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
+      await client.query("insert into profiles (id) values ($1)", [user]);
+    }
+    for (const [n, id] of ids.entries()) {
+      const appliedAt = new Date(Date.UTC(2026, 11, 1) - n * 60_000).toISOString();
+      await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, $3)", [scorer, id, 99 - n]);
+      await client.query("insert into job_matches (user_id, job_id, match_score, applied_at) values ($1, $2, 50, $3)", [
+        applier,
+        id,
+        appliedAt,
+      ]);
+    }
   });
 
   after(async () => {
+    await client.query("delete from auth.users where id = any ($1::uuid[])", [[scorer, applier]]); // cascades to their matches
     await client.query("delete from companies where company_board_id = $1", [`test-feed-${run}`]);
     await client.end();
   });
@@ -159,4 +210,26 @@ describe("listFeed", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => 
       assert.match(page.reason, reason);
     });
   }
+
+  it("lists Yours best score first and Applied most recently applied first, 30 a page, each with every tab's counts", async () => {
+    for (const [list, user, counts] of [
+      [listYours, scorer, { yours: 31, more: 0, applied: 0 }],
+      [listApplied, applier, { yours: 0, more: 0, applied: 31 }],
+    ] as const) {
+      const first = await list(user, { q: [word] });
+      assert.ok(first.ok);
+      assert.deepEqual(
+        first.matches.map((match) => match.jobId),
+        ids.slice(0, 30),
+      );
+      assert.deepEqual(first.counts, counts);
+      const second = await list(user, { q: [word], cursor: [first.nextCursor!] });
+      assert.ok(second.ok);
+      assert.deepEqual(
+        second.matches.map((match) => match.jobId),
+        [ids[30]],
+      );
+      assert.equal(second.nextCursor, null);
+    }
+  });
 });
