@@ -1,11 +1,13 @@
-import { once } from "node:events";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parentPort, Worker, workerData } from "node:worker_threads";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
 const PDF_MIME = "application/pdf";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+const MAX_PDF_PAGES = 20; // so we don't slow stuff down
+const READER = "reader"; // workerData of a reader thread, which runs this file
+const TIMEOUT_MS = 30_000;
+const HEAP_MB = 256;
 
 type ResumeFormat = { mime: string; extension: "pdf" | "docx" };
 
@@ -20,8 +22,7 @@ export function detectFormat(bytes: Uint8Array): ResumeFormat | null {
   return null;
 }
 
-const MAX_PDF_PAGES = 20; // a resume is a few pages; parseResume reads about 10 pages of text
-
+// extract text out of pdf or docs using libs and sanitise
 async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
   let text: string;
   if (format.extension === "pdf") {
@@ -42,39 +43,33 @@ async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<str
     .trim();
 }
 
-const READER = "reader"; // workerData of a reader thread, which runs this file
-const TIMEOUT_MS = 30_000;
-const HEAP_MB = 256;
+let line: Promise<unknown> = Promise.resolve();
 
-let previousRead: Promise<unknown> = Promise.resolve();
-
-// The file's text, read in a thread of its own with its heap and run time capped, so a file built to exhaust memory or
-// loop (a zip bomb, or a PDF whose content unpacks to gigabytes) fails on its own instead of taking down the process.
-// Files are read one at a time, in order.
-export function readResumeText(bytes: Uint8Array, format: ResumeFormat, timeoutMs = TIMEOUT_MS): Promise<string> {
-  const read = previousRead.then(async () => {
-    const reader = new Worker(new URL(import.meta.url), { workerData: READER, resourceLimits: { maxOldGenerationSizeMb: HEAP_MB } });
-    reader.on("error", () => {}); // an error after the answer, or the timeout, mustn't crash the process
-    const done = new AbortController();
-    try {
-      reader.postMessage({ bytes, format });
-      const [result] = (await Promise.race([
-        once(reader, "message", { signal: done.signal }),
-        sleep(timeoutMs, undefined, { signal: done.signal }).then(() => {
-          throw new Error(`reading it took longer than ${timeoutMs / 1000}s`);
-        }),
-      ])) as [{ ok: true; text: string } | { ok: false; reason: string }];
-      if (!result.ok) throw new Error(result.reason);
-      return result.text;
-    } catch (err) {
-      throw (err as NodeJS.ErrnoException).code === "ERR_WORKER_OUT_OF_MEMORY" ? new Error("it needed too much memory") : err;
-    } finally {
-      done.abort();
-      await reader.terminate();
-    }
-  });
-  previousRead = read.catch(() => {});
+// extracts text from resume before AI and uses seperate threads so we can control timeouts / CPU spins
+export function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
+  const read = line.then(() => readInThread(bytes, format));
+  line = read.catch(() => {});
   return read;
+}
+
+async function readInThread(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
+  const reader = new Worker(new URL(import.meta.url), { workerData: READER, resourceLimits: { maxOldGenerationSizeMb: HEAP_MB } });
+  const timer = setTimeout(() => void reader.terminate(), TIMEOUT_MS);
+  try {
+    return await new Promise<string>((resolve, reject) => {
+      reader.on("message", (result: { ok: true; text: string } | { ok: false; reason: string }) =>
+        result.ok ? resolve(result.text) : reject(new Error(result.reason)),
+      );
+      reader.on("error", (err: NodeJS.ErrnoException) =>
+        reject(err.code === "ERR_WORKER_OUT_OF_MEMORY" ? new Error("it needed too much memory") : err),
+      );
+      reader.on("exit", () => reject(new Error(`reading it took longer than ${TIMEOUT_MS / 1000}s`)));
+      reader.postMessage({ bytes, format });
+    });
+  } finally {
+    clearTimeout(timer);
+    await reader.terminate();
+  }
 }
 
 if (workerData === READER) {

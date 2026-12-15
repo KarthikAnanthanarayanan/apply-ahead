@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import { detectFormat, readResumeText } from "../readResumeText.js";
 import { pdfWith } from "./fakeResumeAndGemini.js";
@@ -88,8 +88,29 @@ describe("readResumeText", () => {
     assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
   });
 
-  it("fails a file that takes too long, and reads the next file", async () => {
-    await assert.rejects(readResumeText(NURSE, PDF, 1), /took longer than/);
-    assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
+  it("fails a file that doesn't answer within 30s", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const read = readResumeText(NURSE, PDF);
+      await new Promise(setImmediate);
+      mock.timers.tick(30_000);
+      await assert.rejects(read, /took longer than 30s/);
+    } finally {
+      mock.timers.reset();
+    }
+  });
+
+  it("reads two files started together one after the other: the second's 30s starts when the first ends", async () => {
+    mock.timers.enable({ apis: ["setTimeout"] });
+    try {
+      const first = readResumeText(NURSE, PDF);
+      const second = readResumeText(NURSE, PDF);
+      await new Promise(setImmediate);
+      mock.timers.tick(30_000);
+      await assert.rejects(first, /took longer than 30s/);
+      assert.match(await second, /Registered nurse/);
+    } finally {
+      mock.timers.reset();
+    }
   });
 });
