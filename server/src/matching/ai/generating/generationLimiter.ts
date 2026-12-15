@@ -10,12 +10,19 @@ const waiters: (() => void)[] = []; // requests waiting for room
 export async function withGenerationLimit<T>(request: () => Promise<T>): Promise<T> {
   while (true) {
     while (startTimes.length > 0 && startTimes[0]! <= Date.now() - WINDOW_MS) startTimes.shift(); // remove start-times older then a min
-    if (inFlight < settings.geminiGenerateMaxInFlight && startTimes.length < settings.geminiGenerateRequestsPerMinute) break;
-    // Wait until a request finishes or, when the minute is full, its oldest start leaves the window; then check again.
-    await new Promise<void>((resume) => {
-      waiters.push(resume);
-      if (startTimes.length >= settings.geminiGenerateRequestsPerMinute) setTimeout(resume, startTimes[0]! + WINDOW_MS - Date.now());
-    });
+
+    if (inFlight < settings.geminiGenerateMaxInFlight && startTimes.length < settings.geminiGenerateRequestsPerMinute) {
+      break;
+    } else {
+      // RECHECKER
+      // Wait until a request finishes or, when the minute is full, its oldest start leaves the window; then check again.
+      await new Promise<void>((resume) => {
+        waiters.push(resume);
+        if (startTimes.length >= settings.geminiGenerateRequestsPerMinute) {
+          setTimeout(resume, startTimes[0]! + WINDOW_MS - Date.now()); // slightly into the future
+        }
+      });
+    }
   }
 
   inFlight++;
