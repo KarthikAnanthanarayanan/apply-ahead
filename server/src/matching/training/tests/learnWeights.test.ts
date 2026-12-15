@@ -13,7 +13,7 @@ import {
   SMALLEST_LIMITED_WEIGHT,
   type Person,
 } from "../learnWeights.js";
-import { FEATURES, type Feature } from "../../scoring/matchFormula.js";
+import { FEATURES, type Feature } from "../../matching/matchFormula.js";
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
 

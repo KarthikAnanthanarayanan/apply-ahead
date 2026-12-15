@@ -6,7 +6,7 @@ import { TypingHeadline } from "../features/jobs/TypingHeadline";
 import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
 import { headlineLines } from "../features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
-import { ScoringBanner, type ScoringRun } from "../features/jobs/ScoringBanner";
+import { MatchingBanner, type MatchingRun } from "../features/jobs/MatchingBanner";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../features/jobs/jobLabels";
 import { prefersReducedMotion } from "../lib/reducedMotion";
 
@@ -38,8 +38,8 @@ export function JobsPage(props: {
   counts: Record<Tab, number> | null;
   items: (Job | Match)[];
   clickedAt: Record<string, string>;
-  scoring: boolean; // the profile's save is scoring: the list waits for its rows
-  run: ScoringRun; // the scoring run, for the headline and the banner under it
+  matching: boolean; // the profile's save is matching: the list waits for its rows
+  run: MatchingRun; // the matching run, for the headline and the banner under it
   leaving: Set<string>;
   loading: boolean;
   error: string | null;
@@ -51,7 +51,7 @@ export function JobsPage(props: {
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, scoring, leaving, loading, error, sentinel, run } = props;
+  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, run } = props;
   const { filters, kinds, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -106,20 +106,20 @@ export function JobsPage(props: {
     return () => follow.disconnect();
   }, []);
 
-  const lines = headlineLines({ ready, scoring: run.running, totalJobs: kinds?.jobs ?? null });
+  const lines = headlineLines({ ready, matching: run.running, totalJobs: kinds?.jobs ?? null });
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
-  const lineState = !ready ? "visitor" : run.running ? "scoring" : "ready";
+  const lineState = !ready ? "visitor" : run.running ? "matching" : "ready";
 
-  const waitingForRows = scoring && tab !== "clicked"; // an empty list fills once the jobs are scored
+  const waitingForRows = matching && tab !== "clicked"; // an empty list fills once the jobs are scored
   const showSkeleton = loading && items.length === 0 && !waitingForRows;
   return (
     <>
-      {/* The headline card: a user's typed headline, the scoring banner and the search; a visitor's pitch. */}
+      {/* The headline card: a user's typed headline, the matching banner and the search; a visitor's pitch. */}
       {ready ? (
         <section className="narrow" aria-labelledby="jobs-h">
           <div className="card jobs-card">
             <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!run.running} />
-            <ScoringBanner run={run} />
+            <MatchingBanner run={run} />
             <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>

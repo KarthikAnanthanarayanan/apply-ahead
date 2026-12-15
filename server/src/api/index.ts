@@ -7,7 +7,7 @@ import { uploadResume } from "../matching/profile/parsing/uploadResume.js";
 import { API_BOSS_OPTIONS, PARSE_RESUME } from "../worker/queues.js";
 import { startBoss, stopOnSignals } from "../worker/boss.js";
 import { queueForUser } from "../worker/userJobs.js";
-import { scoreMatches } from "../matching/scoring/scoreMatches.js";
+import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";

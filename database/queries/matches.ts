@@ -129,7 +129,7 @@ export async function countMatchViews(
 
 // Marks the user's job applied at a time, or not applied with null. Its applied_at as saved, or undefined when the job
 // doesn't exist (or the user has no profile). A job the user has no match for (one from More roles) gets a match with no
-// score, which the next scoring run scores; moving it back deletes that match (unless it holds feedback, which keeps
+// score, which the next matching run scores; moving it back deletes that match (unless it holds feedback, which keeps
 // it without a score), so the job returns to More roles.
 export async function setApplied(userId: string, jobId: string, appliedAt: string | null): Promise<string | null | undefined> {
   if (appliedAt === null) {

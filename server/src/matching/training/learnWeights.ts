@@ -1,4 +1,4 @@
-import { FEATURES, type Feature, type MatchFormula } from "../scoring/matchFormula.js";
+import { FEATURES, type Feature, type MatchFormula } from "../matching/matchFormula.js";
 
 // How the match model learns its weights from people's GOOD/BAD labelled jobs (lessonsFromFeedback.ts), and how a set of
 // weights is judged: its mistake score, the share of GOOD jobs ranked below a job that isn't GOOD. retrainFromUsers.ts

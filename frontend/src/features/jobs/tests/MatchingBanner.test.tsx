@@ -1,24 +1,24 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ScoringBanner } from "../ScoringBanner";
+import { MatchingBanner } from "../MatchingBanner";
 
-describe("ScoringBanner", () => {
+describe("MatchingBanner", () => {
   it("shows nothing when no run is going or just finished", () => {
-    const { container } = render(<ScoringBanner run={{ running: false, finished: null }} />);
+    const { container } = render(<MatchingBanner run={{ running: false, finished: null }} />);
     expect(container.innerHTML).toBe("");
   });
 
   it("says the matches are being scored while the run goes", () => {
-    const { container } = render(<ScoringBanner run={{ running: true, finished: null }} />);
+    const { container } = render(<MatchingBanner run={{ running: true, finished: null }} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("busy");
-    expect(container.querySelector(".scan-msg")?.textContent).toBe("Scoring your matches");
-    expect(screen.getByRole("status").textContent).toBe("Scoring your matches");
+    expect(container.querySelector(".scan-msg")?.textContent).toBe("Matching you to jobs");
+    expect(screen.getByRole("status").textContent).toBe("Matching you to jobs");
   });
 
   it("turns green with the jobs in Yours when the run finishes, in the same status region", () => {
-    const { container, rerender } = render(<ScoringBanner run={{ running: true, finished: null }} />);
+    const { container, rerender } = render(<MatchingBanner run={{ running: true, finished: null }} />);
     const status = screen.getByRole("status");
-    rerender(<ScoringBanner run={{ running: false, finished: 6 }} />);
+    rerender(<MatchingBanner run={{ running: false, finished: 6 }} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("done");
     expect(container.querySelector(".scan-num")?.textContent).toBe("6 in Yours");
     expect(screen.getByRole("status")).toBe(status);
@@ -26,7 +26,7 @@ describe("ScoringBanner", () => {
   });
 
   it("says to widen the roles when nothing made Yours", () => {
-    render(<ScoringBanner run={{ running: false, finished: 0 }} />);
-    expect(screen.getByRole("status").textContent).toBe("Scoring finished. Widen the roles on your profile to see more matches.");
+    render(<MatchingBanner run={{ running: false, finished: 0 }} />);
+    expect(screen.getByRole("status").textContent).toBe("Matching finished. Widen the roles on your profile to see more matches.");
   });
 });

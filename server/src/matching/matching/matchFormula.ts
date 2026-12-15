@@ -2,13 +2,13 @@
 // type, pay, posting date, company or logo (the user filters on those). Every signal is in FEATURES, and the nightly
 // recalibration only reweights them (modelInUse.ts takes a saved model only with a weight for exactly these).
 //
-// Scoring (scoringSql.ts: SQL, no AI call) works out each open job's signals for the user. Its evidence total is the
+// Matching (matchingSql.ts: SQL, no AI call) works out each open job's signals for the user. Its evidence total is the
 // starting point plus each signal times its weight, and its score is that total read off SCORE_CURVE. The signals:
 //   roleMatch     cosine similarity of the job's summary (jobSummaryText) and the nearest of the user's role summaries
 //   titleMatch    the same for its title and the nearest of the user's roles (baseTitle), without level
 //   resumeFitVsYourAverage  standard deviations its ad's similarity to the resume is above the mean over every ad; 0
 //                 when it has no ad
-//   notYourLevel  1 when it's two or more grades from the user (scoringSql.ts: JOB_GRADES; personGrade), or its stage doesn't
+//   notYourLevel  1 when it's two or more grades from the user (matchingSql.ts: JOB_GRADES; personGrade), or its stage doesn't
 //                 suit theirs (personStage): a student and it's neither internship nor graduate program, an internship
 //                 and they aren't studying, or a graduate program and they're early in study or grade 2 or more
 // Yours is every job not applied to scoring cutoff or more, topped up with the next best to minYours.
@@ -51,7 +51,7 @@ export const SCORE_CURVE: readonly (readonly [number, number, number])[] = [
 ];
 
 // Each piece of SCORE_CURVE as score = a + b·t + c·t² + d·t³, t the evidence total past its start (matchScore and the
-// scoring SQL).
+// matching SQL).
 export const SCORE_PIECES = SCORE_CURVE.slice(1).map(([x1, y1, m1], i) => {
   const [x0, y0, m0] = SCORE_CURVE[i]!;
   const h = x1 - x0;
@@ -73,7 +73,7 @@ export function evidenceTotal(formula: Pick<MatchFormula, "startingPoint" | "wei
   return total;
 }
 
-// SCORE_CURVE's score for an evidence total, rounded, as the scoring SQL works it out.
+// SCORE_CURVE's score for an evidence total, rounded, as the matching SQL works it out.
 export function matchScore(evidence: number): number {
   const [first, last] = [SCORE_CURVE[0]!, SCORE_CURVE.at(-1)!];
   if (evidence <= first[0]) return first[1];

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { loadProfileForScoring, saveProfile } from "../../../../../database/queries/profiles.js";
+import { loadProfileForMatching, saveProfile } from "../../../../../database/queries/profiles.js";
 import { embedConfirmedProfile } from "../../ai/embedding/embedConfirmedProfile.js";
-import { scoreMatches } from "../../scoring/scoreMatches.js";
+import { scoreMatches } from "../../matching/scoreMatches.js";
 import { ConfirmedProfileSchema } from "../profileSchemas.js";
 
 export type ConfirmResult = { ok: true; errors: string[]; yours: number } | { ok: false; reason: string };
@@ -12,7 +12,7 @@ export async function confirmProfile(userId: string, input: unknown): Promise<Co
   const confirmed = parsed.data;
   const hash = createHash("sha256").update(JSON.stringify(confirmed)).digest("hex");
   // The saved profile (not Gemini's)
-  const previous = (await loadProfileForScoring(userId)) as { role_summaries: (string | null)[]; profile_hash: string | null } | null;
+  const previous = (await loadProfileForMatching(userId)) as { role_summaries: (string | null)[]; profile_hash: string | null } | null;
   // Nothing to save or embed if previous profile is unchanged
   const unchanged = previous?.profile_hash === hash && previous.role_summaries.every(Boolean);
   let errors: string[] = [];

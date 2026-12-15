@@ -121,7 +121,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/#jobs$/);
   await expect(page.getByRole("img", { name: /Match score \d+ out of 100/ }).first()).toBeVisible({ timeout: 8 * 60 * 1000 });
-  await expect(page.locator(".scan").getByRole("status")).toContainText(/Your shortlist is ready|Scoring finished/, {
+  await expect(page.locator(".scan").getByRole("status")).toContainText(/Your shortlist is ready|Matching finished/, {
     timeout: 8 * 60 * 1000,
   });
 
@@ -160,7 +160,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   const senior = level.getByRole("radio", { name: "Senior" });
   await level.getByRole("radio", { name: (await senior.getAttribute("aria-checked")) === "true" ? "Mid" : "Senior" }).click();
   await page.getByRole("button", { name: "Save and rescore" }).click();
-  await expect(page).toHaveURL(/#jobs$/); // Jobs opens on Yours, rescoring
+  await expect(page).toHaveURL(/#jobs$/); // Jobs opens on Yours, matching again
   await expect(page.getByRole("tab", { name: "Yours" })).toHaveAttribute("aria-selected", "true");
 
   await page.getByRole("button", { name: /Account menu/ }).click();

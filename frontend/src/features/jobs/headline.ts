@@ -1,18 +1,18 @@
 import { countFormatter } from "../../lib/format";
 
-// The lines the Jobs headline types in turn. It settles on the last line, except while scoring, when it keeps going.
+// The lines the Jobs headline types in turn. It settles on the last line, except while matching, when it keeps going.
 export function headlineLines({
   ready,
-  scoring,
+  matching,
   totalJobs,
 }: {
   ready: boolean; // a confirmed profile
-  scoring: boolean; // a scoring run is going
+  matching: boolean; // a matching run is going
   totalJobs: number | null; // open jobs, from /stats
 }): string[] {
   if (!ready)
     return ["Straight from Aus employers", "The best side of the job market", "Shortlisted for you", "Your next role starts here"];
-  if (scoring)
+  if (matching)
     return [
       totalJobs ? `Reading ${countFormatter(totalJobs)} jobs for you` : "Reading every open job for you",
       "Matching each one to your profile",

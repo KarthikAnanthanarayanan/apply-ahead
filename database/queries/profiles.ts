@@ -25,7 +25,7 @@ export const loadProfile = (userId: string) =>
   selectProfile(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
 
 // The profile with its roles' summaries and the hash of the profile as last saved.
-export const loadProfileForScoring = (userId: string) =>
+export const loadProfileForMatching = (userId: string) =>
   selectProfile(userId, "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries");
 
 async function selectProfile(userId: string, columns: string): Promise<unknown> {

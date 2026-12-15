@@ -305,8 +305,8 @@ export default function App() {
   const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
-  const [scoring, setScoring] = useState(false); // the profile's save is scoring the jobs, until the lists have loaded again
-  const [finished, setFinished] = useState<number | null>(null); // a scoring run just finished: the jobs in Yours
+  const [matching, setMatching] = useState(false); // the profile's save is matching the jobs, until the lists have loaded again
+  const [finished, setFinished] = useState<number | null>(null); // a matching run just finished: the jobs in Yours
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
   const dialogOpener = useRef<Element | null>(null);
@@ -879,7 +879,7 @@ export default function App() {
     setSavedProfile(null);
     setResume(null);
     setFinished(null);
-    setScoring(false);
+    setMatching(false);
     setReviewing(false);
     setDraftState(blankDraft);
     setSavedDraft(blankDraft);
@@ -1018,7 +1018,7 @@ export default function App() {
 
   // --- confirming and saving the profile
 
-  // Saving shows its result at once: Jobs opens on Yours, scoring, and every list loads again once the save (which scores
+  // Saving shows its result at once: Jobs opens on Yours, matching, and every list loads again once the save (which scores
   // the jobs) is in. If the save fails, everything goes back as it was and the profile page returns with the draft to save
   // again.
   const submitProfile = useCallback(
@@ -1048,7 +1048,7 @@ export default function App() {
         setReviewing(false);
         setFinished(null);
         shownCards.clear();
-        setScoring(true);
+        setMatching(true);
         setTab("yours");
         setQueryText("");
         setSearchWords("");
@@ -1057,14 +1057,14 @@ export default function App() {
         const { yours } = await saving;
         if (run !== profileSaves.current) return; // a newer save is on its way
         await refresh();
-        setScoring(false);
+        setMatching(false);
         setFinished(yours);
         // The matches count, for How.
         request<SavedProfile>("/profile", { token: accessToken }).then(setSavedProfile, () => undefined);
         void import("./lib/celebrate").then((m) => m.celebrate());
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
-        setScoring(false);
+        setMatching(false);
         setSavedProfile(savedProfile);
         setSavedDraft(savedDraft);
         setReviewing(reviewing);
@@ -1168,8 +1168,8 @@ export default function App() {
 
   // While the save scores the jobs, Yours keeps the rows it has until it has loaded again, so the list never blinks back
   // to the skeleton.
-  const scoringHere = scoring && tab === "yours";
-  const canLoadMore = !!shownList.nextCursor && !shownList.loading && !shownList.error && !scoringHere;
+  const matchingHere = matching && tab === "yours";
+  const canLoadMore = !!shownList.nextCursor && !shownList.loading && !shownList.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = sentinel.current;
@@ -1413,11 +1413,11 @@ export default function App() {
                 counts={tabCounts}
                 items={items}
                 clickedAt={shownList.clickedAt}
-                scoring={scoringHere}
-                run={{ running: scoring, finished }}
+                matching={matchingHere}
+                run={{ running: matching, finished }}
                 leaving={leaving}
-                loading={!scoringHere && shownList.loading}
-                error={(!scoringHere && shownList.error) || null}
+                loading={!matchingHere && shownList.loading}
+                error={(!matchingHere && shownList.error) || null}
                 retry={retry}
                 sentinel={sentinel}
                 onApply={applyToJob}

@@ -535,7 +535,7 @@ describe("feedback for retraining", () => {
     assert.deepEqual(outcomes, [["alice", JOB]]);
   });
 
-  it("tops Yours up after Apply, Undo and Move back by scoring the signed-in user again", async () => {
+  it("tops Yours up after Apply, Undo and Move back by matching the signed-in user again", async () => {
     const queued: string[] = [];
     const api = app({
       setApplied: async (_, __, applied) => (applied ? "2026-12-05T00:00:00Z" : null),

@@ -1,13 +1,13 @@
-import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
+import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import type { ConfirmedProfile } from "../profile/profileSchemas.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
-import { scoreAndSave, scoreChanged, scoringKey, type Role, type ScoredState, type ScoringArgs, type ScoringStats } from "./scoringSql.js";
+import { scoreAndSave, scoreChanged, matchingKey, type Role, type ScoredState, type MatchingArgs, type MatchingStats } from "./matchingSql.js";
 
-interface ScoringInputs {
+interface MatchingInputs {
   roles: Role[];
   grade: number;
   stage: PersonStage;
@@ -25,16 +25,16 @@ const saveScoredState = (userId: string, state: ScoredState | null) =>
 
 const formatSimilarity = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
-// Scores every open job for the user and saves their matches (scoringSql.ts), or null without a confirmed profile or
+// Scores every open job for the user and saves their matches (matchingSql.ts), or null without a confirmed profile or
 // anything embedded to score by. SQL
 // only, no AI call: confirming the profile embedded what it compares (embedConfirmedProfile.ts). An incremental run (a
 // stale user opening the app) with the last full run's inputs and model grades only the jobs changed since.
-export async function scoreMatches(userId: string, incremental = false): Promise<ScoringStats | null> {
-  const inputs = scoringInputs(await loadProfileForScoring(userId), new Date());
+export async function scoreMatches(userId: string, incremental = false): Promise<MatchingStats | null> {
+  const inputs = matchingInputs(await loadProfileForMatching(userId), new Date());
   if (!inputs) return null;
 
   // Read once a run, so every job in it is graded by one model version.
-  const args = scoringArgs(userId, inputs, (await modelInUse()).formula);
+  const args = matchingArgs(userId, inputs, (await modelInUse()).formula);
   const db = { queryAll: queryInParallel, query: (text: string, values: unknown[]) => databasePool().query(text, values) };
   const state = incremental
     ? ((
@@ -45,7 +45,7 @@ export async function scoreMatches(userId: string, incremental = false): Promise
         )
       ).rows[0] ?? null)
     : null;
-  if (state && state.key === scoringKey(args)) {
+  if (state && state.key === matchingKey(args)) {
     const stats = await scoreChanged(db, args, state);
     await saveScoredState(userId, { ...state, at: stats.at });
     return stats;
@@ -53,7 +53,7 @@ export async function scoreMatches(userId: string, incremental = false): Promise
   await saveScoredState(userId, null); // a run that fails part way leaves no state to build on
   // One save fewer than the statement's connections at once, so another run can still score.
   const stats = await scoreAndSave(db, args, DATABASE_CONNECTIONS - 1);
-  await saveScoredState(userId, { key: scoringKey(args), at: stats.at, resumeMean: stats.resumeMean, resumeSd: stats.resumeSd });
+  await saveScoredState(userId, { key: matchingKey(args), at: stats.at, resumeMean: stats.resumeMean, resumeSd: stats.resumeSd });
   const best = inputs.roles.map((role, i) => `"${role.title}" best ${formatSimilarity(stats.best[i])}`).join(", ");
   console.log(
     `user ${userId}: ${stats.yours} in Yours (${stats.overCutoff} at the cutoff or more), ${stats.applied} applied to; ` +
@@ -63,7 +63,7 @@ export async function scoreMatches(userId: string, incremental = false): Promise
   return stats;
 }
 
-export function scoringInputs(savedProfile: unknown, now: Date): ScoringInputs | null {
+export function matchingInputs(savedProfile: unknown, now: Date): MatchingInputs | null {
   const profile = savedProfile as (ConfirmedProfile & { role_summaries: (string | null)[]; profile_hash: string | null }) | null;
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
   // The roles normalised, without blanks or repeats, each with its first wording's summary (role_summaries[i] is
@@ -85,7 +85,7 @@ export function scoringInputs(savedProfile: unknown, now: Date): ScoringInputs |
   };
 }
 
-export function scoringArgs(userId: string, inputs: ScoringInputs, formula: MatchFormula): ScoringArgs {
+export function matchingArgs(userId: string, inputs: MatchingInputs, formula: MatchFormula): MatchingArgs {
   const { roles, grade, stage, useProfile } = inputs;
   return {
     userId,

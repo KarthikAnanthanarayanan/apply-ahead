@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
-import { loadProfile, loadProfileForScoring, areMatchesStale } from "../../../../../../database/queries/profiles.js";
+import { loadProfile, loadProfileForMatching, areMatchesStale } from "../../../../../../database/queries/profiles.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
@@ -124,7 +124,7 @@ describe("profiles' roles", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       ["Midwife", "Nurse"],
       [null, null],
     ]);
-    const profile = (await loadProfileForScoring(user)) as { wanted_roles: string[]; role_summaries: unknown[] };
+    const profile = (await loadProfileForMatching(user)) as { wanted_roles: string[]; role_summaries: unknown[] };
     assert.deepEqual(profile.wanted_roles, ["Midwife", "Nurse"]);
     assert.deepEqual(profile.role_summaries, [null, null]);
     assert.equal(await areMatchesStale(user), true, "a user with a level and roles, never scored, is scored");

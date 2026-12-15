@@ -1,10 +1,10 @@
 import { databasePool, queryInParallel, supabase } from "../../../../database/client.js";
-import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
+import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
-import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
-import { modelInUse, WEIGHT_COLUMNS, type MatchModelRow, type WeightColumn } from "../scoring/modelInUse.js";
-import { scoringArgs, scoringInputs } from "../scoring/scoreMatches.js";
-import { featuresOf, loadJobFeatures, type ScoredJob } from "../scoring/scoringSql.js";
+import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../matching/matchFormula.js";
+import { modelInUse, WEIGHT_COLUMNS, type MatchModelRow, type WeightColumn } from "../matching/modelInUse.js";
+import { matchingArgs, matchingInputs } from "../matching/scoreMatches.js";
+import { featuresOf, loadJobFeatures, type ScoredJob } from "../matching/matchingSql.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
 
 // Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new
@@ -50,13 +50,13 @@ export async function retrainFromUsers(): Promise<{
   if (recentApplies.length < MIN_APPLIES || recentUserCount < MIN_USERS)
     return { outcome: "not enough feedback", details: [feedbackSummary, `retraining needs ${MIN_APPLIES} from ${MIN_USERS} users`] };
 
-  // Every user with lessons, with their open jobs' signals as their scoring run reads them.
+  // Every user with lessons, with their open jobs' signals as their matching run reads them.
   const users: UserForLearning[] = [];
   for (const [userId, lessons] of lessonsByUser(rows, now)) {
-    const jobs = await loadProfileForScoring(userId)
+    const jobs = await loadProfileForMatching(userId)
       .then((savedProfile) => {
-        const inputs = scoringInputs(savedProfile, now);
-        return inputs ? loadJobFeatures({ query: queryInParallel }, scoringArgs(userId, inputs, currentFormula)) : null;
+        const inputs = matchingInputs(savedProfile, now);
+        return inputs ? loadJobFeatures({ query: queryInParallel }, matchingArgs(userId, inputs, currentFormula)) : null;
       })
       .catch(() => null);
     if (!jobs) continue;

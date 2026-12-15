@@ -14,7 +14,7 @@ export interface Role {
   summary: string | null; // as confirming saved it (summaryText.ts); null while it isn't worked out: no summary similarity then
 }
 
-export interface ScoringArgs {
+export interface MatchingArgs {
   userId: string;
   roles: Role[];
   useProfile: boolean; // false while the profile's embedding is for text it no longer has: every resumeFitVsYourAverage is 0
@@ -23,7 +23,7 @@ export interface ScoringArgs {
   formula: MatchFormula;
 }
 
-export interface ScoringStats {
+export interface MatchingStats {
   best: (number | null)[]; // each role's best job summary similarity; null when the role's summary has no embedding
   ads: number; // open jobs with an ad
   resumeMean: number | null; // the mean of the user's resume similarities over every ad: a resumeFitVsYourAverage of 0
@@ -113,17 +113,17 @@ interface KeptMatch {
 
 const BATCH_SIZE = 100; // matches saved by each statement
 
-// queryAll runs the scoring statement (queryInParallel lets it use parallel workers); query runs the saves.
-interface ScoringDb extends Queryable {
+// queryAll runs the matching statement (queryInParallel lets it use parallel workers); query runs the saves.
+interface MatchingDb extends Queryable {
   queryAll?: Queryable["query"];
 }
 
 // Scores every open job for the user and saves their matches in batches, up to concurrency statements at once, while
 // matches no longer kept are removed.
-export async function scoreAndSave(db: ScoringDb, args: ScoringArgs, concurrency = 1): Promise<ScoringStats> {
+export async function scoreAndSave(db: MatchingDb, args: MatchingArgs, concurrency = 1): Promise<MatchingStats> {
   // Saves nothing, so Postgres can scan the jobs with parallel workers. kept: Yours best first, then the jobs applied to.
   const { rows } = await (db.queryAll ?? db.query)<{
-    stats: Omit<ScoringStats, "yours" | "applied" | "saved" | "removed">;
+    stats: Omit<MatchingStats, "yours" | "applied" | "saved" | "removed">;
     kept: [string, number, boolean][];
   }>(
     `${scoredCtes(args.roles.length)},
@@ -210,14 +210,14 @@ export interface ScoredState {
   resumeSd: number | null;
 }
 
-export const scoringKey = (args: ScoringArgs) =>
+export const matchingKey = (args: MatchingArgs) =>
   createHash("sha256")
     .update(JSON.stringify(statementParams(args)))
     .digest("hex");
 
 // Grades only the jobs changed since the state's run, against its averages: a changed job is saved when it scores the
 // cutoff or more, was applied to, or is already a match. Nothing is removed: a full run does that.
-export async function scoreChanged(db: ScoringDb, args: ScoringArgs, state: ScoredState): Promise<ScoringStats> {
+export async function scoreChanged(db: MatchingDb, args: MatchingArgs, state: ScoredState): Promise<MatchingStats> {
   const { rows } = await (db.queryAll ?? db.query)<{ at: string | Date; kept: [string, number, boolean][] }>(
     `${scoredCtes(args.roles.length, true)}
 select ${RUN_AT} as at,
@@ -253,7 +253,7 @@ async function saveMatches(db: Queryable, userId: string, batch: KeptMatch[]): P
 }
 
 // Every open job's features and evidence for the user, saving nothing: what retraining learns from.
-export async function loadJobFeatures(db: Queryable, args: ScoringArgs): Promise<ScoredJob[]> {
+export async function loadJobFeatures(db: Queryable, args: MatchingArgs): Promise<ScoredJob[]> {
   const { rows } = await db.query<ScoredJob>(
     `${scoredCtes(args.roles.length)}
      select g.id as job_id, g.evidence, g.role_match, g.title_match, g.resume_fit_vs_your_average,
@@ -264,7 +264,7 @@ export async function loadJobFeatures(db: Queryable, args: ScoringArgs): Promise
   return rows;
 }
 
-function statementParams(args: ScoringArgs): unknown[] {
+function statementParams(args: MatchingArgs): unknown[] {
   const fixedParams: Record<(typeof FIXED_PARAM_NAMES)[number], unknown> = {
     user_id: args.userId,
     use_profile: args.useProfile,

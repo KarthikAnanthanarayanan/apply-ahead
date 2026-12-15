@@ -233,7 +233,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .tw-busy .tw-caret{animation:none}
 .tw-done .tw-caret{display:none}
 @keyframes caret{0%,40%{opacity:1}60%,90%{opacity:0}100%{opacity:1}}
-/* scoring status */
+/* matching status */
 .scan{align-self:stretch;padding:14px 16px;border-radius:var(--r-lg);background:var(--surface);color:var(--navy);text-align:left;font:500 14px var(--body);box-shadow:0 0 0 1px color-mix(in srgb, var(--brand) 14%, transparent),0 10px 30px -18px color-mix(in srgb, var(--brand) 45%, transparent)}
 .scan-row{display:flex;align-items:center;gap:10px}
 .scan-msg{flex:1;min-width:0}
@@ -638,7 +638,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 ::view-transition-old(page),::view-transition-new(page){mix-blend-mode:normal}
 ::view-transition-old(page){animation:vt-hold 360ms linear both}
 ::view-transition-new(page){animation:vt-in 360ms var(--ease) both}
-/* saving the profile: the bar it was saved from flies into the scoring banner on Jobs; either one alone moves with the page */
+/* saving the profile: the bar it was saved from flies into the matching banner on Jobs; either one alone moves with the page */
 .fbar,.scan{view-transition-name:rescore}
 ::view-transition-group(rescore){animation-duration:560ms;animation-timing-function:var(--ease)}
 ::view-transition-old(rescore),::view-transition-new(rescore){mix-blend-mode:normal}

@@ -12,8 +12,8 @@ import {
   scoreChanged,
   type Role,
   type ScoredJob,
-  type ScoringArgs,
-} from "../scoringSql.js";
+  type MatchingArgs,
+} from "../matchingSql.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -46,7 +46,7 @@ function title({ nurse = 0, midwife = 0.6 * nurse, astronaut = 0 }: { nurse?: nu
 const close = (actual: number | null | undefined, expected: number, message?: string, within = 1e-4) =>
   assert.ok(actual !== null && actual !== undefined && Math.abs(actual - expected) < within, `${message ?? ""} ${actual} ≈ ${expected}`);
 
-type Formula = ScoringArgs["formula"];
+type Formula = MatchingArgs["formula"];
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
 const MODEL: Formula = {
   ...MATCH_FORMULA,
@@ -93,7 +93,7 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     [id, summary && vec(summary, 128), ad && vec(ad), facts.level ?? null, facts.cleanTitle ?? null, facts.type ?? null],
   );
 }
-const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): ScoringArgs => ({
+const args = (roles: (string | Role)[], over: Partial<MatchingArgs> = {}): MatchingArgs => ({
   userId: user,
   roles: roles.map((role) => (typeof role === "string" ? roleOf(role) : role)),
   useProfile: true,
@@ -102,9 +102,9 @@ const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): Scorin
   formula: MODEL,
   ...over,
 });
-const features = async (roles: (string | Role)[], over: Partial<ScoringArgs> = {}) =>
+const features = async (roles: (string | Role)[], over: Partial<MatchingArgs> = {}) =>
   new Map((await loadJobFeatures(db, args(roles, over))).map((j) => [names.get(j.job_id)!, j]));
-const score = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}) => scoreAndSave(db, args(roles, over));
+const score = (roles: (string | Role)[], over: Partial<MatchingArgs> = {}) => scoreAndSave(db, args(roles, over));
 const matches = async (userId = user) =>
   new Map(
     (await q("select job_id, match_score, applied_at from job_matches where user_id = $1", [userId])).rows.map((row) => [
@@ -137,12 +137,12 @@ async function levelGaps(grade: number) {
 }
 
 // Each job's not_your_level for a user at this stage and grade.
-async function stageFlags(stage: ScoringArgs["stage"], grade = 0) {
+async function stageFlags(stage: MatchingArgs["stage"], grade = 0) {
   return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, Number(j.not_your_level)]));
 }
 
 // A student's jobs at this stage, under the model in use.
-function scored(stage: ScoringArgs["stage"]) {
+function scored(stage: MatchingArgs["stage"]) {
   return features(["nurse"], { stage, formula: MATCH_FORMULA });
 }
 
@@ -169,9 +169,9 @@ async function yoursSize() {
   return [...(await matches())].filter(([, m]) => m.applied_at === null).length;
 }
 
-// Runs the scoring SQL against temporary tables of the same names, which the session reads before the real ones, so the
+// Runs the matching SQL against temporary tables of the same names, which the session reads before the real ones, so the
 // database's own jobs and matches don't count. Each test fills them; nothing is kept.
-describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
     await q("begin");

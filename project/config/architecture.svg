@@ -478,7 +478,7 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1441,2396 L1490,2396" class="a"/>
 <path d="M1680,2396 L1729,2396" class="a"/>
 <path d="M1919,2396 L1968,2396" class="a"/>
-<text x="56" y="2512" class="h">SCORING</text>
+<text x="56" y="2512" class="h">MATCHING</text>
 <rect x="56" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="151" y="2567" class="t">In the API</text>
 <text x="151" y="2589" class="s">confirm · open · apply</text>
@@ -518,7 +518,7 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1680,2572 L1729,2572" class="a"/>
 <path d="M1919,2572 L1968,2572" class="a"/>
 <path d="M2158,2572 L2207,2572" class="a"/>
-<text x="56" y="2688" class="h">SCORING: SAVE</text>
+<text x="56" y="2688" class="h">MATCHING: SAVE</text>
 <rect x="56" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="151" y="2743" class="t">Yours</text>
 <text x="151" y="2765" class="s">score ≥ 30 · at least 250</text>
@@ -646,7 +646,7 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="1346" y="3623" class="t">Worker pg-boss</text>
 <text x="1346" y="3645" class="s">3 + 1 LISTEN connection</text>
 <rect x="1490" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1585" y="3623" class="t">Scoring pool</text>
+<text x="1585" y="3623" class="t">Matching pool</text>
 <text x="1585" y="3645" class="s">6 connections</text>
 <rect x="1729" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="1824" y="3623" class="t">API pg-boss</text>

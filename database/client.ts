@@ -10,7 +10,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-// A process's connections at most: the worker's scoring runs, up to four at once (worker/index.ts), each its statement and
+// A process's connections at most: the worker's matching runs, up to four at once (worker/index.ts), each its statement and
 // then its saves, and every other query. Production's DATABASE_URL is Supabase's session pooler, whose fixed pool every
 // process's connections (these, pg-boss's, the API's LISTEN) share.
 export const DATABASE_CONNECTIONS = 6;
