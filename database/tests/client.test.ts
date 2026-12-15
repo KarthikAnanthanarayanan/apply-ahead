@@ -39,15 +39,15 @@ describe("retrySave", () => {
     assert.ok(Date.now() - started >= 3_000);
   });
 
-  it("gives up after 3 attempts with the last error", async () => {
+  it("gives up after 4 attempts with the last error", async () => {
     let attempts = 0;
     await assert.rejects(
       retrySave(async () => {
         throw new Error(`failure ${++attempts}`);
       }),
-      /failure 3/,
+      /failure 4/,
     );
-    assert.equal(attempts, 3);
+    assert.equal(attempts, 4);
   });
 
   it("doesn't retry a save that worked", async () => {
