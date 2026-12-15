@@ -3,7 +3,7 @@ import { listYours } from "../jobBoards/feed/matchFeed.js";
 import { toMatch } from "../jobBoards/feed/shared.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
 import { listenForScoring } from "../matching/scoring/scoringEvents.js";
-import { confirmProfile } from "../matching/profile/confirmProfile.js";
+import { confirmProfile } from "../matching/profile/confirming/confirmProfile.js";
 import { loadResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../matching/profile/parsing/uploadResume.js";
 import { API_BOSS_OPTIONS, PARSE_RESUME, SCORE_MATCHES } from "../worker/queues.js";

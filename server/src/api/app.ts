@@ -5,7 +5,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
 import { streamSSE } from "hono/streaming";
-import type { ConfirmResult } from "../matching/profile/confirmProfile.js";
+import type { ConfirmResult } from "../matching/profile/confirming/confirmProfile.js";
 import type { ResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/profile/parsing/uploadResume.js";
 import type { MatchPage } from "../jobBoards/feed/shared.js";

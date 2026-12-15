@@ -187,7 +187,7 @@ describe("POST /api/resume", () => {
 
 describe("POST /api/profile/confirm", () => {
   it("returns 400 with the validation message for invalid input", async () => {
-    const { confirmProfile } = await import("../../matching/profile/confirmProfile.js");
+    const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
     const res = await app({
       // The real validation runs first and returns before touching the database.
       confirmProfile: (userId, body) => confirmProfile(undefined as never, userId, body),
@@ -202,7 +202,7 @@ describe("POST /api/profile/confirm", () => {
   });
 
   it("returns 400 for a body that isn't JSON", async () => {
-    const { confirmProfile } = await import("../../matching/profile/confirmProfile.js");
+    const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
     const res = await app({ confirmProfile: (userId, body) => confirmProfile(undefined as never, userId, body) }).request(
       "/api/profile/confirm",
       { method: "POST", headers: { ...auth("alice-token"), "content-type": "application/json" }, body: "{not json" },
