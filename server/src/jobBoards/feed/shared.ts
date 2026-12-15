@@ -1,10 +1,11 @@
 import { z } from "zod";
 import type { FeedRow, JobFilters } from "../../../../database/queries/feed.js";
+import type { MatchRow } from "../../../../database/queries/matches.js";
 import { validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
 
-// What the job feed (listFeed.ts) and the match feeds (matchFeed.ts, appliedFeed.ts) share: the page size, the filters
-// and cursor in the query, and the job card.
+// What the three feeds (listFeed.ts, matchFeed.ts, appliedFeed.ts) share: the page size, the filters and cursor in the
+// query, the job and match cards, and the tabs' counts. The feeds don't call each other.
 
 export const PAGE_SIZE = 30;
 
@@ -88,6 +89,23 @@ export function pageAndNextCursor<Row>(rows: Row[], sortKeys: (row: Row) => unkn
   const last = page.at(-1);
   const nextCursor = rows.length > PAGE_SIZE && last ? Buffer.from(JSON.stringify(sortKeys(last))).toString("base64url") : null;
   return { page, nextCursor };
+}
+
+export interface Match extends FeedJob {
+  matchScore: number | null; // null for a More roles job applied to before it was scored
+  appliedAt: string | null;
+}
+
+export interface MatchCounts {
+  yours: number;
+  more: number;
+  applied: number;
+}
+
+export type MatchPage = { ok: true; matches: Match[]; nextCursor: string | null; counts: MatchCounts } | Refused;
+
+export function toMatch(row: MatchRow): Match {
+  return { ...toFeedJob(row), matchScore: row.match_score, appliedAt: row.applied_at };
 }
 
 export function toFeedJob(row: FeedRow): FeedJob {

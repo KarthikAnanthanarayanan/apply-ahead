@@ -10,7 +10,7 @@ export interface MatchRow extends FeedRow {
 
 // yours: every match not applied to, whatever its score; applied: the user's Clicked list. More roles is the feed's
 // other jobs.
-export type MatchView = "yours" | "applied";
+type MatchView = "yours" | "applied";
 
 // One page of a view: yours best score first, applied most recently applied first; any other view lists nothing.
 // after: where the page starts, the last row of the page before: [match_score, job_id] in Yours, [applied_at, job_id] in

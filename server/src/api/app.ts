@@ -8,7 +8,7 @@ import { streamSSE } from "hono/streaming";
 import type { ConfirmResult } from "../resumes/confirmProfile.js";
 import type { ResumeStatus } from "../resumes/resumes.js";
 import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../resumes/uploadResume.js";
-import type { MatchPage } from "../jobBoards/feed/matchFeed.js";
+import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../resumes/profile.js";
 import { type ScoringStreamServices, streamScoring } from "./scoringStream.js";

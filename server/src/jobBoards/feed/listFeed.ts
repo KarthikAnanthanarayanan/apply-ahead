@@ -1,8 +1,17 @@
 import { z } from "zod";
 import { countFeed, loadFeedRows } from "../../../../database/queries/feed.js";
 import { countMatchViews } from "../../../../database/queries/matches.js";
-import type { MatchCounts } from "./matchFeed.js";
-import { type FeedJob, PAGE_SIZE, type Query, type Refused, pageAndNextCursor, readCursor, readJobFilters, toFeedJob } from "./shared.js";
+import {
+  type FeedJob,
+  type MatchCounts,
+  PAGE_SIZE,
+  type Query,
+  type Refused,
+  pageAndNextCursor,
+  readCursor,
+  readJobFilters,
+  toFeedJob,
+} from "./shared.js";
 
 // The last row of a page: [posted_at, job_id], newest first and this parses it
 const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
