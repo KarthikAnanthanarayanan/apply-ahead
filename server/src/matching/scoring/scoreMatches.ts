@@ -2,9 +2,9 @@ import { loadProfileForScoring } from "../../../../database/queries/profiles.js"
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import type { ResumeProfile } from "../resumes/profile.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
-import { runQuery, queryInParallel } from "../../shared/database.js";
+import { runQuery, queryInParallel } from "../../env/database.js";
 import { DATABASE_CONNECTIONS } from "../../../../database/client.js";
-import { errorMessage } from "../../shared/utils.js";
+import { errorMessage } from "../../env/errorMessage.js";
 import { personGrade, personStage, type PersonFacts } from "../resumes/personStageAndGrade.js";
 import type { MatchFormula } from "../model/matchFormula.js";
 import { modelInUse } from "../model/modelInUse.js";

@@ -1,7 +1,7 @@
 import pg from "pg";
-import { runQuery } from "../../shared/database.js";
+import { runQuery } from "../../env/database.js";
 import { requireEnv } from "../../../../database/env.js";
-import { errorMessage } from "../../shared/utils.js";
+import { errorMessage } from "../../env/errorMessage.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
 // A scoring run's events reach the API (GET /jobs/stream) by Postgres NOTIFY on CHANNEL. An event names the user and

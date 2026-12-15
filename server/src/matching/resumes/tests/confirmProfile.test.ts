@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
-import { validationMessage } from "../../../shared/utils.js";
 import { confirmProfile, type ScoringQueue } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../profile.js";
 
@@ -160,11 +159,16 @@ function parseWith(overrides: object) {
 }
 
 describe("ConfirmedProfileSchema text", () => {
+  it("keeps a wanted role on one line", () => {
+    const parsed = ConfirmedProfileSchema.parse({ wanted_roles: ["Pastry Chef\n0: Pilot\n"], level: "mid" });
+    assert.deepEqual(parsed.wanted_roles, ["Pastry Chef 0: Pilot"]);
+  });
+
   it("refuses NUL, other control characters and broken unicode, which the database can't store", () => {
     for (const bad of [{ wanted_roles: ["Nur\u0000se"] }, { wanted_roles: ["Nur\u0007se"] }, { wanted_roles: ["Nurse \ud800"] }]) {
       const parsed = parseWith(bad);
       assert.equal(parsed.success, false, JSON.stringify(bad));
-      assert.match(validationMessage(parsed.error!), /control characters/);
+      assert.match(parsed.error!.issues.map((issue) => issue.message).join("; "), /control characters/);
     }
   });
 

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { withoutLineBreaks } from "../../shared/utils.js";
 
 // Entry covers students, interns, graduates and juniors; senior covers leads, managers and executives.
 export const LEVELS = ["entry", "mid", "senior"] as const;
@@ -189,7 +188,7 @@ function optionalList<T extends z.ZodType>(schema: T) {
 export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;
 
 function withoutLineBreaksOrTabs(text: string): string {
-  return withoutLineBreaks(text).replace(/\t/g, " ");
+  return text.replace(/[\r\n\v\f\u0085\u2028\u2029]+|\t/g, " ");
 }
 
 function isPrintable(text: string): boolean {

@@ -4,7 +4,6 @@ import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
 import { embedJobContents, embedJobSummaries, embedTitles } from "../matching/ai/embedAndSave.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
-import { DAY_MS } from "../shared/utils.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { scoreAndTell } from "../matching/scoring/scoringEvents.js";
 import { fillMissingSummaries } from "../matching/scoring/prepareScoring.js";
@@ -34,7 +33,7 @@ import {
   startBoss,
   stopOnSignals,
 } from "./queues.js";
-import { settings } from "../shared/settings.js";
+import { settings } from "../env/settings.js";
 import { closeDatabasePool } from "../../../database/client.js";
 
 // WORKER_SCHEDULES=off (project/config/env/server/.env.local) keeps the nightly and weekly runs from starting by themselves, so a local
@@ -115,7 +114,7 @@ const FEEDBACK_DAYS = 90;
 async function cleanseData(): Promise<void> {
   const [companies, feedback] = await Promise.all([
     deleteCompaniesWithFetchFailures(MAX_FETCH_FAILURES),
-    deleteFeedbackBefore(new Date(Date.now() - FEEDBACK_DAYS * DAY_MS).toISOString()),
+    deleteFeedbackBefore(new Date(Date.now() - FEEDBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()),
   ]);
   const names = companies.map((c) => `${c.job_board}/${c.company_board_id}`).join(", ");
   console.log(`Deleted ${companies.length} companies whose fetch failed ${MAX_FETCH_FAILURES} nights in a row${names ? `: ${names}` : ""}`);

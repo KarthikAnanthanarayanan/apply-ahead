@@ -2,7 +2,6 @@ import { loadProfileForScoring, saveProfile } from "../../../../database/queries
 import { prepareScoring } from "../scoring/prepareScoring.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profile.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { validationMessage } from "../../shared/utils.js";
 import { loadLatestResumeProfile } from "./resumes.js";
 
 export type ConfirmResult = { ok: true; errors: string[] } | { ok: false; reason: string };
@@ -32,7 +31,7 @@ const detailsKey = (profile: MatchedFields) => JSON.stringify(normalisedContent(
 // next confirm tries again).
 export async function confirmProfile(scoring: ScoringQueue, userId: string, input: unknown): Promise<ConfirmResult> {
   const parsed = ConfirmedProfileSchema.safeParse(input); // checks user input (mostly Gemini suggestions + their edits)
-  if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
+  if (!parsed.success) return { ok: false, reason: parsed.error.issues.map((issue) => issue.message).join("; ") };
   const confirmed = parsed.data;
   // A client that leaves out the details confirms what their newest resume parse found.
   if (!confirmed.education || !confirmed.experience || !confirmed.projects) {

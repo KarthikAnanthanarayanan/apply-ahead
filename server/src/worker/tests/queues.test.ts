@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
-import { settings } from "../../shared/settings.js";
+import { settings } from "../../env/settings.js";
 import {
   PARSE_RESUME,
   SCORE_MATCHES,

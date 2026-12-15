@@ -1,7 +1,7 @@
 import { supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { loadLatestResumeProfile } from "../resumes/resumes.js";
-import { runQuery, queryInParallel } from "../../shared/database.js";
+import { runQuery, queryInParallel } from "../../env/database.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "./matchFormula.js";
 import { modelInUse, type MatchModelRow } from "./modelInUse.js";

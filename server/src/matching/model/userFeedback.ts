@@ -1,10 +1,8 @@
-import { DAY_MS } from "../../shared/utils.js";
-
 // What real users did with the jobs they were shown (job_matches' feedback), turned into GOOD/BAD lessons, each weighted,
 // that the match model learns from (retrainFromUsers.ts).
 
 // Feedback from an account younger than this is ignored: a throwaway account can't push the weights around.
-const MIN_ACCOUNT_AGE_MS = DAY_MS;
+const MIN_ACCOUNT_AGE_MS = 24 * 60 * 60 * 1000;
 // More applies than BURST_APPLIES within BURST_MS is clicking, not choosing: those applies are ignored.
 const BURST_APPLIES = 3;
 const BURST_MS = 60_000;

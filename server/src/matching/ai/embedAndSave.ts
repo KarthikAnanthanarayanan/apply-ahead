@@ -10,8 +10,8 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { jobSummaryText } from "../scoring/summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./geminiEmbed.js";
 import { GeminiDailyQuotaError } from "./gemini.js";
-import { errorMessage } from "../../shared/utils.js";
-import { runQuery } from "../../shared/database.js";
+import { errorMessage } from "../../env/errorMessage.js";
+import { runQuery } from "../../env/database.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.

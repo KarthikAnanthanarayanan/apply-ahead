@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { FeedRow, JobFilters } from "../../../../database/queries/feed.js";
 import type { MatchRow } from "../../../../database/queries/matches.js";
-import { validationMessage } from "../../shared/utils.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
 
 // What the three feeds (listFeed.ts, matchFeed.ts, appliedFeed.ts) share: the page size, the filters and cursor in the
@@ -49,7 +48,7 @@ export interface FeedJob {
 // Invalid input (state=XYZ) -> { ok: false, reason: "state must be one of NSW, VIC, ..." }
 export function readJobFilters(query: Query): { ok: true; args: JobFilters } | Refused {
   const parsed = FiltersSchema.safeParse({ q: query.q?.at(-1), state: query.state, mode: query.mode, type: query.type });
-  if (!parsed.success) return { ok: false, reason: validationMessage(parsed.error) };
+  if (!parsed.success) return { ok: false, reason: parsed.error.issues.map((issue) => issue.message).join("; ") };
   // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
   const words = [
     ...new Set(

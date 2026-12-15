@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage, withoutLineBreaks } from "../../../shared/utils.js";
-import { settings } from "../../../shared/settings.js";
+import { errorMessage } from "../../../env/errorMessage.js";
+import { settings } from "../../../env/settings.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
 // as text (JobAdder's HTML pages).
@@ -96,7 +96,7 @@ const EDGE_PUNCTUATION = /^[\s\-–—|:,/]+|[\s\-–—|:,/]+$/g;
 // Sees if job id, title and job isn't hidden (just job validation)
 export function validIdAndTitle(id: unknown, title: unknown, hidden = false): { id: string; title: string } | null {
   const validId = typeof id === "number" && Number.isFinite(id) ? String(id) : stringOrNull(id);
-  const validTitle = tidyTitle(withoutLineBreaks(stringOrNull(title) ?? ""));
+  const validTitle = tidyTitle((stringOrNull(title) ?? "").replace(/[\r\n\v\f\u0085\u2028\u2029]+/g, " "));
   return validId && validTitle && !hidden ? { id: validId, title: validTitle } : null;
 }
 

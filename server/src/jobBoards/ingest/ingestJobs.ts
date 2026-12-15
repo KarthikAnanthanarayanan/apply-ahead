@@ -5,12 +5,12 @@ import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDesc
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
-import { errorMessage } from "../../shared/utils.js";
+import { errorMessage } from "../../env/errorMessage.js";
 import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
 import { jobDataToSave } from "./parse/savedJobData.js";
 import { jobFacts, readPay } from "./parse/levelAndPay.js";
-import { settings } from "../../shared/settings.js";
+import { settings } from "../../env/settings.js";
 
 export interface Company {
   id: string;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import type { FetchedJob } from "../../clients/common/types.js";
 import { fillDescriptions, australianJobRows, rowsToSave, type Company, type JobRow } from "../ingestJobs.js";
-import { settings } from "../../../shared/settings.js";
+import { settings } from "../../../env/settings.js";
 
 const NOW = Date.parse("2026-11-29T00:00:00Z");
 

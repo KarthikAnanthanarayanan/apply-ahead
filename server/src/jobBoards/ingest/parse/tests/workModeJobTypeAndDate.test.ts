@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
 import { employmentFromText, postedDaysAgo, withMetadata, workModeFromText } from "../workModeJobTypeAndDate.js";
-import { DAY_MS } from "../../../../shared/utils.js";
 
 // Real raw_data, one row for each kind of value each board stores, with long text fields left out.
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", import.meta.url), "utf8")) as {
@@ -77,6 +76,7 @@ describe("withMetadata fallbacks", () => {
   });
 
   it("dates Workday's 'Posted N Days Ago' to the day, and not '30+'", () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
     const today = Math.floor(Date.now() / DAY_MS) * DAY_MS;
     assert.equal(workdayPostedAt("Posted Today"), new Date(today).toISOString());
     assert.equal(workdayPostedAt("Posted Yesterday"), new Date(today - DAY_MS).toISOString());

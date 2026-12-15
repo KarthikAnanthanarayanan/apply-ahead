@@ -25,7 +25,6 @@ import { recordApply, recordJobsSeen } from "../../../database/queries/feedback.
 import { newestUserJobFailed } from "../../../database/queries/pgboss.js";
 import { loadProfile, areMatchesStale } from "../../../database/queries/profiles.js";
 import { ConfirmedProfileSchema } from "../matching/resumes/profile.js";
-import { DAY_MS } from "../shared/utils.js";
 import { ScoringRelay } from "./scoringStream.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
@@ -86,7 +85,7 @@ const app = createApp(
     },
     listFeed,
     loadStats: () => {
-      if (!cachedStats || Date.now() - cachedStats.at > DAY_MS) {
+      if (!cachedStats || Date.now() - cachedStats.at > 24 * 60 * 60 * 1000) {
         const counted = Promise.all([countJobs(), countActiveBoards(), loadJobKinds()]).then(([jobs, employers, kinds]) => ({
           jobs,
           employers,

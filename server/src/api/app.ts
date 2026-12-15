@@ -13,7 +13,6 @@ import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/resumes/profile.js";
 import { type ScoringStreamServices, streamScoring } from "./scoringStream.js";
 import { rateLimit } from "./middleware.js";
-import { validationMessage } from "../shared/utils.js";
 
 // Everything the routes need, passed in so tests can run the app without Supabase or pg-boss.
 export interface SignedInServices {
@@ -180,7 +179,7 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
 
   routes.post("/resume", uploadRate, uploadSizeLimit, async (c) => {
     const upload = UploadSchema.safeParse(await c.req.parseBody().catch(() => ({})));
-    if (!upload.success) return c.json({ error: validationMessage(upload.error) }, 400);
+    if (!upload.success) return c.json({ error: upload.error.issues.map((issue) => issue.message).join("; ") }, 400);
     const bytes = new Uint8Array(await upload.data.file.arrayBuffer());
     const result = await services.uploadResume(c.get("userId"), bytes, upload.data.file.name);
     if (!result.ok) return c.json({ error: result.reason }, 400);

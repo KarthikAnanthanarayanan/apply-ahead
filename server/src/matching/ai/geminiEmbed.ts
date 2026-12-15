@@ -1,8 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
 import { geminiClient, checkDailyQuota, markDailyQuotaUsedUp, GeminiBusyError, retryAfterMs, retryDelayMs } from "./gemini.js";
-import { settings } from "../../shared/settings.js";
-import { errorMessage } from "../../shared/utils.js";
+import { settings } from "../../env/settings.js";
+import { errorMessage } from "../../env/errorMessage.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts

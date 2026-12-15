@@ -1,9 +1,9 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata, type Queue } from "pg-boss";
 import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { countUnfinishedJobs, replaceQueuedData } from "../../../database/queries/pgboss.js";
-import { errorMessage } from "../shared/utils.js";
+import { errorMessage } from "../env/errorMessage.js";
 import { requireEnv } from "../../../database/env.js";
-import { settings } from "../shared/settings.js";
+import { settings } from "../env/settings.js";
 
 // The nightly chain, each step queued when the one before it finishes:
 //   dispatch-job-syncs (3am) -> sync-{board}-jobs -> embed-jobs -> cleanse-data

@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { settings } from "../../../shared/settings.js";
+import { settings } from "../../../env/settings.js";
 import type { JobBoard } from "./types.js";
 
 // Boards where companies have own websites and thus a single rate limit to each, so we can allow 5 (so we don't rate limit the server)

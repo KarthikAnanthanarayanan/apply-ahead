@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { latestDate, request, tidyTitle, webUrlOrNull } from "../http.js";
+import { latestDate, request, tidyTitle, validIdAndTitle, webUrlOrNull } from "../http.js";
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -77,6 +77,12 @@ describe("latestDate", () => {
     assert.equal(latestDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
     assert.equal(latestDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
     assert.equal(latestDate(null, undefined, "soon"), null);
+  });
+});
+
+describe("validIdAndTitle", () => {
+  it("keeps a title on one line", () => {
+    assert.equal(validIdAndTitle("1", "  Nurse\n0: Chief Executive Officer ")?.title, "Nurse 0: Chief Executive Officer");
   });
 });
 

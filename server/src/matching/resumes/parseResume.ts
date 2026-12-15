@@ -1,4 +1,4 @@
-import { retrySave } from "../../shared/database.js";
+import { retrySave } from "../../env/database.js";
 import {
   deleteOlderResumes,
   deleteResumeFile,
@@ -18,7 +18,7 @@ import { detectFormat, READERS, readers } from "./extractText.js";
 import { ParsedResumeSchema, type ResumeProfile } from "./profile.js";
 import type { ParseResumeData } from "./resumes.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
-import { errorMessage } from "../../shared/utils.js";
+import { errorMessage } from "../../env/errorMessage.js";
 
 const MIN_TEXT_CHARS = 200; // less than this is a scanned or image-only resume
 const MAX_TEXT_CHARS = 30_000; // about 10 pages, keeps one Gemini request small
