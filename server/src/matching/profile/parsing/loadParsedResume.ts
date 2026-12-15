@@ -1,5 +1,5 @@
-import { loadResume, type ParseStatus, type ResumeRow } from "../../../../database/queries/resumes.js";
-import type { ResumeProfile } from "./profileSchemas.js";
+import { loadResume, type ParseStatus, type ResumeRow } from "../../../../../database/queries/resumes.js";
+import type { ResumeProfile } from "../profileSchemas.js";
 
 const STALE_PARSE_MS = 60 * 60_000;
 

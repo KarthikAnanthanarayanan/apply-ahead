@@ -1,6 +1,6 @@
 import { databasePool, queryInParallel, supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
-import { loadResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/parsing/loadParsedResume.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
 import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";

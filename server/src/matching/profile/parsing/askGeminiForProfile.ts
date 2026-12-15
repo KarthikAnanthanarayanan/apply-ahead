@@ -1,6 +1,6 @@
-import { type Requester, generateStructured } from "../gemini/generate.js";
-import { academicYear } from "./personStageAndGrade.js";
-import { ResumeProfileSchema, type ResumeProfile } from "./profileSchemas.js";
+import { type Requester, generateStructured } from "../../gemini/generate.js";
+import { academicYear } from "../personStageAndGrade.js";
+import { ResumeProfileSchema, type ResumeProfile } from "../profileSchemas.js";
 
 export async function askGeminiForProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
   return generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, { requester });

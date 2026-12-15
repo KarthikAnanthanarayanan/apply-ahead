@@ -1,4 +1,4 @@
-import { retrySave } from "../../../../database/client.js";
+import { retrySave } from "../../../../../database/client.js";
 import {
   deleteResumeFile,
   downloadResumeFile,
@@ -6,10 +6,10 @@ import {
   markResumeFailed,
   type ResumeRow,
   saveParsedProfile,
-} from "../../../../database/queries/resumes.js";
+} from "../../../../../database/queries/resumes.js";
 import { askGeminiForProfile } from "./askGeminiForProfile.js";
-import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini/geminiClient.js";
-import { FairLine } from "../gemini/generate.js";
+import { GeminiDailyQuotaError, GeminiRefusedError } from "../../gemini/geminiClient.js";
+import { FairLine } from "../../gemini/generate.js";
 import { detectFormat, READERS, readers } from "./readResumeText.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
 

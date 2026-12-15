@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import "../../../../../database/env.js";
+import "../../../../../../database/env.js";
 import pg from "pg";
-import { supabase } from "../../../../../database/client.js";
+import { supabase } from "../../../../../../database/client.js";
 import {
   deleteResumeFile,
   downloadResumeFile,
@@ -11,7 +11,7 @@ import {
   replaceResume,
   saveParsedProfile,
   uploadResumeFile,
-} from "../../../../../database/queries/resumes.js";
+} from "../../../../../../database/queries/resumes.js";
 
 const { DATABASE_URL } = process.env;
 

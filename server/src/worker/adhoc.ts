@@ -1,7 +1,7 @@
 import type { JobWithMetadata, PgBoss } from "pg-boss";
 import { scoreAndTell } from "../matching/scoring/scoringEvents.js";
-import { parseResume, type ParseResumeData } from "../matching/profile/parseResume.js";
-import { readers } from "../matching/profile/readResumeText.js";
+import { parseResume, type ParseResumeData } from "../matching/profile/parsing/parseResume.js";
+import { readers } from "../matching/profile/parsing/readResumeText.js";
 import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, SCORE_MATCHES } from "./queues.js";
 import { isLastAttempt, logFailure } from "./boss.js";
 import { queueForUser } from "./userJobs.js";

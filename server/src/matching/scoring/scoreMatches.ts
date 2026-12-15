@@ -1,7 +1,7 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
-import { loadResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/parsing/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";

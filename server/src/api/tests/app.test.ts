@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
 import { listYours } from "../../jobBoards/feed/matchFeed.js";
-import type { ResumeStatus } from "../../matching/profile/loadParsedResume.js";
-import { uploadResume } from "../../matching/profile/uploadResume.js";
+import type { ResumeStatus } from "../../matching/profile/parsing/loadParsedResume.js";
+import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
 import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
 

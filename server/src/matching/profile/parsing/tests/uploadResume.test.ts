@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import pg from "pg";
-import "../../../../../database/env.js";
-import { supabase } from "../../../../../database/client.js";
-import { downloadResumeFile } from "../../../../../database/queries/resumes.js";
+import "../../../../../../database/env.js";
+import { supabase } from "../../../../../../database/client.js";
+import { downloadResumeFile } from "../../../../../../database/queries/resumes.js";
 import type { ParseResumeData } from "../parseResume.js";
 import { uploadResume } from "../uploadResume.js";
 

@@ -1,7 +1,7 @@
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
 import { embedContent } from "./embedWithGemini.js";
-import { loadResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/parsing/loadParsedResume.js";
 import { databasePool } from "../../../../database/client.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../profile/profileSchemas.js";
