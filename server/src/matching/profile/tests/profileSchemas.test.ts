@@ -4,7 +4,7 @@ import { z } from "zod";
 import { ResumeProfileSchema } from "../profileSchemas.js";
 import { buildResumeParsingInstruction } from "../askGeminiForProfile.js";
 
-const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction(new Date("2026-12-02T00:00:00Z"));
+const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
 
 const PROFILE = {
   summary: "Builds web apps.",

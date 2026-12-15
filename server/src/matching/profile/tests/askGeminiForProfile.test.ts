@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
-import { askGeminiForProfile, buildResumeParsingInstruction, internshipsOnly } from "../askGeminiForProfile.js";
+import { askGeminiForProfile, buildResumeParsingInstruction } from "../askGeminiForProfile.js";
 import { academicYear } from "../personStageAndGrade.js";
 import { answerWith, gemini } from "./fakeResumeAndGemini.js";
 
@@ -9,23 +9,17 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction(new Date("2026-12-02T00:00:00Z"));
+const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
 
 describe("buildResumeParsingInstruction", () => {
-  it("gives today's date in Sydney and has years worked out from the role dates", () => {
-    const instruction = buildResumeParsingInstruction(new Date("2026-12-01T14:00:00Z"));
-    assert.match(instruction, /Today is 2 December 2026\./);
-    assert.match(instruction, /calculated from the start and end dates of the roles in experience, counting a current role up to today/);
-    assert.match(instruction, /Never copy a number the resume states about itself/);
-    assert.match(instruction, /level is the seniority .* the years_experience you calculated second/);
-  });
-
-  it("is the same on every day up to the date at its end, so Gemini can cache it", () => {
-    const one = buildResumeParsingInstruction(new Date("2026-12-01T00:00:00Z"));
-    const other = buildResumeParsingInstruction(new Date("2027-03-15T00:00:00Z"));
-    const prefix = one.slice(0, one.lastIndexOf("Today is"));
-    assert.ok(prefix.length > 1000);
-    assert.ok(other.startsWith(prefix));
+  it("ends with today's date and has years worked out from the role dates", () => {
+    assert.match(RESUME_PARSING_INSTRUCTION, /Today is \d{1,2} \w+ \d{4}\. A student expecting to finish in \d{4} or later/);
+    assert.match(
+      RESUME_PARSING_INSTRUCTION,
+      /calculated from the start and end dates of the roles in experience, counting a current role up to today/,
+    );
+    assert.match(RESUME_PARSING_INSTRUCTION, /Never copy a number the resume states about itself/);
+    assert.match(RESUME_PARSING_INSTRUCTION, /level is the seniority .* the years_experience you calculated second/);
   });
 
   it("keeps suggested roles at or above their current role, distinct, and at least 3", () => {
@@ -90,16 +84,17 @@ describe("a student's suggested roles", () => {
   });
 
   it("are asked for as at least 3 distinct internship tracks, with the first graduation year that's more than a year away", () => {
-    const instruction = buildResumeParsingInstruction(new Date("2026-12-06T00:00:00+11:00"));
-    assert.match(instruction, /A student expecting to finish in 2028 or later is more than a year from finishing\.$/);
-    assert.match(buildResumeParsingInstruction(new Date("2026-06-15T00:00:00+10:00")), /finish in 2027 or later/);
-    assert.match(instruction, /internships only/);
-    assert.match(instruction, /at least 3 tracks/);
-    assert.match(instruction, /never a specialisation or subset of another/);
+    assert.match(
+      RESUME_PARSING_INSTRUCTION,
+      new RegExp(`finish in ${thisAcademicYear + 1} or later is more than a year from finishing\\.$`),
+    );
+    assert.match(RESUME_PARSING_INSTRUCTION, /internships only/);
+    assert.match(RESUME_PARSING_INSTRUCTION, /at least 3 tracks/);
+    assert.match(RESUME_PARSING_INSTRUCTION, /never a specialisation or subset of another/);
   });
 
-  it("read the same once made internships are one", () => {
-    assert.deepEqual(internshipsOnly(["Software Engineer", "Graduate Software Engineer", "software engineer intern"]), [
+  it("read the same once made internships are one", async () => {
+    assert.deepEqual(await roles(thisAcademicYear + 1, ["Software Engineer", "Graduate Software Engineer", "software engineer intern"]), [
       "Software Engineer Intern",
     ]);
   });

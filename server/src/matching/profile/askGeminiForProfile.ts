@@ -3,39 +3,25 @@ import { type Requester, generateStructured } from "../gemini/generate.js";
 import { academicYear, personStage } from "./personStageAndGrade.js";
 import { ResumeProfileSchema, type ResumeProfile } from "./profileSchemas.js";
 
+// A student more than a year from finishing (personStage's early) is after internships only: a plain, graduate or junior
+// title becomes its internship ("Graduate Software Engineer" is "Software Engineer Intern"), and titles that then read the
+// same are one.
 export async function askGeminiForProfile(contents: string, requester?: Requester): Promise<ResumeProfile> {
-  const now = new Date();
-  const profile = await generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(now), contents, { requester });
-  if (personStage(profile.education, now, profile.level) === "early") profile.suggested_roles = internshipsOnly(profile.suggested_roles);
+  const profile = await generateStructured(ResumeProfileSchema, buildResumeParsingInstruction(), contents, { requester });
+  if (personStage(profile.education, new Date(), profile.level) !== "early") return profile;
+  const interns = profile.suggested_roles.map((role) => {
+    if (/\bintern(ship)?s?\b/i.test(role)) return role;
+    const base = baseTitle(role.toLowerCase());
+    const at = role.toLowerCase().indexOf(base);
+    return `${at < 0 ? role : role.slice(at, at + base.length)} Intern`;
+  });
+  profile.suggested_roles = interns.filter((role, i) => interns.findIndex((other) => other.toLowerCase() === role.toLowerCase()) === i);
   return profile;
 }
 
-// The roles for a student more than a year from finishing (personStage's early), who is after internships only: a
-// plain, graduate or junior title among them becomes its internship ("Graduate Software Engineer" is "Software Engineer
-// Intern"), and titles that then read the same are one.
-export function internshipsOnly(roles: string[]): string[] {
-  const interns = roles.map((role) => {
-    if (/\bintern(ship)?s?\b/i.test(role)) return role;
-    const lower = role.toLowerCase();
-    const base = baseTitle(lower);
-    const at = lower.indexOf(base);
-    return `${at >= 0 ? role.slice(at, at + base.length) : role} Intern`;
-  });
-  const seen = new Set<string>();
-  return interns.filter((role) => !seen.has(role.toLowerCase()) && seen.add(role.toLowerCase()));
-}
-
-const SYDNEY_DATE = new Intl.DateTimeFormat("en-AU", {
-  day: "numeric",
-  month: "long",
-  year: "numeric",
-  timeZone: "Australia/Sydney",
-});
-
-// The system instruction for parsing a resume. Today's date lets Gemini count years up to now for a current role, and
-// the first graduation year more than a year away (personStage's early students) decides a student's titles. Both come
-// last, so everything before them is the same in every request and Gemini's implicit cache serves it at a discount.
-export function buildResumeParsingInstruction(today: Date): string {
+// Today's date comes last, so everything before it is the same in every request and Gemini's implicit cache serves it.
+export function buildResumeParsingInstruction(): string {
+  const today = new Date();
   return `You read resumes for an Australian job matching service and return a structured profile of the candidate. People of every level and field use it, from first jobs to executives. The profile is used to match them to job ads and is shown back to them to check, so keep their specific details: names of projects, employers, tools, numbers and results.
 
 TRUTH AND PRIVACY
@@ -95,5 +81,5 @@ SUMMARY
     Good: "CPA with eight years in management accounting across retail and logistics. Strongest at month-end close, cutting it from 10 days to 6 with Xero automation."
     Bad: "Priya Sharma is a CPA with eight years of experience. She is strongest at month-end close."
 
-Today is ${SYDNEY_DATE.format(today)}. A student expecting to finish in ${academicYear(today) + 1} or later is more than a year from finishing.`;
+Today is ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" })}. A student expecting to finish in ${academicYear(today) + 1} or later is more than a year from finishing.`;
 }
