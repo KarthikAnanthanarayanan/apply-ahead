@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
-import { errorMessage, jsonBody, request } from "./api/client";
+import { ApiError, errorMessage, jsonBody, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
@@ -226,6 +226,8 @@ interface JobList {
   error: string;
   loaded: boolean; // a page has arrived
   filters: Filters; // the filters its rows passed
+  preparing?: boolean; // the user's matches are being prepared (a prepare-matches job isn't finished)
+  failed?: boolean; // preparing them failed on its last attempt
 }
 
 const emptyList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: false, error: "", loaded: false, filters: NO_FILTERS };
@@ -305,8 +307,6 @@ export default function App() {
   const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
-  const [matching, setMatching] = useState(false); // the profile's save is matching the jobs, until the lists have loaded again
-  const [finished, setFinished] = useState<number | null>(null); // a matching run just finished: the jobs in Yours
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
   const dialogOpener = useRef<Element | null>(null);
@@ -545,21 +545,28 @@ export default function App() {
       for (const mode of listFilters.mode) params.append("mode", mode);
       for (const type of listFilters.type) params.append("type", type);
       // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
-      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
+      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor" | "preparing" | "failed"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, {
-          token: auth,
-        });
-        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
+        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts; preparing: boolean; failed: boolean }>(
+          `/jobs/more?${params}`,
+          { token: auth },
+        );
+        const { preparing, failed } = others;
+        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts, preparing, failed };
       } else if (auth) {
         // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
         const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
-        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, {
-          token: auth,
-        });
+        const mine = await request<{
+          matches: Match[];
+          nextCursor: string | null;
+          counts: MatchCounts;
+          preparing: boolean;
+          failed: boolean;
+        }>(`${tabPath}?${params}`, { token: auth });
         const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-        page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
+        const { preparing, failed } = mine;
+        page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts, preparing, failed };
       } else if (t === "yours") page = { items: [], clickedAt: {}, nextCursor: null };
       else if (t === "clicked") {
         const clicks = visitorClicks().filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters));
@@ -587,6 +594,8 @@ export default function App() {
           error: "",
           loaded: true,
           filters: listFilters,
+          preparing: page.preparing,
+          failed: page.failed,
         };
         return { ...ls, [key]: next };
       });
@@ -728,12 +737,6 @@ export default function App() {
       ),
     );
   }, []);
-
-  useEffect(() => {
-    if (finished === null) return;
-    const timer = setTimeout(() => setFinished(null), 5200); // the banner's fade (app.css) takes 5s
-    return () => clearTimeout(timer);
-  }, [finished]);
 
   // --- Apply and Move back
 
@@ -878,8 +881,6 @@ export default function App() {
   const resetSignedOut = useCallback(() => {
     setSavedProfile(null);
     setResume(null);
-    setFinished(null);
-    setMatching(false);
     setReviewing(false);
     setDraftState(blankDraft);
     setSavedDraft(blankDraft);
@@ -1018,9 +1019,8 @@ export default function App() {
 
   // --- confirming and saving the profile
 
-  // Saving shows its result at once: Jobs opens on Yours, matching, and every list loads again once the save (which scores
-  // the jobs) is in. If the save fails, everything goes back as it was and the profile page returns with the draft to save
-  // again.
+  // Once the profile is saved and its matches queued to be prepared, Jobs opens on Yours and every list loads again, saying
+  // the matches are being prepared. If the save fails, the profile page stays with the draft to save again.
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
       if (toSave.roles.length === 0) {
@@ -1039,42 +1039,29 @@ export default function App() {
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
-      const saving = request<{ yours: number }>("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
+      try {
+        await request("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
+      } catch (err) {
+        if (run !== profileSaves.current) return; // a newer save is on its way
+        go("profile");
+        showToast(err instanceof ApiError && err.status === 400 ? err.message : "We couldn’t save your profile. Please try again.");
+        return;
+      }
+      if (run !== profileSaves.current) return; // a newer save is on its way
       // Inside the page swap, so the bar the save was made from is still in the old page's picture.
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
-        setFinished(null);
         shownCards.clear();
-        setMatching(true);
         setTab("yours");
         setQueryText("");
         setSearchWords("");
       });
-      try {
-        const { yours } = await saving;
-        if (run !== profileSaves.current) return; // a newer save is on its way
-        await refresh();
-        setMatching(false);
-        setFinished(yours);
-        // The matches count, for How.
-        request<SavedProfile>("/profile", { token: accessToken }).then(setSavedProfile, () => undefined);
-        void import("./lib/celebrate").then((m) => m.celebrate());
-      } catch (err) {
-        if (run !== profileSaves.current) return; // a newer save is on its way
-        setMatching(false);
-        setSavedProfile(savedProfile);
-        setSavedDraft(savedDraft);
-        setReviewing(reviewing);
-        // The draft it sent, to save again, unless it has been edited since the save set it to confirmed: those edits stay.
-        setDraftState((shown) => (draftChanged(shown, confirmed) ? shown : toSave));
-        go("profile");
-        showToast(errorMessage(err));
-      }
+      void refresh();
     },
-    [token, draft, savedProfile, savedDraft, reviewing, openDialog, go, refresh, showToast],
+    [token, draft, openDialog, go, refresh, showToast],
   );
 
   // --- signing in with Google or Microsoft, then carrying on with what the visitor was doing
@@ -1166,9 +1153,37 @@ export default function App() {
 
   // --- the list shown
 
-  // While the save scores the jobs, Yours keeps the rows it has until it has loaded again, so the list never blinks back
-  // to the skeleton.
-  const matchingHere = matching && tab === "yours";
+  // While the user's matches are being prepared, Yours keeps the rows it has until it has loaded again, so the list never
+  // blinks back to the skeleton.
+  const preparing = !!shownList.preparing;
+  const matchingHere = preparing && tab === "yours";
+
+  // While they're being prepared, the tab shown loads again every few seconds; once they're ready, every list does, and
+  // How's count of matches too.
+  useEffect(() => {
+    if (view !== "jobs" || !preparing) return;
+    const timer = setInterval(() => void loadList(tab, showingTabRows ? "" : searchWords, null, true), 3000);
+    return () => clearInterval(timer);
+  }, [view, preparing, tab, showingTabRows, searchWords, loadList]);
+  const wasPreparing = useRef(false);
+  useEffect(() => {
+    if (wasPreparing.current && !preparing && !shownList.failed) {
+      void refresh();
+      request<SavedProfile>("/profile", { token }).then(setSavedProfile, () => undefined);
+      void import("./lib/celebrate").then((m) => m.celebrate());
+    }
+    wasPreparing.current = preparing;
+  }, [preparing, shownList.failed, refresh, token]);
+
+  // Preparing the matches failed: the banner's button queues it again.
+  const prepareAgain = useCallback(async () => {
+    try {
+      await request("/profile/prepare", { method: "POST", token });
+      await refresh();
+    } catch (err) {
+      showToast(errorMessage(err));
+    }
+  }, [token, refresh, showToast]);
   const canLoadMore = !!shownList.nextCursor && !shownList.loading && !shownList.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1414,7 +1429,7 @@ export default function App() {
                 items={items}
                 clickedAt={shownList.clickedAt}
                 matching={matchingHere}
-                run={{ running: matching, finished }}
+                run={{ running: preparing, failed: !!shownList.failed, retry: () => void prepareAgain() }}
                 leaving={leaving}
                 loading={!matchingHere && shownList.loading}
                 error={(!matchingHere && shownList.error) || null}

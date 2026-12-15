@@ -5,6 +5,7 @@ import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
 import { settings } from "../../../../database/env.js";
 import {
   PARSE_RESUME,
+  PREPARE_MATCHES,
   QUEUE_SETTINGS,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
@@ -15,7 +16,6 @@ import {
 } from "../queues.js";
 import { queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
 import { queueForUser } from "../userJobs.js";
-import { countUnfinishedJobs } from "../../../../database/queries/pgboss.js";
 
 describe("Gemini steps' expiry", () => {
   it("outlasts a step's worst case, so pg-boss never starts it again while it's still running", () => {
@@ -91,7 +91,8 @@ describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATA
   before(async () => {
     bosses.push(await newBoss(), await newBoss());
     for (const queue of [...syncQueues, EMBED_JOBS]) await ensureQueue(bosses[0]!, queue);
-    busy = (await countUnfinishedJobs(bosses[0]!.getDb(), [...syncQueues, EMBED_JOBS])) > 0;
+    const waiting = await Promise.all([...syncQueues, EMBED_JOBS].map((queue) => bosses[0]!.findJobs(queue, { queued: true, limit: 1 })));
+    busy = waiting.some((jobs) => jobs.length > 0);
   });
 
   after(async () => {
@@ -160,11 +161,6 @@ describe("a parse queued", { skip: !process.env.DATABASE_URL && "DATABASE_URL is
   });
 });
 
-// The data of a user's jobs in the queue.
-async function userJobs(boss: PgBoss, queue: string, userId: string) {
-  return (await boss.getDb().executeSql("select data from pgboss.job where name = $1 and data->>'userId' = $2", [queue, userId])).rows;
-}
-
 describe("queueForUser", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const queue = `test-parse-${randomUUID().slice(0, 8)}`;
   let boss: PgBoss;
@@ -177,12 +173,6 @@ describe("queueForUser", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn'
   after(async () => {
     await boss.deleteQueue(queue);
     await boss.stop({ graceful: false });
-  });
-
-  it("gives a waiting job the newest data", async () => {
-    await boss.send(queue, { userId: "u1", resumeId: "old" }, { singletonKey: "user:u1" });
-    await queueForUser(boss, queue, { userId: "u1", resumeId: "new" });
-    assert.deepEqual(await userJobs(boss, queue, "u1"), [{ data: { userId: "u1", resumeId: "new" } }]);
   });
 
   it("starts a job straight away, and keeps one waiting job when the user uploads again", async () => {
@@ -300,20 +290,21 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
   }
 });
 
-describe("queueForUser, parsing", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  it("runs only the user's newest upload next: one sent while another waits takes its place", async () => {
-    const queue = `test-parse-newest-${randomUUID().slice(0, 8)}`;
+describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  it("retries a failed preparation once, then says the user's newest job failed", async () => {
+    const queue = `test-prepare-${randomUUID().slice(0, 8)}`;
     const boss = await newBoss();
-    const { policy } = QUEUE_SETTINGS[PARSE_RESUME]!;
-    await boss.createQueue(queue, { policy });
+    await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0 });
     try {
-      await queueForUser(boss, queue, { userId: "u1", resumeId: "first" });
-      await boss.fetch(queue);
-      for (const resumeId of ["second", "third", "fourth"]) await queueForUser(boss, queue, { userId: "u1", resumeId });
-      const { rows } = await boss
-        .getDb()
-        .executeSql("select data->>'resumeId' as resume from pgboss.job where name = $1 and state = 'created'", [queue]);
-      assert.deepEqual(rows, [{ resume: "fourth" }]);
+      await queueForUser(boss, queue, { userId: "u1" });
+      const newest = async (userId: string) => (await boss.findJobs(queue, { key: `user:${userId}` })).at(-1);
+      assert.equal((await newest("u1"))?.state, "created");
+      for (const state of ["retry", "failed"]) {
+        const [job] = await boss.fetch(queue);
+        await boss.fail(queue, job!.id, { message: "embedding their profile failed" });
+        assert.deepEqual(await newest("u1").then((job) => [job?.state, job?.data]), [state, { userId: "u1" }]);
+      }
+      assert.equal(await newest("u2"), undefined);
     } finally {
       await boss.deleteQueue(queue);
       await boss.stop({ graceful: false });

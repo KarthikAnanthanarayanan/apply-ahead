@@ -1,5 +1,4 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
-import { countUnfinishedJobs } from "../../../database/queries/pgboss.js";
 import { requireEnv } from "../../../database/env.js";
 import { EMBED_JOBS, QUEUE_SETTINGS, SYNC_JOBS_QUEUES } from "./queues.js";
 
@@ -31,12 +30,13 @@ export function stopOnSignals(boss: PgBoss, what: string, hooks: { before?: () =
     });
 }
 
-// Settles a sync job, then queues embed-jobs if no sync job is left.
+// Settles a sync job, then queues embed-jobs if no sync job is left waiting.
 export async function queueEmbeddingIfSyncsDone(boss: PgBoss, job: { name: string; id: string; retryCount: number }, error: unknown) {
   const attempt = { id: job.id, retryCount: job.retryCount };
   if (error === null) await boss.complete(job.name, attempt);
   else await boss.fail(job.name, attempt, { message: (error as Error).message });
-  if ((await countUnfinishedJobs(boss.getDb(), Object.values(SYNC_JOBS_QUEUES))) > 0) return false;
+  for (const queue of Object.values(SYNC_JOBS_QUEUES))
+    if ((await boss.findJobs(queue, { queued: true, limit: 1 })).length > 0) return false;
   return queueNext(boss, EMBED_JOBS);
 }
 

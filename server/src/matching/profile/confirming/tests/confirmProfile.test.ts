@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
-import { confirmProfile } from "../confirmProfile.js";
+import { confirmProfile, prepareMatches, type PrepareMatchesData } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../../profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
@@ -31,7 +31,7 @@ const PARSED = {
 const ACCOUNTANT = { wanted_roles: ["Accountant"], level: "mid" as const, years_experience: 1, skills: ["Xero"], ...PARSED };
 const { education: _e, experience: _x, projects: _p, years_experience: _y, skills: _s, ...WITHOUT_DETAILS } = ACCOUNTANT;
 
-// A user with a parsed resume, and confirm.
+// A user with a parsed resume, confirm, and prepare: running their newest prepare-matches job.
 async function newUser() {
   const user = randomUUID();
   users.push(user);
@@ -42,13 +42,29 @@ async function newUser() {
     user,
     resume,
   ]);
-  return { user, confirm: (body: unknown) => confirmProfile(user, body), saved: () => profileOf(user) };
+  const queued: PrepareMatchesData[] = [];
+  return {
+    user,
+    queued,
+    confirm: (body: unknown) => confirmProfile(async (data) => void queued.push(data), user, body),
+    prepare: () => prepareMatches(queued.at(-1)!),
+    saved: () => profileOf(user),
+  };
 }
 
 async function profileOf(user: string) {
   return (
     await client.query(
       "select wanted_roles, level, years_experience, skills, education, experience, projects from profiles where id = $1",
+      [user],
+    )
+  ).rows[0];
+}
+
+async function preparedState(user: string) {
+  return (
+    await client.query(
+      "select profile_hash, profile_embedding is not null as embedded, scored_at is not null as scored from profiles where id = $1",
       [user],
     )
   ).rows[0];
@@ -91,17 +107,59 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.deepEqual(await saved(), { ...ACCOUNTANT, experience: [], projects: [] });
   });
 
-  it("scores the user's matches on every confirm, leaving state for the incremental runs", async () => {
-    const { user, confirm } = await newUser();
-    const result = await confirm(ACCOUNTANT);
-    assert.ok(result.ok && result.errors.length === 0 && result.yours >= 0);
-    const { rows } = await client.query("select scored_at is not null as scored from profiles where id = $1", [user]);
-    assert.equal(rows[0].scored, true);
+  it("returns once the profile is saved and its preparation queued, embedding and scoring nothing", async () => {
+    const { user, queued, confirm } = await newUser();
+    const asked: string[] = [];
+    const embedding = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes(":batchEmbedContents")) asked.push(String(input));
+      return embedding(input, init);
+    }) as typeof fetch;
+    assert.deepEqual(await confirm(ACCOUNTANT), { ok: true });
+    assert.deepEqual(asked, []);
+    assert.deepEqual(queued, [{ userId: user }]);
+    assert.deepEqual(await preparedState(user), { profile_hash: null, embedded: false, scored: false });
   });
 
-  it("saves and embeds nothing when the profile is as saved, and scores again", async () => {
-    const { user, confirm } = await newUser();
+  it("prepares the matches in the job: embeds, saves the hash with the embedding, then scores", async () => {
+    const { user, confirm, prepare } = await newUser();
     await confirm(ACCOUNTANT);
+    await prepare();
+    assert.deepEqual(await preparedState(user), { profile_hash: hashOf(ACCOUNTANT), embedded: true, scored: true });
+  });
+
+  it("saves the hash of the profile it embedded, the newest, when a newer confirm's job was dropped", async () => {
+    const { user, queued, confirm, prepare } = await newUser();
+    await confirm(ACCOUNTANT);
+    const newer = { ...ACCOUNTANT, skills: ["Xero", "MYOB"] };
+    await confirm(newer); // its job not queued: the first is still waiting
+    await prepare(); // the first job, run once
+    assert.equal((await preparedState(user)).profile_hash, hashOf(newer));
+    await confirm(newer);
+    assert.equal(queued.length, 2, "the newer profile is as prepared: nothing queued");
+  });
+
+  it("throws from the job when embedding fails, keeping the old hash, so pg-boss tries again", async () => {
+    const embedded = await newUser();
+    await embedded.confirm(ACCOUNTANT);
+    await embedded.prepare();
+    const hash = (await preparedState(embedded.user)).profile_hash;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
+    await embedded.confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
+    await assert.rejects(embedded.prepare(), /embedding their profile failed/);
+    assert.equal((await preparedState(embedded.user)).profile_hash, hash);
+
+    const { user, confirm, prepare } = await newUser();
+    await confirm(ACCOUNTANT);
+    await assert.rejects(prepare());
+    assert.deepEqual(await preparedState(user), { profile_hash: null, embedded: false, scored: false });
+  });
+
+  it("saves, embeds and queues nothing when the profile is as prepared, and scores again", async () => {
+    const { user, queued, confirm, prepare } = await newUser();
+    await confirm(ACCOUNTANT);
+    await prepare();
     const writes: string[] = [];
     const embedding = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -111,6 +169,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     await client.query("update profiles set scored_key = null, scored_at = null where id = $1", [user]);
     assert.ok((await confirm(ACCOUNTANT)).ok);
     assert.deepEqual(writes, []);
+    assert.equal(queued.length, 1);
     const { rows } = await client.query("select scored_at is not null as scored from profiles where id = $1", [user]);
     assert.equal(rows[0].scored, true);
   });
@@ -124,7 +183,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
   });
 
   it("saves and embeds new wanted roles", async () => {
-    const { user, confirm, saved } = await newUser();
+    const { user, confirm, prepare, saved } = await newUser();
     await confirm(ACCOUNTANT);
     const asked: string[] = [];
     const embedding = globalThis.fetch;
@@ -135,6 +194,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     }) as typeof fetch;
     const auditor = `Auditor t${randomUUID().replace(/-/g, "").slice(0, 10)}`;
     await confirm({ ...ACCOUNTANT, wanted_roles: [auditor] });
+    await prepare();
     assert.deepEqual((await saved()).wanted_roles, [auditor]);
     const summary = (await summaries(user))[0]!;
     assert.match(summary, new RegExp(`^Role: ${auditor.toLowerCase()}\\.`));
@@ -142,10 +202,12 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
   });
 
   it("embeds again a role saved without a summary", async () => {
-    const { user, confirm } = await newUser();
+    const { user, confirm, prepare } = await newUser();
     await confirm(ACCOUNTANT);
+    await prepare();
     await client.query("update profiles set role_summaries = '{NULL}' where id = $1", [user]);
     await confirm(ACCOUNTANT);
+    await prepare();
     assert.equal((await summaries(user))[0] !== null, true);
   });
 
@@ -154,21 +216,11 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.equal((await confirm({ ...ACCOUNTANT, city: "Parramatta", state: "VIC" })).ok, true);
     assert.deepEqual(await saved(), ACCOUNTANT);
   });
-
-  it("scores with what was embedded, passing on what wasn't", async () => {
-    const failing = (async (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
-    const embedded = await newUser();
-    await embedded.confirm(ACCOUNTANT); // the profile's text embedded
-    globalThis.fetch = failing;
-    const result = await embedded.confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
-    assert.ok(result.ok && result.errors.length > 0 && result.yours >= 0);
-
-    const { confirm } = await newUser();
-    const nothingEmbedded = await confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
-    assert.ok(nothingEmbedded.ok && nothingEmbedded.errors.length > 0 && nothingEmbedded.yours === 0);
-  });
 });
+
+function hashOf(profile: unknown) {
+  return createHash("sha256").update(JSON.stringify(ConfirmedProfileSchema.parse(profile))).digest("hex");
+}
 
 function parseWith(overrides: object) {
   return ConfirmedProfileSchema.safeParse({ wanted_roles: ["Nurse"], level: "mid", ...overrides });

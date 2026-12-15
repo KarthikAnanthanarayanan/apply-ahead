@@ -32,6 +32,10 @@ export interface SignedInServices {
   };
   // matches: graded so far
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>;
+  // preparing: the user's prepare-matches job isn't finished; failed: their newest one failed on its last attempt.
+  matchesPreparation: (userId: string) => Promise<{ preparing: boolean; failed: boolean }>;
+  // Queues the user's failed prepare-matches job again: false when their newest one hasn't failed.
+  prepareMatchesAgain: (userId: string) => Promise<boolean>;
 }
 
 export interface JobStats {
@@ -120,7 +124,7 @@ export function createApp(
 }
 
 // Routes a visitor can call, registered before the signed-in ones so the token check doesn't run for them.
-function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdFromToken">): Hono<ApiEnv> {
+function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdFromToken" | "matchesPreparation">): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: 60_000, key: (c) => services.clientAddress(c) });
   const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: 60_000, key: (c) => services.clientAddress(c) });
@@ -130,10 +134,13 @@ function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdF
     const signedIn = c.req.header("authorization") !== undefined;
     const userId = signedIn ? await tokenUserId(c, services.userIdFromToken) : null;
     if (signedIn && !userId) return c.json({ error: "Sign in to continue." }, 401);
-    const page = await services.listFeed(userId, c.req.queries());
+    const [page, preparation] = await Promise.all([
+      services.listFeed(userId, c.req.queries()),
+      userId ? services.matchesPreparation(userId) : {},
+    ]);
     if (!page.ok) return c.json({ error: page.reason }, 400);
     const counted = "total" in page ? { total: page.total } : { counts: page.counts };
-    return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, ...counted });
+    return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, ...counted, ...preparation });
   });
 
   routes.get("/stats", statsRate, async (c) => c.json(await services.loadStats()));
@@ -186,9 +193,6 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
   return routes;
 }
 
-// The problems themselves are Gemini and db errors, which stay in the server's log.
-const ROLE_LOOKUP_FAILED = "Some roles couldn't be looked up just now. Confirm again later to try them again.";
-
 function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
@@ -202,13 +206,17 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
   routes.post("/profile/confirm", confirmRate, bodySizeLimit, async (c) => {
     const result = await services.confirmProfile(c.get("userId"), await c.req.json().catch(() => null));
     if (!result.ok) return c.json({ error: result.reason }, 400);
-    for (const error of result.errors) console.warn(`${c.req.method} ${c.req.path}: ${error}`);
     return c.json({
       ok: true,
       unmappedRoles: [], // always empty: every role is matched by its summary
-      errors: result.errors.length > 0 ? [ROLE_LOOKUP_FAILED] : [],
-      yours: result.yours,
     });
+  });
+
+  // The feed's retry once preparing the user's matches has failed.
+  routes.post("/profile/prepare", confirmRate, async (c) => {
+    const queued = await services.prepareMatchesAgain(c.get("userId"));
+    if (!queued) return c.json({ error: "Your matches aren't waiting to be prepared again." }, 409);
+    return c.json({ ok: true });
   });
 
   return routes;
@@ -238,16 +246,18 @@ function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: 60_000 });
   // Yours: every match not applied to, best score first.
   routes.get("/jobs/yours", listRate, async (c) => {
-    const page = await services.listYours(c.get("userId"), c.req.queries());
+    const userId = c.get("userId");
+    const [page, preparation] = await Promise.all([services.listYours(userId, c.req.queries()), services.matchesPreparation(userId)]);
     if (!page.ok) return c.json({ error: page.reason }, 400);
-    return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
+    return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts, ...preparation });
   });
 
   // Applied: the matches the user has applied to, most recently applied first.
   routes.get("/jobs/applied", listRate, async (c) => {
-    const page = await services.listApplied(c.get("userId"), c.req.queries());
+    const userId = c.get("userId");
+    const [page, preparation] = await Promise.all([services.listApplied(userId, c.req.queries()), services.matchesPreparation(userId)]);
     if (!page.ok) return c.json({ error: page.reason }, 400);
-    return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
+    return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts, ...preparation });
   });
 
   const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: 60_000 });

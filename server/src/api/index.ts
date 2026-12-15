@@ -1,10 +1,10 @@
 import { serve } from "@hono/node-server";
 import { listYours } from "../jobBoards/feed/matchFeed.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
-import { confirmProfile } from "../matching/profile/confirming/confirmProfile.js";
+import { confirmProfile, type PrepareMatchesData } from "../matching/profile/confirming/confirmProfile.js";
 import { loadResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../matching/profile/parsing/uploadResume.js";
-import { API_BOSS_OPTIONS, PARSE_RESUME } from "../worker/queues.js";
+import { API_BOSS_OPTIONS, PARSE_RESUME, PREPARE_MATCHES } from "../worker/queues.js";
 import { startBoss, stopOnSignals } from "../worker/boss.js";
 import { queueForUser } from "../worker/userJobs.js";
 import { scoreMatches } from "../matching/matching/scoreMatches.js";
@@ -39,7 +39,7 @@ const app = createApp(
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
     loadResumeStatus,
     uploadResume: (userId, bytes) => uploadResume((data) => queueForUser(boss, PARSE_RESUME, data), userId, bytes),
-    confirmProfile,
+    confirmProfile: (userId, body) => confirmProfile((data) => queueForUser(boss, PREPARE_MATCHES, data), userId, body),
     listYours,
     listApplied,
     setApplied: (userId, jobId, applied) => setApplied(userId, jobId, applied ? new Date().toISOString() : null),
@@ -52,6 +52,16 @@ const app = createApp(
       // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
       const profile = savedProfile as ConfirmedProfile | null;
       return { profile: profile?.level && profile.wanted_roles.length > 0 ? profile : null, matches };
+    },
+    matchesPreparation: async (userId) => {
+      const state = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1)?.state;
+      return { preparing: state === "created" || state === "retry" || state === "active", failed: state === "failed" };
+    },
+    prepareMatchesAgain: async (userId) => {
+      const newest = (await boss.findJobs<PrepareMatchesData>(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1);
+      if (newest?.state !== "failed") return false;
+      await queueForUser(boss, PREPARE_MATCHES, newest.data);
+      return true;
     },
     listFeed,
     loadStats: () => {

@@ -19,13 +19,15 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       userIdFromToken: async (token) => TOKENS[token] ?? null,
       loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
       uploadResume: async () => ({ ok: true, resumeId: "r-new", status: "parsing" }),
-      confirmProfile: async () => ({ ok: true, errors: [], yours: 0 }),
+      confirmProfile: async () => ({ ok: true }),
       listYours: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       setApplied: async () => undefined,
       topUpYours: async () => {},
       feedback: { seen: async () => 0, applied: async () => {} },
       loadProfile: async () => ({ profile: null, matches: 0 }),
+      matchesPreparation: async () => ({ preparing: false, failed: false }),
+      prepareMatchesAgain: async () => false,
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
       loadStats: async () => ({ jobs: 3, employers: 2, workModes: [], employmentTypes: [] }),
       clientAddress: clientAddressReader(2),
@@ -183,7 +185,7 @@ describe("POST /api/profile/confirm", () => {
     const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
     const res = await app({
       // The real validation runs first and returns before touching the database.
-      confirmProfile,
+      confirmProfile: (userId, body) => confirmProfile(async () => {}, userId, body),
     }).request("/api/profile/confirm", {
       method: "POST",
       headers: { ...auth("alice-token"), "content-type": "application/json" },
@@ -196,7 +198,9 @@ describe("POST /api/profile/confirm", () => {
 
   it("returns 400 for a body that isn't JSON", async () => {
     const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
-    const res = await app({ confirmProfile }).request("/api/profile/confirm", {
+    const res = await app({
+      confirmProfile: (userId, body) => confirmProfile(async () => {}, userId, body),
+    }).request("/api/profile/confirm", {
       method: "POST",
       headers: { ...auth("alice-token"), "content-type": "application/json" },
       body: "{not json",
@@ -211,7 +215,7 @@ describe("POST /api/profile/confirm", () => {
     const res = await app({
       confirmProfile: async (userId, input) => {
         calls.push([userId, input]);
-        return { ok: true, errors: [], yours: 7 };
+        return { ok: true };
       },
     }).request("/api/profile/confirm", {
       method: "POST",
@@ -219,7 +223,7 @@ describe("POST /api/profile/confirm", () => {
       body: JSON.stringify(body),
     });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, unmappedRoles: [], errors: [], yours: 7 });
+    assert.deepEqual(await res.json(), { ok: true, unmappedRoles: [] });
     assert.equal(calls[0]![0], "alice");
   });
 
@@ -233,21 +237,16 @@ describe("POST /api/profile/confirm", () => {
     assert.deepEqual(await res.json(), { error: "The request body is too large." });
   });
 
-  it("doesn't pass on internal error details", async () => {
-    const res = await app({
-      confirmProfile: async () => ({
-        ok: true,
-        errors: ['Gemini batch 1: Gemini returned HTTP 503: {"error":"internal"}', "saving Gemini titles failed: relation x"],
-        yours: 0,
-      }),
-    }).request("/api/profile/confirm", {
-      method: "POST",
-      headers: { ...auth("alice-token"), "content-type": "application/json" },
-      body: "{}",
-    });
-    const body = (await res.json()) as { errors: string[] };
-    assert.equal(body.errors.length, 1);
-    assert.doesNotMatch(body.errors[0]!, /Gemini|HTTP|relation/);
+});
+
+describe("POST /api/profile/prepare", () => {
+  it("queues the token's user's failed preparation again, and answers 409 when it hasn't failed", async () => {
+    const asked: string[] = [];
+    const api = app({ prepareMatchesAgain: async (userId) => (asked.push(userId), userId === "alice") });
+    const res = await api.request("/api/profile/prepare", { method: "POST", headers: auth("alice-token") });
+    assert.deepEqual([res.status, await res.json()], [200, { ok: true }]);
+    assert.equal((await api.request("/api/profile/prepare", { method: "POST", headers: auth("bob-token") })).status, 409);
+    assert.deepEqual(asked, ["alice", "bob"]);
   });
 });
 
@@ -265,9 +264,24 @@ describe("GET /api/jobs/yours and /applied", () => {
     for (const tab of ["yours", "applied"]) {
       const res = await api.request(`/api/jobs/${tab}?userId=bob&user_id=bob`, { headers: { ...auth("alice-token"), "x-user-id": "bob" } });
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), { matches: [], nextCursor: null, counts });
+      assert.deepEqual(await res.json(), { matches: [], nextCursor: null, counts, preparing: false, failed: false });
     }
     assert.deepEqual(asked, ["alice", "alice"]);
+  });
+
+  it("says on Yours, Applied and More roles whether the user's matches are being prepared or failed", async () => {
+    const preparation = { alice: { preparing: true, failed: false }, bob: { preparing: false, failed: true } };
+    const api = app({
+      matchesPreparation: async (userId) => preparation[userId as "alice" | "bob"],
+      listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
+    });
+    for (const path of ["yours", "applied", "more"])
+      for (const [token, user] of [["alice-token", "alice"], ["bob-token", "bob"]] as const) {
+        const body = (await (await api.request(`/api/jobs/${path}`, { headers: auth(token) })).json()) as object;
+        assert.deepEqual({ ...preparation[user], ...body }, body, `${path} for ${user}`);
+      }
+    const visitor = (await (await app().request("/api/jobs/more")).json()) as object;
+    assert.equal("preparing" in visitor || "failed" in visitor, false, "a visitor has no matches to prepare");
   });
 
   it("marks the user's own match applied and moves it back on undo, and no one else's", async () => {
@@ -493,7 +507,7 @@ describe("GET /api/jobs/more", () => {
     });
     assert.deepEqual(await (await api.request("/api/jobs/more?q=nurse")).json(), { jobs: [], nextCursor: "next", total: 9 });
     const res = await api.request("/api/jobs/more?q=nurse", { headers: auth("bob-token") });
-    assert.deepEqual(await res.json(), { jobs: [], nextCursor: "next", counts });
+    assert.deepEqual(await res.json(), { jobs: [], nextCursor: "next", counts, preparing: false, failed: false });
     assert.deepEqual(seen, [
       [null, { q: ["nurse"] }],
       ["bob", { q: ["nurse"] }],

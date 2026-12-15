@@ -34,11 +34,12 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
   return data;
 }
 
-// Saves the profile's level and details. The user's roles are saved with their summaries, and the profile's hash with its
-// embedding, by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
+// Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
+// summaries, and the profile's hash with its embedding, are saved by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
 export async function saveProfile(
   userId: string,
   profile: {
+    wanted_roles: string[];
     level: string;
     years_experience: number | null;
     skills: string[];
@@ -47,9 +48,13 @@ export async function saveProfile(
     projects: unknown[];
   },
 ): Promise<void> {
-  const { level, years_experience, skills, education, experience, projects } = profile;
+  const { wanted_roles, level, years_experience, skills, education, experience, projects } = profile;
+  const role_summaries = wanted_roles.map(() => null);
   const { error } = await supabase
     .from("profiles")
-    .upsert({ id: userId, level, years_experience, skills, education, experience, projects }, { onConflict: "id" });
+    .upsert(
+      { id: userId, wanted_roles, role_summaries, level, years_experience, skills, education, experience, projects },
+      { onConflict: "id" },
+    );
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }

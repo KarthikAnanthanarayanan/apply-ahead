@@ -237,14 +237,9 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .scan{align-self:stretch;padding:14px 16px;border-radius:var(--r-lg);background:var(--surface);color:var(--navy);text-align:left;font:500 14px var(--body);box-shadow:0 0 0 1px color-mix(in srgb, var(--brand) 14%, transparent),0 10px 30px -18px color-mix(in srgb, var(--brand) 45%, transparent)}
 .scan-row{display:flex;align-items:center;gap:10px}
 .scan-msg{flex:1;min-width:0}
-.scan-num{color:var(--slate);font-variant-numeric:tabular-nums;white-space:nowrap}
 .scan-dot{position:relative;flex:none;width:8px;height:8px;border-radius:50%;background:var(--brand)}
 .scan-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--brand);animation:ping 1.6s var(--ease) infinite}
 @keyframes ping{from{opacity:.5;transform:scale(1)}to{opacity:0;transform:scale(3)}}
-.scan[data-state="done"]{background:var(--c-new-bg);color:var(--c-new-fg);animation:scanOut 5s var(--ease) forwards}
-.scan[data-state="done"] .scan-num{color:var(--c-new-fg)}
-.scan-tick{flex:none;display:inline-flex}.scan-tick svg{width:16px;height:16px}
-@keyframes scanOut{0%,86%{opacity:1}100%{opacity:0}}
 
 .feed{display:flex;flex-direction:column;gap:18px;padding-top:22px;padding-bottom:64px}
 .feed-v{padding-top:36px}
@@ -654,7 +649,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* reduced motion: everything is static and instant */
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:1ms!important;transition-delay:0s!important}
-  main::before,main::after,.flag,.bob,.rk-hover,.rk-flame,.rk-trail,.rk-launch,.hc-f,.hc-l,.hc-r,.scan-dot::after,.scan[data-state="done"],.tw-caret{animation:none!important}
+  main::before,main::after,.flag,.bob,.rk-hover,.rk-flame,.rk-trail,.rk-launch,.hc-f,.hc-l,.hc-r,.scan-dot::after,.tw-caret{animation:none!important}
   .hdr::after{animation:none;opacity:1}
   .rk-reveal{animation:none;stroke-dashoffset:0}
   .intro,.hw-in,.tw-caret{display:none}

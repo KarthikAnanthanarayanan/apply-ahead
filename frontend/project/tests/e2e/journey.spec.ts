@@ -121,9 +121,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/#jobs$/);
   await expect(page.getByRole("img", { name: /Match score \d+ out of 100/ }).first()).toBeVisible({ timeout: 8 * 60 * 1000 });
-  await expect(page.locator(".scan").getByRole("status")).toContainText(/Your shortlist is ready|Matching finished/, {
-    timeout: 8 * 60 * 1000,
-  });
+  await expect(page.locator(".scan")).toHaveCount(0, { timeout: 8 * 60 * 1000 }); // the matches prepared
 
   const inYours = (await page.locator("article.job").count()) > 0;
   if (!inYours) await page.getByRole("tab", { name: "More roles" }).click();

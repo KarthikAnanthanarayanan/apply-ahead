@@ -1,37 +1,31 @@
-import { TickIcon } from "../../components/Icons";
-import { countFormatter } from "../../lib/format";
-
 export interface MatchingRun {
-  running: boolean;
-  finished: number | null; // just finished: the jobs now in Yours
+  running: boolean; // the user's matches are being prepared
+  failed: boolean; // preparing them failed on its last attempt
+  retry: () => void; // queues their preparation again
 }
 
-// The status card under the signed-in headline while the profile's save scores the jobs: a pulsing dot. When it
-// finishes it turns green with the jobs in Yours, then fades.
+// The status card under the signed-in headline while the user's matches are being prepared: a pulsing dot. If preparing
+// them failed, it says so, with a button to try again.
 export function MatchingBanner({ run }: { run: MatchingRun }) {
-  const { running, finished } = run;
-  if (!running && finished === null) return null;
-  const done = running
-    ? null
-    : finished
-      ? { msg: "Your shortlist is ready, best match first", num: `${countFormatter(finished)} in Yours` }
-      : { msg: "Matching finished. Widen the roles on your profile to see more matches.", num: null };
-  // One element from start to finish, so its status region is in place before the totals are announced.
+  const { running, failed, retry } = run;
+  if (!running && !failed) return null;
+  const msg = running ? "Preparing your matches" : "We couldn't prepare your matches";
+  // One element throughout, so its status region is in place before a failure is announced.
   return (
-    <div className="scan" data-state={done ? "done" : "busy"}>
-      <div className="scan-row" aria-hidden="true">
-        {done ? (
-          <span className="scan-tick">
-            <TickIcon />
-          </span>
-        ) : (
-          <span className="scan-dot" />
+    <div className="scan" data-state={running ? "busy" : "failed"}>
+      <div className="scan-row">
+        {running && <span className="scan-dot" aria-hidden="true" />}
+        <span className="scan-msg" aria-hidden="true">
+          {msg}
+        </span>
+        {!running && (
+          <button type="button" className="ghost" onClick={retry}>
+            Try again
+          </button>
         )}
-        <span className="scan-msg">{done ? done.msg : "Matching you to jobs"}</span>
-        {done?.num && <span className="scan-num">{done.num}</span>}
       </div>
       <span className="sr" role="status">
-        {done ? (done.num ? `${done.msg}. ${done.num}.` : done.msg) : "Matching you to jobs"}
+        {msg}
       </span>
     </div>
   );
