@@ -17,7 +17,8 @@ const PHONE_MAX_PX = 420; // narrower than this, the search prompt is short so i
 const INTERVIEW_RATE = 78;
 
 interface Search {
-  query: string;
+  query: string; // what's in the box
+  words: string; // what the lists were searched for: the box's text when Enter was last pressed
   setQuery: (q: string) => void;
   runNow: () => void;
   clear: () => void;
@@ -90,7 +91,7 @@ export function JobsPage(props: {
   };
 
   // Three equal tabs: the selected one sits on a white pill that only ever slides (a transform), never resizes. Each has
-  // a blue count, counted without the search filter so it never goes stale while typing.
+  // a blue count of its jobs for the search and filters.
   const pill = useRef<HTMLSpanElement>(null);
   const tabList = useRef<HTMLDivElement>(null);
   const pillWas = useRef<{ x: number; w: number } | null>(null);
@@ -239,7 +240,7 @@ export function JobsPage(props: {
               </div>
             ) : filterCount(filters) > 0 ? (
               <div className="notice">
-                <h3>{search.query.trim() ? "Nothing matches that search with those filters" : "Nothing matches those filters"}</h3>
+                <h3>{search.words ? "Nothing matches that search with those filters" : "Nothing matches those filters"}</h3>
                 <p>Try removing one, or clear them to see everything again.</p>
                 <button
                   type="button"
@@ -252,12 +253,12 @@ export function JobsPage(props: {
                   Clear filters
                 </button>
               </div>
-            ) : tab === "clicked" && !search.query.trim() ? (
+            ) : tab === "clicked" && !search.words ? (
               <div className="notice">
                 <h3>Nothing applied to yet</h3>
                 <p>Jobs you open with Apply land here, so you can keep track of where you’ve been.</p>
               </div>
-            ) : search.query.trim() ? (
+            ) : search.words ? (
               <div className="notice">
                 <h3>Nothing matches that search</h3>
                 <button type="button" className="ghost" onClick={search.clear}>

@@ -309,7 +309,7 @@ export default function App() {
   const [dialogClosing, setDialogClosing] = useState(false);
   const [tab, setTab] = useState<Tab>("more");
   const [query, setQueryText] = useState("");
-  const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by
+  const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
   const [stats, setStats] = useState<Stats | null>(null);
   const [clickedWhileScoring, setClickedWhileScoring] = useState<Set<string>>(() => new Set()); // clicked while live scoring
@@ -488,31 +488,32 @@ export default function App() {
 
   useEffect(() => setTab(ready ? "yours" : "more"), [ready]);
 
-  useEffect(() => {
-    // The rows already shown are filtered at once; the server is asked once typing pauses.
-    const timer = setTimeout(() => setSearchWords(query.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [query]);
+  // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
   const search = useMemo(
     () => ({
       query,
-      setQuery: setQueryText,
+      words: searchWords,
+      setQuery: (text: string) => {
+        setQueryText(text);
+        if (!text.trim()) setSearchWords("");
+      },
       runNow: () => setSearchWords(query.trim()),
       clear: () => {
         setQueryText("");
         setSearchWords("");
       },
     }),
-    [query],
+    [query, searchWords],
   );
 
   // --- the job lists
 
-  // Every tab's list for each set of filters (and its counts), kept in memory once loaded, so switching back is instant.
+  // Every tab's list for each set of filters and words (and their counts), kept in memory once loaded, so switching back
+  // is instant. Counts are keyed by the filters and words: `${filtersKey}|${words}`.
   const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
   const filtersKey = filterKey(filters);
   const [lists, setLists] = useState<Record<string, JobList>>({});
-  const [matchCounts, setMatchCounts] = useState<Record<string, { counts: MatchCounts; filters: Filters }>>({});
+  const [matchCounts, setMatchCounts] = useState<Record<string, { counts: MatchCounts; filters: Filters; words: string }>>({});
   const [feedTotals, setFeedTotals] = useState<Record<string, number>>({});
   const [visitorApplied, setVisitorApplied] = useState(() => visitorClicks().length);
   const loadRuns = useRef<Record<string, number>>({});
@@ -550,11 +551,14 @@ export default function App() {
       for (const code of listFilters.where) params.append("state", code);
       for (const mode of listFilters.mode) params.append("mode", mode);
       for (const type of listFilters.type) params.append("type", type);
+      // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
       let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null }>(`/jobs/more?${params}`, { token: auth });
-        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor };
+        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, {
+          token: auth,
+        });
+        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
       } else if (auth) {
         // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
         const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
@@ -574,7 +578,7 @@ export default function App() {
           items: feed.jobs.filter((job) => !applied.has(job.jobId)),
           clickedAt: {},
           nextCursor: feed.nextCursor,
-          total: words || cursor ? undefined : feed.total, // the visitor feed's size, from its unfiltered first page
+          total: feed.total,
         };
       }
       if (loadRuns.current[key] !== run || listContext.current.who !== owner) return;
@@ -594,15 +598,15 @@ export default function App() {
         return { ...ls, [key]: next };
       });
       const { counts, total } = page;
-      if (counts) setMatchCounts((c) => ({ ...c, [listFiltersKey]: { counts, filters: listFilters } }));
-      if (total !== undefined) setFeedTotals((totals) => ({ ...totals, [listFiltersKey]: total }));
+      const countsKey = `${listFiltersKey}|${words}`;
+      if (counts) setMatchCounts((c) => ({ ...c, [countsKey]: { counts, filters: listFilters, words } }));
+      if (total !== undefined) setFeedTotals((totals) => ({ ...totals, [countsKey]: total }));
     } catch (err) {
       if (loadRuns.current[key] !== run || listContext.current.who !== owner) return;
       setLists((ls) => ({ ...ls, [key]: { ...(ls[key] ?? emptyList), loading: false, error: errorMessage(err) } }));
     }
   }, []);
 
-  const typed = query.trim();
   const tabKey = `${listOwner}|${tab}|${filtersKey}|`;
   const tabRows = lists[tabKey];
   const searchRows = searchWords ? lists[`${tabKey}${searchWords}`] : undefined;
@@ -625,35 +629,36 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [accountLoaded, baseLoaded, listOwner, filtersKey, keyOf, loadList]);
 
-  // What the tab shows: its rows; with words typed, the server's answer for them once it's in, and until then the rows
+  // What the tab shows: its rows; with words searched, the server's answer for them once it's in, and until then the rows
   // already here that match. Filters just turned on show the tab's unfiltered rows that pass them until theirs are in.
   const shownList = useMemo<JobList & { key: string }>(() => {
-    if (searchRows?.loaded && searchWords === typed) return { ...searchRows, key: `${tabKey}${searchWords}` };
+    if (searchRows?.loaded) return { ...searchRows, key: `${tabKey}${searchWords}` };
     const fallback = !tabRows?.loaded && !!unfiltered?.loaded && unfiltered !== tabRows;
-    if (!typed && !fallback) return { ...(tabRows ?? { ...emptyList, loading: true }), key: tabKey };
+    if (!searchWords && !fallback) return { ...(tabRows ?? { ...emptyList, loading: true }), key: tabKey };
     const from = fallback ? unfiltered : (tabRows ?? emptyList);
     const complete = !fallback && from.loaded && !from.nextCursor;
     return {
       ...from,
-      items: from.items.filter((job) => matchesSearch(job, typed) && passesFilters(job, filters)),
+      items: from.items.filter((job) => matchesSearch(job, searchWords) && passesFilters(job, filters)),
       nextCursor: null,
       loading: !complete && !tabRows?.error,
       error: fallback ? (tabRows?.error ?? "") : "",
-      key: `${tabKey}${typed}`,
+      key: `${tabKey}${searchWords}`,
     };
-  }, [typed, searchWords, tabRows, searchRows, unfiltered, filters, tabKey]);
+  }, [searchWords, tabRows, searchRows, unfiltered, filters, tabKey]);
 
-  // Until the counts for new filters are in, the tabs keep the last ones.
+  // Until the counts for new filters or words are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);
   const tabCounts = useMemo<Record<Tab, number> | null>(() => {
     if (listOwner !== "v") {
-      const mine = matchCounts[filtersKey]?.counts;
+      const mine = matchCounts[`${filtersKey}|${searchWords}`]?.counts;
       return mine ? { yours: mine.yours, more: mine.more, clicked: mine.applied } : lastCounts.current;
     }
-    const applied = visitorApplied && visitorClicks().filter(({ job }) => passesFilters(job, filters)).length;
-    const total = feedTotals[filtersKey];
+    const applied =
+      visitorApplied && visitorClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
+    const total = feedTotals[`${filtersKey}|${searchWords}`];
     return { yours: 0, more: total === undefined ? (lastCounts.current?.more ?? 0) : Math.max(0, total - applied), clicked: applied };
-  }, [listOwner, filtersKey, filters, matchCounts, feedTotals, visitorApplied]);
+  }, [listOwner, filtersKey, filters, searchWords, matchCounts, feedTotals, visitorApplied]);
   lastCounts.current = tabCounts;
 
   const showingTabRows = shownList.key === tabKey; // the list shown is the tab's own rows, not the server's for the words typed
@@ -666,7 +671,8 @@ export default function App() {
   const refresh = useCallback(async () => {
     const kept = new Set(TABS.map((t) => keyOf(t)));
     setLists((ls) => Object.fromEntries(Object.entries(ls).filter(([key]) => kept.has(key))));
-    setMatchCounts((c) => (c[listContext.current.fkey] ? { [listContext.current.fkey]: c[listContext.current.fkey]! } : {}));
+    const keptCounts = `${listContext.current.fkey}|`;
+    setMatchCounts((c) => (c[keptCounts] ? { [keptCounts]: c[keptCounts] } : {}));
     await Promise.all(TABS.map((t) => loadList(t, "", null, true)));
   }, [keyOf, loadList]);
 
@@ -714,14 +720,15 @@ export default function App() {
     }
     setMatchCounts((all) =>
       Object.fromEntries(
-        Object.entries(all).map(([key, { counts: c, filters: on }]) => [
+        Object.entries(all).map(([key, { counts: c, filters: on, words }]) => [
           key,
-          passesFilters(job, on)
+          passesFilters(job, on) && matchesSearch(job, words)
             ? {
                 counts: { ...c, [countField(from)]: Math.max(0, c[countField(from)] - 1), [countField(to)]: c[countField(to)] + 1 },
                 filters: on,
+                words,
               }
-            : { counts: c, filters: on },
+            : { counts: c, filters: on, words },
         ]),
       ),
     );
@@ -1355,7 +1362,7 @@ export default function App() {
     return () => observer.disconnect();
   }, [canLoadMore, view, tab, showingTabRows, searchWords, shownList.nextCursor, loadList]);
 
-  const arrived = released.filter((m) => !clickedWhileScoring.has(m.jobId) && matchesSearch(m, typed) && passesFilters(m, filters));
+  const arrived = released.filter((m) => !clickedWhileScoring.has(m.jobId) && matchesSearch(m, searchWords) && passesFilters(m, filters));
   let items: (Job | Match)[] = shownList.items;
   if (scoringHere && scoringMode === "fresh") items = arrived;
   else if (scoringHere) {
