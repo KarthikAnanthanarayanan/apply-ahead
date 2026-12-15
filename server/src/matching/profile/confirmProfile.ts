@@ -2,7 +2,7 @@ import { loadProfileForScoring, saveProfile } from "../../../../database/queries
 import { embedConfirmedProfile } from "../embedding/embedConfirmedProfile.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "./profileSchemas.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
-import { loadLatestResumeProfile } from "./loadParsedResume.js";
+import { loadResumeProfile } from "./loadParsedResume.js";
 
 export type ConfirmResult = { ok: true; errors: string[] } | { ok: false; reason: string };
 
@@ -35,7 +35,7 @@ export async function confirmProfile(scoring: ScoringQueue, userId: string, inpu
   const confirmed = parsed.data;
   // A client that leaves out the details confirms what their newest resume parse found.
   if (!confirmed.education || !confirmed.experience || !confirmed.projects) {
-    const resume = await loadLatestResumeProfile(userId);
+    const resume = await loadResumeProfile(userId);
     confirmed.education ??= resume?.education ?? [];
     confirmed.experience ??= resume?.experience ?? [];
     confirmed.projects ??= resume?.projects ?? [];

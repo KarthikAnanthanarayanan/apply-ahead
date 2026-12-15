@@ -1,7 +1,7 @@
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
 import { embedContent } from "./embedWithGemini.js";
-import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { databasePool } from "../../../../database/client.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import type { ScoringProfile } from "../profile/profileSchemas.js";
@@ -35,7 +35,7 @@ export async function embedConfirmedProfile(
   onDemand: boolean,
 ): Promise<{ changed: boolean; errors: string[] }> {
   const errors: string[] = [];
-  const parsedResume = await loadLatestResumeProfile(userId).catch((err) => {
+  const parsedResume = await loadResumeProfile(userId).catch((err) => {
     errors.push(`loading their resume failed: ${(err as Error).message}`);
     return null;
   });

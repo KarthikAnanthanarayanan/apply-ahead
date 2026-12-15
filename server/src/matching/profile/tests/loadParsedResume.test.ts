@@ -3,6 +3,7 @@ import { describe, it, after, before } from "node:test";
 import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { loadResumeStatus } from "../loadParsedResume.js";
+import { PROFILE } from "./fakeResumeAndGemini.js";
 import "../../../../../database/env.js";
 
 const { DATABASE_URL } = process.env;
@@ -41,5 +42,12 @@ describe("loadResumeStatus", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }
   it("says a resume uploaded a few minutes ago is still parsing", async () => {
     const resumeId = await parsing("10 minutes");
     assert.deepEqual(await loadResumeStatus(user), { resumeId, status: "parsing", profile: null });
+  });
+
+  it("returns Gemini's reading once it's parsed", async () => {
+    const resumeId = await parsing("10 minutes");
+    await client.query("update resumes set parse_status = 'ready', gemini_profile = $2 where user_id = $1", [user, PROFILE]);
+    const { candidate_name: _, ...profile } = PROFILE; // the name is never kept
+    assert.deepEqual(await loadResumeStatus(user), { resumeId, status: "ready", profile });
   });
 });

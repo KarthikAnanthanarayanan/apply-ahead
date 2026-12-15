@@ -1,7 +1,7 @@
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { ScoringProfileSchema, type ResumeProfile } from "../profile/profileSchemas.js";
-import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
@@ -42,7 +42,7 @@ export async function scoreMatches(
   const errors: string[] = [];
   const [savedProfile, parsedResume, jobCount] = await Promise.all([
     loadProfileForScoring(userId),
-    loadLatestResumeProfile(userId).catch((err) => {
+    loadResumeProfile(userId).catch((err) => {
       errors.push(`loading their resume failed: ${(err as Error).message}`);
       return null;
     }),

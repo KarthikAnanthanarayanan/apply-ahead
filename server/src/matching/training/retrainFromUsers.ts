@@ -1,6 +1,6 @@
 import { databasePool, queryInParallel, supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
-import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
+import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
 import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";
@@ -54,7 +54,7 @@ export async function retrainFromUsers(): Promise<{
   // Every user with lessons, with their open jobs' signals as their scoring run reads them.
   const users: UserForLearning[] = [];
   for (const [userId, lessons] of lessonsByUser(rows, now)) {
-    const jobs = await Promise.all([loadProfileForScoring(userId), loadLatestResumeProfile(userId)])
+    const jobs = await Promise.all([loadProfileForScoring(userId), loadResumeProfile(userId)])
       .then(([savedProfile, parsedResume]) => {
         const inputs = scoringInputs(savedProfile, parsedResume, now);
         return inputs ? loadJobFeatures({ query: queryInParallel }, scoringArgs(userId, inputs, currentFormula)) : null;

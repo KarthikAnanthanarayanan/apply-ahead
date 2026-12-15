@@ -11,27 +11,16 @@ export interface ResumeRow {
   file_hash: string;
   uploaded_at: string;
   parse_status: ParseStatus;
+  gemini_profile: unknown; // Gemini's reading once it's parsed; a new upload clears it
 }
 
-const RESUME_COLUMNS = "id, user_id, file_path, file_hash, uploaded_at, parse_status";
+const RESUME_COLUMNS = "id, user_id, file_path, file_hash, uploaded_at, parse_status, gemini_profile";
 
-// The user's one resume: their latest upload.
+// The user's one resume.
 export async function loadResume(userId: string): Promise<ResumeRow | null> {
   const { data, error } = await supabase.from("resumes").select(RESUME_COLUMNS).eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`Could not load resume: ${error.message}`);
   return data as ResumeRow | null;
-}
-
-// Gemini's reading of the user's resume, once it's parsed.
-export async function loadParsedProfile(userId: string): Promise<unknown> {
-  const { data, error } = await supabase
-    .from("resumes")
-    .select("gemini_profile")
-    .eq("user_id", userId)
-    .eq("parse_status", "ready")
-    .maybeSingle();
-  if (error) throw new Error(`Could not load resume: ${error.message}`);
-  return data?.gemini_profile;
 }
 
 // Makes this upload the user's one resume, parsing: their earlier upload and its parse are replaced, and the parse is
@@ -51,7 +40,7 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
        parse_window_started_at =
          case when r.parse_window_started_at > now() - interval '24 hours' then r.parse_window_started_at else now() end
      where r.parse_window_started_at is null or r.parse_window_started_at <= now() - interval '24 hours' or r.parses_today < $3
-     returning id, user_id, file_path, file_hash, parse_status, to_json(uploaded_at) #>> '{}' as uploaded_at`,
+     returning id, user_id, file_path, file_hash, parse_status, gemini_profile, to_json(uploaded_at) #>> '{}' as uploaded_at`,
     [userId, fileHash, limit],
   );
   return rows[0] ?? null;
