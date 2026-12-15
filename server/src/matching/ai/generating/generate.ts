@@ -6,10 +6,10 @@ import { settings } from "../../../../../database/env.js";
 
 // Asks GEMINI_MODEL for JSON matching the schema; Gemini keeps to it, so the answer isn't checked again.
 export async function generateStructured<T extends z.ZodType>(schema: T, systemInstruction: string, contents: string): Promise<z.infer<T>> {
-  const response = await withRetries(settings.geminiModel, (model) =>
+  const response = await withRetries(settings.geminiModel, () =>
     withGenerationLimit(() =>
       gemini.models.generateContent({
-        model,
+        model: settings.geminiModel,
         contents,
         config: {
           systemInstruction,

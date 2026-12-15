@@ -45,10 +45,10 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
 
 // One embedding per text, in one request.
 export async function embedContent(texts: string[]): Promise<number[][]> {
-  const response = await withRetries(settings.geminiEmbeddingModel, (model) =>
+  const response = await withRetries(settings.geminiEmbeddingModel, () =>
     withEmbeddingLimit(texts.length, () =>
       gemini.models.embedContent({
-        model,
+        model: settings.geminiEmbeddingModel,
         contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
         config: { outputDimensionality: EMBEDDING_DIMENSIONS },
       }),
