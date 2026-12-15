@@ -2,9 +2,8 @@ import { loadProfileForScoring } from "../../../../database/queries/profiles.js"
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { ScoringProfileSchema, type ResumeProfile } from "../profile/profileSchemas.js";
 import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
-import { runQuery, queryInParallel } from "../../env/database.js";
-import { DATABASE_CONNECTIONS } from "../../../../database/client.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
+import { errorMessage } from "../../errorMessage.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
@@ -31,7 +30,7 @@ interface ScoringInputs {
 }
 
 const saveScoredState = (userId: string, state: ScoredState | null) =>
-  runQuery("update profiles set scored_state = $2 where id = $1", [userId, state]);
+  databasePool().query("update profiles set scored_state = $2 where id = $1", [userId, state]);
 
 const formatSimilarity = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
@@ -48,7 +47,8 @@ export async function scoreMatches(
       errors.push(`loading their resume failed: ${errorMessage(err)}`);
       return null;
     }),
-    runQuery<{ n: number }>("select count(*)::int as n from jobs where summary_embedding is not null", [])
+    databasePool()
+      .query<{ n: number }>("select count(*)::int as n from jobs where summary_embedding is not null", [])
       .then(({ rows }) => rows[0]!.n)
       .catch(() => 0),
   ]);
@@ -64,11 +64,12 @@ export async function scoreMatches(
     const runProgress = { found: 0 }; // Yours matches saved so far
     // Read once a run, so every job in it is graded by one model version.
     const args = scoringArgs(userId, inputs, (await modelInUse()).formula);
-    const db = { queryAll: queryInParallel, query: runQuery };
+    const db = { queryAll: queryInParallel, query: (text: string, values: unknown[]) => databasePool().query(text, values) };
     // An incremental run (a stale user opening the app) with the last full run's inputs and model grades only the jobs
     // changed since; any other run scores every job.
     const state = incremental
-      ? ((await runQuery<{ s: ScoredState | null }>("select scored_state as s from profiles where id = $1", [userId])).rows[0]?.s ?? null)
+      ? ((await databasePool().query<{ s: ScoredState | null }>("select scored_state as s from profiles where id = $1", [userId])).rows[0]
+          ?.s ?? null)
       : null;
     if (state && state.key === scoringKey(args)) {
       const stats = await scoreChanged(db, args, state, { onSaved: (progress) => tellSaved(onEvent, runProgress, progress) });

@@ -1,2 +1,8 @@
 # Dependencies: prettier here; npm ci here installs every package's too
 node_modules/
+
+# Secrets and the Supabase CLI's local files: only the .env.example files are in git
+.env*
+!.env.example
+config/supabase/.branches/
+config/supabase/.temp/

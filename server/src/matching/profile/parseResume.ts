@@ -1,4 +1,4 @@
-import { retrySave } from "../../env/database.js";
+import { retrySave } from "../../../../database/client.js";
 import {
   deleteOlderResumes,
   deleteResumeFile,
@@ -14,7 +14,7 @@ import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini/geminiClien
 import { FairLine } from "../gemini/generate.js";
 import { detectFormat, READERS, readers } from "./readResumeText.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { errorMessage } from "../../errorMessage.js";
 
 export interface ParseResumeData {
   userId: string;

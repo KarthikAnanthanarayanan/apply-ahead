@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { quotedList, requestSizedBatches } from "../../../../database/queries/quotedList.js";
+import { quotedList, requestSizedBatches } from "../queries/quotedList.js";
 
 describe("quotedList", () => {
   it("quotes every value and escapes the double quotes and backslashes in it", () => {

@@ -1,7 +1,7 @@
 import pg from "pg";
-import { runQuery } from "../../env/database.js";
+import { databasePool } from "../../../../database/client.js";
 import { requireEnv } from "../../../../database/env.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { errorMessage } from "../../errorMessage.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
 // A scoring run's events reach the API (GET /jobs/stream) by Postgres NOTIFY on CHANNEL. An event names the user and
@@ -98,7 +98,7 @@ export async function scoreAndTell({
 // Sends the event to every listening API. It never throws: a run doesn't fail because nobody heard it.
 async function notifyApi(userId: string, runId: string, event: RunEvent | { kind: "done" } | { kind: "failed" }) {
   const payload = JSON.stringify({ userId, runId, ...event });
-  await runQuery("select pg_notify($1, $2)", [CHANNEL, payload]).catch((err) =>
-    console.warn(`Telling the API about user ${userId}'s scoring failed: ${errorMessage(err)}`),
-  );
+  await databasePool()
+    .query("select pg_notify($1, $2)", [CHANNEL, payload])
+    .catch((err) => console.warn(`Telling the API about user ${userId}'s scoring failed: ${errorMessage(err)}`));
 }

@@ -5,7 +5,7 @@ import { isCrawlSearched, saveCrawlRun } from "../../../../database/queries/craw
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
 import { withBoardTurn } from "../clients/common/concurrency.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { errorMessage } from "../../errorMessage.js";
 
 // For getting latest snapshot
 const CC_INDEXES_URL = "https://data.commoncrawl.org/cc-index/collections";

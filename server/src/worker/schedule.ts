@@ -18,7 +18,7 @@ import {
   SYNC_JOBS_QUEUES,
 } from "./queues.js";
 import { isLastAttempt, logFailure, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
-import { settings } from "../env/settings.js";
+import { settings } from "../../../database/env.js";
 
 // A company whose fetch failed this many nights in a row is deleted with its jobs
 const MAX_FETCH_FAILURES = 3;

@@ -11,7 +11,7 @@ import * as teamtailor from "./boards/teamtailor.js";
 import * as workable from "./boards/workable.js";
 import * as workday from "./boards/workday.js";
 import type { FetchJobsResult, JobBoard } from "./common/types.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { errorMessage } from "../../errorMessage.js";
 
 const FETCHERS: Record<JobBoard, (companyBoardId: string, knownIds?: Set<string>) => Promise<FetchJobsResult>> = {
   greenhouse: greenhouse.fetchJobs,

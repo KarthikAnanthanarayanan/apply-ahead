@@ -5,7 +5,7 @@ import { readers } from "../matching/profile/readResumeText.js";
 import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, SCORE_MATCHES } from "./queues.js";
 import { isLastAttempt, logFailure } from "./boss.js";
 import { queueForUser } from "./userJobs.js";
-import { settings } from "../env/settings.js";
+import { settings } from "../../../database/env.js";
 
 // The work the API queues for a user for scoring their matches and parsing their resume.
 export async function startAdhocWork(boss: PgBoss): Promise<void> {

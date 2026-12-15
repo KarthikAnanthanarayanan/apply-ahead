@@ -2,8 +2,8 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
 import { embedContent } from "./embedWithGemini.js";
 import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
-import { runQuery } from "../../env/database.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { databasePool } from "../../../../database/client.js";
+import { errorMessage } from "../../errorMessage.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import type { ScoringProfile } from "../profile/profileSchemas.js";
 import { profileDetails, profileHash, profileText } from "./profileText.js";
@@ -57,7 +57,11 @@ export async function embedConfirmedProfile(
       ? false
       : embedContent([queryText(text)], onDemand)
           .then(([vector]) =>
-            runQuery("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [userId, toVector(vector!), hash]),
+            databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
+              userId,
+              toVector(vector!),
+              hash,
+            ]),
           )
           .then(
             () => true,
@@ -72,7 +76,7 @@ export async function embedConfirmedProfile(
     title,
     summary: storedSummaries.has(summaries[i]!) && storedTitles.has(titles[i]!) ? summaries[i]! : null,
   }));
-  await runQuery("update profiles set wanted_roles = $2::text[], role_summaries = $3::text[] where id = $1", [
+  await databasePool().query("update profiles set wanted_roles = $2::text[], role_summaries = $3::text[] where id = $1", [
     userId,
     roles.map((role) => role.title),
     roles.map((role) => role.summary),

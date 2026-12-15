@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage } from "../../../env/errorMessage.js";
-import { settings } from "../../../env/settings.js";
+import { errorMessage } from "../../../errorMessage.js";
+import { settings } from "../../../../../database/env.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
 // as text (JobAdder's HTML pages).

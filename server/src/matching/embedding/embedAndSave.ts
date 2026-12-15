@@ -1,4 +1,4 @@
-import { supabase } from "../../../../database/client.js";
+import { databasePool, supabase } from "../../../../database/client.js";
 import { quotedList, requestSizedBatches } from "../../../../database/queries/quotedList.js";
 import {
   loadUnembeddedJobContents,
@@ -10,8 +10,7 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { jobSummaryText } from "./summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./embedWithGemini.js";
 import { GeminiDailyQuotaError } from "../gemini/geminiClient.js";
-import { errorMessage } from "../../env/errorMessage.js";
-import { runQuery } from "../../env/database.js";
+import { errorMessage } from "../../errorMessage.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.
@@ -90,7 +89,7 @@ export async function embedTitles(
   const titlesToEmbed =
     titles ??
     (
-      await runQuery<{ title: string }>(
+      await databasePool().query<{ title: string }>(
         `select distinct j.raw_data->>'clean_title' as title from jobs j
          where j.raw_data ? 'clean_title' and not exists (select 1 from title_embeddings t where t.title = j.raw_data->>'clean_title')`,
         [],

@@ -1,7 +1,6 @@
-import { supabase } from "../../../../database/client.js";
+import { databasePool, queryInParallel, supabase } from "../../../../database/client.js";
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
-import { runQuery, queryInParallel } from "../../env/database.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
 import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";
@@ -37,7 +36,7 @@ export async function retrainFromUsers(): Promise<{
   const currentModel = await modelInUse();
   const currentFormula = currentModel.formula;
   // Every job_matches row with feedback, with when its account was made (for the new-account guard).
-  const { rows } = await runQuery<FeedbackRow>(
+  const { rows } = await databasePool().query<FeedbackRow>(
     `select f.user_id, f.job_id, f.best_pos, f.seen_count,
             (f.applied_at is not null)::int as outcome,
             f.feedback_at as updated_at, u.created_at as account_created

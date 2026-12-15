@@ -1,7 +1,7 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
 import { countUnfinishedJobs } from "../../../database/queries/pgboss.js";
 import { requireEnv } from "../../../database/env.js";
-import { errorMessage } from "../env/errorMessage.js";
+import { errorMessage } from "../errorMessage.js";
 import { EMBED_JOBS, QUEUE_SETTINGS, SYNC_JOBS_QUEUES } from "./queues.js";
 
 export async function startBoss(options: Omit<ConstructorOptions, "connectionString">): Promise<PgBoss> {

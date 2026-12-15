@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { requireEnv } from "../../../../database/env.js";
-import { readPositiveInteger } from "../settings.js";
+import { readPositiveInteger, requireEnv } from "../env.js";
 
 describe("readPositiveInteger", () => {
   it("reads a positive integer, and null when unset or blank", () => {

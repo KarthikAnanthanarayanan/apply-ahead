@@ -8,8 +8,8 @@ import {
   retryAfterMs,
   retryDelayMs,
 } from "../gemini/geminiClient.js";
-import { settings } from "../../env/settings.js";
-import { errorMessage } from "../../env/errorMessage.js";
+import { settings } from "../../../../database/env.js";
+import { errorMessage } from "../../errorMessage.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts
