@@ -33,11 +33,11 @@ function gemini(failing = false) {
   }) as typeof fetch;
 }
 
-// The user's saved roles, summaries and whether their profile has an embedding.
+// The user's saved roles, summaries, whether their profile has an embedding and the hash saved with it.
 async function saved(client: pg.Client, user: string) {
   return (
-    await client.query<{ wanted_roles: string[]; role_summaries: (string | null)[]; embedded: boolean }>(
-      "select wanted_roles, role_summaries, profile_embedding is not null as embedded from profiles where id = $1",
+    await client.query<{ wanted_roles: string[]; role_summaries: (string | null)[]; embedded: boolean; profile_hash: string | null }>(
+      "select wanted_roles, role_summaries, profile_embedding is not null as embedded, profile_hash from profiles where id = $1",
       [user],
     )
   ).rows[0]!;
@@ -68,30 +68,31 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile), []);
-    const { wanted_roles, role_summaries, embedded } = await saved(client, user);
+    assert.deepEqual(await embedConfirmedProfile(user, profile, "first"), []);
+    const { wanted_roles, role_summaries, embedded, profile_hash } = await saved(client, user);
     assert.deepEqual(wanted_roles, profile.wanted_roles);
     const [nurse, midwife] = role_summaries;
     assert.match(nurse!, new RegExp(`^Role: registered nurse ${run}\\..* Level: entry\\.$`), "entry, with no resume's years");
     assert.match(midwife!, new RegExp(`^Role: midwife ${run}\\.`));
     assert.deepEqual(role_summaries, [nurse, midwife, nurse], "a role written twice has one summary");
     assert.equal(embedded, true);
+    assert.equal(profile_hash, "first", "the hash saved with the embedding");
     assert.deepEqual(asked.map((texts) => texts.length).sort(), [1, 2, 2], "two summaries, two titles and the profile's text, each once");
   });
 
   it("embeds only the profile's text when the summaries and titles are stored", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile), []);
+    assert.deepEqual(await embedConfirmedProfile(user, profile, "first"), []);
     assert.deepEqual(
       asked.map((texts) => texts.length),
       [1],
     );
   });
 
-  it("saves a role whose summary or title couldn't be embedded without one, keeps the profile's embedding, and says so", async () => {
+  it("saves a role it couldn't embed without a summary, keeps the profile's embedding and hash, and says so", async () => {
     gemini(true);
     const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const errors = await embedConfirmedProfile(user, roles);
+    const errors = await embedConfirmedProfile(user, roles, "second");
     assert.deepEqual(errors.map((error) => error.split(" failed")[0]).sort(), [
       "embedding their profile",
       "embedding their role summaries",
@@ -99,6 +100,7 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     ]);
     assert.deepEqual((await saved(client, user)).role_summaries, [null]);
     assert.equal((await saved(client, user)).embedded, true);
+    assert.equal((await saved(client, user)).profile_hash, "first", "the old hash stays, so the next confirm tries again");
   });
 });
 

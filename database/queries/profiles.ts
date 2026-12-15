@@ -24,7 +24,7 @@ export async function areMatchesStale(userId: string, db: Database = databasePoo
 export const loadProfile = (userId: string) =>
   selectProfile(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
 
-// The profile with its roles' summaries and the hash of the profile as last saved.
+// The profile with its roles' summaries and the hash of the profile whose embedding is saved.
 export const loadProfileForMatching = (userId: string) =>
   selectProfile(userId, "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries");
 
@@ -34,8 +34,8 @@ async function selectProfile(userId: string, columns: string): Promise<unknown> 
   return data;
 }
 
-// Saves the profile's level and details, with the hash of the whole profile. The user's roles are saved with their
-// summaries by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
+// Saves the profile's level and details. The user's roles are saved with their summaries, and the profile's hash with its
+// embedding, by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
 export async function saveProfile(
   userId: string,
   profile: {
@@ -46,11 +46,10 @@ export async function saveProfile(
     experience: unknown[];
     projects: unknown[];
   },
-  hash: string,
 ): Promise<void> {
   const { level, years_experience, skills, education, experience, projects } = profile;
   const { error } = await supabase
     .from("profiles")
-    .upsert({ id: userId, level, years_experience, skills, education, experience, projects, profile_hash: hash }, { onConflict: "id" });
+    .upsert({ id: userId, level, years_experience, skills, education, experience, projects }, { onConflict: "id" });
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }

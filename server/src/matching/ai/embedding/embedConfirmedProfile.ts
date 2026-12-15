@@ -25,8 +25,9 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
   );
 
 // Embeds the confirmed profile's text and the roles' summaries and titles that are new, returning what couldn't be
-// embedded. A role whose summary or title couldn't be embedded is saved without a summary, and the next confirm tries again.
-export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile): Promise<string[]> {
+// embedded. The profile's hash is saved with its embedding, so when that fails the old hash stays and the next confirm
+// tries again; a role whose summary or title couldn't be embedded is saved without a summary, and is tried again too.
+export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, hash: string): Promise<string[]> {
   const errors: string[] = [];
   // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
   const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
@@ -39,7 +40,13 @@ export async function embedConfirmedProfile(userId: string, profile: ConfirmedPr
     storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null)),
     storedAfter(errors, "role titles", embedTitles(titles)),
     embedContent([queryText(profileText(profile))])
-      .then(([vector]) => databasePool().query("update profiles set profile_embedding = $2 where id = $1", [userId, toVector(vector!)]))
+      .then(([vector]) =>
+        databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
+          userId,
+          toVector(vector!),
+          hash,
+        ]),
+      )
       .catch((err) => errors.push(`embedding their profile failed: ${(err as Error).message}`)),
   ]);
 

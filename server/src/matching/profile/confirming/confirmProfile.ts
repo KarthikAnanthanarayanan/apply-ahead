@@ -17,8 +17,8 @@ export async function confirmProfile(userId: string, input: unknown): Promise<Co
   const unchanged = previous?.profile_hash === hash && previous.role_summaries.every(Boolean);
   let errors: string[] = [];
   if (!unchanged) {
-    await saveProfile(userId, confirmed, hash); // throws on a database error: the route answers 500
-    errors = await embedConfirmedProfile(userId, confirmed);
+    await saveProfile(userId, confirmed); // throws on a database error: the route answers 500
+    errors = await embedConfirmedProfile(userId, confirmed, hash);
   }
   const stats = await scoreMatches(userId);
   return { ok: true, errors, yours: stats?.yours ?? 0 };
