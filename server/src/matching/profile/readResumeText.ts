@@ -4,14 +4,13 @@ import { parentPort, Worker, workerData } from "node:worker_threads";
 import { inflateRawSync } from "node:zlib";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
-import { errorMessage } from "../../errorMessage.js";
 
 const PDF_MIME = "application/pdf";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
 type ResumeFormat = { mime: string; extension: "pdf" | "docx" };
 
-// Decided from the file's own bytes, not its name: a PDF starts with "%PDF-", and a .docx is a zip ("PK\x03\x04")
+// Decided from the file's own bytes and not its name: a PDF starts with "%PDF-", and a .docx is a zip ("PK\x03\x04")
 export function detectFormat(bytes: Uint8Array): ResumeFormat | null {
   const file = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const head = file.subarray(0, 5).toString("latin1");
@@ -197,7 +196,7 @@ if (workerData === READER) {
   parentPort!.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
     extractText(bytes, format).then(
       (text) => parentPort!.postMessage({ ok: true, text }),
-      (err: unknown) => parentPort!.postMessage({ ok: false, reason: errorMessage(err) }),
+      (err: unknown) => parentPort!.postMessage({ ok: false, reason: (err as Error).message }),
     );
   });
 }

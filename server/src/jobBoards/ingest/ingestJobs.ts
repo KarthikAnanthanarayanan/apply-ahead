@@ -5,7 +5,6 @@ import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDesc
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
-import { errorMessage } from "../../errorMessage.js";
 import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
 import { jobDataToSave } from "./parse/savedJobData.js";
@@ -57,7 +56,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     storedJobs = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board));
   } catch (err) {
     // a database failure says nothing about the board, so it doesn't count towards fetch_failures
-    return [`${label}: ${errorMessage(err)}`];
+    return [`${label}: ${(err as Error).message}`];
   }
 
   const errors: string[] = [];
@@ -75,7 +74,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
   for (const row of rows) row.company_name ||= company.name; // company.name IS WHERE PROSPLE comes from as backup
 
-  const statusError = await updateCompany(company.id, { fetch_failures: 0 }).catch(errorMessage);
+  const statusError = await updateCompany(company.id, { fetch_failures: 0 }).catch((err: Error) => err.message);
   if (statusError) errors.push(`${label}: recording the fetch failed: ${statusError}`);
 
   // Fetch nested descriptions for any that don't have one yet
@@ -101,9 +100,9 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // Save in batches
   for (let start = 0; start < changedRows.length; start += settings.ingestSaveBatchSize) {
     const batch = changedRows.slice(start, start + settings.ingestSaveBatchSize);
-    if (!(await upsertJobRows(batch).catch(errorMessage))) continue; // don't avoid all batches failing if one messed up
+    if (!(await upsertJobRows(batch).catch((err: Error) => err.message))) continue; // don't avoid all batches failing if one messed up
     for (const row of batch) {
-      const rowError = await upsertJobRows([row]).catch(errorMessage); // fallback is to save one job at a time
+      const rowError = await upsertJobRows([row]).catch((err: Error) => err.message); // fallback is to save one job at a time
       if (rowError) errors.push(`${label}: saving job ${row.board_job_id} ("${row.title}") failed: ${rowError}`);
     }
   }
@@ -128,7 +127,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
         );
     }
   } catch (err) {
-    deleteError = errorMessage(err);
+    deleteError = (err as Error).message;
   }
   if (deleteError) errors.push(`${label}: deleting closed jobs failed: ${deleteError}`);
 
@@ -143,7 +142,7 @@ async function addFetchFailure(companyId: string): Promise<string | null> {
     if (failures === null) return null; // deleted since it was queued
     return await updateCompany(companyId, { fetch_failures: failures + 1 });
   } catch (err) {
-    return errorMessage(err);
+    return (err as Error).message;
   }
 }
 

@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "npm run dev:local",
-    "dev:local": "APP_ENV=local NO_RESUME_CAP=1 npm run api & APP_ENV=local npm run worker & wait",
+    "dev:local": "APP_ENV=local npm run api & APP_ENV=local npm run worker & wait",
     "dev:prod": "APP_ENV=production npm run api & APP_ENV=production npm run worker & wait",
     "worker": "tsx src/worker/index.ts",
     "api": "tsx src/api/index.ts",

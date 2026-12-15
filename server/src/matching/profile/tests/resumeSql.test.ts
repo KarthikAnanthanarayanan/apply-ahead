@@ -4,7 +4,14 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { supabase } from "../../../../../database/client.js";
-import { type ResumeRow, addResume, deleteOlderResumes, uploadResumeFile } from "../../../../../database/queries/resumes.js";
+import {
+  deleteResumeFile,
+  downloadResumeFile,
+  markResumeFailed,
+  replaceResume,
+  saveParsedProfile,
+  uploadResumeFile,
+} from "../../../../../database/queries/resumes.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -18,83 +25,91 @@ const newUser = async () => {
   await client.query("insert into profiles (id) values ($1)", [user]);
   return user;
 };
-const add = (user: string, hash: string, limit = 5) => addResume(user, `${user}/${hash}.pdf`, hash, limit);
 const rows = async (user: string) =>
-  (await client.query("select file_hash, parse_status, gemini_profile from resumes where user_id = $1 order by file_hash", [user])).rows;
+  (await client.query("select id, file_hash, parse_status, gemini_profile, parses_today from resumes where user_id = $1", [user])).rows;
+const quietly = async (run: () => Promise<void>) => {
+  const log = console.log;
+  console.log = () => {};
+  try {
+    await run();
+  } finally {
+    console.log = log;
+  }
+};
 
 // The resume queries against the database and Storage, each test with a user of its own, deleted after with their files.
 describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(() => client.connect());
 
   after(async () => {
-    for (const user of users) {
-      const { data } = await supabase.storage.from("resumes").list(user);
-      if (data?.length) await supabase.storage.from("resumes").remove(data.map((file) => `${user}/${file.name}`));
-    }
+    await supabase.storage.from("resumes").remove(users);
     await client.query("delete from auth.users where id = any($1::uuid[])", [users]);
     await client.end();
   });
 
-  it("counts the uploads of the last 24 hours, each a row, against the day's limit", async () => {
+  it("keeps one row a user: a new upload replaces it, parsing, without the parse before it", async () => {
     const user = await newUser();
-    await add(user, "old");
-    await client.query("update resumes set uploaded_at = now() - interval '25 hours' where user_id = $1 and file_hash = 'old'", [user]);
-    for (const hash of ["a", "b", "c", "d"]) assert.equal((await add(user, hash))?.added, true);
-    // Uploaded again, a file that didn't fail returns its row, whatever the count.
-    assert.deepEqual([(await add(user, "a"))?.added, (await add(user, "a"))?.row.file_path], [false, `${user}/a.pdf`]);
-    assert.equal((await add(user, "e"))?.added, true);
-    assert.equal(await add(user, "f"), null, "a sixth in 24 hours");
-    // A failed one uploaded again is a new upload, so it counts too.
-    await client.query("update resumes set parse_status = 'failed' where user_id = $1 and file_hash = 'a'", [user]);
-    assert.equal(await add(user, "a"), null);
-    assert.equal((await add(user, "a", 7))?.added, true);
+    const first = await replaceResume(user, "a", 5);
+    await client.query(`update resumes set parse_status = 'ready', gemini_profile = '{"summary": "s"}' where user_id = $1`, [user]);
+    const second = await replaceResume(user, "b", 5);
+    assert.equal(second?.id, first?.id);
     assert.deepEqual(
-      (await rows(user))
-        .filter((r) => r.file_hash === "a")
-        .map((r) => r.parse_status)
-        .sort(),
-      ["failed", "parsing"],
+      (await rows(user)).map((r) => [r.file_hash, r.parse_status, r.gemini_profile, r.parses_today]),
+      [["b", "parsing", null, 2]],
     );
   });
 
-  it("makes one row of two uploads of a file at once", async () => {
+  it("refuses a parse past the day's limit, changing nothing, and starts a new day 24 hours after the first", async () => {
     const user = await newUser();
-    const [first, second] = await Promise.all([add(user, "a"), add(user, "a")]);
-    assert.deepEqual([first?.added, second?.added].sort(), [false, true]);
-    assert.equal(first?.row.id, second?.row.id);
+    for (const hash of ["a", "b", "c", "d", "e"]) assert.ok(await replaceResume(user, hash, 5));
+    assert.equal(await replaceResume(user, "f", 5), null, "a sixth");
+    assert.deepEqual(
+      (await rows(user)).map((r) => [r.file_hash, r.parses_today]),
+      [["e", 5]],
+    );
+    await client.query("update resumes set parse_window_started_at = now() - interval '25 hours' where user_id = $1", [user]);
+    assert.equal((await replaceResume(user, "f", 5))?.file_hash, "f");
+    assert.deepEqual(
+      (await rows(user)).map((r) => r.parses_today),
+      [1],
+    );
   });
 
-  it("retires the resumes before one: deleted after a day, kept failed without their parse until then, their files deleted", async () => {
+  it("replaces the row once each for two uploads at once", async () => {
     const user = await newUser();
-    // A resume of the user's, uploaded age ago, its file stored.
-    const insert = async (hash: string, name: string, status: string, age: string) => {
-      const { rows: inserted } = await client.query<ResumeRow>(
-        `insert into resumes (user_id, file_path, file_hash, parse_status, gemini_profile, uploaded_at)
-         values ($1, $2, $3, $4, '{"summary": "s"}', now() - $5::interval)
-         returning id, user_id, file_path, parse_status, uploaded_at::text`,
-        [user, `${user}/${name}`, hash, status, age],
-      );
-      await uploadResumeFile(inserted[0]!.file_path, new Uint8Array(Buffer.from("%PDF-1.7")), "application/pdf");
-      return inserted[0]!;
-    };
-    await insert("expired", "Old.pdf", "ready", "3 days");
-    await insert("recent", "Recent.pdf", "ready", "3 hours");
-    await insert("same", "Same.pdf", "failed", "2 hours");
-    const keep = await insert("keep", "Keep.pdf", "ready", "1 hour");
-    await insert("newer", "Same.pdf", "parsing", "0 hours");
-
-    await deleteOlderResumes(keep);
-    // Same.pdf's file is the newer upload's, still parsing.
-    const { data: files } = await supabase.storage.from("resumes").list(user);
-    assert.deepEqual(files?.map((file) => file.name).sort(), ["Keep.pdf", "Same.pdf"]);
+    const [first, second] = await Promise.all([replaceResume(user, "a", 5), replaceResume(user, "b", 5)]);
+    assert.equal(first?.id, second?.id);
     assert.deepEqual(
-      (await rows(user)).map((r) => [r.file_hash, r.parse_status, r.gemini_profile !== null]),
-      [
-        ["keep", "ready", true],
-        ["newer", "parsing", true],
-        ["recent", "failed", false],
-        ["same", "failed", false],
-      ],
+      (await rows(user)).map((r) => r.parses_today),
+      [2],
     );
+  });
+
+  it("saves a parse, or marks it failed, only for the upload it read", async () => {
+    const user = await newUser();
+    await replaceResume(user, "a", 5);
+    await replaceResume(user, "b", 5);
+    assert.equal(await saveParsedProfile(user, "a", { summary: "a" }), false, "a was replaced");
+    await quietly(() => markResumeFailed(user, "a", "replaced"));
+    assert.deepEqual(
+      (await rows(user)).map((r) => r.parse_status),
+      ["parsing"],
+    );
+    assert.equal(await saveParsedProfile(user, "b", { summary: "b" }), true);
+    assert.deepEqual(
+      (await rows(user)).map((r) => [r.parse_status, r.gemini_profile]),
+      [["ready", { summary: "b" }]],
+    );
+  });
+
+  it("keeps a file an upload still parsing uses, and deletes it once that parse is over", async () => {
+    const user = await newUser();
+    const row = await replaceResume(user, "a", 5);
+    await uploadResumeFile(row!.file_path, new Uint8Array(Buffer.from("%PDF-1.7")), "application/pdf");
+    await deleteResumeFile(user, row!.file_path);
+    assert.ok(await downloadResumeFile(row!.file_path));
+    await client.query("update resumes set parse_status = 'ready' where user_id = $1", [user]);
+    await deleteResumeFile(user, row!.file_path);
+    assert.equal(await downloadResumeFile(row!.file_path), null);
   });
 });

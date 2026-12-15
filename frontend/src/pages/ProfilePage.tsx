@@ -82,11 +82,8 @@ export function ProfilePage({
         <Section title="Resume">
           {resume ? (
             <div className="file">
-              <span className="badge" aria-hidden="true">
-                {resume.fileName && /\.docx?$/i.test(resume.fileName) ? "DOC" : "PDF"}
-              </span>
               <div>
-                <strong style={{ overflowWrap: "anywhere" }}>{resume.fileName || "Your resume"}</strong>
+                <strong>Your resume</strong>
               </div>
               <label className="ghost">
                 <UploadIcon />

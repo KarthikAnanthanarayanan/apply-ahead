@@ -41,13 +41,8 @@ test.beforeAll(async ({}, testInfo) => {
 
 test.afterAll(async () => {
   if (!userId) return;
-  const resumes = admin.storage.from("resumes");
-  const { data: files, error: listError } = await resumes.list(userId, { limit: 1000 });
-  if (listError) throw listError;
-  if (files.length > 0) {
-    const { error: removeError } = await resumes.remove(files.map((file) => `${userId}/${file.name}`));
-    if (removeError) throw removeError;
-  }
+  const { error: removeError } = await admin.storage.from("resumes").remove([userId]);
+  if (removeError) throw removeError;
   const { error } = await admin.auth.admin.deleteUser(userId);
   userId = null;
   if (error && !/not.?found/i.test(error.message)) throw error;
@@ -121,7 +116,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
 
   await expect(dialog.getByRole("heading", { name: "Reading your resume" })).toBeVisible();
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
-  await expect(page.getByText("jack-obrien.pdf")).toBeVisible();
+  await expect(page.getByText("Your resume", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/#jobs$/);

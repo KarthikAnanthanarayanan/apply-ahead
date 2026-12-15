@@ -18,7 +18,7 @@ import { rateLimit } from "./middleware.js";
 export interface SignedInServices {
   userIdFromToken: (token: string) => Promise<string | null>; // null when the token isn't valid
   loadResumeStatus: (userId: string) => Promise<ResumeStatus | null>;
-  uploadResume: (userId: string, bytes: Uint8Array, fileName: string | null) => Promise<UploadResult>;
+  uploadResume: (userId: string, bytes: Uint8Array) => Promise<UploadResult>;
   confirmProfile: (userId: string, body: unknown) => Promise<ConfirmResult>;
   listYours: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
   listApplied: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
@@ -164,7 +164,6 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
       resumeId: resume.resumeId,
       status: resume.status,
       ...(resume.status === "ready" ? { profile: resume.profile } : {}),
-      fileName: resume.fileName,
     });
   });
 
@@ -181,7 +180,7 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
     const upload = UploadSchema.safeParse(await c.req.parseBody().catch(() => ({})));
     if (!upload.success) return c.json({ error: upload.error.issues.map((issue) => issue.message).join("; ") }, 400);
     const bytes = new Uint8Array(await upload.data.file.arrayBuffer());
-    const result = await services.uploadResume(c.get("userId"), bytes, upload.data.file.name);
+    const result = await services.uploadResume(c.get("userId"), bytes);
     if (!result.ok) return c.json({ error: result.reason }, 400);
     return c.json({ resumeId: result.resumeId, status: result.status });
   });

@@ -13,8 +13,7 @@ export async function startAdhocWork(boss: PgBoss): Promise<void> {
   await boss.work(
     PARSE_RESUME,
     { includeMetadata: true, localConcurrency: settings.resumeParseConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
-    ([job]: JobWithMetadata<ParseResumeData>[]) =>
-      logFailure(job!.name, () => parseResume((data) => queueForUser(boss, PARSE_RESUME, data), job!.data, isLastAttempt(job!))),
+    ([job]: JobWithMetadata<ParseResumeData>[]) => logFailure(job!.name, () => parseResume(job!.data, isLastAttempt(job!))),
   );
 
   await boss.work(

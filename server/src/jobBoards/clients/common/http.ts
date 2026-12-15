@@ -1,5 +1,4 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { errorMessage } from "../../../errorMessage.js";
 import { settings } from "../../../../../database/env.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
@@ -25,7 +24,7 @@ export async function request(
       });
     } catch (err) {
       if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `timed out after ${timeoutMs / 1000}s` };
-      return { ok: false, reason: `network error: ${errorMessage(err)}` };
+      return { ok: false, reason: `network error: ${(err as Error).message}` };
     }
     if ((res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
@@ -46,7 +45,7 @@ export async function request(
     // The timeout covers reading the body too: a big board can run out of time mid-download.
     if (err instanceof Error && err.name === "TimeoutError")
       return { ok: false, reason: `timed out after ${timeoutMs / 1000}s reading the response` };
-    return { ok: false, reason: `network error: ${errorMessage(err)}` };
+    return { ok: false, reason: `network error: ${(err as Error).message}` };
   }
   // "application/json", and Teamtailor's "application/feed+json" (return for HTML pages)
   if (!/json/i.test(res.headers.get("content-type") ?? "")) return { ok: true, body: bodyText };
@@ -61,7 +60,7 @@ export async function request(
       }),
     };
   } catch (err) {
-    return { ok: false, reason: `invalid JSON: ${errorMessage(err)}` };
+    return { ok: false, reason: `invalid JSON: ${(err as Error).message}` };
   }
 }
 

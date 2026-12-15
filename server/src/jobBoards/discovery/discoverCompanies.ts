@@ -5,7 +5,6 @@ import { isCrawlSearched, saveCrawlRun } from "../../../../database/queries/craw
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
 import { withBoardTurn } from "../clients/common/concurrency.js";
-import { errorMessage } from "../../errorMessage.js";
 
 // For getting latest snapshot
 const CC_INDEXES_URL = "https://data.commoncrawl.org/cc-index/collections";
@@ -219,7 +218,7 @@ export async function readBlock(
   try {
     lines = gunzipSync(res.body).toString().split("\n");
   } catch (err) {
-    console.warn(`${indexId} ${block.file}@${block.offset}: ${errorMessage(err)}, skipped`);
+    console.warn(`${indexId} ${block.file}@${block.offset}: ${(err as Error).message}, skipped`);
     return null;
   }
 
@@ -261,7 +260,7 @@ async function commonCrawlGet(url: string, range?: string): Promise<{ ok: true; 
       // Only for non-busy / rate-limit errors do u return error
       if (res.status !== 429 && res.status < 500) return { ok: false, reason };
     } catch (err) {
-      reason = errorMessage(err);
+      reason = (err as Error).message;
     } finally {
       lastCcRequestEndedAt = Date.now();
     }

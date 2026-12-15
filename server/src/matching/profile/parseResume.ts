@@ -1,9 +1,7 @@
 import { retrySave } from "../../../../database/client.js";
 import {
-  deleteOlderResumes,
   deleteResumeFile,
   downloadResumeFile,
-  loadLatestResume,
   loadResume,
   markResumeFailed,
   type ResumeRow,
@@ -14,11 +12,9 @@ import { GeminiDailyQuotaError, GeminiRefusedError } from "../gemini/geminiClien
 import { FairLine } from "../gemini/generate.js";
 import { detectFormat, READERS, readers } from "./readResumeText.js";
 import { UNSUPPORTED_FILE } from "./uploadResume.js";
-import { errorMessage } from "../../errorMessage.js";
 
 export interface ParseResumeData {
   userId: string;
-  resumeId: string;
   reparse?: boolean; // a file read before and failed, uploaded again: its Gemini request waits behind first uploads
 }
 
@@ -27,7 +23,6 @@ const MAX_TEXT_CHARS = 30_000; // about 10 pages, keeps one Gemini request small
 
 const SCANNED_FILE = "No text was found in the file. Upload a resume with selectable text, not a scan.";
 const GEMINI_FAILED = "We couldn't read your resume just now. Please upload it again.";
-const SUPERSEDED = "A newer resume was uploaded.";
 const NOT_A_RESUME = "This doesn't look like a resume. Upload one with your experience, education or skills.";
 const FILE_GONE = "We couldn't find the file. Please upload it again.";
 class UnparseableResume extends Error {}
@@ -36,21 +31,18 @@ class UnparseableResume extends Error {}
 // milliseconds once its thread is up, so many uploads at once queue here briefly, the user's first upload first.
 const reading = new FairLine(() => ({ maxInFlight: READERS, perWindow: Number.MAX_SAFE_INTEGER }));
 
-// Resumes this process has already asked Gemini to read: asking again (pg-boss retrying the job) is a retry, which
-// waits behind first uploads. Forgotten once the resume is parsed or has failed for good.
+// Uploads (user and file hash) this process has already asked Gemini to read: asking again (pg-boss retrying the job)
+// is a retry, which waits behind first uploads. Forgotten once the upload is parsed or has failed for good.
 const askedBefore = new Set<string>();
 
-export async function parseResume(
-  queueParse: (data: ParseResumeData) => Promise<void>,
-  { userId, resumeId, reparse }: ParseResumeData,
-  lastAttempt: boolean,
-): Promise<void> {
-  const resume = await loadResume(resumeId);
+// Parses the user's upload. One replaced by a newer upload while it parsed isn't saved: saving checks the row's file hash.
+export async function parseResume({ userId, reparse }: ParseResumeData, lastAttempt: boolean): Promise<void> {
+  const resume = await loadResume(userId);
   if (!resume || resume.parse_status !== "parsing") {
-    console.log(`resume ${resumeId}: deleted or already parsed, skipping`);
+    console.log(`user ${userId}: resume deleted or already parsed, skipping`);
     return;
   }
-  if (await supersede(queueParse, resume)) return;
+  const upload = `${userId}:${resume.file_hash}`;
 
   let profile;
   try {
@@ -64,7 +56,7 @@ export async function parseResume(
         text = await readers.read(bytes, format);
       } catch (err) {
         // The reader's own reasons are told to the user; other errors, which can hold server paths, only logged.
-        const reason = errorMessage(err);
+        const reason = (err as Error).message;
         if (READER_REASONS.some((pattern) => pattern.test(reason))) throw new UnparseableResume(`The file couldn't be read: ${reason}`);
         console.warn(`resume text extraction failed: ${reason}`);
         throw new UnparseableResume("The file couldn't be read.");
@@ -76,18 +68,18 @@ export async function parseResume(
       if (!YEAR.test(text) || !(sections >= 2 || (sections === 1 && CONTACT.test(text)))) throw new UnparseableResume(NOT_A_RESUME);
       return text;
     });
-    const requester = { key: userId, again: reparse === true || askedBefore.has(resume.id) };
-    askedBefore.add(resume.id);
+    const requester = { key: userId, again: reparse === true || askedBefore.has(upload) };
+    askedBefore.add(upload);
     profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`, requester);
   } catch (err) {
     if (err instanceof UnparseableResume) {
-      await markResumeFailed(resume.id, err.message);
+      await markResumeFailed(userId, resume.file_hash, err.message);
       await deleteFile(resume);
       return;
     }
-    if (!(await loadResume(resume.id))) {
-      askedBefore.delete(resume.id);
-      console.log(`resume ${resume.id}: deleted while it was being parsed`);
+    if (!(await loadResume(userId))) {
+      askedBefore.delete(upload);
+      console.log(`user ${userId}: resume deleted while it was being parsed`);
       await deleteFile(resume);
       return;
     }
@@ -95,25 +87,23 @@ export async function parseResume(
     // the daily quota, so the user is told now instead of after every retry fails.
     const refused = err instanceof GeminiDailyQuotaError || err instanceof GeminiRefusedError;
     if (lastAttempt || refused) {
-      askedBefore.delete(resume.id);
-      await markResumeFailed(resume.id, GEMINI_FAILED);
+      askedBefore.delete(upload);
+      await markResumeFailed(userId, resume.file_hash, GEMINI_FAILED);
       await deleteFile(resume);
     }
     if (refused) return;
     throw err;
   }
-  askedBefore.delete(resume.id);
+  askedBefore.delete(upload);
 
-  if (await supersede(queueParse, resume)) return;
-  const saved = await retrySave(() => saveParsedProfile(resume.id, profile));
+  const saved = await retrySave(() => saveParsedProfile(userId, resume.file_hash, profile));
   if (!saved) {
-    console.log(`resume ${resume.id}: deleted while it was being parsed`);
+    console.log(`user ${userId}: resume replaced or deleted while it was being parsed, discarding`);
     await deleteFile(resume);
     return;
   }
   await deleteFile(resume);
-  await deleteOlderResumes(resume);
-  console.log(`user ${userId}: resume ${resume.id} parsed`);
+  console.log(`user ${userId}: resume parsed`);
 }
 
 // The headings a resume has, at least two of which it names.
@@ -130,22 +120,11 @@ const RESUME_SECTIONS: RegExp[] = [
 const YEAR = /\b(19[6-9]\d|20[0-4]\d)\b/;
 const CONTACT = /[\w.+-]+@[\w-]+\.[\w.]+|(\+?61|\b0)[2-478](\s?\d){8}\b|linkedin\.com/i;
 
-// When a newer upload exists, marks this one failed and makes sure the newest one is queued.
-async function supersede(queueParse: (data: ParseResumeData) => Promise<void>, resume: ResumeRow): Promise<boolean> {
-  const latest = await loadLatestResume(resume.user_id);
-  if (!latest || latest.id === resume.id) return false;
-  console.log(`resume ${resume.id}: replaced by newer upload ${latest.id}, discarding`);
-  await markResumeFailed(resume.id, SUPERSEDED);
-  await deleteFile(resume);
-  if (latest.parse_status === "parsing") await queueParse({ userId: resume.user_id, resumeId: latest.id });
-  return true;
-}
-
 // A resume's file is needed only while it parses: it's deleted as soon as the parse is saved, or the resume fails for
-// good, is replaced by a newer upload or is deleted. Only the parse is kept, and the file's path for its name.
+// good, is replaced by a newer upload or is deleted. Only the parse is kept.
 async function deleteFile(resume: ResumeRow): Promise<void> {
-  await retrySave(() => deleteResumeFile(resume)).catch((err) =>
-    console.error(`resume ${resume.id}: deleting its file failed: ${errorMessage(err)}`),
+  await retrySave(() => deleteResumeFile(resume.user_id, resume.file_path)).catch((err) =>
+    console.error(`user ${resume.user_id}: deleting their resume file failed: ${(err as Error).message}`),
   );
 }
 

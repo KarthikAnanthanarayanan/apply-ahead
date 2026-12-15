@@ -3,7 +3,6 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { ScoringProfileSchema, type ResumeProfile } from "../profile/profileSchemas.js";
 import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
-import { errorMessage } from "../../errorMessage.js";
 import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
@@ -44,7 +43,7 @@ export async function scoreMatches(
   const [savedProfile, parsedResume, jobCount] = await Promise.all([
     loadProfileForScoring(userId),
     loadLatestResumeProfile(userId).catch((err) => {
-      errors.push(`loading their resume failed: ${errorMessage(err)}`);
+      errors.push(`loading their resume failed: ${(err as Error).message}`);
       return null;
     }),
     databasePool()
@@ -92,7 +91,7 @@ export async function scoreMatches(
     );
     return { outcome: "scored", stats, errors };
   } catch (err) {
-    errors.push(`scoring failed: ${errorMessage(err)}`);
+    errors.push(`scoring failed: ${(err as Error).message}`);
     return { outcome: "scored", stats: null, errors };
   }
 }

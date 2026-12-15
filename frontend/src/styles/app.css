@@ -482,7 +482,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .file .ghost{min-height:40px;padding:0 14px}
 .file-empty{background:var(--tint);border-color:transparent}
 .file-empty p{flex:1 1 240px}
-.badge{flex:0 0 36px;height:44px;border-radius:var(--r-sm);border:1px solid var(--line-strong);display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font:600 11px var(--body);color:var(--slate)}
 .items{margin:0;padding:0;list-style:none;display:flex;flex-direction:column}
 .item{display:flex;flex-direction:column;gap:10px;padding:14px 0}
 .item:first-child{padding-top:6px}

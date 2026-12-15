@@ -10,7 +10,6 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { jobSummaryText } from "./summaryText.js";
 import { embedBatchSize, embedByBatch, embedContent } from "./embedWithGemini.js";
 import { GeminiDailyQuotaError } from "../gemini/geminiClient.js";
-import { errorMessage } from "../../errorMessage.js";
 
 // gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
 // "Task types with Embeddings 2"). Each prefix below stands for the task type gemini-embedding-001 would be given.
@@ -191,7 +190,7 @@ async function embedInBatches<T>(
         result.quotaReached = true;
         break;
       }
-      result.errors.push(`${label} ${start + 1}-${start + batch.length}: ${errorMessage(err)}`);
+      result.errors.push(`${label} ${start + 1}-${start + batch.length}: ${(err as Error).message}`);
     }
   }
   return result;

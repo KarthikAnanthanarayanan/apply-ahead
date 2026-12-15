@@ -1,41 +1,32 @@
-import { loadLatestParsedProfile, loadLatestResume, loadParsedProfile, type ParseStatus } from "../../../../database/queries/resumes.js";
+import { loadParsedProfile, loadResume, type ParseStatus, type ResumeRow } from "../../../../database/queries/resumes.js";
 import { ResumeProfileSchema, type ResumeProfile } from "./profileSchemas.js";
 
 export interface ResumeStatus {
   resumeId: string;
   status: ParseStatus;
   profile: ResumeProfile | null;
-  fileName: string | null;
 }
 
-// What the frontend polls after an upload: the newest upload's status, with the profile once it's ready.
+// What the frontend polls after an upload: the upload's status, with the profile once it's ready.
 export async function loadResumeStatus(userId: string): Promise<ResumeStatus | null> {
-  const latest = await loadLatestResume(userId);
-  if (!latest) return null;
-  // Every attempt at a parse is over well within this. One still parsing after it lost its queued parse (the worker
-  // stopped during its last attempt), and would otherwise be polled forever; uploading the file again queues it again.
-  const stale = latest.parse_status === "parsing" && Date.now() - Date.parse(latest.uploaded_at) > STALE_PARSE_MS;
-  return {
-    resumeId: latest.id,
-    status: stale ? "failed" : latest.parse_status,
-    profile: latest.parse_status === "ready" ? asProfile(await loadParsedProfile(latest.id)) : null,
-    fileName: fileNameOf(latest.file_path),
-  };
+  const resume = await loadResume(userId);
+  if (!resume) return null;
+  const status = statusOf(resume);
+  return { resumeId: resume.id, status, profile: status === "ready" ? asProfile(await loadParsedProfile(userId)) : null };
 }
 
-// The name a resume was uploaded under, from its file's path as resumeFilePath (uploadResume.ts) encodes it; null when it
-// had none.
-export function fileNameOf(filePath: string): string | null {
-  const name = filePath.slice(filePath.indexOf("/") + 1);
-  if (!name) return null;
-  return name.replace(/(?:=[0-9A-F]{2})+/g, (run) => Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"));
+// Every attempt at a parse is over well within STALE_PARSE_MS. One still parsing after it lost its queued parse (the
+// worker stopped during its last attempt) counts as failed, so it isn't polled forever and uploading it again parses it.
+export function statusOf(resume: ResumeRow): ParseStatus {
+  const stale = resume.parse_status === "parsing" && Date.now() - Date.parse(resume.uploaded_at) > STALE_PARSE_MS;
+  return stale ? "failed" : resume.parse_status;
 }
 
 const STALE_PARSE_MS = 60 * 60_000;
 
-// The newest parsed resume. While a newer upload is still parsing, or failed, this is the one before it.
+// The user's parsed resume; null while their upload is parsing, or when it failed.
 export async function loadLatestResumeProfile(userId: string): Promise<ResumeProfile | null> {
-  return asProfile(await loadLatestParsedProfile(userId));
+  return asProfile(await loadParsedProfile(userId));
 }
 
 const asProfile = (raw: unknown): ResumeProfile | null => {

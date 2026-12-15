@@ -9,8 +9,8 @@ import { clientAddressReader } from "../middleware.js";
 
 const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
 const RESUMES: Record<string, ResumeStatus> = {
-  alice: { resumeId: "r-alice", status: "ready", profile: null, fileName: "Alice Resume.pdf" },
-  bob: { resumeId: "r-bob", status: "failed", profile: null, fileName: null },
+  alice: { resumeId: "r-alice", status: "ready", profile: null },
+  bob: { resumeId: "r-bob", status: "failed", profile: null },
 };
 
 function app(overrides: Partial<SignedInServices & PublicServices> = {}, options: Parameters<typeof createApp>[1] = {}) {
@@ -75,7 +75,7 @@ describe("GET /api/resume", () => {
   it("returns the signed-in user's resume", async () => {
     const res = await app().request("/api/resume", { headers: auth("alice-token") });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { resumeId: "r-alice", status: "ready", profile: null, fileName: "Alice Resume.pdf" });
+    assert.deepEqual(await res.json(), { resumeId: "r-alice", status: "ready", profile: null });
   });
 
   it("can't read another user's resume", async () => {
@@ -95,7 +95,7 @@ describe("GET /api/resume", () => {
 
   it("says a parse failed without saying why", async () => {
     const res = await app().request("/api/resume", { headers: auth("bob-token") });
-    assert.deepEqual(await res.json(), { resumeId: "r-bob", status: "failed", fileName: null });
+    assert.deepEqual(await res.json(), { resumeId: "r-bob", status: "failed" });
   });
 
   it("returns 404 when the user has no resume", async () => {
@@ -125,7 +125,7 @@ function upload(deps: Partial<SignedInServices>, bytes: Uint8Array | string, nam
 describe("POST /api/resume", () => {
   // The real uploadResume: an unusable file is rejected before it touches storage, the database or pg-boss.
   const realUpload: Partial<SignedInServices> = {
-    uploadResume: (userId, bytes, fileName) => uploadResume(undefined as never, userId, bytes, fileName),
+    uploadResume: (userId, bytes) => uploadResume(undefined as never, userId, bytes),
   };
 
   it("rejects a file that isn't a PDF or .docx, whatever its name says", async () => {

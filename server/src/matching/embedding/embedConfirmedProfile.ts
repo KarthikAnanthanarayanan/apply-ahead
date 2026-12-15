@@ -3,7 +3,6 @@ import { embedNew, embedTitles, queryText, toVector } from "./embedAndSave.js";
 import { embedContent } from "./embedWithGemini.js";
 import { loadLatestResumeProfile } from "../profile/loadParsedResume.js";
 import { databasePool } from "../../../../database/client.js";
-import { errorMessage } from "../../errorMessage.js";
 import { personGrade } from "../profile/personStageAndGrade.js";
 import type { ScoringProfile } from "../profile/profileSchemas.js";
 import { profileDetails, profileHash, profileText } from "./profileText.js";
@@ -21,7 +20,7 @@ const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors
       return result.stored;
     },
     (err) => {
-      errors.push(`embedding their ${what} failed: ${errorMessage(err)}`);
+      errors.push(`embedding their ${what} failed: ${(err as Error).message}`);
       return new Set<string>();
     },
   );
@@ -37,7 +36,7 @@ export async function embedConfirmedProfile(
 ): Promise<{ changed: boolean; errors: string[] }> {
   const errors: string[] = [];
   const parsedResume = await loadLatestResumeProfile(userId).catch((err) => {
-    errors.push(`loading their resume failed: ${errorMessage(err)}`);
+    errors.push(`loading their resume failed: ${(err as Error).message}`);
     return null;
   });
   const details = profileDetails(profile, parsedResume);
@@ -66,7 +65,7 @@ export async function embedConfirmedProfile(
           .then(
             () => true,
             (err) => {
-              errors.push(`embedding their profile failed: ${errorMessage(err)}`);
+              errors.push(`embedding their profile failed: ${(err as Error).message}`);
               return false;
             },
           ),

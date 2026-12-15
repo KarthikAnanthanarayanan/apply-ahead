@@ -1,7 +1,6 @@
 import pg from "pg";
 import { databasePool } from "../../../../database/client.js";
 import { requireEnv } from "../../../../database/env.js";
-import { errorMessage } from "../../errorMessage.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
 // A scoring run's events reach the API (GET /jobs/stream) by Postgres NOTIFY on CHANNEL. An event names the user and
@@ -23,7 +22,7 @@ function reconnect(listener: Listener, next: pg.Client, err?: unknown) {
   listener.client = null;
   next.end().catch(() => {});
   if (listener.stopped) return;
-  if (err) console.warn(`The scoring events connection dropped, connecting again: ${errorMessage(err)}`);
+  if (err) console.warn(`The scoring events connection dropped, connecting again: ${(err as Error).message}`);
   setTimeout(() => void connect(listener), 2_000).unref();
 }
 
@@ -100,5 +99,5 @@ async function notifyApi(userId: string, runId: string, event: RunEvent | { kind
   const payload = JSON.stringify({ userId, runId, ...event });
   await databasePool()
     .query("select pg_notify($1, $2)", [CHANNEL, payload])
-    .catch((err) => console.warn(`Telling the API about user ${userId}'s scoring failed: ${errorMessage(err)}`));
+    .catch((err) => console.warn(`Telling the API about user ${userId}'s scoring failed: ${(err as Error).message}`));
 }

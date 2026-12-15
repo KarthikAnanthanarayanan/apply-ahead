@@ -44,7 +44,7 @@ const app = createApp(
   {
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
     loadResumeStatus,
-    uploadResume: (userId, bytes, fileName) => uploadResume((data) => queueForUser(boss, PARSE_RESUME, data), userId, bytes, fileName),
+    uploadResume: (userId, bytes) => uploadResume((data) => queueForUser(boss, PARSE_RESUME, data), userId, bytes),
     confirmProfile: (userId, body) =>
       confirmProfile(
         {

@@ -12,7 +12,6 @@ export interface ResumeProfile {
 export interface ResumeStatus {
   status: "parsing" | "ready" | "failed";
   profile?: ResumeProfile | null;
-  fileName: string | null;
 }
 
 export async function fetchLatestResume(token: string): Promise<ResumeStatus | null> {
