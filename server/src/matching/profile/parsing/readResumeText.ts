@@ -43,16 +43,7 @@ async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<str
     .trim();
 }
 
-let line: Promise<unknown> = Promise.resolve();
-
-// extracts text from resume before AI and uses seperate threads so we can control timeouts / CPU spins
-export function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
-  const read = line.then(() => readInThread(bytes, format));
-  line = read.catch(() => {});
-  return read;
-}
-
-async function readInThread(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
+export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
   const reader = new Worker(new URL(import.meta.url), { workerData: READER, resourceLimits: { maxOldGenerationSizeMb: HEAP_MB } });
   const timer = setTimeout(() => void reader.terminate(), TIMEOUT_MS);
   try {

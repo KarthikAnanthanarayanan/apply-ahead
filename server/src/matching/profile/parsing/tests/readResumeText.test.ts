@@ -92,23 +92,8 @@ describe("readResumeText", () => {
     mock.timers.enable({ apis: ["setTimeout"] });
     try {
       const read = readResumeText(NURSE, PDF);
-      await new Promise(setImmediate);
       mock.timers.tick(30_000);
       await assert.rejects(read, /took longer than 30s/);
-    } finally {
-      mock.timers.reset();
-    }
-  });
-
-  it("reads two files started together one after the other: the second's 30s starts when the first ends", async () => {
-    mock.timers.enable({ apis: ["setTimeout"] });
-    try {
-      const first = readResumeText(NURSE, PDF);
-      const second = readResumeText(NURSE, PDF);
-      await new Promise(setImmediate);
-      mock.timers.tick(30_000);
-      await assert.rejects(first, /took longer than 30s/);
-      assert.match(await second, /Registered nurse/);
     } finally {
       mock.timers.reset();
     }
