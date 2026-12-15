@@ -430,13 +430,10 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="1585" y="2237" class="s">sections · a year · contact</text>
 <rect x="1729" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
 <text x="1824" y="2215" class="t">Ask Gemini</text>
-<text x="1824" y="2237" class="s">on demand</text>
+<text x="1824" y="2237" class="s">kept to the schema · used as is</text>
 <rect x="1968" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2063" y="2215" class="t">Name in summary?</text>
-<text x="2063" y="2237" class="s">ask again, then drop it</text>
-<rect x="2207" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2302" y="2215" class="t">Save the parse</text>
-<text x="2302" y="2237" class="s">then delete the file</text>
+<text x="2063" y="2215" class="t">Save the parse</text>
+<text x="2063" y="2237" class="s">then delete the file</text>
 <path d="M246,2220 L295,2220" class="a"/>
 <path d="M485,2220 L534,2220" class="a"/>
 <path d="M724,2220 L773,2220" class="a"/>
@@ -445,7 +442,6 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1441,2220 L1490,2220" class="a"/>
 <path d="M1680,2220 L1729,2220" class="a"/>
 <path d="M1919,2220 L1968,2220" class="a"/>
-<path d="M2158,2220 L2207,2220" class="a"/>
 <text x="56" y="2336" class="h">PROFILE</text>
 <rect x="56" y="2358" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
 <text x="151" y="2391" class="t">Parsing screen</text>
@@ -722,7 +718,7 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <path d="M1107,1906 L1107,1954 L28,1954 L28,2044 L56,2044" class="a"/>
 <text x="567" y="1947" class="l" style="text-anchor:middle">new user</text>
 <path d="M1585,2082 L1585,2130 L28,2130 L28,2220 L56,2220" class="a"/>
-<path d="M2302,2258 L2302,2306 L28,2306 L28,2396 L56,2396" class="a"/>
+<path d="M2063,2258 L2063,2306 L28,2306 L28,2396 L56,2396" class="a"/>
 <path d="M2302,2434 L2302,2458 L176,2458 L176,2534" class="a"/>
 <text x="1107" y="2451" class="l" style="text-anchor:middle">full run, right away</text>
 <path d="M2397,1868 L2425,1868 L2425,2484 L216,2484 L216,2534" class="a"/>
