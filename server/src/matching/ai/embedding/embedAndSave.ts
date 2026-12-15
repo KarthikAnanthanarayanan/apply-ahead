@@ -81,10 +81,7 @@ export const SUMMARY_DIMENSIONS = 128;
 const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
 
 // Embeds the titles titleMatch compares that title_embeddings doesn't have yet (null: every job title without one).
-export async function embedTitles(
-  titles: string[] | null,
-  batchSize: number | null = null,
-): Promise<EmbedResult & { stored: Set<string> }> {
+export async function embedTitles(titles: string[] | null, batchSize: number | null = null): Promise<number> {
   const titlesToEmbed =
     titles ??
     (
@@ -97,15 +94,10 @@ export async function embedTitles(
   return embedNew(titlesToEmbed, "title_embeddings", "title", "titles", batchSize);
 }
 
-// Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, and says which of them it
-// has now (stored). A text another save added first keeps its own embedding.
-export async function embedNew(
-  texts: string[],
-  table: string,
-  key: string,
-  label: string,
-  batchSize: number | null,
-): Promise<EmbedResult & { stored: Set<string> }> {
+// Embeds the texts a table keyed by text (role_summaries, title_embeddings) doesn't have yet, saving each batch as it's
+// embedded, and says how many it embedded. Throws once every batch was tried when one failed or Gemini's daily quota ran
+// out: the batches saved stay. A text another save added first keeps its own embedding.
+export async function embedNew(texts: string[], table: string, key: string, label: string, batchSize: number | null): Promise<number> {
   const distinct = [...new Set(texts)];
   const stored = new Set<string>();
   for (const batch of requestSizedBatches(distinct)) {
@@ -120,12 +112,13 @@ export async function embedNew(
       const rows = batch.map((text, i) => ({ [key]: text, embedding: summaryVector(vectors[i]!) }));
       const { error } = await supabase.from(table).upsert(rows, { onConflict: key, ignoreDuplicates: true });
       if (error) throw new Error(`Could not save ${table}: ${error.message}`);
-      for (const text of batch) stored.add(text);
     },
     label,
     batchSize,
   );
-  return { ...result, stored };
+  if (result.errors.length > 0) throw new Error(result.errors.join("; "));
+  if (result.quotaReached) throw dailyQuotaUsedUp;
+  return result.embedded;
 }
 
 // Embeds the summaries of jobs still without a summary embedding (of jobs with these clean titles, or every job), once

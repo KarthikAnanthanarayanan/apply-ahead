@@ -107,8 +107,13 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   it("embeds on a retry only what's still missing", async () => {
     const roles = { ...profile, wanted_roles: [`Cosmonaut ${run}`] };
     await saveProfile(user, roles);
+    await client.query("update profiles set profile_embedding = null where id = $1", [user]);
     gemini("role summaries");
     await assert.rejects(embedConfirmedProfile(user, roles, "third"));
+    // It throws at the first failure, while the title and the profile are still being embedded and saved.
+    const waitingFor = `select not exists (select 1 from title_embeddings where title = $2)
+      or (select profile_embedding is null from profiles where id = $1) as waiting`;
+    while ((await client.query(waitingFor, [user, `cosmonaut ${run}`])).rows[0].waiting) await new Promise((done) => setTimeout(done, 10));
     gemini();
     await embedConfirmedProfile(user, roles, "third");
     assert.deepEqual(asked.map(kindOf).sort(), ["profile", "role summaries"], "the title was stored by the failed run");

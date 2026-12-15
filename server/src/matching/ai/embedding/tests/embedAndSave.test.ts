@@ -4,6 +4,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
 import { embedJobContents, embedJobSummaries, embedNew, embedTitles, SUMMARY_DIMENSIONS } from "../embedAndSave.js";
+import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -109,10 +110,8 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     const [chef, nurse, midwife] = [`Role: chef ${run}.`, `Role: nurse ${run}.`, `Role: midwife ${run}.`];
     await client.query("insert into role_summaries (summary, embedding) values ($1, $2)", [chef, `[${Array(SUMMARY_DIMENSIONS).fill(1)}]`]);
     geminiEmbeds();
-    const result = await embedNew([nurse, chef, nurse, midwife], "role_summaries", "summary", "role summaries", null);
+    assert.equal(await embedNew([nurse, chef, nurse, midwife], "role_summaries", "summary", "role summaries", null), 2);
     assert.deepEqual(asked, [[`task: sentence similarity | query: ${nurse}`, `task: sentence similarity | query: ${midwife}`]]);
-    assert.equal(result.embedded, 2);
-    assert.deepEqual([...result.stored].sort(), [chef, midwife, nurse].sort());
     const { rows } = await client.query<{ e: string }>("select embedding::text as e from role_summaries where summary = $1", [nurse]);
     assert.equal(rows[0]!.e, kept);
     await embedNew([chef], "role_summaries", "summary", "role summaries", null);
@@ -122,14 +121,13 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
 
   it("embeds the titles given that title_embeddings doesn't have", async () => {
     geminiEmbeds();
-    const given = await embedTitles([`nurse ${run}`, `nurse ${run}`]);
-    assert.deepEqual([...given.stored], [`nurse ${run}`]);
-    await embedTitles([`nurse ${run}`]);
+    assert.equal(await embedTitles([`nurse ${run}`, `nurse ${run}`]), 1);
+    assert.equal(await embedTitles([`nurse ${run}`]), 0);
     assert.deepEqual(asked, [[`task: sentence similarity | query: nurse ${run}`]]);
   });
 
   // Runs last: the client skips a used-up daily quota for an hour.
-  it("stops when Gemini's daily quota runs out, leaving the rest for the next run, and says which summaries are stored", async () => {
+  it("stops when Gemini's daily quota runs out, leaving the rest for the next run, and throws it for role summaries", async () => {
     const [a, b] = [`qa-${run}`, `qb-${run}`];
     const ids = await addJobs([
       { title: "Chef", content_key: a, ad: "Cook." },
@@ -150,8 +148,6 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     const { rows } = await client.query("select id from jobs where id = any($1) and content_embedding is not null", [ids]);
     assert.equal(rows.length, 0);
     const chef = `Role: chef ${run}.`; // stored by the role summaries test
-    const roles = await embedNew([chef, `Role: baker ${run}.`], "role_summaries", "summary", "role summaries", null);
-    assert.equal(roles.quotaReached, true);
-    assert.deepEqual([...roles.stored], [chef]);
+    await assert.rejects(embedNew([chef, `Role: baker ${run}.`], "role_summaries", "summary", "role summaries", null), dailyQuotaUsedUp);
   });
 });

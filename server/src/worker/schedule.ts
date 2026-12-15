@@ -78,9 +78,8 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
         console.log(`Embedded ${contents.embedded}/${contents.missing} job contents, for ${contents.jobs} jobs`);
         const summaries = await embedJobSummaries(null, { page: 5000, batch: true });
         console.log(`Embedded ${summaries.embedded}/${summaries.missing} job summaries, for ${summaries.jobs} jobs`);
-        const titles = await embedTitles(null, 5000);
-        console.log(`Embedded ${titles.embedded} job titles`);
-        const errors = [...contents.errors, ...summaries.errors, ...titles.errors];
+        console.log(`Embedded ${await embedTitles(null, 5000)} job titles`);
+        const errors = [...contents.errors, ...summaries.errors];
         if (errors.length > 0) throw new Error(errors.join("\n"));
       },
       () => queueNext(boss, CLEANSE_DATA), // Put a message into CLEANSE_DATA queue
