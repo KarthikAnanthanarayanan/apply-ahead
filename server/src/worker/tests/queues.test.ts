@@ -10,6 +10,7 @@ import {
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
   SYNC_JOBS_QUEUES,
+  EMBED_JOBS,
   NOTIFY_POLLING_SECONDS,
   WORKER_BOSS_OPTIONS,
   isScoring,
@@ -18,7 +19,7 @@ import {
   runStep,
   scoreIfStale,
 } from "../queues.js";
-import { newestUserJobFailed } from "../../../../database/queries/pgboss.js";
+import { countUnfinishedJobs, newestUserJobFailed } from "../../../../database/queries/pgboss.js";
 
 describe("Gemini steps' expiry", () => {
   it("outlasts a step's worst case, so pg-boss never starts it again while it's still running", () => {
@@ -76,48 +77,67 @@ async function newBoss(options: Partial<ConstructorOptions> = {}) {
   return boss;
 }
 
+// Creates a real queue the way the worker does, unless the database has it.
+async function ensureQueue(boss: PgBoss, name: string) {
+  if (!(await boss.getQueue(name))) await boss.createQueue(name, QUEUE_SETTINGS[name]!);
+}
+
+// Deletes the jobs of these users in a queue.
+function deleteUserJobs(boss: PgBoss, queue: string, userIds: string[]) {
+  return boss.getDb().executeSql("delete from pgboss.job where name = $1 and data->>'userId' = any($2)", [queue, userIds]);
+}
+
 // How many jobs of this name pg-boss holds.
 async function jobCount(boss: PgBoss, name: string) {
   return ((await boss.getDb().executeSql("select count(*)::int as n from pgboss.job where name = $1", [name])).rows[0] as { n: number }).n;
 }
 
-// Two workers (two pg-boss instances) against the database, on throwaway queues that are deleted afterwards.
+// Two workers (two pg-boss instances) against the real sync and embed queues, skipped while they hold jobs of their own.
 describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  const suffix = randomUUID().slice(0, 8);
-  const sync = `test-sync-${suffix}`;
-  const tag = `test-tag-${suffix}`;
+  const sync = SYNC_JOBS_QUEUES.greenhouse;
+  const syncQueues = Object.values(SYNC_JOBS_QUEUES);
   const bosses: PgBoss[] = [];
+  let busy = false;
 
   before(async () => {
     bosses.push(await newBoss(), await newBoss());
-    // No retries, so a failed attempt is its last, as when the worker calls this after a failure.
-    await bosses[0]!.createQueue(sync, { policy: "standard", retryLimit: 0 });
-    await bosses[0]!.createQueue(tag, { policy: "exclusive" });
+    for (const queue of [...syncQueues, EMBED_JOBS]) await ensureQueue(bosses[0]!, queue);
+    busy = (await countUnfinishedJobs(bosses[0]!.getDb(), [...syncQueues, EMBED_JOBS])) > 0;
   });
 
   after(async () => {
-    for (const queue of [sync, tag]) await bosses[0]!.deleteQueue(queue);
+    await bosses[0]!.getDb().executeSql("delete from pgboss.job where name = $1 and data->>'test' = 'true'", [sync]);
     for (const boss of bosses) await boss.stop({ graceful: false });
   });
 
-  it("queues embedding once when the last two syncs finish together on different workers", async () => {
-    await bosses[0]!.insert(sync, [{ data: {} }, { data: {} }]);
+  // Two sync jobs on their last attempt (retryLimit 0), as when the worker calls this after a failure.
+  function insertSyncs(boss: PgBoss) {
+    const job = (key: string) => ({ data: { test: true }, singletonKey: `company:test-${key}-${randomUUID()}`, retryLimit: 0 });
+    return boss.insert(sync, [job("a"), job("b")]);
+  }
+
+  it("queues embedding once when the last two syncs finish together on different workers", async (t) => {
+    if (busy) return t.skip("the sync or embed queues hold jobs");
+    await insertSyncs(bosses[0]!);
     // Each worker takes one job, so both are active before either finishes.
     const [[first], [second]] = [await bosses[0]!.fetch(sync), await bosses[1]!.fetch(sync)];
     assert.ok(first && second);
-    await Promise.all([
-      queueEmbeddingIfSyncsDone(bosses[0]!, { ...first, name: sync }, null, [sync], tag),
-      queueEmbeddingIfSyncsDone(bosses[1]!, { ...second, name: sync }, new Error("board down"), [sync], tag),
+    const queued = await Promise.all([
+      queueEmbeddingIfSyncsDone(bosses[0]!, { ...first, name: sync }, null),
+      queueEmbeddingIfSyncsDone(bosses[1]!, { ...second, name: sync }, new Error("board down")),
     ]);
-    assert.equal(await jobCount(bosses[0]!, tag), 1);
+    await bosses[0]!.deleteAllJobs(EMBED_JOBS);
+    assert.deepEqual(queued.toSorted(), [false, true]);
   });
 
-  it("waits while another sync is still running", async () => {
-    await bosses[0]!.deleteAllJobs(tag);
-    await bosses[0]!.insert(sync, [{ data: {} }, { data: {} }]);
+  it("waits while another sync is still running", async (t) => {
+    if (busy) return t.skip("the sync or embed queues hold jobs");
+    await insertSyncs(bosses[0]!);
     const [[first]] = [await bosses[0]!.fetch(sync)];
-    assert.equal(await queueEmbeddingIfSyncsDone(bosses[0]!, { ...first!, name: sync }, null, [sync], tag), false);
-    assert.equal(await jobCount(bosses[0]!, tag), 0);
+    const queued = await queueEmbeddingIfSyncsDone(bosses[0]!, { ...first!, name: sync }, null);
+    await bosses[0]!.getDb().executeSql("delete from pgboss.job where name = $1 and data->>'test' = 'true'", [sync]);
+    assert.equal(queued, false);
+    assert.equal(await jobCount(bosses[0]!, EMBED_JOBS), 0);
   });
 });
 
@@ -190,13 +210,19 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
   });
 
   it("says a user is being scored while their job is queued or running, and not once it's done", async () => {
-    const id = await boss.send(queue, { userId: "u2" }, { singletonKey: "user:u2" });
-    assert.equal(await isScoring(boss, "u2", queue), true);
-    assert.equal(await isScoring(boss, "u3", queue), false);
-    await setJobState(boss, id, "active");
-    assert.equal(await isScoring(boss, "u2", queue), true);
-    await setJobState(boss, id, "completed");
-    assert.equal(await isScoring(boss, "u2", queue), false);
+    const [scored, other] = [`test-${randomUUID()}`, `test-${randomUUID()}`];
+    await ensureQueue(boss, SCORE_MATCHES);
+    try {
+      const id = await boss.send(SCORE_MATCHES, { userId: scored }, { singletonKey: `user:${scored}` });
+      assert.equal(await isScoring(boss, scored), true);
+      assert.equal(await isScoring(boss, other), false);
+      await setJobState(boss, id, "active");
+      assert.equal(await isScoring(boss, scored), true);
+      await setJobState(boss, id, "completed");
+      assert.equal(await isScoring(boss, scored), false);
+    } finally {
+      await deleteUserJobs(boss, SCORE_MATCHES, [scored]);
+    }
   });
 
   it("says a user's last run failed only while their newest job is the failed one", async () => {
@@ -213,41 +239,37 @@ describe("queueForUser, scoring", { skip: !process.env.DATABASE_URL && "DATABASE
 });
 
 describe("scoreIfStale", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  const queue = `test-stale-${randomUUID().slice(0, 8)}`;
+  const [s1, s2, s3] = [1, 2, 3].map(() => `test-${randomUUID()}`) as [string, string, string];
   let boss: PgBoss;
 
   before(async () => {
     boss = await newBoss();
-    await boss.createQueue(queue, { policy: QUEUE_SETTINGS[SCORE_MATCHES]!.policy });
+    await ensureQueue(boss, SCORE_MATCHES);
   });
 
   after(async () => {
-    await boss.deleteQueue(queue);
+    await deleteUserJobs(boss, SCORE_MATCHES, [s1, s2, s3]);
     await boss.stop({ graceful: false });
   });
 
   it("queues an incremental run for a user whose matches are stale", async () => {
-    assert.equal(await scoreIfStale(boss, "s1", async () => true, queue), true);
-    assert.deepEqual(await userJobs(boss, queue, "s1"), [{ data: { userId: "s1", incremental: true } }]);
+    assert.equal(await scoreIfStale(boss, s1, async () => true), true);
+    assert.deepEqual(await userJobs(boss, SCORE_MATCHES, s1), [{ data: { userId: s1, incremental: true } }]);
   });
 
   it("queues nothing for a user whose matches are up to date", async () => {
-    assert.equal(await scoreIfStale(boss, "s2", async () => false, queue), false);
-    assert.deepEqual(await userJobs(boss, queue, "s2"), []);
+    assert.equal(await scoreIfStale(boss, s2, async () => false), false);
+    assert.deepEqual(await userJobs(boss, SCORE_MATCHES, s2), []);
   });
 
   it("queues one run however many tabs open at once, and none while one is queued or going", async () => {
     let checked = 0;
-    assert.deepEqual(await Promise.all([1, 2, 3].map(() => scoreIfStale(boss, "s3", async () => (checked++, true), queue))), [
-      true,
-      true,
-      true,
-    ]);
-    assert.equal((await userJobs(boss, queue, "s3")).length, 1);
+    assert.deepEqual(await Promise.all([1, 2, 3].map(() => scoreIfStale(boss, s3, async () => (checked++, true)))), [true, true, true]);
+    assert.equal((await userJobs(boss, SCORE_MATCHES, s3)).length, 1);
     const before = checked;
-    assert.equal(await scoreIfStale(boss, "s3", async () => (checked++, true), queue), true);
+    assert.equal(await scoreIfStale(boss, s3, async () => (checked++, true)), true);
     assert.equal(checked, before, "a run already queued isn't checked again");
-    assert.equal((await userJobs(boss, queue, "s3")).length, 1);
+    assert.equal((await userJobs(boss, SCORE_MATCHES, s3)).length, 1);
   });
 });
 
