@@ -1,12 +1,11 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
 import { geminiClient, withRetriesAndFallback } from "../setup/geminiClient.js";
-import { RateLimiter } from "../setup/rateLimiter.js";
+import { embeddingLimiter } from "./embeddingLimiter.js";
 import { settings } from "../../../../../database/env.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
 const MAX_EMBED_TEXTS = 100; // the most contents one embedContent request accepts
-const MAX_IN_FLIGHT = 12;
 
 const BATCH_POLL_MS = 30_000;
 const MAX_FAILED_CHECKS = 10;
@@ -48,8 +47,6 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   );
   return checked(vectors, texts, `Gemini batch ${batchJob.name}`);
 }
-
-const embeddingLimiter = new RateLimiter(() => ({ maxInFlight: MAX_IN_FLIGHT, perMinute: settings.geminiEmbedTextsPerMinute }));
 
 // One embedding per text, in one request. onDemand is unused: requests wait first come, first served.
 export async function embedContent(texts: string[], onDemand: boolean): Promise<number[][]> {

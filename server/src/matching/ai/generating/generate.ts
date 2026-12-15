@@ -1,13 +1,8 @@
 import { type GenerateContentParameters, type GenerateContentResponse, ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { geminiClient, withRetriesAndFallback } from "../setup/geminiClient.js";
-import { RateLimiter } from "../setup/rateLimiter.js";
+import { generationLimiter } from "./generationLimiter.js";
 import { settings } from "../../../../../database/env.js";
-
-const generationLimiter = new RateLimiter(() => ({
-  maxInFlight: settings.geminiGenerateMaxInFlight,
-  perMinute: settings.geminiGenerateRequestsPerMinute,
-}));
 
 // Asks Gemini to output JSON matching the schema, and validates its answer with it.
 export async function generateStructured<T extends z.ZodType>(
