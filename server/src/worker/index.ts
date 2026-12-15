@@ -9,6 +9,7 @@ await startScheduledWork(boss);
 await startAdhocWork(boss);
 console.log("Worker started");
 
+// For sigterm etc.
 stopOnSignals(boss, "pg-boss", {
   after: () => closeDatabasePool().catch((err) => console.error("The database pool did not close cleanly:", err)),
 });

@@ -10,6 +10,14 @@ import { settings } from "../env/settings.js";
 
 // The work the API queues for a user for scoring their matches and parsing their resume.
 export async function startAdhocWork(boss: PgBoss): Promise<void> {
+  readers.warm();
+  await boss.work(
+    PARSE_RESUME,
+    { includeMetadata: true, localConcurrency: settings.resumeParseConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
+    ([job]: JobWithMetadata<ParseResumeData>[]) =>
+      logFailure(job!.name, () => parseResume((data) => queueForUser(boss, PARSE_RESUME, data), job!.data, isLastAttempt(job!))),
+  );
+
   await boss.work(
     SCORE_MATCHES,
     { includeMetadata: true, localConcurrency: 4 },
@@ -17,13 +25,5 @@ export async function startAdhocWork(boss: PgBoss): Promise<void> {
       const { userId, incremental } = job!.data;
       return logFailure(job!.name, () => scoreAndTell({ userId, incremental, runId: job!.id, lastAttempt: isLastAttempt(job!) }));
     },
-  );
-
-  readers.warm();
-  await boss.work(
-    PARSE_RESUME,
-    { includeMetadata: true, localConcurrency: settings.resumeParseConcurrency, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS },
-    ([job]: JobWithMetadata<ParseResumeData>[]) =>
-      logFailure(job!.name, () => parseResume((data) => queueForUser(boss, PARSE_RESUME, data), job!.data, isLastAttempt(job!))),
   );
 }

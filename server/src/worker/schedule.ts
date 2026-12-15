@@ -100,8 +100,12 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
     }),
   );
 
+  // OUTSIDE OF THE PIPELINE
+
+  // When scheduler puts in the weekly message to discover companies
   await boss.work(DISCOVER_COMPANIES, () => logFailure(DISCOVER_COMPANIES, discoverCompanies));
 
+  // When scheduler puts in nightly message to retrain weights
   await boss.work(RECALIBRATE_MATCHING, () =>
     logFailure(RECALIBRATE_MATCHING, async () => {
       const result = await retrainFromUsers();
