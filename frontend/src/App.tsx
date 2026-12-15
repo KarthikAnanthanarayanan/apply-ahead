@@ -553,12 +553,12 @@ export default function App() {
       let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null }>(`/matches/others?${params}`, { token: auth });
+        const others = await request<{ jobs: Job[]; nextCursor: string | null }>(`/jobs/more?${params}`, { token: auth });
         page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor };
       } else if (auth) {
         // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
-        params.set("view", t === "clicked" ? "applied" : "yours");
-        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`/matches?${params}`, {
+        const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
+        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, {
           token: auth,
         });
         const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
@@ -568,7 +568,7 @@ export default function App() {
         const clicks = visitorClicks().filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters));
         page = { items: clicks.map((c) => c.job), clickedAt: Object.fromEntries(clicks.map((c) => [c.job.jobId, c.at])), nextCursor: null };
       } else {
-        const feed = await request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs?${params}`);
+        const feed = await request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
         const applied = new Set(visitorClicks().map(({ job }) => job.jobId));
         page = {
           items: feed.jobs.filter((job) => !applied.has(job.jobId)),
@@ -740,7 +740,7 @@ export default function App() {
 
   // --- live scoring
 
-  // A scoring run, live (GET /matches/stream): matches queue best first and are released a few at a time, so the first
+  // A scoring run, live (GET /jobs/stream): matches queue best first and are released a few at a time, so the first
   // screen's cards come in one by one. A dropped connection is opened again; the server resends what's saved so far.
   const [scoringRunning, setScoringRunning] = useState(false);
   // fresh: a new profile's matches, shown only as they're released; resume: a run already going when the page opened
@@ -794,7 +794,7 @@ export default function App() {
         const before = heard;
         // fetch, not EventSource, so the request can carry the Authorization header. A 4xx ends the run with its
         // sentence; a lost connection (or a 5xx) is opened again.
-        const res = await fetch(`${config.apiBase}/matches/stream`, {
+        const res = await fetch(`${config.apiBase}/jobs/stream`, {
           headers: { authorization: `Bearer ${token}`, accept: "text/event-stream" },
           cache: "no-store",
           signal,
@@ -916,9 +916,7 @@ export default function App() {
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before
-        .then(() =>
-          request(`/matches/${encodeURIComponent(job.jobId)}/applied`, { method: applied ? "POST" : "DELETE", token: readyToken }),
-        )
+        .then(() => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, { method: applied ? "POST" : "DELETE", token: readyToken }))
         .then(
           (): SaveResult => ({ ok: true }),
           (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
@@ -1389,7 +1387,7 @@ export default function App() {
     const current = seenToken.current;
     if (ids.length === 0 || !current) return;
     // keepalive lets it finish as the page goes away.
-    void request("/matches/seen", { method: "POST", token: current, keepalive: true, ...jsonBody({ jobIds: ids }) }).catch(() => undefined);
+    void request("/jobs/seen", { method: "POST", token: current, keepalive: true, ...jsonBody({ jobIds: ids }) }).catch(() => undefined);
   });
 
   // Sends what's waiting every 15 seconds, and when the page is hidden or closed.

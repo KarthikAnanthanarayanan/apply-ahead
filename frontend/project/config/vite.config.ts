@@ -22,9 +22,9 @@ export default defineConfig(({ mode }) => {
   }
   const siteUrl = siteUrlFrom(env.VITE_SITE_URL);
   // A visitor's first screen is the newest 30 jobs, so their request starts with the page's own, before the app's code
-  // has arrived. Not for someone who may be signed in (a stored Supabase session): their lists come from elsewhere. The
-  // app's own request for the same URL (App's job lists, limit 30) takes the preloaded response.
-  const feed = JSON.stringify(`${env.VITE_API_URL ?? ""}/api/v1/jobs?limit=30`);
+  // has arrived. Not for someone who may be signed in (a stored Supabase session): their More roles leaves out their
+  // matches. The app's own request for the same URL (App's job lists, no search or filters) takes the preloaded response.
+  const feed = JSON.stringify(`${env.VITE_API_URL ?? ""}/api/jobs/more?`);
   const feedPreload = `<script>try{if(!Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token/.test(k)})){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";l.href=${feed};document.head.appendChild(l)}}catch(e){}</script>`;
   const proxy = { "/api": { target: process.env.API_PROXY_TARGET ?? "http://localhost:3001", changeOrigin: true } };
   return {

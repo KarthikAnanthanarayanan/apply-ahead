@@ -5,7 +5,7 @@ if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
 }
 
 export const config = {
-  apiBase: `${env.VITE_API_URL ?? ""}/api/v1`,
+  apiBase: `${env.VITE_API_URL ?? ""}/api`,
   supabaseUrl: env.VITE_SUPABASE_URL,
   supabaseKey: env.VITE_SUPABASE_ANON_KEY,
 };

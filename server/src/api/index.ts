@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
-import { listMatches, matchCards } from "../jobBoards/feed/matchFeed.js";
+import { listYours, matchCards } from "../jobBoards/feed/matchFeed.js";
+import { listApplied } from "../jobBoards/feed/appliedFeed.js";
 import { listenForScoring } from "../matching/scoringEvents.js";
 import { confirmProfile } from "../resumes/confirmProfile.js";
 import { loadResumeStatus } from "../resumes/resumes.js";
@@ -37,7 +38,7 @@ if (!Number.isInteger(port) || port < 1 || port > 65535) {
   throw new Error(`API_PORT must be a port number from 1 to 65535, got "${process.env.API_PORT}"`);
 }
 const boss = await startBoss(API_BOSS_OPTIONS);
-// The worker's scoring runs, heard on their own connection, for GET /matches/stream.
+// The worker's scoring runs, heard on their own connection, for GET /jobs/stream.
 const scoringRuns = new ScoringRelay();
 const scoringListener = listenForScoring((event) => scoringRuns.handle(event));
 
@@ -60,11 +61,12 @@ const app = createApp(
         userId,
         body,
       ),
-    listMatches,
+    listYours,
+    listApplied,
     setApplied: (userId, jobId, applied) => setApplied(userId, jobId, applied ? new Date().toISOString() : null),
     topUpYours: (userId) => queueForUser(boss, SCORE_MATCHES, { userId }),
     feedback: { seen: recordJobsSeen, applied: recordApply },
-    // Opening the app: a user whose matches are stale gets a scoring run, which the page follows (GET /matches/stream).
+    // Opening the app: a user whose matches are stale gets a scoring run, which the page follows (GET /jobs/stream).
     loadProfile: async (userId) => {
       const [savedProfile, matches, scoring] = await Promise.all([
         loadProfile(userId),
@@ -82,7 +84,6 @@ const app = createApp(
       countMatchViews,
     },
     listFeed,
-    listOtherJobs: (userId, query) => listFeed(query, userId),
     loadStats: () => {
       if (!cachedStats || Date.now() - cachedStats.at > DAY_MS) {
         const counted = Promise.all([countJobs(), countActiveBoards(), loadJobKinds()]).then(([jobs, employers, kinds]) => ({

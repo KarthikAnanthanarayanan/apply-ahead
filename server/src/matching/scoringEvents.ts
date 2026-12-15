@@ -4,7 +4,7 @@ import { requireEnv } from "../../../database/env.js";
 import { errorMessage } from "../shared/utils.js";
 import { scoreMatches, type RunEvent } from "./scoreMatches.js";
 
-// A scoring run's events reach the API (GET /matches/stream) by Postgres NOTIFY on CHANNEL. An event names the user and
+// A scoring run's events reach the API (GET /jobs/stream) by Postgres NOTIFY on CHANNEL. An event names the user and
 // the run (its pg-boss job), so a retry or a new run starts afresh.
 const CHANNEL = "scoring";
 

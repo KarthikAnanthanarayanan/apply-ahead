@@ -1,7 +1,7 @@
 import type { EventSourceMessage } from "eventsource-parser";
 import type { Match, MatchCounts } from "./matches";
 
-// GET /matches/stream: the scoring run as server-sent events.
+// GET /jobs/stream: the scoring run as server-sent events.
 
 export interface ScoringProgress {
   scored: number; // jobs scored so far

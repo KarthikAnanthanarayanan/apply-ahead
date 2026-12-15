@@ -74,7 +74,7 @@ export const QUEUE_SETTINGS: Record<string, QueueSettings> = {
   [CLEANSE_DATA]: stepSettings(30 * 60),
   [RECALIBRATE_MATCHING]: stepSettings(HOUR_SECONDS),
   [DISCOVER_COMPANIES]: stepSettings(12 * HOUR_SECONDS, HOUR_SECONDS),
-  // A user may be watching a run (GET /matches/stream) or waiting on a parse: a new one wakes an idle worker at once
+  // A user may be watching a run (GET /jobs/stream) or waiting on a parse: a new one wakes an idle worker at once
   // (LISTEN/NOTIFY, see WORKER_BOSS_OPTIONS), and a failed one is tried again soon.
   [SCORE_MATCHES]: { policy: "stately", retryLimit: 1, retryDelay: 5, expireInSeconds: 15 * 60, notify: true },
   [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, notify: true },

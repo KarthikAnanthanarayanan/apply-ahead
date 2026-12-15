@@ -2,7 +2,7 @@ import type { SSEStreamingApi } from "hono/streaming";
 import type { Match, MatchCounts } from "../jobBoards/feed/matchFeed.js";
 import type { ScoringEvent } from "../matching/scoringEvents.js";
 
-// GET /matches/stream: a user's scoring run as it goes. The worker sends each run's events with NOTIFY
+// GET /jobs/stream: a user's scoring run as it goes. The worker sends each run's events with NOTIFY
 // (matching/scoringEvents.ts); this process LISTENs and hands them to a ScoringRelay, which remembers each running
 // run (its progress and the matches it has saved) and passes each event on to the user's open streams.
 

@@ -56,7 +56,7 @@ class Stream {
   }
 
   open() {
-    return this.app.request("/api/v1/matches/stream", { headers: { authorization: "Bearer alice-token" } });
+    return this.app.request("/api/jobs/stream", { headers: { authorization: "Bearer alice-token" } });
   }
 }
 
@@ -93,7 +93,7 @@ const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 const shape = (events: Received[]) =>
   events.map((e) => (e.event === "matches" ? `matches ${e.data.matches.map((m: Match) => m.jobId).join(",")}` : e.event));
 
-describe("GET /api/v1/matches/stream", () => {
+describe("GET /api/jobs/stream", () => {
   it("sends done with the counts straight away when no run is going", async () => {
     const s = new Stream();
     s.end();

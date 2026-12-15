@@ -21,8 +21,8 @@ export interface SignedInServices {
   loadResumeStatus: (userId: string) => Promise<ResumeStatus | null>;
   uploadResume: (userId: string, bytes: Uint8Array, fileName: string | null) => Promise<UploadResult>;
   confirmProfile: (userId: string, body: unknown) => Promise<ConfirmResult>;
-  listMatches: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
-  listOtherJobs: (userId: string, query: Record<string, string[] | undefined>) => Promise<FeedPage>;
+  listYours: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
+  listApplied: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
   // The applied_at after the change (null once moved back), or undefined when the job doesn't exist.
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<string | null | undefined>;
   // Queues a scoring run for the user straight away, so Yours is back to its size rule after a job leaves or rejoins it.
@@ -34,7 +34,7 @@ export interface SignedInServices {
   };
   // matches: graded so far
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number; scoring: boolean }>;
-  scoring: ScoringStreamServices; // GET /matches/stream
+  scoring: ScoringStreamServices; // GET /jobs/stream
 }
 
 export interface JobStats {
@@ -45,7 +45,7 @@ export interface JobStats {
 }
 
 export interface PublicServices {
-  listFeed: (query: Record<string, string[] | undefined>) => Promise<FeedPage>;
+  listFeed: (query: Record<string, string[] | undefined>, userId: string | null) => Promise<FeedPage>; // userId's jobs left out
   loadStats: () => Promise<JobStats>;
   clientAddress: (c: Context<ApiEnv>) => string;
 }
@@ -53,7 +53,7 @@ export interface PublicServices {
 // userId is set by the auth middleware from the verified token, and is the only user id a route may use.
 export type ApiEnv = { Variables: { userId: string } };
 
-export const API_PREFIX = "/api/v1";
+export const API_PREFIX = "/api";
 
 // The browser origins allowed to call the API from another origin, from CORS_ORIGINS: a comma-separated list such as
 // "https://applyahead.com.au,https://www.applyahead.com.au". None when unset, so only same-origin pages can call it.
@@ -104,14 +104,13 @@ export function createApp(
   // Every signed-in route checks its token with Supabase, so cap requests per address before that, valid token or not.
   signedInRoutes.use("*", rateLimit({ name: "API", limit: 600, windowMs: 60_000, key: (c) => services.clientAddress(c) }));
   signedInRoutes.use("*", async (c, next) => {
-    const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
-    const userId = scheme.toLowerCase() === "bearer" && token ? await services.userIdFromToken(token) : null;
+    const userId = await tokenUserId(c, services.userIdFromToken);
     if (!userId) return c.json({ error: "Sign in to continue." }, 401);
     c.set("userId", userId);
     await next();
   });
 
-  for (const routes of [resumeRoutes, profileRoutes, matchesRoutes]) signedInRoutes.route("/", routes(services));
+  for (const routes of [resumeRoutes, profileRoutes, jobsRoutes]) signedInRoutes.route("/", routes(services));
   app.route(API_PREFIX, signedInRoutes);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));
@@ -123,13 +122,18 @@ export function createApp(
   return app;
 }
 
-function publicRoutes(services: PublicServices): Hono<ApiEnv> {
+// Routes a visitor can call, registered before the signed-in ones so the token check doesn't run for them.
+function publicRoutes(services: PublicServices & Pick<SignedInServices, "userIdFromToken">): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: 60_000, key: (c) => services.clientAddress(c) });
   const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: 60_000, key: (c) => services.clientAddress(c) });
 
-  routes.get("/jobs", feedRate, async (c) => {
-    const page = await services.listFeed(c.req.queries());
+  // More roles, newest posted first: every job for a visitor, the jobs not matched to them for a signed-in user.
+  routes.get("/jobs/more", feedRate, async (c) => {
+    const signedIn = c.req.header("authorization") !== undefined;
+    const userId = signedIn ? await tokenUserId(c, services.userIdFromToken) : null;
+    if (signedIn && !userId) return c.json({ error: "Sign in to continue." }, 401);
+    const page = await services.listFeed(c.req.queries(), userId);
     if (!page.ok) return c.json({ error: page.reason }, 400);
     return c.json({ jobs: page.jobs, nextCursor: page.nextCursor, total: page.total });
   });
@@ -137,6 +141,12 @@ function publicRoutes(services: PublicServices): Hono<ApiEnv> {
   routes.get("/stats", statsRate, async (c) => c.json(await services.loadStats()));
 
   return routes;
+}
+
+// The user id of the request's bearer token, or null without a valid one.
+async function tokenUserId(c: Context<ApiEnv>, userIdFromToken: SignedInServices["userIdFromToken"]): Promise<string | null> {
+  const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
+  return scheme.toLowerCase() === "bearer" && token ? await userIdFromToken(token) : null;
 }
 
 const UploadSchema = z.object({ file: z.instanceof(File, { message: 'Upload the resume as multipart form data in the "file" field.' }) });
@@ -212,7 +222,7 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
   return routes;
 }
 
-const MAX_SEEN_JOB_IDS = 50; // job ids in one POST /matches/seen
+const MAX_SEEN_JOB_IDS = 50; // job ids in one POST /jobs/seen
 
 const SeenSchema = z.object({ jobIds: z.array(z.uuid()).min(1).max(MAX_SEEN_JOB_IDS) });
 
@@ -230,36 +240,37 @@ const appliedRoute = (services: SignedInServices, applied: boolean) => async (c:
   return c.json({ jobId: parsedJobId.data, appliedAt });
 };
 
-function matchesRoutes(services: SignedInServices): Hono<ApiEnv> {
+function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
 
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: 60_000 });
-  routes.get("/matches", listRate, async (c) => {
-    const page = await services.listMatches(c.get("userId"), c.req.queries());
+  // Yours: every match not applied to, best score first.
+  routes.get("/jobs/yours", listRate, async (c) => {
+    const page = await services.listYours(c.get("userId"), c.req.queries());
+    if (!page.ok) return c.json({ error: page.reason }, 400);
+    return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
+  });
+
+  // Applied: the matches the user has applied to, most recently applied first.
+  routes.get("/jobs/applied", listRate, async (c) => {
+    const page = await services.listApplied(c.get("userId"), c.req.queries());
     if (!page.ok) return c.json({ error: page.reason }, 400);
     return c.json({ matches: page.matches, nextCursor: page.nextCursor, counts: page.counts });
   });
 
   // The user's scoring run as it goes (api/scoringStream.ts). A page opens it after confirming, or on loading mid-run.
   const streamRate = rateLimit({ name: "match stream", limit: 60, windowMs: 60_000 });
-  routes.get("/matches/stream", streamRate, (c) => streamSSE(c, (sse) => streamScoring(sse, c.get("userId"), services.scoring)));
-
-  // The jobs not graded for the user, newest posted first: their More roles.
-  routes.get("/matches/others", listRate, async (c) => {
-    const page = await services.listOtherJobs(c.get("userId"), c.req.queries());
-    if (!page.ok) return c.json({ error: page.reason }, 400);
-    return c.json({ jobs: page.jobs, nextCursor: page.nextCursor });
-  });
+  routes.get("/jobs/stream", streamRate, (c) => streamSSE(c, (sse) => streamScoring(sse, c.get("userId"), services.scoring)));
 
   const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: 60_000 });
-  routes.post("/matches/:jobId/applied", appliedRate, appliedRoute(services, true));
-  routes.delete("/matches/:jobId/applied", appliedRate, appliedRoute(services, false));
+  routes.post("/jobs/:jobId/applied", appliedRate, appliedRoute(services, true));
+  routes.delete("/jobs/:jobId/applied", appliedRate, appliedRoute(services, false));
 
   // The jobs of Yours the user has just seen (in its top 20, at least half on screen for 800ms, each once a session),
   // sent in batches by the page.
   const seenRate = rateLimit({ name: "seen", limit: 30, windowMs: 60_000 });
   const seenSizeLimit = bodyLimit({ maxSize: 8 * 1024, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
-  routes.post("/matches/seen", seenRate, seenSizeLimit, async (c) => {
+  routes.post("/jobs/seen", seenRate, seenSizeLimit, async (c) => {
     const parsedBody = SeenSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsedBody.success) return c.json({ error: `jobIds must be 1 to ${MAX_SEEN_JOB_IDS} job ids.` }, 400);
     const recorded = await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
