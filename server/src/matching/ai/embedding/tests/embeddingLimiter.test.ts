@@ -1,20 +1,21 @@
 import assert from "node:assert/strict";
-import { setTimeout as sleep } from "node:timers/promises";
 import { describe, it, mock } from "node:test";
 import { withEmbeddingLimit } from "../embeddingLimiter.js";
 import { settings } from "../../../../../../database/env.js";
 
+const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
+
 describe("withEmbeddingLimit", () => {
   it("counts each request's texts against the per-minute limit", async () => {
+    mock.timers.enable({ apis: ["setTimeout", "Date"] });
     settings.geminiEmbedTextsPerMinute = 100;
     const started: string[] = [];
     const runs = ["a", "b"].map((name) => withEmbeddingLimit(60, async () => started.push(name)));
-    await sleep(300);
+    for (let i = 0; i < 5; i++) await nextTurn();
     assert.deepEqual(started, ["a"]);
-    const now = Date.now();
-    mock.method(Date, "now", () => now + 60_000);
+    mock.timers.tick(60_000);
     await Promise.all(runs);
-    mock.restoreAll();
+    mock.timers.reset();
     assert.deepEqual(started, ["a", "b"]);
   });
 });
