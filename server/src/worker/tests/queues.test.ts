@@ -291,15 +291,15 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
 });
 
 describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  it("retries a failed preparation once, then says the user's newest job failed", async () => {
+  it("retries a failed preparation three times, then says the user's newest job failed", async () => {
     const queue = `test-prepare-${randomUUID().slice(0, 8)}`;
     const boss = await newBoss();
-    await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0 });
+    await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0, retryBackoff: false });
     try {
       await queueForUser(boss, queue, "u1");
       const newest = async (userId: string) => (await boss.findJobs(queue, { key: `user:${userId}` })).at(-1);
       assert.equal((await newest("u1"))?.state, "created");
-      for (const state of ["retry", "failed"]) {
+      for (const state of ["retry", "retry", "retry", "failed"]) {
         const [job] = await boss.fetch(queue);
         await boss.fail(queue, job!.id, { message: "embedding their profile failed" });
         assert.deepEqual(await newest("u1").then((job) => [job?.state, job?.data]), [state, { userId: "u1" }]);

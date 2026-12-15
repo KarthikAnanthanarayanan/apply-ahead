@@ -39,7 +39,7 @@ async function selectProfile<Profile>(userId: string, columns: string): Promise<
 }
 
 // Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
-// summaries, and the profile's hash with its embedding, are saved by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
+// summaries, the profile's embedding and its hash are saved together by server/src/matching/ai/embedding/embedConfirmedProfile.ts.
 export async function saveProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const { wanted_roles, level, years_experience, skills, education, experience, projects } = profile;
   const role_summaries = wanted_roles.map(() => null);

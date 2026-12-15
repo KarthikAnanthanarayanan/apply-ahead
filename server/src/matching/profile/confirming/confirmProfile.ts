@@ -29,8 +29,7 @@ export async function confirmProfile(
 // We just extracted the embed function from above and put it on the other side of the queeu using this worker function wrapper
 export async function prepareMatches(userId: string): Promise<void> {
   const profile = ConfirmedProfileSchema.parse(await loadProfile(userId)); // the hash is of the profile embedded
-  const errors = await embedConfirmedProfile(userId, profile, profileHash(profile)); // hash is only saved after embedding is done so it circularly helps hash validation above
-  if (errors.length > 0) throw new Error(errors.join("; "));
+  await embedConfirmedProfile(userId, profile, profileHash(profile)); // hash is only saved after embedding is done so it circularly helps hash validation above
   await scoreMatches(userId);
 }
 

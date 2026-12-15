@@ -8,56 +8,28 @@ import { profileText } from "./profileText.js";
 import { GRADE_WORDS, summaryText } from "./summaryText.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 
-// What a matching run compares, embedded when the user confirms their profile so the run itself calls no AI: each role's
-// summary (role_summaries) and title (title_embeddings), once for every user with it, and the profile's text.
-
-// What role_summaries or title_embeddings has after embedding: none of them on a failure.
-const storedAfter = (errors: string[], what: string, embedding: Promise<{ errors: string[]; stored: Set<string> }>) =>
-  embedding.then(
-    (result) => {
-      errors.push(...result.errors.map((error) => `embedding their ${what} failed: ${error}`));
-      return result.stored;
-    },
-    (err) => {
-      errors.push(`embedding their ${what} failed: ${(err as Error).message}`);
-      return new Set<string>();
-    },
-  );
-
-// Embeds the confirmed profile's text and the roles' summaries and titles that are new, returning what couldn't be
-// embedded. The profile's hash is saved with its embedding, so when that fails the old hash stays and the next confirm
-// tries again; a role whose summary or title couldn't be embedded is saved without a summary, and is tried again too.
-export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, hash: string): Promise<string[]> {
-  const errors: string[] = [];
-  // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
-  const normalised = [...new Set(profile.wanted_roles.map(normaliseTitle).filter(Boolean))];
+// Embeds the confirmed profile's text and the roles' summaries and titles that are new, throwing when any of it fails.
+// Only when all are embedded are the summaries, the embedding and the hash saved, together: until then the profile keeps
+// its old hash and its roles without summaries, so it counts as unprepared and pg-boss tries again, embedding only what's
+// still missing.
+export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, hash: string): Promise<void> {
   const grade = personGrade(profile.level, profile.years_experience);
-  const summaryOf = new Map(normalised.map((title) => [title, summaryText(title, GRADE_WORDS[grade])]));
-  const summaries = profile.wanted_roles.map((role) => summaryOf.get(normaliseTitle(role))!);
-
+  // Each role's summary, in the user's order, at their grade: a role written two ways that normalise alike has one.
+  const summaries = profile.wanted_roles.map((role) => summaryText(normaliseTitle(role), GRADE_WORDS[grade]));
   const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
-  const [storedSummaries, storedTitles] = await Promise.all([
-    storedAfter(errors, "role summaries", embedNew(summaries, "role_summaries", "summary", "role summaries", null)),
-    storedAfter(errors, "role titles", embedTitles(titles)),
-    embedContent([queryText(profileText(profile))])
-      .then(([vector]) =>
-        databasePool().query("update profiles set profile_embedding = $2, profile_hash = $3 where id = $1", [
-          userId,
-          toVector(vector!),
-          hash,
-        ]),
-      )
-      .catch((err) => errors.push(`embedding their profile failed: ${(err as Error).message}`)),
+  const [summaryResult, titleResult, [vector]] = await Promise.all([
+    embedNew(summaries, "role_summaries", "summary", "role summaries", null),
+    embedTitles(titles),
+    embedContent([queryText(profileText(profile))]),
   ]);
+  const failed = [...summaryResult.errors, ...titleResult.errors];
+  if (summaryResult.quotaReached || titleResult.quotaReached) failed.push("Gemini's daily quota is used up");
+  if (failed.length > 0) throw new Error(failed.join("; "));
 
-  const roles = profile.wanted_roles.map((title, i) => ({
-    title,
-    summary: storedSummaries.has(summaries[i]!) && storedTitles.has(titles[i]!) ? summaries[i]! : null,
-  }));
-  await databasePool().query("update profiles set wanted_roles = $2::text[], role_summaries = $3::text[] where id = $1", [
+  await databasePool().query("update profiles set role_summaries = $2::text[], profile_embedding = $3, profile_hash = $4 where id = $1", [
     userId,
-    roles.map((role) => role.title),
-    roles.map((role) => role.summary),
+    summaries,
+    toVector(vector!),
+    hash,
   ]);
-  return errors;
 }

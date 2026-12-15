@@ -146,9 +146,13 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     const hash = (await preparedState(embedded.user)).profile_hash;
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) =>
       String(input).includes(":batchEmbedContents") ? new Response("{}", { status: 500 }) : realFetch(input, init)) as typeof fetch;
-    await embedded.confirm({ ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] });
-    await assert.rejects(embedded.prepare(), /embedding their profile failed/);
+    const changed = { ...ACCOUNTANT, wanted_roles: [`Accountant ${randomUUID()}`] };
+    await embedded.confirm(changed);
+    await assert.rejects(embedded.prepare());
     assert.equal((await preparedState(embedded.user)).profile_hash, hash);
+    assert.deepEqual(await summaries(embedded.user), [null]);
+    await embedded.confirm(changed);
+    assert.equal(embedded.queued.length, 3, "confirming it again queues it again: it isn't prepared");
 
     const { user, confirm, prepare } = await newUser();
     await confirm(ACCOUNTANT);

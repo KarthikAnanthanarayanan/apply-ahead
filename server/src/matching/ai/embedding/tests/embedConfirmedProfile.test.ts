@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../database/env.js";
 import pg from "pg";
-import { loadProfile, loadProfileForMatching, areMatchesStale } from "../../../../../../database/queries/profiles.js";
+import { loadProfile, loadProfileForMatching, areMatchesStale, saveProfile } from "../../../../../../database/queries/profiles.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
@@ -16,21 +16,28 @@ const PROFILE = {
   projects: [],
 };
 
-// Gemini, answering each embedContent request with one embedding per text, and remembering the texts; or, failing,
-// answering every one with an error. The database is still asked through fetch.
+// Gemini, answering each embedContent request with one embedding per text, and remembering the texts; or failing every
+// request for one kind of text (failing). The database is still asked through fetch.
+type Kind = "role summaries" | "role titles" | "profile";
 const realFetch = globalThis.fetch;
 let asked: string[][] = [];
-function gemini(failing = false) {
+function gemini(failing: Kind | null = null) {
   asked = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     if (!String(input).includes(":batchEmbedContents")) return realFetch(input, init);
-    if (failing) return Response.json({ error: { code: 400, message: "Gemini is down" } }, { status: 400 });
     const texts = (JSON.parse(String(init!.body)).requests as { content: { parts: { text: string }[] } }[]).map(
       (request) => request.content.parts[0]!.text,
     );
+    if (kindOf(texts) === failing) return Response.json({ error: { code: 400, message: "Gemini is down" } }, { status: 400 });
     asked.push(texts);
     return Response.json({ embeddings: texts.map(() => ({ values: Array.from({ length: 768 }, (_, k) => k / 768) })) });
   }) as typeof fetch;
+}
+
+// What one request's texts are of: the profile's text (a search query), the roles' summaries or their titles.
+function kindOf(texts: string[]): Kind {
+  if (texts[0]!.startsWith("task: search result")) return "profile";
+  return texts[0]!.includes("| query: Role: ") ? "role summaries" : "role titles";
 }
 
 // The user's saved roles, summaries, whether their profile has an embedding and the hash saved with it.
@@ -66,11 +73,11 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     await client.end();
   });
 
-  it("saves the roles as the user wrote them, in their order, each with its summary at their level, embedding what's new", async () => {
+  it("writes each role's summary at their level, the embedding and the hash together, embedding what's new", async () => {
+    await saveProfile(user, profile);
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, "first"), []);
-    const { wanted_roles, role_summaries, embedded, profile_hash } = await saved(client, user);
-    assert.deepEqual(wanted_roles, profile.wanted_roles);
+    await embedConfirmedProfile(user, profile, "first");
+    const { role_summaries, embedded, profile_hash } = await saved(client, user);
     const [nurse, midwife] = role_summaries;
     assert.match(nurse!, new RegExp(`^Role: registered nurse ${run}\\..* Level: entry\\.$`), "entry, with no resume's years");
     assert.match(midwife!, new RegExp(`^Role: midwife ${run}\\.`));
@@ -82,25 +89,32 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
 
   it("embeds only the profile's text when the summaries and titles are stored", async () => {
     gemini();
-    assert.deepEqual(await embedConfirmedProfile(user, profile, "first"), []);
-    assert.deepEqual(
-      asked.map((texts) => texts.length),
-      [1],
-    );
+    await embedConfirmedProfile(user, profile, "first");
+    assert.deepEqual(asked.map(kindOf), ["profile"]);
   });
 
-  it("saves a role it couldn't embed without a summary, keeps the profile's embedding and hash, and says so", async () => {
-    gemini(true);
-    const roles = { ...profile, wanted_roles: [`Astronaut ${run}`] };
-    const errors = await embedConfirmedProfile(user, roles, "second");
-    assert.deepEqual(errors.map((error) => error.split(" failed")[0]).sort(), [
-      "embedding their profile",
-      "embedding their role summaries",
-      "embedding their role titles",
-    ]);
-    assert.deepEqual((await saved(client, user)).role_summaries, [null]);
-    assert.equal((await saved(client, user)).embedded, true);
-    assert.equal((await saved(client, user)).profile_hash, "first", "the old hash stays, so the next confirm tries again");
+  for (const failing of ["role summaries", "role titles", "profile"] as const)
+    it(`throws when embedding the ${failing} fails, leaving the hash and the roles without summaries`, async () => {
+      const roles = { ...profile, wanted_roles: [`Astronaut ${failing} ${run}`] };
+      await saveProfile(user, roles);
+      gemini(failing);
+      await assert.rejects(embedConfirmedProfile(user, roles, "second"));
+      const { role_summaries, profile_hash } = await saved(client, user);
+      assert.deepEqual(role_summaries, [null]);
+      assert.equal(profile_hash, "first", "the old hash stays, so the profile counts as unprepared");
+    });
+
+  it("embeds on a retry only what's still missing", async () => {
+    const roles = { ...profile, wanted_roles: [`Cosmonaut ${run}`] };
+    await saveProfile(user, roles);
+    gemini("role summaries");
+    await assert.rejects(embedConfirmedProfile(user, roles, "third"));
+    gemini();
+    await embedConfirmedProfile(user, roles, "third");
+    assert.deepEqual(asked.map(kindOf).sort(), ["profile", "role summaries"], "the title was stored by the failed run");
+    const { role_summaries, profile_hash } = await saved(client, user);
+    assert.match(role_summaries[0]!, new RegExp(`^Role: cosmonaut ${run}\\.`));
+    assert.equal(profile_hash, "third");
   });
 });
 
