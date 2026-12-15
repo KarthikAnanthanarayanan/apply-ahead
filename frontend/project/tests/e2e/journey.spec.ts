@@ -97,6 +97,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   // The prompt is shorter on phones, so the box is found by its label, which every size shares.
   const searchBox = page.getByRole("searchbox", { name: /Search by role or company/ });
   await searchBox.fill("electrician");
+  await searchBox.press("Enter"); // the search runs on Enter, not as the user types
   await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
   await searchBox.fill("");
 
