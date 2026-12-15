@@ -3,7 +3,7 @@ import { normaliseTitle } from "../../../../database/queries/titles.js";
 import type { ConfirmedProfile, ResumeProfile } from "../profile/profileSchemas.js";
 import { loadResumeProfile } from "../profile/loadParsedResume.js";
 import { DATABASE_CONNECTIONS, databasePool, queryInParallel } from "../../../../database/client.js";
-import { personGrade, personStage, type PersonFacts } from "../profile/personStageAndGrade.js";
+import { personGrade, personStage, type PersonStage } from "../profile/personStageAndGrade.js";
 import type { MatchFormula } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
 import { profileDetails, profileHash, profileText } from "../embedding/profileText.js";
@@ -23,7 +23,8 @@ export type RunEvent = { kind: "progress"; scored: number; total: number; found:
 
 interface ScoringInputs {
   roles: Role[];
-  candidate: PersonFacts;
+  grade: number;
+  stage: PersonStage;
   useProfile: boolean;
   staleProfile: boolean; // its embedding is of text the profile no longer has (a resume parsed since they confirmed)
 }
@@ -117,24 +118,21 @@ export function scoringInputs(savedProfile: unknown, parsedResume: ResumeProfile
   });
   return {
     roles: [...summaryOf].map(([title, summary]) => ({ title, summary })),
-    candidate: {
-      level: details.level,
-      yearsExperience: details.years_experience,
-      stage: personStage(details.education, now, details.level),
-    },
+    grade: personGrade(details.level, details.years_experience),
+    stage: personStage(details.education, now, details.level),
     useProfile: savedProfileHash !== null,
     staleProfile: savedProfileHash !== null && savedProfileHash !== profileHash(profileText(details)),
   };
 }
 
 export function scoringArgs(userId: string, inputs: ScoringInputs, formula: MatchFormula): ScoringArgs {
-  const { roles, candidate, useProfile } = inputs;
+  const { roles, grade, stage, useProfile } = inputs;
   return {
     userId,
     roles,
     useProfile,
-    grade: personGrade(candidate.level, candidate.yearsExperience),
-    stage: candidate.stage,
+    grade,
+    stage,
     formula,
   };
 }

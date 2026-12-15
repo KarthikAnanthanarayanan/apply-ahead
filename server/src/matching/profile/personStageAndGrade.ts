@@ -3,12 +3,6 @@ import type { ResumeProfile } from "./profileSchemas.js";
 
 export type PersonStage = "early" | "final" | "graduated";
 
-export interface PersonFacts {
-  level: Level;
-  yearsExperience: number | null;
-  stage: PersonStage;
-}
-
 // Internship or nah
 export function personStage(education: ResumeProfile["education"], now: Date, level?: Level): PersonStage {
   if (level === "mid" || level === "senior" || education.every((entry) => entry.completed)) return "graduated";
