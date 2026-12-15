@@ -30,8 +30,8 @@ const q = (sql: string, params: unknown[] = []) => client.query(sql, params);
 async function job(title: string): Promise<string> {
   const id = randomUUID();
   await q(
-    `insert into jobs (id, company_id, company_name, board_job_id, title, raw_data)
-     values ($1::uuid, $2, 'Acme', $1::text, $3, '{}')`,
+    `insert into jobs (id, company_id, company_name, board_job_id, title)
+     values ($1::uuid, $2, 'Acme', $1::text, $3)`,
     [id, company, title],
   );
   return id;
@@ -88,25 +88,25 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
   it("shares one content embedding among jobs with the same content key, and lists the keys still without one", async () => {
     const key = `key ${tag}`;
     const first = await job(`content a ${tag}`);
-    await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties" }]);
+    await q("update jobs set content_key = $2, description = 'Duties' where id = $1", [first, key]);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [{ content_key: key, title: `content a ${tag}`, ad: null }]);
     assert.equal(await saveJobContentEmbeddings([{ key, embedding: at(0.5) }], client), 1);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), []);
 
     // A job saved later with the key takes the embedding; one whose key changes loses it until it's embedded.
     const second = await job(`content b ${tag}`);
-    await q("update jobs set raw_data = $2 where id = $1", [second, { content_key: key }]);
+    await q("update jobs set content_key = $2 where id = $1", [second, key]);
     assert.equal(await contentOf(second), await contentOf(first));
-    await q("update jobs set raw_data = $2 where id = $1", [second, { content_key: `other ${key}` }]);
+    await q("update jobs set content_key = $2 where id = $1", [second, `other ${key}`]);
     assert.equal(await contentOf(second), null);
-    await q("update jobs set raw_data = $2 where id = $1", [first, { content_key: key, descriptionPlain: "Duties", level: "mid" }]);
+    await q("update jobs set content_key = $2, level = 'mid' where id = $1", [first, key]);
     assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
   it("shares one summary embedding among jobs alike in clean title and level, keeping its first 128 dimensions", async () => {
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
-    await q("update jobs set raw_data = $2 where id = $1", [first, { clean_title: cleanTitle }]);
+    await q("update jobs set clean_title = $2 where id = $1", [first, cleanTitle]);
     assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), [
       { clean_title: cleanTitle, title: `Summary ${tag}`, level: null },
     ]);
@@ -117,14 +117,11 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
 
     // A job saved later alike in both takes the embedding; one whose level changes loses it until it's embedded.
     const second = await job(`Graduate Summary ${tag}`);
-    await q("update jobs set raw_data = $2 where id = $1", [second, { clean_title: cleanTitle }]);
+    await q("update jobs set clean_title = $2 where id = $1", [second, cleanTitle]);
     assert.equal(await summaryOf(second), embedding);
-    await q("update jobs set raw_data = $2 where id = $1", [second, { clean_title: cleanTitle, level: "mid" }]);
+    await q("update jobs set clean_title = $2, level = 'mid' where id = $1", [second, cleanTitle]);
     assert.equal(await summaryOf(second), null);
-    await q("update jobs set raw_data = $2, employment_type = 'graduate' where id = $1", [
-      first,
-      { clean_title: cleanTitle, ad: "Changed" },
-    ]);
+    await q("update jobs set clean_title = $2, ad = 'Changed', employment_type = 'graduate' where id = $1", [first, cleanTitle]);
     assert.equal(await summaryOf(first), embedding, "a save that keeps both keeps the embedding");
   });
 });

@@ -59,8 +59,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       const id = randomUUID();
       jobs[key] = id;
       await client.query(
-        `insert into jobs (id, company_id, company_name, board_job_id, title, state, work_mode, raw_data)
-         values ($1::uuid, $2, 'Acme', $1::text, $5, $3, $4, '{}')`,
+        `insert into jobs (id, company_id, company_name, board_job_id, title, state, work_mode)
+         values ($1::uuid, $2, 'Acme', $1::text, $5, $3, $4)`,
         [id, company, state, workMode, title],
       );
     }
@@ -190,8 +190,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
 // The user's last run read the jobs this long after the newest job change or saved model.
 function scoredAfterNewest(client: pg.Client, user: string, interval: string) {
   return client.query(
-    `update profiles set scored_state = jsonb_build_object('key', 'k', 'at', greatest(
-       (select max(changed_at) from jobs), (select max(trained_at) from match_models), '-infinity') + $2::interval)
+    `update profiles set scored_key = 'k', scored_at = greatest(
+       (select max(changed_at) from jobs), (select max(trained_at) from match_models), '-infinity') + $2::interval
      where id = $1`,
     [user, interval],
   );
@@ -221,7 +221,7 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
 
   it("is true for a confirmed user never scored in full, or whose last full run failed", async () => {
     await client.query(
-      "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_state = null where id = $1",
+      "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_key = null, scored_at = null where id = $1",
       [user],
     );
     assert.equal(await areMatchesStale(user, client), true);
@@ -237,8 +237,8 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   it("is true once a newer match model is saved", async () => {
     await scoredAfterNewest(client, user, "1 second");
     await client.query(
-      `insert into match_models (version, trained_at, starting_point, weights)
-       values ((select coalesce(max(version), 0) + 1 from match_models), now() + interval '1 hour', 0, '{}')`,
+      `insert into match_models (version, trained_at, starting_point)
+       values ((select coalesce(max(version), 0) + 1 from match_models), now() + interval '1 hour', 0)`,
     );
     assert.equal(await areMatchesStale(user, client), true);
   });

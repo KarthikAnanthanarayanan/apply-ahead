@@ -29,13 +29,15 @@ function geminiEmbeds() {
   }) as typeof fetch;
 }
 
-async function addJobs(jobs: { title: string; raw_data: Record<string, unknown> }[]): Promise<string[]> {
+async function addJobs(
+  jobs: { title: string; content_key?: string; ad?: string; clean_title?: string; level?: string }[],
+): Promise<string[]> {
   const ids: string[] = [];
   for (const [n, job] of jobs.entries()) {
     const { rows } = await client.query<{ id: string }>(
-      `insert into jobs (company_id, company_name, board_job_id, title, apply_url, raw_data)
-       values ($1, 'Acme', $2, $3, 'https://example.com', $4) returning id`,
-      [companyId, `${run}-${randomUUID()}-${n}`, job.title, job.raw_data],
+      `insert into jobs (company_id, company_name, board_job_id, title, apply_url, content_key, ad, clean_title, level)
+       values ($1, 'Acme', $2, $3, 'https://example.com', $4, $5, $6, $7) returning id`,
+      [companyId, `${run}-${randomUUID()}-${n}`, job.title, job.content_key, job.ad, job.clean_title, job.level],
     );
     ids.push(rows[0]!.id);
   }
@@ -66,10 +68,10 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
   it("embeds each content key once, as a document, giving it to every job with that key, a page of keys at a time", async () => {
     const [a, b, c] = [`a-${run}`, `b-${run}`, `c-${run}`];
     const ids = await addJobs([
-      { title: "Chef", raw_data: { content_key: a, ad: "Cook the menu." } },
-      { title: "Chef", raw_data: { content_key: a, ad: "Cook the menu." } },
-      { title: "Nurse", raw_data: { content_key: b, ad: "Care for patients." } },
-      { title: "Empty", raw_data: { content_key: c } },
+      { title: "Chef", content_key: a, ad: "Cook the menu." },
+      { title: "Chef", content_key: a, ad: "Cook the menu." },
+      { title: "Nurse", content_key: b, ad: "Care for patients." },
+      { title: "Empty", content_key: c },
     ]);
     geminiEmbeds();
     assert.equal((await embedJobContents([])).missing, 0);
@@ -83,10 +85,10 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
   it("embeds each job summary, built from its row, once, for similarity, keeping its first dimensions, giving it to every job with it", async () => {
     const [chef, nurse] = [`chef ${run}`, `nurse ${run}`];
     const ids = await addJobs([
-      { title: `Chef ${run}`, raw_data: { clean_title: chef, level: "mid" } },
-      { title: `Chef  ${run}`, raw_data: { clean_title: chef, level: "mid" } },
-      { title: `Nurse ${run}`, raw_data: { clean_title: nurse, level: "entry" } },
-      { title: `Graduate Nurse ${run}`, raw_data: { clean_title: nurse, level: "entry" } },
+      { title: `Chef ${run}`, clean_title: chef, level: "mid" },
+      { title: `Chef  ${run}`, clean_title: chef, level: "mid" },
+      { title: `Nurse ${run}`, clean_title: nurse, level: "entry" },
+      { title: `Graduate Nurse ${run}`, clean_title: nurse, level: "entry" },
     ]);
     geminiEmbeds();
     assert.equal((await embedJobSummaries([])).missing, 0);
@@ -130,8 +132,8 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
   it("stops when Gemini's daily quota runs out, leaving the rest for the next run, and says which summaries are stored", async () => {
     const [a, b] = [`qa-${run}`, `qb-${run}`];
     const ids = await addJobs([
-      { title: "Chef", raw_data: { content_key: a, ad: "Cook." } },
-      { title: "Nurse", raw_data: { content_key: b, ad: "Care." } },
+      { title: "Chef", content_key: a, ad: "Cook." },
+      { title: "Nurse", content_key: b, ad: "Care." },
     ]);
     const quota = JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: "EmbedContentRequestsPerDay" }] }] } });
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>

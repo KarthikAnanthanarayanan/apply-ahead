@@ -27,14 +27,13 @@ export interface JobRow {
   city: string | null;
   state: string | null;
   apply_url: string | null;
-  raw_data: Record<string, unknown>;
-  // raw_data = {
-  //   description: "<p>Build APIs...</p>",   // only for boards whose listing has no ad (Workday, BambooHR...)
-  //   ad: "Build APIs in TypeScript...",
-  //   level: "entry",
-  //   content_key: "a3f9...",
-  //   clean_title: "software engineer",
-  // }
+  raw: Record<string, unknown>; // the board's data for the job (with its stored description on a board whose listing has none): not saved
+  // Read from raw before saving (jobDataToSave)
+  description?: string | null; // only for boards whose listing has none (Workday, BambooHR...): "<p>Build APIs...</p>"
+  ad?: string | null; // "Build APIs in TypeScript..."
+  level?: string | null; // "entry"
+  content_key?: string | null; // "a3f9..."
+  clean_title?: string; // "software engineer"
 
   work_mode: string | null;
   employment_type: string | null;
@@ -85,21 +84,21 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // job: its employer's boilerplate (paragraphs repeated across that employer's ads; several employers only on Prosple)
   const boilerplate = new Map<JobRow, Set<string>>();
   for (const employerRows of Map.groupBy(rows, (row) => row.company_name!.trim().toLowerCase()).values()) {
-    const employerBoilerplate = repeatedParagraphs(employerRows.map((job) => jobDescription(company.job_board, job.raw_data)));
+    const employerBoilerplate = repeatedParagraphs(employerRows.map((job) => jobDescription(company.job_board, job.raw)));
     for (const job of employerRows) boilerplate.set(job, employerBoilerplate);
   }
-  // clean all raw_jobs using that boilerplate (jobs have raw_data rewritten)
+  // read each changed job's columns from its board data, without its employer's boilerplate
   for (const row of changedRows) {
-    const description = jobDescription(company.job_board, row.raw_data);
+    const description = jobDescription(company.job_board, row.raw);
     const { level, employmentType } = jobFacts(row.title, description, row.employment_type);
     row.employment_type = employmentType ?? row.employment_type;
     row.pay ??= readPay(description);
-    row.raw_data = jobDataToSave(company.job_board, row.title, row.raw_data, level, boilerplate.get(row)!);
+    Object.assign(row, jobDataToSave(company.job_board, row.title, row.raw, level, boilerplate.get(row)!));
   }
 
   // Save in batches
   for (let start = 0; start < changedRows.length; start += settings.ingestSaveBatchSize) {
-    const batch = changedRows.slice(start, start + settings.ingestSaveBatchSize);
+    const batch = changedRows.slice(start, start + settings.ingestSaveBatchSize).map(({ raw: _, ...columns }) => columns); // raw isn't saved
     if (!(await upsertJobRows(batch).catch((err: Error) => err.message))) continue; // don't avoid all batches failing if one messed up
     for (const row of batch) {
       const rowError = await upsertJobRows([row]).catch((err: Error) => err.message); // fallback is to save one job at a time
@@ -151,7 +150,7 @@ const MAX_LIMITED_IN_A_ROW = 5;
 // Nested fetch for descrption
 export async function fillDescriptions(company: Company, jobBoard: DescriptionBoard, rows: JobRow[]): Promise<void> {
   const label = `${company.job_board}/${company.company_board_id}`;
-  const rowsWithoutDescription = rows.filter((row) => typeof row.raw_data.description !== "string"); // see if raw_description is missing
+  const rowsWithoutDescription = rows.filter((row) => typeof row.raw.description !== "string"); // see if the description is missing
   if (rowsWithoutDescription.length === 0) return;
 
   let fetchedCount = 0;
@@ -163,7 +162,7 @@ export async function fillDescriptions(company: Company, jobBoard: DescriptionBo
     if (!fetchedDescription.ok) failures.push(`${row.board_job_id}: ${fetchedDescription.reason}`);
     else if (!fetchedDescription.description) failures.push(`${row.board_job_id}: detail has no description`);
     else {
-      row.raw_data = { ...row.raw_data, description: fetchedDescription.description };
+      row.raw = { ...row.raw, description: fetchedDescription.description };
       fetchedCount++;
     }
     limitedInARow =
@@ -195,7 +194,7 @@ export function australianJobRows(companyId: string, jobs: FetchedJob[], now: nu
       city: job.city,
       state: job.state,
       apply_url: applyUrl,
-      raw_data: storedJob?.description && job.raw.description === undefined ? { ...job.raw, description: storedJob.description } : job.raw,
+      raw: storedJob?.description && job.raw.description === undefined ? { ...job.raw, description: storedJob.description } : job.raw,
       work_mode: job.metadata.workMode,
       employment_type: job.metadata.employmentType,
       // The board's posting date, else the one stored on an earlier night (Workday's "30+ Days Ago" is no longer exact),

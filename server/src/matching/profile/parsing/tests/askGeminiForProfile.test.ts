@@ -23,12 +23,6 @@ describe("buildResumeParsingInstruction", () => {
     assert.match(RESUME_PARSING_INSTRUCTION, /"Software Engineer Intern", "Software Engineer", "Data Analyst Intern", "Data Analyst"/);
   });
 
-  it("asks for a summary without a subject, name or pronouns", () => {
-    assert.match(RESUME_PARSING_INSTRUCTION, /summary is two sentences without a subject/);
-    assert.match(RESUME_PARSING_INSTRUCTION, /Never their name, and never a pronoun for them/);
-    assert.doesNotMatch(RESUME_PARSING_INSTRUCTION, /third person/);
-  });
-
   it("asks for each qualification in parts, and puts every licence and certification in skills, exactly as named", () => {
     assert.match(RESUME_PARSING_INSTRUCTION, /qualification: the qualification as named/);
     assert.match(RESUME_PARSING_INSTRUCTION, /completed: false while they're still studying for it/);

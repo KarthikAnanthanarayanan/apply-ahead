@@ -88,13 +88,10 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
   const id = randomUUID();
   ids.set(name, id);
   names.set(id, name);
-  await q("insert into jobs (id, summary_embedding, content_embedding, raw_data, employment_type) values ($1, $2, $3, $4, $5)", [
-    id,
-    summary && vec(summary, 128),
-    ad && vec(ad),
-    { level: facts.level, clean_title: facts.cleanTitle },
-    facts.type ?? null,
-  ]);
+  await q(
+    "insert into jobs (id, summary_embedding, content_embedding, level, clean_title, employment_type) values ($1, $2, $3, $4, $5, $6)",
+    [id, summary && vec(summary, 128), ad && vec(ad), facts.level ?? null, facts.cleanTitle ?? null, facts.type ?? null],
+  );
 }
 const args = (roles: (string | Role)[], over: Partial<ScoringArgs> = {}): ScoringArgs => ({
   userId: user,
@@ -179,7 +176,7 @@ describe("scoring SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await client.connect();
     await q("begin");
     await q(`create temporary table jobs (id uuid primary key, summary_embedding halfvec(128), content_embedding vector(768),
-             raw_data jsonb, employment_type text) on commit drop`);
+             level text, clean_title text, employment_type text) on commit drop`);
     await q("create temporary table title_embeddings (title text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table profiles (id uuid primary key, profile_embedding vector(768)) on commit drop");

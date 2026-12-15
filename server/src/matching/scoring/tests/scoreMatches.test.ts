@@ -6,14 +6,19 @@ import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
 import { scoreMatches } from "../scoreMatches.js";
-import type { ScoredState } from "../scoringSql.js";
 
 const { DATABASE_URL } = process.env;
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const user = randomUUID();
 const state = async () =>
-  (await client.query<{ s: ScoredState | null }>("select scored_state as s from profiles where id = $1", [user])).rows[0]!.s;
+  (
+    await client.query<{ key: string | null; at: string | null; resumeMean: number | null; resumeSd: number | null }>(
+      `select scored_key as key, to_json(scored_at) #>> '{}' as at, resume_mean as "resumeMean", resume_sd as "resumeSd"
+       from profiles where id = $1`,
+      [user],
+    )
+  ).rows[0]!;
 
 // Against the local database: a user committed for it, scored against every open job there, and deleted after with
 // their matches.
@@ -52,20 +57,20 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     ]);
     const stats = (await scoreMatches(user))!;
     assert.equal(stats.best.length, 2, "the roles normalised, without repeats");
-    const saved = (await state())!;
+    const saved = await state();
     assert.equal(saved.at, stats.at);
     assert.deepEqual([saved.resumeMean, saved.resumeSd], [stats.resumeMean, stats.resumeSd]);
   });
 
   it("grades only the changed jobs on an incremental run with the last full run's key, and every job when anything changed", async () => {
     // A full run counts every job's ad; an incremental one counts none.
-    const full = (await state())!;
+    const full = await state();
     assert.equal((await scoreMatches(user, true))!.ads, 0);
-    assert.equal((await state())!.key, full.key);
+    assert.equal((await state()).key, full.key);
 
     await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Midwife"], [null]]);
     assert.ok((await scoreMatches(user, true))!.ads > 0);
-    assert.notEqual((await state())!.key, full.key, "a full run, its new key saved");
+    assert.notEqual((await state()).key, full.key, "a full run, its new key saved");
   });
 });
 

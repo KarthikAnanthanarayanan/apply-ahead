@@ -31,7 +31,6 @@ const years = z
 
 // Gemini's reading of a resume, as it's asked for it (with the most entries of each list) and saved to resumes.gemini_profile.
 export const ResumeProfileSchema = z.object({
-  summary: text,
   level: z.enum(LEVELS),
   years_experience: years,
   suggested_roles: upTo(text, 5)

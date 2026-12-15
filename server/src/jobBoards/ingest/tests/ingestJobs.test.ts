@@ -104,7 +104,7 @@ describe("australianJobRows", () => {
       ]) as never,
     );
     assert.deepEqual(
-      rows.map((row) => row.raw_data),
+      rows.map((row) => row.raw),
       [{ title: "Nurse", description: "<p>stored</p>" }, { title: "Nurse", description: "<p>fresh</p>" }, { title: "Nurse" }],
     );
   });
@@ -129,7 +129,7 @@ describe("rowsToSave", () => {
     const first = rowsToSave(twoRows(), new Map());
     const stored = new Map(first.map((r) => [r.board_job_id, { contentHash: r.content_hash! }]));
     const next = twoRows();
-    next[1]!.raw_data = { description: "edited" };
+    next[1]!.raw = { description: "edited" };
     assert.deepEqual(
       rowsToSave(next, stored as never).map((r) => r.board_job_id),
       ["2"],
@@ -138,7 +138,7 @@ describe("rowsToSave", () => {
 });
 
 function rowsOf(n: number) {
-  return Array.from({ length: n }, (_, i) => ({ board_job_id: `/job/j${i}`, raw_data: {} }) as unknown as JobRow);
+  return Array.from({ length: n }, (_, i) => ({ board_job_id: `/job/j${i}`, raw: {} }) as unknown as JobRow);
 }
 
 describe("fillDescriptions", () => {
@@ -178,7 +178,7 @@ describe("fillDescriptions", () => {
     await fillDescriptions(company, "workday", rows);
     assert.equal(n, 8);
     assert.deepEqual(
-      rows.map((r) => r.raw_data.description ?? null),
+      rows.map((r) => r.raw.description ?? null),
       [null, null, null, null, "<p>Ad</p>", null, null, null],
     );
   });

@@ -74,7 +74,6 @@ export const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
 };
 
 export const PROFILE = {
-  summary: "Electrician of eight years.",
   level: "mid",
   years_experience: 8,
   suggested_roles: ["Electrician"],

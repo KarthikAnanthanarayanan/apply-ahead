@@ -10,9 +10,9 @@ export async function createProfileIfMissing(userId: string): Promise<void> {
 // the last full run read them. False without a confirmed profile.
 export async function areMatchesStale(userId: string, db: Database = databasePool()): Promise<boolean> {
   const { rows } = await db.query<{ stale: boolean | null }>(
-    `select p.scored_state is null
-              or exists (select 1 from jobs where changed_at > (p.scored_state ->> 'at')::timestamptz)
-              or exists (select 1 from match_models where trained_at > (p.scored_state ->> 'at')::timestamptz) as stale
+    `select p.scored_at is null
+              or exists (select 1 from jobs where changed_at > p.scored_at)
+              or exists (select 1 from match_models where trained_at > p.scored_at) as stale
      from profiles p
      where p.id = $1 and p.level is not null and p.wanted_roles <> '{}'`,
     [userId],
@@ -21,7 +21,8 @@ export async function areMatchesStale(userId: string, db: Database = databasePoo
 }
 
 // The profile the user confirmed, with wanted_roles in the order the user gave them.
-export const loadProfile = (userId: string) => selectProfile(userId, "level, education, experience, projects, wanted_roles");
+export const loadProfile = (userId: string) =>
+  selectProfile(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
 
 // The profile with the hash of the text its embedding was made from.
 export const loadProfileForScoring = (userId: string) =>

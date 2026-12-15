@@ -50,7 +50,7 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
   it("keeps one row a user: a new upload replaces it, parsing, without the parse before it", async () => {
     const user = await newUser();
     const first = await replaceResume(user, "a", 5);
-    await client.query(`update resumes set parse_status = 'ready', gemini_profile = '{"summary": "s"}' where user_id = $1`, [user]);
+    await client.query(`update resumes set parse_status = 'ready', gemini_profile = '{"level": "mid"}' where user_id = $1`, [user]);
     const second = await replaceResume(user, "b", 5);
     assert.equal(second?.id, first?.id);
     assert.deepEqual(
@@ -89,16 +89,16 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     const user = await newUser();
     await replaceResume(user, "a", 5);
     await replaceResume(user, "b", 5);
-    assert.equal(await saveParsedProfile(user, "a", { summary: "a" }), false, "a was replaced");
+    assert.equal(await saveParsedProfile(user, "a", { level: "entry" }), false, "a was replaced");
     await quietly(() => markResumeFailed(user, "a", "replaced"));
     assert.deepEqual(
       (await rows(user)).map((r) => r.parse_status),
       ["parsing"],
     );
-    assert.equal(await saveParsedProfile(user, "b", { summary: "b" }), true);
+    assert.equal(await saveParsedProfile(user, "b", { level: "mid" }), true);
     assert.deepEqual(
       (await rows(user)).map((r) => [r.parse_status, r.gemini_profile]),
-      [["ready", { summary: "b" }]],
+      [["ready", { level: "mid" }]],
     );
   });
 

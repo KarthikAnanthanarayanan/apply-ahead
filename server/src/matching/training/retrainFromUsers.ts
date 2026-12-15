@@ -2,7 +2,7 @@ import { databasePool, queryInParallel, supabase } from "../../../../database/cl
 import { loadProfileForScoring } from "../../../../database/queries/profiles.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, MODEL, type MatchFormula } from "../scoring/matchFormula.js";
-import { modelInUse, type MatchModelRow } from "../scoring/modelInUse.js";
+import { modelInUse, WEIGHT_COLUMNS, type MatchModelRow, type WeightColumn } from "../scoring/modelInUse.js";
 import { scoringArgs, scoringInputs } from "../scoring/scoreMatches.js";
 import { featuresOf, loadJobFeatures, type ScoredJob } from "../scoring/scoringSql.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
@@ -106,7 +106,7 @@ export async function retrainFromUsers(): Promise<{
     version: currentModel.version + 1,
     trained_at: now.toISOString(),
     starting_point: limited.startingPoint,
-    weights: limited.weights,
+    ...(Object.fromEntries(FEATURES.map((feature) => [WEIGHT_COLUMNS[feature], limited.weights[feature]])) as Record<WeightColumn, number>),
   };
   const { error } = await supabase.from("match_models").insert(model);
   if (error) throw new Error(`Could not save match model version ${model.version}: ${error.message}`);

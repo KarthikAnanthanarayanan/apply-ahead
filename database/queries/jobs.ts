@@ -12,7 +12,7 @@ export type StoredJobs = Map<
 >;
 
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
-  const columns = `board_job_id, posted_at, content_hash${withDescriptions ? ", description:raw_data->>description" : ""}`;
+  const columns = `board_job_id, posted_at, content_hash${withDescriptions ? ", description" : ""}`;
   const rows = await loadAllRows("stored jobs", (from, to) =>
     supabase.from("jobs").select(columns).eq("company_id", companyId).order("board_job_id").range(from, to),
   );
@@ -50,13 +50,13 @@ export async function loadUnembeddedJobContents(
   db: Database = databasePool(),
 ): Promise<{ content_key: string; title: string; ad: string | null }[]> {
   const { rows } = await db.query<{ content_key: string; title: string; ad: string | null }>(
-    `select distinct on (j.raw_data ->> 'content_key') j.raw_data ->> 'content_key' as content_key, j.title, j.raw_data ->> 'ad' as ad
+    `select distinct on (j.content_key) j.content_key, j.title, j.ad
      from jobs j
      where j.content_embedding is null
-       and j.raw_data ? 'content_key'
-       and ($1::text[] is null or j.raw_data ->> 'content_key' = any ($1))
-       and ($2::text is null or j.raw_data ->> 'content_key' > $2)
-     order by j.raw_data ->> 'content_key', j.id
+       and j.content_key is not null
+       and ($1::text[] is null or j.content_key = any ($1))
+       and ($2::text is null or j.content_key > $2)
+     order by j.content_key, j.id
      limit $3`,
     [keys, after, limit],
   );
@@ -72,21 +72,21 @@ export async function loadUnembeddedJobSummaries(
   db: Database = databasePool(),
 ): Promise<{ clean_title: string; level: string | null; title: string }[]> {
   const { rows } = await db.query<{ clean_title: string; level: string | null; title: string }>(
-    `select distinct on (j.raw_data ->> 'clean_title', j.raw_data ->> 'level')
-            j.raw_data ->> 'clean_title' as clean_title, j.title, j.raw_data ->> 'level' as level
+    `select distinct on (j.clean_title, j.level)
+            j.clean_title, j.title, j.level
      from jobs j
      where j.summary_embedding is null
-       and j.raw_data ->> 'clean_title' in (
-         select distinct u.raw_data ->> 'clean_title'
+       and j.clean_title in (
+         select distinct u.clean_title
          from jobs u
          where u.summary_embedding is null
-           and u.raw_data ? 'clean_title'
-           and ($1::text[] is null or u.raw_data ->> 'clean_title' = any ($1))
-           and ($2::text is null or u.raw_data ->> 'clean_title' > $2)
+           and u.clean_title is not null
+           and ($1::text[] is null or u.clean_title = any ($1))
+           and ($2::text is null or u.clean_title > $2)
          order by 1
          limit $3
        )
-     order by j.raw_data ->> 'clean_title', j.raw_data ->> 'level', j.id`,
+     order by j.clean_title, j.level, j.id`,
     [cleanTitles, after, limit],
   );
   return rows;
@@ -103,8 +103,8 @@ export async function saveJobSummaryEmbeddings(
        update jobs j
        set summary_embedding = e.embedding::extensions.halfvec
        from unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
-       where j.raw_data ->> 'clean_title' = e.clean_title
-         and j.raw_data ->> 'level' is not distinct from e.level
+       where j.clean_title = e.clean_title
+         and j.level is not distinct from e.level
          and j.summary_embedding is null
        returning 1
      )
@@ -121,7 +121,7 @@ export async function saveJobContentEmbeddings(rows: { key: string; embedding: s
        update jobs j
        set content_embedding = e.embedding::extensions.vector
        from unnest($1::text[], $2::text[]) as e (content_key, embedding)
-       where j.raw_data ->> 'content_key' = e.content_key
+       where j.content_key = e.content_key
          and j.content_embedding is null
        returning 1
      )

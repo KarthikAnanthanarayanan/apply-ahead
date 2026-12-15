@@ -121,9 +121,9 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
           : [null, null, n === 2 ? "remote" : null, null, null];
       const postedAt = new Date(Date.UTC(2020, 10, 21) - (n - 1) * 3_600_000).toISOString();
       const { rows } = await client.query<{ id: string }>(
-        `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url, raw_data,
+        `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url,
                            work_mode, employment_type, posted_at, pay)
-         values ($1, 'Acme', $2, $3, $4, $5, $6, '{}', $7, $8, $9, $10) returning id`,
+         values ($1, 'Acme', $2, $3, $4, $5, $6, $7, $8, $9, $10) returning id`,
         [companies[0]!.id, `${word}-${n}`, `${word} Job ${n}`, city, state, `https://example.com/${n}`, workMode, type, postedAt, pay],
       );
       ids.push(rows[0]!.id);

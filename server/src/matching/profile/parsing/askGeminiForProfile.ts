@@ -63,10 +63,5 @@ EDUCATION
     Good, for "Bachelor of Computer Science, UNSW, 2024 - 2027 (expected)": {"qualification": "Bachelor of Computer Science", "institution": "UNSW", "graduation_year": 2027, "completed": false}
     Good, for "Certificate III in Electrotechnology - TAFE NSW, 2021": {"qualification": "Certificate III in Electrotechnology", "institution": "TAFE NSW", "graduation_year": 2021, "completed": true}
 
-SUMMARY
-12. summary is two sentences without a subject: what they do, and what they're strongest at, naming a specific skill, project or result. Never their name, and never a pronoun for them (he, she, they, his, her, their).
-    Good: "CPA with eight years in management accounting across retail and logistics. Strongest at month-end close, cutting it from 10 days to 6 with Xero automation."
-    Bad: "Priya Sharma is a CPA with eight years of experience. She is strongest at month-end close."
-
 Today is ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" })}. A student expecting to finish in ${academicYear(today) + 1} or later is more than a year from finishing.`;
 }

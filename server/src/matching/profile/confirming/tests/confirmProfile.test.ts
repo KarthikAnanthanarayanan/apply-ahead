@@ -91,7 +91,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     const { user, confirm } = await newUser();
     const result = await confirm(ACCOUNTANT);
     assert.ok(result.ok && result.errors.length === 0 && result.yours >= 0);
-    const { rows } = await client.query("select scored_state is not null as scored from profiles where id = $1", [user]);
+    const { rows } = await client.query("select scored_at is not null as scored from profiles where id = $1", [user]);
     assert.equal(rows[0].scored, true);
   });
 
@@ -104,10 +104,10 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
       if (init?.method === "POST" || String(input).includes(":batchEmbedContents")) writes.push(String(input));
       return embedding(input, init);
     }) as typeof fetch;
-    await client.query("update profiles set scored_state = null where id = $1", [user]);
+    await client.query("update profiles set scored_key = null, scored_at = null where id = $1", [user]);
     assert.ok((await confirm(ACCOUNTANT)).ok);
     assert.deepEqual(writes, []);
-    const { rows } = await client.query("select scored_state is not null as scored from profiles where id = $1", [user]);
+    const { rows } = await client.query("select scored_at is not null as scored from profiles where id = $1", [user]);
     assert.equal(rows[0].scored, true);
   });
 

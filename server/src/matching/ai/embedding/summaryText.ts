@@ -8,7 +8,7 @@ import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 // reads apart from a new starter.
 export const GRADE_WORDS = ["entry", "junior", "mid", "senior"] as const;
 
-// Built from the job's row when it's embedded (embedJobSummaries): its title and level (raw_data.level). Jobs alike in
+// Built from the job's row when it's embedded (embedJobSummaries): its title and level (jobs.level). Jobs alike in
 // clean title and level share one text, so one embedding.
 export function jobSummaryText(normalisedTitle: string, level: string | undefined): string {
   return summaryText(normalisedTitle, level ?? "any");

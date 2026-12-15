@@ -36,7 +36,7 @@ export async function embedJobContents(
 ): Promise<EmbedResult & { missing: number; jobs: number }> {
   const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
   const wanted = keys === null ? null : [...new Set(keys)];
-  for (let after: string | null = null; ; ) {
+  for (let after: string | null = null; ;) {
     const rows = await loadUnembeddedJobContents(wanted, after, page);
     if (rows.length === 0) break;
     after = rows.at(-1)!.content_key;
@@ -64,7 +64,7 @@ export async function embedJobContents(
 }
 
 // RETRIEVAL_DOCUMENT: what a job's content embedding (jobs.content_embedding) is of, built from its row: its title with its
-// ad (raw_data.ad). Its hash is the job's content_key, so jobs alike in both share one embedding.
+// ad (jobs.ad). Its hash is the job's content_key, so jobs alike in both share one embedding.
 //   "title: Graduate Nurse | text: About the role ..."
 export function embeddingText(job: { title: string; ad: string }): string {
   return `title: ${job.title} | text: ${job.ad}`;
@@ -89,8 +89,8 @@ export async function embedTitles(
     titles ??
     (
       await databasePool().query<{ title: string }>(
-        `select distinct j.raw_data->>'clean_title' as title from jobs j
-         where j.raw_data ? 'clean_title' and not exists (select 1 from title_embeddings t where t.title = j.raw_data->>'clean_title')`,
+        `select distinct j.clean_title as title from jobs j
+         where j.clean_title is not null and not exists (select 1 from title_embeddings t where t.title = j.clean_title)`,
         [],
       )
     ).rows.map((row) => row.title);
@@ -137,7 +137,7 @@ export async function embedJobSummaries(
 ): Promise<EmbedResult & { missing: number; jobs: number }> {
   const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
   const wanted = cleanTitles === null ? null : [...new Set(cleanTitles)];
-  for (let after: string | null = null; ; ) {
+  for (let after: string | null = null; ;) {
     const rows = await loadUnembeddedJobSummaries(wanted, after, page);
     if (rows.length === 0) break;
     after = rows.at(-1)!.clean_title;

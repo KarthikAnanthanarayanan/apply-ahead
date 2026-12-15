@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { FEATURES, MATCH_FORMULA, MODEL } from "../matchFormula.js";
-import { CODE_MODEL, modelFrom, type MatchModelRow } from "../modelInUse.js";
+import { CODE_MODEL, modelFrom, WEIGHT_COLUMNS, type MatchModelRow, type WeightColumn } from "../modelInUse.js";
 
 const saved = (over: Partial<MatchModelRow> = {}): MatchModelRow => ({
   version: MODEL.version + 1,
   trained_at: "2026-12-07T15:00:00.000Z",
   starting_point: -20,
-  weights: Object.fromEntries(FEATURES.map((feature, i) => [feature, i / 10])),
+  ...(Object.fromEntries(FEATURES.map((feature, i) => [WEIGHT_COLUMNS[feature], i / 10])) as Record<WeightColumn, number>),
   ...over,
 });
 
@@ -28,11 +28,9 @@ describe("modelFrom", () => {
     assert.deepEqual({ ...model.formula, startingPoint: 0, weights: {} }, { ...MATCH_FORMULA, startingPoint: 0, weights: {} });
   });
 
-  it("falls back to matchFormula.ts's model when a saved one lacks a signal, has one too many, or isn't a number", () => {
-    const { [FEATURES[0]!]: _dropped, ...lacking } = saved().weights;
-    assert.equal(modelFrom(saved({ weights: lacking })), CODE_MODEL);
-    assert.equal(modelFrom(saved({ weights: { ...saved().weights, nearYou: 1 } })), CODE_MODEL);
-    assert.equal(modelFrom(saved({ weights: { ...saved().weights, [FEATURES[2]!]: Number.NaN } })), CODE_MODEL);
+  it("falls back to matchFormula.ts's model when a saved one lacks a signal or isn't a number", () => {
+    assert.equal(modelFrom(saved({ [WEIGHT_COLUMNS[FEATURES[0]!]]: null })), CODE_MODEL);
+    assert.equal(modelFrom(saved({ [WEIGHT_COLUMNS[FEATURES[2]!]]: Number.NaN })), CODE_MODEL);
     assert.equal(modelFrom(saved({ starting_point: Number.NaN })), CODE_MODEL);
   });
 });

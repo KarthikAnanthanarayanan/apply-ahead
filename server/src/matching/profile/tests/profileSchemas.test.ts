@@ -7,7 +7,6 @@ import { buildResumeParsingInstruction } from "../parsing/askGeminiForProfile.js
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
 
 const PROFILE = {
-  summary: "Builds web apps.",
   level: "entry",
   years_experience: 1,
   suggested_roles: ["Software Engineer"],
@@ -40,7 +39,7 @@ describe("ResumeProfileSchema", () => {
     assert.equal(properties.experience!.maxItems, 8);
     assert.equal(properties.experience!.items.properties.highlights!.maxItems, 2);
     assert.equal(properties.projects!.maxItems, 6);
-    for (const field of ["projects", "experience", "education", "skills", "suggested_roles", "summary"]) {
+    for (const field of ["projects", "experience", "education", "skills", "suggested_roles"]) {
       assert.ok(schema.required.includes(field), `${field} isn't required`);
       assert.ok(RESUME_PARSING_INSTRUCTION.includes(field), `the rules don't mention ${field}`);
     }

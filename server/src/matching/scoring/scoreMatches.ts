@@ -15,7 +15,13 @@ interface ScoringInputs {
 }
 
 const saveScoredState = (userId: string, state: ScoredState | null) =>
-  databasePool().query("update profiles set scored_state = $2 where id = $1", [userId, state]);
+  databasePool().query("update profiles set scored_key = $2, scored_at = $3, resume_mean = $4, resume_sd = $5 where id = $1", [
+    userId,
+    state?.key ?? null,
+    state?.at ?? null,
+    state?.resumeMean ?? null,
+    state?.resumeSd ?? null,
+  ]);
 
 const formatSimilarity = (value: number | null) => (value === null ? "none" : value.toFixed(3));
 
@@ -31,8 +37,13 @@ export async function scoreMatches(userId: string, incremental = false): Promise
   const args = scoringArgs(userId, inputs, (await modelInUse()).formula);
   const db = { queryAll: queryInParallel, query: (text: string, values: unknown[]) => databasePool().query(text, values) };
   const state = incremental
-    ? ((await databasePool().query<{ s: ScoredState | null }>("select scored_state as s from profiles where id = $1", [userId])).rows[0]
-        ?.s ?? null)
+    ? ((
+        await databasePool().query<ScoredState>(
+          `select scored_key as key, scored_at::text as at, resume_mean as "resumeMean", resume_sd as "resumeSd"
+           from profiles where id = $1 and scored_key is not null`,
+          [userId],
+        )
+      ).rows[0] ?? null)
     : null;
   if (state && state.key === scoringKey(args)) {
     const stats = await scoreChanged(db, args, state);

@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import type { JobBoard } from "../../../clients/common/types.js";
 import { employmentFromText, postedDaysAgo, withMetadata, workModeFromText } from "../workModeJobTypeAndDate.js";
 
-// Real raw_data, one row for each kind of value each board stores, with long text fields left out.
+// Real board data, one row for each kind of value each board stores, with long text fields left out.
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures/metadata.json", import.meta.url), "utf8")) as {
   board: JobBoard;
   title: string;
@@ -18,7 +18,7 @@ function metadataOf(title: string) {
   return [workMode, employmentType, postedAt];
 }
 
-describe("withMetadata on real raw_data", () => {
+describe("withMetadata on real board data", () => {
   const cases: [string, string, (string | null)[]][] = [
     [
       "ashby: workplaceType, employmentType, publishedAt",
