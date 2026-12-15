@@ -38,10 +38,10 @@ async function newUser(lastRunFailed = false) {
   await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
   await client.query("insert into profiles (id) values ($1)", [user]);
   const resume = { summary: "Accountant.", level: "mid", years_experience: 1, suggested_roles: ["Accountant"], skills: [], ...PARSED };
-  await client.query(
-    `insert into resumes (user_id, file_path, file_hash, parse_status, gemini_profile) values ($1, $2, 'h', 'ready', $3)`,
-    [user, `${user}/Resume.pdf`, resume],
-  );
+  await client.query(`insert into resumes (user_id, file_hash, parse_status, gemini_profile) values ($1, 'h', 'ready', $2)`, [
+    user,
+    resume,
+  ]);
   const queued: string[] = [];
   const queue: ScoringQueue = { queue: async (userId) => void queued.push(userId), lastRunFailed: async () => lastRunFailed };
   return { queued, confirm: (body: unknown) => confirmProfile(queue, user, body), saved: () => profileOf(user) };

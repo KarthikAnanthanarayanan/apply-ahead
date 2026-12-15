@@ -27,9 +27,9 @@ const newUser = async () => {
 const stored = async (user: string, status: string, hash = PDF_HASH, age = "1 hour") =>
   (
     await client.query<{ id: string }>(
-      `insert into resumes (user_id, file_path, file_hash, uploaded_at, parse_status)
-       values ($1, $2, $3, now() - $4::interval, $5) returning id`,
-      [user, user, hash, age, status],
+      `insert into resumes (user_id, file_hash, uploaded_at, parse_status)
+       values ($1, $2, now() - $3::interval, $4) returning id`,
+      [user, hash, age, status],
     )
   ).rows[0]!.id;
 const rows = async (user: string) => {

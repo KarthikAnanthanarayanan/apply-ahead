@@ -39,7 +39,7 @@ export async function uploadResume(
 
   if (!row) return { ok: false, reason: DAILY_LIMIT }; // only way row is null is if daily_limit (5) is hit as if its db error, error's thrown
   try {
-    await uploadResumeFile(row.file_path, bytes, format.mime);
+    await uploadResumeFile(userId, bytes, format.mime);
   } catch (err) {
     await markResumeFailed(userId, fileHash, "its file couldn't be stored").catch(() => {});
     throw err;

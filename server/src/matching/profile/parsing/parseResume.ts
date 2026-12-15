@@ -17,9 +17,9 @@ const MAX_TEXT_CHARS = 30_000; // 10 pages is max to keep gemini req small
 
 // Parse resume for
 export async function parseResume({ userId }: ParseResumeData, lastAttempt: boolean): Promise<void> {
-  const { file_path, file_hash } = (await loadResume(userId))!;
+  const { file_hash } = (await loadResume(userId))!;
   try {
-    const bytes = (await downloadResumeFile(file_path))!;
+    const bytes = (await downloadResumeFile(userId))!;
     const text = await readers.read(bytes, detectFormat(bytes)!);
     // just some validation
     if (
@@ -34,7 +34,7 @@ export async function parseResume({ userId }: ParseResumeData, lastAttempt: bool
     if (!lastAttempt) throw err;
     await markResumeFailed(userId, file_hash, (err as Error).message);
   }
-  await retrySave(() => deleteResumeFile(userId, file_path)).catch(console.error);
+  await retrySave(() => deleteResumeFile(userId)).catch(console.error); // delete to free up space for privacy
 }
 
 const RESUME_SECTIONS: RegExp[] = [

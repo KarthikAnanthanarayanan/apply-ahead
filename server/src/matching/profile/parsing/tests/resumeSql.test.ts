@@ -102,14 +102,18 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     );
   });
 
-  it("keeps a file an upload still parsing uses, and deletes it once that parse is over", async () => {
+  it("keeps a file an upload still parsing uses, and deletes it once that parse is over, keeping the row", async () => {
     const user = await newUser();
-    const row = await replaceResume(user, "a", 5);
-    await uploadResumeFile(row!.file_path, new Uint8Array(Buffer.from("%PDF-1.7")), "application/pdf");
-    await deleteResumeFile(user, row!.file_path);
-    assert.ok(await downloadResumeFile(row!.file_path));
+    await replaceResume(user, "a", 5);
+    await uploadResumeFile(user, new Uint8Array(Buffer.from("%PDF-1.7")), "application/pdf");
+    await deleteResumeFile(user);
+    assert.ok(await downloadResumeFile(user));
     await client.query("update resumes set parse_status = 'ready' where user_id = $1", [user]);
-    await deleteResumeFile(user, row!.file_path);
-    assert.equal(await downloadResumeFile(row!.file_path), null);
+    await deleteResumeFile(user);
+    assert.equal(await downloadResumeFile(user), null);
+    assert.deepEqual(
+      (await rows(user)).map((r) => r.parse_status),
+      ["ready"],
+    );
   });
 });

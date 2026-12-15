@@ -15,10 +15,10 @@ const user = randomUUID();
 const parsing = async (age: string) =>
   (
     await client.query<{ id: string }>(
-      `insert into resumes (user_id, file_path, file_hash, uploaded_at, parse_status)
-       values ($1, $2, $3, now() - $4::interval, 'parsing')
+      `insert into resumes (user_id, file_hash, uploaded_at, parse_status)
+       values ($1, $2, now() - $3::interval, 'parsing')
        on conflict (user_id) do update set uploaded_at = excluded.uploaded_at returning id`,
-      [user, user, randomUUID(), age],
+      [user, randomUUID(), age],
     )
   ).rows[0]!.id;
 

@@ -5,7 +5,7 @@ import { deflateSync } from "node:zlib";
 import pg from "pg";
 import "../../../../../../database/env.js";
 import { supabase } from "../../../../../../database/client.js";
-import { downloadResumeFile, uploadResumeFile, type ResumeRow } from "../../../../../../database/queries/resumes.js";
+import { downloadResumeFile, uploadResumeFile } from "../../../../../../database/queries/resumes.js";
 import { parseResume } from "../parseResume.js";
 import { answerWith, gemini, pdfWith, PROFILE, quietly, RESUME_TEXT } from "./fakeResumeAndGemini.js";
 
@@ -32,16 +32,14 @@ const client = new pg.Client({ connectionString: DATABASE_URL });
 const user = randomUUID();
 
 // The user's resume, a new upload still parsing, with its file stored unless it's null.
-const resume = async (file: Uint8Array | null): Promise<ResumeRow> => {
+const resume = async (file: Uint8Array | null) => {
   if (file) await uploadResumeFile(user, file, "application/pdf");
   else await supabase.storage.from("resumes").remove([user]);
-  const { rows } = await client.query<ResumeRow>(
-    `insert into resumes (user_id, file_path, file_hash) values ($1::uuid, $1::text, $2)
-     on conflict (user_id) do update set file_hash = excluded.file_hash, uploaded_at = now(), parse_status = 'parsing', gemini_profile = null
-     returning id, user_id, file_path, file_hash, uploaded_at::text, parse_status`,
+  await client.query(
+    `insert into resumes (user_id, file_hash) values ($1, $2)
+     on conflict (user_id) do update set file_hash = excluded.file_hash, uploaded_at = now(), parse_status = 'parsing', gemini_profile = null`,
     [user, randomUUID()],
   );
-  return rows[0]!;
 };
 const status = async () =>
   (await client.query<{ parse_status: string }>("select parse_status from resumes where user_id = $1", [user])).rows[0]?.parse_status;
@@ -63,9 +61,9 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
 
   it("deletes the file once its parse is saved, keeping only the parse", async () => {
     const calls = gemini(() => answerWith(PROFILE));
-    const row = await resume(pdfOf(RESUME_TEXT));
+    await resume(pdfOf(RESUME_TEXT));
     await parse();
-    assert.deepEqual([calls.count, await status(), await downloadResumeFile(row.file_path)], [1, "ready", null]);
+    assert.deepEqual([calls.count, await status(), await downloadResumeFile(user)], [1, "ready", null]);
   });
 
   it("fails an invoice, a letter, an essay and a recipe on its last attempt without asking Gemini, and deletes the file", async () => {
@@ -76,10 +74,10 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       "The industrial revolution began in Britain around 1760 and moved work from homes to factories.\n".repeat(3),
       `Banana bread recipe from 2019.\n${"Mash the bananas and fold in the flour.\n".repeat(10)}`,
     ]) {
-      const row = await resume(pdfOf(text));
+      await resume(pdfOf(text));
       await assert.rejects(parse());
       await parse(true);
-      assert.deepEqual([await status(), await downloadResumeFile(row.file_path)], ["failed", null], text.slice(0, 30));
+      assert.deepEqual([await status(), await downloadResumeFile(user)], ["failed", null], text.slice(0, 30));
     }
     assert.equal(calls.count, 0);
   });
@@ -92,7 +90,7 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
   });
 
   it("throws away the parse of an upload replaced while it was parsed, leaving the newer one parsing with its file", async () => {
-    const row = await resume(pdfOf(RESUME_TEXT));
+    await resume(pdfOf(RESUME_TEXT));
     gemini(async () => {
       await client.query("update resumes set file_hash = 'newer', uploaded_at = now() where user_id = $1", [user]);
       return answerWith(PROFILE);
@@ -100,7 +98,7 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await parse();
     const { rows } = await client.query("select file_hash, parse_status, gemini_profile from resumes where user_id = $1", [user]);
     assert.deepEqual(rows, [{ file_hash: "newer", parse_status: "parsing", gemini_profile: null }]);
-    assert.ok(await downloadResumeFile(row.file_path));
+    assert.ok(await downloadResumeFile(user));
   });
 
   it("still fails the job, to be retried, when Gemini fails and the resume is there", async () => {
@@ -111,12 +109,12 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
   });
 
   it("deletes the file on the last attempt when the resume was deleted while it was parsed", async () => {
-    const row = await resume(pdfOf(RESUME_TEXT));
+    await resume(pdfOf(RESUME_TEXT));
     gemini(async () => {
       await client.query("delete from resumes where user_id = $1", [user]);
       return new Response("{}", { status: 500 });
     });
     await parse(true);
-    assert.deepEqual([await status(), await downloadResumeFile(row.file_path)], [undefined, null]);
+    assert.deepEqual([await status(), await downloadResumeFile(user)], [undefined, null]);
   });
 });

@@ -1,20 +1,19 @@
 import { databasePool, supabase } from "../client.js";
 
-const RESUME_BUCKET = "resumes";
+const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 
 export type ParseStatus = "parsing" | "ready" | "failed";
 
 export interface ResumeRow {
   id: string;
   user_id: string;
-  file_path: string; // the user id (older uploads: <user id>/<file name>), kept once the file is deleted
   file_hash: string;
   uploaded_at: string;
   parse_status: ParseStatus;
   gemini_profile: unknown; // Gemini's reading once it's parsed; a new upload clears it
 }
 
-const RESUME_COLUMNS = "id, user_id, file_path, file_hash, uploaded_at, parse_status, gemini_profile";
+const RESUME_COLUMNS = "id, user_id, file_hash, uploaded_at, parse_status, gemini_profile";
 
 // The user's one resume.
 export async function loadResume(userId: string): Promise<ResumeRow | null> {
@@ -28,10 +27,9 @@ export async function loadResume(userId: string): Promise<ResumeRow | null> {
 // when limit parses have started in the window.
 export async function replaceResume(userId: string, fileHash: string, limit: number): Promise<ResumeRow | null> {
   const { rows } = await databasePool().query<ResumeRow>(
-    `insert into resumes as r (user_id, file_path, file_hash, parses_today, parse_window_started_at)
-     values ($1::uuid, $1::text, $2, 1, now())
+    `insert into resumes as r (user_id, file_hash, parses_today, parse_window_started_at)
+     values ($1, $2, 1, now())
      on conflict (user_id) do update set
-       file_path = excluded.file_path,
        file_hash = excluded.file_hash,
        gemini_profile = null,
        parse_status = 'parsing',
@@ -40,23 +38,23 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
        parse_window_started_at =
          case when r.parse_window_started_at > now() - interval '24 hours' then r.parse_window_started_at else now() end
      where r.parse_window_started_at is null or r.parse_window_started_at <= now() - interval '24 hours' or r.parses_today < $3
-     returning id, user_id, file_path, file_hash, parse_status, gemini_profile, to_json(uploaded_at) #>> '{}' as uploaded_at`,
+     returning id, user_id, file_hash, parse_status, gemini_profile, to_json(uploaded_at) #>> '{}' as uploaded_at`,
     [userId, fileHash, limit],
   );
   return rows[0] ?? null;
 }
 
-// Deletes a resume's file once its parse is over, unless a newer upload, still parsing, uses the same path.
-export async function deleteResumeFile(userId: string, filePath: string): Promise<void> {
+// Deletes the user's resume file once its parse is over, keeping the row, unless a newer upload, still parsing, has
+// replaced the file.
+export async function deleteResumeFile(userId: string): Promise<void> {
   const { count, error } = await supabase
     .from("resumes")
     .select("id", { count: "exact", head: true })
     .eq("user_id", userId)
-    .eq("file_path", filePath)
     .eq("parse_status", "parsing");
   if (error) throw new Error(`Could not check resume file: ${error.message}`);
   if (count) return;
-  const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove([filePath]);
+  const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove([userId]);
   if (storageError) throw new Error(`Could not delete resume file: ${storageError.message}`);
 }
 
@@ -86,14 +84,14 @@ export async function markResumeFailed(userId: string, fileHash: string, reason:
   if (error) throw new Error(`Could not mark resume failed: ${error.message}`);
 }
 
-export async function uploadResumeFile(filePath: string, bytes: Uint8Array, contentType: string): Promise<void> {
-  const { error } = await supabase.storage.from(RESUME_BUCKET).upload(filePath, bytes, { contentType, upsert: true });
+export async function uploadResumeFile(userId: string, bytes: Uint8Array, contentType: string): Promise<void> {
+  const { error } = await supabase.storage.from(RESUME_BUCKET).upload(userId, bytes, { contentType, upsert: true });
   if (error) throw new Error(`Could not store resume: ${error.message}`);
 }
 
-// The file's bytes, or null when there's no file at the path.
-export async function downloadResumeFile(filePath: string): Promise<Uint8Array | null> {
-  const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(filePath);
+// The user's resume file, or null when there's none.
+export async function downloadResumeFile(userId: string): Promise<Uint8Array | null> {
+  const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(userId);
   if (error && (error as { statusCode?: string }).statusCode === "404") return null;
   if (error) throw new Error(`Could not download resume: ${error.message}`);
   return new Uint8Array(await file.arrayBuffer());
