@@ -1,9 +1,6 @@
 import type { Level } from "../../shared/levels.js";
 import type { ResumeProfile } from "./profileSchemas.js";
 
-// What a profile shows that jobs' facts (jobFacts) are compared with, for the notYourLevel feature. Experience is never a
-// requirement: a job asking for more years is only graded lower, by its level.
-
 export type PersonStage = "early" | "final" | "graduated";
 
 export interface PersonFacts {
@@ -12,15 +9,10 @@ export interface PersonFacts {
   stage: PersonStage;
 }
 
-// A person's stage from their education: early while a qualification in progress ends after the current academic year
-// (or gives no year), final-year while it ends in it, graduated with none in progress. Study beside a career doesn't
-// count: someone mid-level or senior is judged as working.
+// Internship or nah
 export function personStage(education: ResumeProfile["education"], now: Date, level?: Level): PersonStage {
-  if (level === "mid" || level === "senior") return "graduated";
-  const studying = education.filter((entry) => !entry.completed);
-  if (studying.length === 0) return "graduated";
-  const ends = studying.map((entry) => entry.graduation_year ?? Infinity);
-  return Math.min(...ends) <= academicYear(now) ? "final" : "early";
+  if (level === "mid" || level === "senior" || education.every((entry) => entry.completed)) return "graduated";
+  return education.some((entry) => !entry.completed && (entry.graduation_year ?? Infinity) > academicYear(now)) ? "early" : "final";
 }
 
 // The year the academic year that's on now ends in: from November, when Australian degrees finish, the next one.

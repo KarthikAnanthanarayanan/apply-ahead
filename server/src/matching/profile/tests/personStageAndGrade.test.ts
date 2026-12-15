@@ -25,8 +25,8 @@ describe("personStage", () => {
     assert.equal(personStage([study("Bachelor of Arts", 2024, true)], DEC_2026), "graduated");
   });
 
-  it("goes by the soonest of several in progress", () => {
-    assert.equal(personStage([study("Master of IT", 2029, false), study("Diploma of IT", 2026, false)], JUN_2026), "final");
+  it("is early when any one in progress ends more than a year away", () => {
+    assert.equal(personStage([study("Master of IT", 2029, false), study("Diploma of IT", 2026, false)], JUN_2026), "early");
   });
 
   it("doesn't make a student of study beside a career", () => {
