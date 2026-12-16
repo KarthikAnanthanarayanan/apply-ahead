@@ -1,7 +1,6 @@
 import { databasePool } from "../../../../../../database/client.js";
 import { dailyQuotaUsedUp } from "../../setup/geminiClient.js";
 import { embedInBatches, summaryVector } from "../shared/embedInBatches.js";
-import { similarityText } from "../shared/summaryText.js";
 
 // Embeds every job title titleMatch compares that title_embeddings doesn't have yet.
 export async function embedJobTitles(batchSize: number): Promise<number> {
@@ -11,7 +10,7 @@ export async function embedJobTitles(batchSize: number): Promise<number> {
   );
   const result = await embedInBatches(
     rows.map((row) => row.title),
-    similarityText,
+    (title) => `task: sentence similarity | query: ${title}`,
     async (titles, vectors) => {
       await databasePool().query(
         "insert into title_embeddings (title, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",

@@ -1,7 +1,7 @@
 import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { embedInBatches, summaryVector, type EmbedResult } from "../shared/embedInBatches.js";
-import { jobSummaryText, similarityText } from "../shared/summaryText.js";
+import { jobSummaryText } from "../shared/summaryText.js";
 
 // Embeds the summaries of jobs still without a summary embedding (of jobs with these clean titles, or every job), once
 // each, and gives each summary's embedding to all its jobs. A summary is built from the job's row (jobSummaryText), and
@@ -20,7 +20,7 @@ export async function embedJobSummaries(
     result.missing += summaries.size;
     const done = await embedInBatches(
       [...summaries.keys()],
-      similarityText,
+      (summary) => `task: sentence similarity | query: ${summary}`,
       async (batchSummaries, vectors) => {
         result.jobs += await saveJobSummaryEmbeddings(
           batchSummaries.flatMap((summary, i) =>

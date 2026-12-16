@@ -18,14 +18,3 @@ export function jobSummaryText(normalisedTitle: string, level: string | undefine
 export function summaryText(title: string, level: string): string {
   return `Role: ${baseTitle(title)}. Level: ${level}.`;
 }
-
-// gemini-embedding-2 takes no task type: the task is a prefix on the text instead (ai.google.dev/gemini-api/docs/embeddings,
-// "Task types with Embeddings 2"). Each prefix stands for the task type gemini-embedding-001 would be given: this one,
-// the profile's (profiles/profileText.ts: embedProfile) and a job's content (jobs/jobContents.ts: embeddingText).
-
-// SEMANTIC_SIMILARITY, the same on both sides: job summaries (jobs.summary_embedding) and the summaries of the roles
-// users want (role_summaries), each a one-line summary (summaryText).
-//   "task: sentence similarity | query: Role: backend engineer. Level: senior."
-export function similarityText(text: string): string {
-  return `task: sentence similarity | query: ${text}`;
-}
