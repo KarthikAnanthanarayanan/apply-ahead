@@ -18,3 +18,8 @@ export function jobSummaryText(cleanTitle: string, level: string | undefined): s
 export function summaryText(title: string, level: string): string {
   return `Role: ${baseTitle(title)}. Level: ${level}.`;
 }
+
+// The instruction role and job summaries and titles are embedded with, so a role's compares with a job's.
+export function similarityText(text: string): string {
+  return `task: sentence similarity | query: ${text}`;
+}

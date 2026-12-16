@@ -114,7 +114,8 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       await q("update jobs set clean_title = $2, level = $3 where id = $1", [id, cleanTitle, level]);
     }
     const pages = [];
-    for (let after: [string, string] | null = null; ;) {
+    let after: [string, string] | null = null;
+    while (true) {
       const rows = await loadUnembeddedJobSummaries([cleanTitle], after, 1, client);
       if (rows.length === 0) break;
       pages.push(rows);

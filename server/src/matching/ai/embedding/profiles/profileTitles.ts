@@ -3,6 +3,7 @@ import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedContent } from "../shared/embedWithGemini.js";
+import { similarityText } from "../shared/summaryText.js";
 
 // Embeds the wanted roles' titles ("Software Engineer Intern" -> "software engineer") title_embeddings doesn't have yet.
 export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> {
@@ -15,7 +16,7 @@ export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> 
 
   if (rows.length === 0) return;
   const missing = rows.map((row) => row.title);
-  const vectors = await embedContent(missing.map((title) => `task: sentence similarity | query: ${title}`));
+  const vectors = await embedContent(missing.map(similarityText));
 
   await databasePool().query(
     "insert into title_embeddings (title, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",

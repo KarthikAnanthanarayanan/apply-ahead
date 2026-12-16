@@ -3,7 +3,7 @@ import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedContent } from "../shared/embedWithGemini.js";
-import { GRADE_WORDS, summaryText } from "../shared/summaryText.js";
+import { GRADE_WORDS, similarityText, summaryText } from "../shared/summaryText.js";
 
 // ["Software Engineer Intern"] at entry -> ["Role: software engineer. Level: entry."]
 export function roleSummaries(profile: ConfirmedProfile): string[] {
@@ -22,9 +22,8 @@ export async function embedRoleSummaries(summaries: string[]): Promise<void> {
 
   const missing = rows.map((row) => row.summary); // get the values and put it in an array
 
-  // "data analyst intern: entry level, ..."
-  // "task: sentence similarity | query: data analyst intern: entry level, ..."
-  const vectors = await embedContent(missing.map((summary) => `task: sentence similarity | query: ${summary}`)); // includes instruction on how to
+  // sent: ["task: sentence similarity | query: Role: data analyst. Level: entry."]
+  const vectors = await embedContent(missing.map(similarityText));
 
   await databasePool().query(
     "insert into role_summaries (summary, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
