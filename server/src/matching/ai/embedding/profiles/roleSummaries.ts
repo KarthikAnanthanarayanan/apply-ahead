@@ -23,7 +23,9 @@ export async function embedRoleSummaries(summaries: string[]): Promise<void> {
 
   const missing = rows.map((row) => row.summary); // get the values and put it in an array
 
-  const vectors = await embedContent(missing.map((summary) => `task: sentence similarity | query: ${summary}`));
+  // "data analyst intern: entry level, ..."
+  // "task: sentence similarity | query: data analyst intern: entry level, ..."
+  const vectors = await embedContent(missing.map((summary) => `task: sentence similarity | query: ${summary}`)); // includes instruction on how to
 
   await databasePool().query(
     "insert into role_summaries (summary, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
