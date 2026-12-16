@@ -427,13 +427,4 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.ok(!jobs.has("unsummarised"));
     close(jobs.get("b")!.resumeFitVsYourAverage, 0.2 / Math.sqrt(0.08 / 3), "b's z-score over a, b and c's ads alone");
   });
-
-  it("fails the run when a save fails", async () => {
-    await steppedJobs(10);
-    const failing: typeof queryInParallel = async (text, values) => {
-      if (text.startsWith("insert into job_matches")) throw new Error("connection lost");
-      return q(text, values);
-    };
-    await assert.rejects(scoreAndSave(args(["nurse"], { model: BY_TITLE() }), failing), /connection lost/);
-  });
 });

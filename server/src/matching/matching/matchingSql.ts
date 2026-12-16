@@ -79,35 +79,35 @@ graded as (
   ) e
 )`;
 
-// Every job graded, then Yours and the jobs applied to, with when the run read the jobs.
+// Scores every job, keeps Yours and the jobs applied to, saves their scores (a row written only when its score changes)
+// and takes the rest out of Yours: deleted, or unscored when it holds feedback. Returns when the run read the jobs.
 const SCORE_ALL = `${GRADED},
--- Every job not applied to, best first.
 ranked as (
   select g.id, g.score, row_number() over (order by g.score desc, g.evidence desc, g.id desc) as rank
   from graded g
   where g.id not in (select a.id from applied a)
 ),
--- Yours, then the jobs applied to.
 kept as (
   select r.id, r.score from ranked r where r.score >= ${YOURS_CUTOFF} or r.rank <= ${MIN_YOURS}
   union all
   select g.id, g.score from graded g where g.id in (select a.id from applied a)
-)
-select to_json(${RUN_AT}) #>> '{}' as at,
-       (select coalesce(json_agg(json_build_array(k.id, k.score) order by k.score desc, k.id desc), '[]') from kept k) as kept`;
-
-// Saves these matches, writing a row only when its score changes.
-const SAVE_MATCHES = `insert into job_matches as m (user_id, job_id, match_score)
-  select $1, k.id, k.score from unnest($2::uuid[], $3::smallint[]) as k (id, score)
+),
+saved as (
+  insert into job_matches as m (user_id, job_id, match_score)
+  select $1, k.id, k.score from kept k
   on conflict (user_id, job_id) do update set match_score = excluded.match_score
-  where m.match_score is distinct from excluded.match_score`;
-
-// Takes every match not applied to and not in $2 out of Yours: deleted, or unscored when it holds feedback.
-const REMOVE_MATCHES = `with gone as (
-    delete from job_matches where user_id = $1 and applied_at is null and feedback_at is null and not (job_id = any ($2::uuid[]))
-  )
-  update job_matches set match_score = null
-  where user_id = $1 and applied_at is null and feedback_at is not null and match_score is not null and not (job_id = any ($2::uuid[]))`;
+  where m.match_score is distinct from excluded.match_score
+),
+deleted as (
+  delete from job_matches m
+  where m.user_id = $1 and m.applied_at is null and m.feedback_at is null and m.job_id not in (select k.id from kept k)
+),
+unscored as (
+  update job_matches m set match_score = null
+  where m.user_id = $1 and m.applied_at is null and m.feedback_at is not null and m.match_score is not null
+    and m.job_id not in (select k.id from kept k)
+)
+select to_json(${RUN_AT}) #>> '{}' as at`;
 
 const params = ({ userId, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
   userId,
@@ -124,11 +124,8 @@ const params = ({ userId, grade, stage, model: { startingPoint, weights }, summa
 
 // This is the main logic function
 export async function scoreAndSave(args: MatchingArgs, query = queryInParallel) {
-  const { rows } = await query<{ at: string; kept: [id: string, score: number][] }>(SCORE_ALL, params(args));
-  const { at, kept } = rows[0]!;
-  const ids = kept.map(([id]) => id);
-  await Promise.all([query(SAVE_MATCHES, [args.userId, ids, kept.map(([, score]) => score)]), query(REMOVE_MATCHES, [args.userId, ids])]);
-  return at;
+  const { rows } = await query<{ at: string }>(SCORE_ALL, params(args));
+  return rows[0]!.at;
 }
 
 // Every job's features and evidence for the user, saving nothing: what retraining learns from. Returns e.g.
