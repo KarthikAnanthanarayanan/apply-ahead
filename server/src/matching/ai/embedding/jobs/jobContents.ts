@@ -1,7 +1,7 @@
 import { loadUnembeddedJobContents, saveJobContentEmbeddings } from "../../../../../../database/queries/jobs.js";
 import { embedByBatch, toVector } from "../shared/embedWithGemini.js";
 
-const PAGE = 2000; // content keys embedded in one Batch API request
+const PAGE = 2000; // content keys loaded and embedded at a time
 
 // Embeds the content of jobs without a content embedding (of these content keys, or every job's), once per key, and gives each key's embedding to all its jobs with that content hash
 export async function embedJobContents(keys: string[] | null = null): Promise<void> {

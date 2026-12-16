@@ -3,7 +3,7 @@ import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { embedByBatch, summaryVector } from "../shared/embedWithGemini.js";
 import { jobSummaryText } from "../shared/summaryText.js";
 
-const PAGE = 5000; // clean titles embedded in one Batch API request
+const PAGE = 5000; // clean titles loaded and embedded at a time
 
 // Embeds the summaries of jobs without a summary embedding (of jobs with these clean titles, or every job), once each, and
 // gives each summary's embedding to all its jobs. A summary is built from the job's row (jobSummaryText), and embedded as

@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
 import { gemini, withRetries } from "../../setup/geminiClient.js";
-import { withEmbeddingLimit } from "./embeddingLimiter.js";
+import { batchTokens, withBatchEmbedLimit } from "../jobs/batchEmbedLimiter.js";
+import { withEmbedContentLimit } from "../profiles/embedContentLimiter.js";
 import { settings } from "../../../../../../database/env.js";
 
 const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
@@ -16,7 +17,23 @@ const BATCH_DONE = new Set<string>([
 ]);
 
 // Gemini's Batch API: half the price of embedContent, answered within minutes to hours, so only nightly work waits on it.
+// The texts go in as many batches as GEMINI_BATCH_ENQUEUED_TOKENS needs, one after another.
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
+  const vectors: number[][] = [];
+  for (let start = 0; start < texts.length; ) {
+    let end = start;
+    let tokens = 0;
+    while (end < texts.length && (end === start || tokens + batchTokens(texts[end]!) <= settings.geminiBatchEnqueuedTokens)) {
+      tokens += batchTokens(texts[end++]!);
+    }
+    const batchTexts = texts.slice(start, end);
+    vectors.push(...(await withBatchEmbedLimit(tokens, () => embedOneBatch(batchTexts))));
+    start = end;
+  }
+  return vectors;
+}
+
+async function embedOneBatch(texts: string[]): Promise<number[][]> {
   let batchJob = await gemini.batches.createEmbeddings({
     model: settings.geminiEmbeddingModel,
     src: {
@@ -45,7 +62,7 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
 // One embedding per text, in one request.
 export async function embedContent(texts: string[]): Promise<number[][]> {
   const response = await withRetries(settings.geminiEmbeddingModel, () =>
-    withEmbeddingLimit(texts.length, () =>
+    withEmbedContentLimit(texts.length, () =>
       gemini.models.embedContent({
         model: settings.geminiEmbeddingModel,
         contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),

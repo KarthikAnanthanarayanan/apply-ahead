@@ -9,7 +9,7 @@ const waiters: (() => void)[] = []; // requests waiting for room
 
 // Runs an embedding request once fewer than MAX_IN_FLIGHT are running and its texts fit in
 // GEMINI_EMBED_TEXTS_PER_MINUTE with those sent in the last minute.
-export async function withEmbeddingLimit<T>(texts: number, request: () => Promise<T>): Promise<T> {
+export async function withEmbedContentLimit<T>(texts: number, request: () => Promise<T>): Promise<T> {
   while (true) {
     while (started.length > 0 && started[0]!.at <= Date.now() - WINDOW_MS) started.shift();
     const textsThisMinute = started.reduce((sum, request) => sum + request.texts, 0);
