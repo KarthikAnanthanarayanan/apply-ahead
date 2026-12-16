@@ -40,7 +40,7 @@ export async function closeDatabasePool(): Promise<void> {
 
 // Runs one statement with the planner told parallel workers cost nothing to start, so it reads a big table with every
 // worker the database allows instead of judging the table too small.
-export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<{ rows: R[] }> {
+export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
   const client = await databasePool().connect();
   let broken = false;
   try {

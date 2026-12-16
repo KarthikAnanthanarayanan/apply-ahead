@@ -1,4 +1,4 @@
-import { FEATURES, type Feature, type MatchFormula } from "../matching/matchFormula.js";
+import { FEATURES, type Feature, type Model } from "../matching/matchFormula.js";
 
 // How the match model learns its weights from people's GOOD/BAD labelled jobs (lessonsFromFeedback.ts), and how a set of
 // weights is judged: its mistake score, the share of GOOD jobs ranked below a job that isn't GOOD. retrainFromUsers.ts
@@ -63,9 +63,9 @@ export function mistakeScore(labelled: { id: string; label: Label }[], places: M
 
 // The new weights with each number kept within 20% of the weights in use now, so one retrain can only change the
 // ranking a little. A weight in use now of 0 can't move. A sign-limited weight keeps its sign.
-export function limitEachMove<T extends Pick<MatchFormula, "startingPoint" | "weights">>(
+export function limitEachMove<T extends Pick<Model, "startingPoint" | "weights">>(
   learned: T,
-  current: Pick<MatchFormula, "startingPoint" | "weights">,
+  current: Pick<Model, "startingPoint" | "weights">,
 ): T {
   const weights = { ...learned.weights };
   for (const feature of FEATURES) weights[feature] = withinReach(learned.weights[feature], current.weights[feature]);
@@ -98,7 +98,7 @@ const dotProduct = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v
 export function learnWeights(
   people: Person[],
   { weightRestraint, sharpness, yoursSize }: { weightRestraint: number; sharpness: number; yoursSize: number },
-): Pick<MatchFormula, "startingPoint" | "weights"> {
+): Pick<Model, "startingPoint" | "weights"> {
   const allSignals = people.flatMap((person) => person.signals);
   const { average, spread } = averageAndSpread(allSignals);
   const rescaledPeople = people.map((person) => ({
@@ -349,7 +349,7 @@ export function pairsToOrder(person: Person) {
   return total > 0 ? pairs.map((pair) => ({ ...pair, weight: pair.weight / total })) : [];
 }
 
-export function keepSigns<T extends Pick<MatchFormula, "weights">>(model: T): T {
+export function keepSigns<T extends Pick<Model, "weights">>(model: T): T {
   const weights = { ...model.weights };
   for (const [feature, sign] of Object.entries(SIGN_LIMITS) as [Feature, "positive" | "negative"][]) {
     if (sign === "positive") weights[feature] = Math.max(SMALLEST_LIMITED_WEIGHT, weights[feature]);

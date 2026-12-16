@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
 import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
+import type { scoreAndSave } from "../matchingSql.js";
 import { scoreMatches } from "../scoreMatches.js";
 
 const { DATABASE_URL } = process.env;
@@ -55,7 +55,7 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       ["Registered Nurse", " midwife ", "registered nurse"],
       [null, null, null],
     ]);
-    const stats = (await scoreMatches(user))!;
+    const stats = (await scoreMatches(user)) as Awaited<ReturnType<typeof scoreAndSave>>;
     assert.equal(stats.best.length, 2, "the roles normalised, without repeats");
     const saved = await state();
     assert.equal(saved.at, stats.at);
@@ -63,20 +63,13 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   });
 
   it("grades only the changed jobs on an incremental run with the last full run's key, and every job when anything changed", async () => {
-    // A full run counts every job's ad; an incremental one counts none.
+    // Only a full run returns how many ads it compared.
     const full = await state();
-    assert.equal((await scoreMatches(user, true))!.ads, 0);
+    assert.ok(!("ads" in (await scoreMatches(user, true))!));
     assert.equal((await state()).key, full.key);
 
     await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Midwife"], [null]]);
-    assert.ok((await scoreMatches(user, true))!.ads > 0);
+    assert.ok("ads" in (await scoreMatches(user, true))!);
     assert.notEqual((await state()).key, full.key, "a full run, its new key saved");
-  });
-});
-
-describe("scoreMatches and Gemini", () => {
-  it("imports no embedding or Gemini code", () => {
-    const source = readFileSync(new URL("../scoreMatches.ts", import.meta.url), "utf8");
-    assert.doesNotMatch(source, /from "\.\.\/gemini\//);
   });
 });

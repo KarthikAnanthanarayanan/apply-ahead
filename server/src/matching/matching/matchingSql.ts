@@ -1,99 +1,37 @@
 import { createHash } from "node:crypto";
-import { FEATURES, SCORE_CURVE, SCORE_PIECES, type Feature, type MatchFormula } from "./matchFormula.js";
+import { queryInParallel } from "../../../../database/client.js";
+import { SCORE_CURVE, SCORE_PIECES, type Feature, type Model } from "./matchFormula.js";
 import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
 
-// Every open job scored for one user in one statement, so no vector leaves the database. Each job's summary and title
-// are compared with each of the user's roles' and its ad with their profile (no vector index: the mean and spread of the
-// user's ad similarities need every job anyway), weighted into an evidence total (matchFormula.ts) and a SCORE_CURVE
-// score. Yours and the jobs applied to are saved to job_matches (a row only when its score changes); any other match
-// leaves Yours: deleted, or unscored when it holds feedback. Built here for the number of roles, not a database function.
-
-export interface Role {
-  title: string; // normalised (normaliseTitle)
-  summary: string | null; // as confirming saved it (summaryText.ts); null while it isn't worked out: no summary similarity then
-}
-
+// What one user's matching statement scores by.
 export interface MatchingArgs {
   userId: string;
-  roles: Role[];
+  roles: { title: string; summary: string | null }[]; // title normalised; summary null while it has no embedding
   useProfile: boolean; // false while the profile's embedding is for text it no longer has: every resumeFitVsYourAverage is 0
-  grade: number; // how senior the user is (personGrade), 0 to 3
+  grade: number; // personGrade, 0 to 3
   stage: PersonStage;
-  formula: MatchFormula;
+  model: Model;
 }
 
-export interface MatchingStats {
-  best: (number | null)[]; // each role's best job summary similarity; null when the role's summary has no embedding
-  ads: number; // open jobs with an ad
-  resumeMean: number | null; // the mean of the user's resume similarities over every ad: a resumeFitVsYourAverage of 0
-  resumeSd: number | null; // their standard deviation: a resumeFitVsYourAverage of 1 above the mean
-  overCutoff: number; // jobs not applied to scoring the cutoff or more
-  yours: number; // jobs in Yours
-  applied: number;
-  saved: number; // matches new or graded differently
-  removed: number; // matches off Yours, deleted
-  at: string; // when the run read the jobs (the database's clock)
+// What a full run leaves in profiles for the incremental runs after it.
+export interface ScoredState {
+  key: string;
+  at: string;
+  resumeMean: number | null;
+  resumeSd: number | null;
 }
 
-export interface ScoredJob {
-  job_id: string;
-  evidence: number; // its evidence total (evidenceTotal)
-  role_match: number;
-  title_match: number;
-  resume_fit_vs_your_average: number;
-  level_gap: number | null; // grades above the user's (below 0 by how far below it), null when the job states no level
-  not_your_level: boolean;
-}
+const BATCH_SIZE = 100;
 
-export const featuresOf = (job: ScoredJob): Record<Feature, number> => ({
-  roleMatch: job.role_match,
-  titleMatch: job.title_match,
-  resumeFitVsYourAverage: job.resume_fit_vs_your_average,
-  notYourLevel: job.not_your_level ? 1 : 0,
-});
-
-interface Queryable {
-  query: <R extends object>(text: string, values: unknown[]) => Promise<{ rows: R[]; rowCount?: number | null }>;
-}
-
-const FIXED_PARAM_NAMES = ["user_id", "use_profile", "min_yours", "grade", "person_stage", "cutoff", "starting_point"] as const;
-const FIXED_PARAM_TYPES: Record<(typeof FIXED_PARAM_NAMES)[number], string> = {
-  user_id: "uuid",
-  use_profile: "boolean",
-  min_yours: "int",
-  grade: "int",
-  person_stage: "text",
-  cutoff: "float8",
-  starting_point: "float8",
-};
-// Read straight from the statement's parameters (not the params row), a subquery using it runs once, not once per job.
-const fixedParam = (name: (typeof FIXED_PARAM_NAMES)[number]) => `$${FIXED_PARAM_NAMES.indexOf(name) + 1}::${FIXED_PARAM_TYPES[name]}`;
-const FIRST_ROLE_PARAM = FIXED_PARAM_NAMES.length + FEATURES.length + 1;
-// An incremental run's parameters after the roles' summaries and titles: since, resume_mean, resume_sd.
-const changedOnlyParam = (roleCount: number, position: number) => `$${FIRST_ROLE_PARAM + 2 * roleCount + position}`;
-const EVIDENCE_LIMIT = 50; // far past SCORE_CURVE's ends, so no score changes
-
-const weightColumn = (feature: Feature) => `params.w_${feature}`;
-
-// A job's grades: the people it suits on the scale personGrade puts the user on. An internship or graduate program (its
-// employment_type) suits 0, any other entry job 0 or 1, mid 2 and senior 3.
-const JOB_GRADES = `case when j.employment_type in ('internship', 'graduate') then int4range(0, 0, '[]')
-    when j.level = 'entry' then int4range(0, 1, '[]') when j.level = 'mid' then int4range(2, 2, '[]')
-    when j.level = 'senior' then int4range(3, 3, '[]') end`;
-
-const eachRole = (roleCount: number, roleSql: (i: number) => string, separator = ",\n") =>
-  Array.from({ length: roleCount }, (_, i) => roleSql(i)).join(separator);
-
-// Saves these matches of the user, each a row only when its score changes. How many rows it wrote.
+// Saves these [job id, score, in Yours] matches, writing a row only when its score changes. Returns the rows written.
 const SAVE_SQL = `insert into job_matches as m (user_id, job_id, match_score)
   select $1::uuid, k.id, k.score from unnest($2::uuid[], $3::smallint[]) as k (id, score)
   on conflict (user_id, job_id) do update
     set match_score = excluded.match_score
     where m.match_score is distinct from excluded.match_score`;
 
-// Takes the user's matches not applied to that this run doesn't keep out of Yours: a row with feedback keeps it and loses
-// its score, any other is deleted. How many left Yours.
+// Takes every match not applied to and not in $2 out of Yours: deleted, or unscored when it holds feedback.
 const REMOVE_SQL = `with gone as (
     delete from job_matches where user_id = $1::uuid and applied_at is null and feedback_at is null and not (job_id = any ($2::uuid[]))
     returning 1
@@ -105,33 +43,27 @@ const REMOVE_SQL = `with gone as (
   )
   select ((select count(*) from gone) + (select count(*) from unscored))::int as removed`;
 
-interface KeptMatch {
-  id: string;
-  score: number;
-  inYours: boolean;
-}
+// When a run read the jobs: now(), or just before the oldest other transaction that has written or is running a
+// statement, so a job it commits after the run still counts as changed since.
+export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
+  where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
 
-const BATCH_SIZE = 100; // matches saved by each statement
-
-// queryAll runs the matching statement (queryInParallel lets it use parallel workers); query runs the saves.
-// Scores every open job for the user and saves their matches in batches, up to concurrency statements at once, while
-// matches no longer kept are removed.
-export async function scoreAndSave(
-  db: Queryable & { queryAll?: Queryable["query"] },
-  args: MatchingArgs,
-  concurrency = 1,
-): Promise<MatchingStats> {
-  // Saves nothing, so Postgres can scan the jobs with parallel workers. kept: Yours best first, then the jobs applied to.
-  const { rows } = await (db.queryAll ?? db.query)<{
-    stats: Omit<MatchingStats, "yours" | "applied" | "saved" | "removed">;
+// Scores every open job for the user, saves Yours and the jobs applied to in batches (up to concurrency at once) and
+// removes the matches no longer kept. Returns e.g. { best: [0.97, null], ads: 17143, resumeMean: 0.63, resumeSd: 0.036,
+// at: "2026-12-16T01:02:03.456+00:00", overCutoff: 240, yours: 250, applied: 1, saved: 12, removed: 3 }.
+export async function scoreAndSave(args: MatchingArgs, concurrency = 1, query = queryInParallel) {
+  const { rows } = await query<{
+    stats: { best: (number | null)[]; ads: number; resumeMean: number | null; resumeSd: number | null; at: string; overCutoff: number };
     kept: [string, number, boolean][];
   }>(
-    `${scoredCtes(args.roles.length)},
+    `${scoredCtes(args.roles.length, false)},
+-- Every job not applied to, best first.
 ranked as (
   select g.id, g.score, row_number() over (order by g.score desc, g.evidence desc, g.id desc) as rank
   from graded g
   where g.id not in (select id from applied)
 ),
+-- Yours (scoring the cutoff or more, or among the min_yours best), then the jobs applied to.
 kept as (
   select r.id, r.score, true as in_yours from ranked r, params
   where r.score >= params.cutoff or r.rank <= params.min_yours
@@ -152,27 +84,24 @@ select json_build_object(
 from own o`,
     statementParams(args),
   );
-  const { stats, kept: keptRows } = rows[0]!;
-  const kept: KeptMatch[] = keptRows.map(([id, score, inYours]) => ({ id, score, inYours }));
-
-  const yoursCount = kept.filter((k) => k.inYours).length;
-  let rowsWritten = 0;
+  const { stats, kept } = rows[0]!;
+  const yours = kept.filter(([, , inYours]) => inYours).length;
+  let saved = 0;
   let removed = 0;
-  const tasks: (() => Promise<void>)[] = [
+  const tasks = [
     async () => {
-      const { rows } = await db.query<{ removed: number }>(REMOVE_SQL, [args.userId, kept.map((k) => k.id)]);
-      removed = rows[0].removed;
+      removed = (await query<{ removed: number }>(REMOVE_SQL, [args.userId, kept.map(([id]) => id)])).rows[0]!.removed;
     },
   ];
   for (let start = 0; start < kept.length; start += BATCH_SIZE) {
     const batch = kept.slice(start, start + BATCH_SIZE);
     tasks.push(async () => {
-      const written = await saveMatches(db, args.userId, batch); // not rowsWritten += await: the batches run at once
-      rowsWritten += written;
+      const written = await saveMatches(query, args.userId, batch); // not saved += await: the batches run at once
+      saved += written;
     });
   }
   await inParallel(tasks, concurrency);
-  return { ...stats, yours: yoursCount, applied: kept.length - yoursCount, saved: rowsWritten, removed };
+  return { ...stats, yours, applied: kept.length - yours, saved, removed };
 }
 
 // Runs the tasks in order, up to limit at once. After a failure no more start, and the first failure is thrown once the
@@ -180,49 +109,28 @@ from own o`,
 export async function inParallel(tasks: (() => Promise<void>)[], limit: number): Promise<void> {
   let next = 0;
   let failed = false;
-  const workers = Array.from({ length: Math.max(1, Math.min(limit, tasks.length)) }, async () => {
+  const workers = Array.from({ length: Math.min(limit, tasks.length) }, async () => {
     while (next < tasks.length && !failed) {
-      try {
-        await tasks[next++]!();
-      } catch (err) {
+      await tasks[next++]!().catch((err: unknown) => {
         failed = true;
         throw err;
-      }
+      });
     }
   });
-  const results = await Promise.allSettled(workers);
-  const rejected = results.find((result) => result.status === "rejected");
+  const rejected = (await Promise.allSettled(workers)).find((result) => result.status === "rejected");
   if (rejected) throw rejected.reason;
 }
 
-// When a run read the jobs: now(), or just before the oldest other transaction that has written or is running a
-// statement. A job committed after the run by a transaction that started before it has a changed_at before the run's
-// now(), so this keeps it "changed since". An idle transaction that hasn't written can't be one, so it doesn't count.
-export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
-  where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
-
-// What a full run leaves for the incremental runs after it (profiles.scored_key, scored_at, resume_mean, resume_sd), so a run with the same key grades
-// only the jobs changed since, alike.
-export interface ScoredState {
-  key: string;
-  at: string;
-  resumeMean: number | null;
-  resumeSd: number | null;
-}
-
+// A hash of the statement's parameters: an incremental run grades like the full run that saved the same key.
 export const matchingKey = (args: MatchingArgs) =>
   createHash("sha256")
     .update(JSON.stringify(statementParams(args)))
     .digest("hex");
 
-// Grades only the jobs changed since the state's run, against its averages: a changed job is saved when it scores the
-// cutoff or more, was applied to, or is already a match. Nothing is removed: a full run does that.
-export async function scoreChanged(
-  db: Queryable & { queryAll?: Queryable["query"] },
-  args: MatchingArgs,
-  state: ScoredState,
-): Promise<MatchingStats> {
-  const { rows } = await (db.queryAll ?? db.query)<{ at: string | Date; kept: [string, number, boolean][] }>(
+// Grades only the jobs changed since the state's full run, against its resume mean and sd, and saves those scoring the
+// cutoff or more, applied to, or already a match. Removes nothing: the next full run does.
+export async function scoreChanged(args: MatchingArgs, state: ScoredState, query = queryInParallel) {
+  const { rows } = await query<{ at: Date; kept: [string, number, boolean][] }>(
     `${scoredCtes(args.roles.length, true)}
 select ${RUN_AT} as at,
        (select coalesce(json_agg(json_build_array(g.id, g.score, g.id not in (select id from applied))
@@ -233,118 +141,118 @@ select ${RUN_AT} as at,
                         and (m.match_score is not null or m.applied_at is not null))) as kept`,
     [...statementParams(args), state.at, state.resumeMean, state.resumeSd],
   );
-  const row = rows[0]!;
-  const kept: KeptMatch[] = row.kept.map(([id, score, inYours]) => ({ id, score, inYours }));
-  const rowsWritten = await saveMatches(db, args.userId, kept);
-  const yoursCount = kept.filter((k) => k.inYours).length;
-  return {
-    at: new Date(row.at).toISOString(),
-    best: args.roles.map(() => null),
-    ads: 0,
-    resumeMean: state.resumeMean,
-    resumeSd: state.resumeSd,
-    overCutoff: yoursCount,
-    yours: yoursCount,
-    applied: kept.length - yoursCount,
-    saved: rowsWritten,
-    removed: 0,
-  };
+  const { at, kept } = rows[0]!;
+  const yours = kept.filter(([, , inYours]) => inYours).length;
+  return { at: at.toISOString(), yours, applied: kept.length - yours, saved: await saveMatches(query, args.userId, kept) };
 }
 
-async function saveMatches(db: Queryable, userId: string, batch: KeptMatch[]): Promise<number> {
-  const result = await db.query(SAVE_SQL, [userId, batch.map((k) => k.id), batch.map((k) => k.score)]);
+async function saveMatches(query: typeof queryInParallel, userId: string, batch: [string, number, boolean][]): Promise<number> {
+  const result = await query(SAVE_SQL, [userId, batch.map(([id]) => id), batch.map(([, score]) => score)]);
   return result.rowCount ?? 0;
 }
 
-// Every open job's features and evidence for the user, saving nothing: what retraining learns from.
-export async function loadJobFeatures(db: Queryable, args: MatchingArgs): Promise<ScoredJob[]> {
-  const { rows } = await db.query<ScoredJob>(
-    `${scoredCtes(args.roles.length)}
-     select g.id as job_id, g.evidence, g.role_match, g.title_match, g.resume_fit_vs_your_average,
-            g.level_gap, g.not_your_level
-     from graded g`,
+// Every open job's features and evidence for the user, saving nothing: what retraining learns from. Returns e.g.
+// [{ job_id, evidence: 1.2, level_gap: 0, roleMatch: 0.93, titleMatch: 0.88, resumeFitVsYourAverage: 0.4, notYourLevel: 0 }].
+export async function loadJobFeatures(args: MatchingArgs, query = queryInParallel) {
+  const { rows } = await query<{ job_id: string; evidence: number; level_gap: number | null } & Record<Feature, number>>(
+    `${scoredCtes(args.roles.length, false)}
+select g.id as job_id, g.evidence, g.level_gap, g.role_match as "roleMatch", g.title_match as "titleMatch",
+       g.resume_fit_vs_your_average as "resumeFitVsYourAverage", g.not_your_level::int as "notYourLevel"
+from graded g`,
     statementParams(args),
   );
   return rows;
 }
 
+// $1 to $11 as scoredCtes' params names them, then each role's summary, then each role's title.
 function statementParams(args: MatchingArgs): unknown[] {
-  const fixedParams: Record<(typeof FIXED_PARAM_NAMES)[number], unknown> = {
-    user_id: args.userId,
-    use_profile: args.useProfile,
-    min_yours: args.formula.minYours,
-    grade: args.grade,
-    person_stage: args.stage,
-    cutoff: args.formula.cutoff,
-    starting_point: args.formula.startingPoint,
-  };
+  const { model } = args;
   return [
-    ...FIXED_PARAM_NAMES.map((name) => fixedParams[name]),
-    ...FEATURES.map((feature) => args.formula.weights[feature]),
+    args.userId,
+    args.useProfile,
+    model.minYours,
+    args.grade,
+    args.stage,
+    model.cutoff,
+    model.startingPoint,
+    model.weights.roleMatch,
+    model.weights.resumeFitVsYourAverage,
+    model.weights.titleMatch,
+    model.weights.notYourLevel,
     ...args.roles.map((role) => role.summary),
     ...args.roles.map((role) => baseTitle(role.title)),
   ];
 }
 
-// The statement's common part: params, applied, then graded: every open job with its features, evidence and score.
-// Since: only the jobs changed after the last full run, graded against its averages (an incremental run).
-function scoredCtes(roleCount: number, changedOnly = false): string {
-  const comma = roleCount > 0 ? "," : "";
-  const roleMatchSql = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.s${i}`, ", ")}), 0.0)`;
-  const titleMatchSql = roleCount === 0 ? "0.0::float8" : `coalesce(greatest(${eachRole(roleCount, (i) => `s.t${i}`, ", ")}), 0.0)`;
-  const gradeParam = fixedParam("grade");
-  // SCORE_CURVE's score for an evidence total, as matchScore works it out.
+// The statement's common part, ending in graded: every open job with its features, evidence total and score. Role i's
+// summary is $12+i and its title $12+roleCount+i. incremental: only the jobs changed since $since, against the
+// resume mean and sd that full run left ($since+1, $since+2).
+function scoredCtes(roleCount: number, incremental: boolean): string {
+  const roles = Array.from({ length: roleCount }, (_, i) => i);
+  const since = 12 + 2 * roleCount;
   const pieces = SCORE_PIECES.toReversed().map(
     ({ from, a, b, c, d }) =>
       `when c.evidence >= ${from} then ${a} + (c.evidence - ${from}) * (${b} + (c.evidence - ${from}) * (${c} + (c.evidence - ${from}) * ${d}))`,
   );
-  const scoreSql = `(case when c.evidence >= ${SCORE_CURVE.at(-1)![0]} then ${SCORE_CURVE.at(-1)![1]} ${pieces.join(" ")} else ${SCORE_CURVE[0]![1]} end)`;
+  const [first, last] = [SCORE_CURVE[0], SCORE_CURVE.at(-1)!];
   return `
+-- The statement's parameters by name.
 with params as (
-  select ${FIXED_PARAM_NAMES.map((name, i) => `$${i + 1}::${FIXED_PARAM_TYPES[name]} as ${name}`).join(", ")},
-         ${FEATURES.map((feature, i) => `$${FIXED_PARAM_NAMES.length + 1 + i}::float8 as w_${feature}`).join(", ")}
+  select $1::uuid as user_id, $2::boolean as use_profile, $3::int as min_yours, $4::int as grade, $5::text as person_stage,
+         $6::float8 as cutoff, $7::float8 as starting_point, $8::float8 as w_role_match, $9::float8 as w_resume_fit,
+         $10::float8 as w_title_match, $11::float8 as w_not_your_level
 ),
+-- The jobs the user applied to.
 applied as (
   select m.job_id as id from job_matches m, params where m.user_id = params.user_id and m.applied_at is not null
 ),
+-- Each job's stage, grades above the user's ($4: internship and graduate 0, entry 0-1, mid 2, senior 3), and similarity
+-- to each role's summary (s0...) and title (t0...) and to the resume. $n, not params, so each subquery runs once.
 sims as materialized (
   select j.id, case when j.employment_type in ('internship', 'graduate') then j.employment_type end as stage,
-         case when grades.g is null then null when lower(grades.g) > ${gradeParam} then lower(grades.g) - ${gradeParam}
-              when upper(grades.g) - 1 < ${gradeParam} then upper(grades.g) - 1 - ${gradeParam} else 0 end as level_gap,
-         ${eachRole(roleCount, (i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${FIRST_ROLE_PARAM + i}::text)) as s${i}`)}${comma}
-         ${eachRole(roleCount, (i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${FIRST_ROLE_PARAM + roleCount + i}::text)) as t${i}`)}${comma}
-         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = ${fixedParam("user_id")} and ${fixedParam("use_profile")})) as resume
-  from jobs j cross join lateral (select ${JOB_GRADES} as g) grades
+         case when grades.g is null then null when lower(grades.g) > $4::int then lower(grades.g) - $4::int
+              when upper(grades.g) - 1 < $4::int then upper(grades.g) - 1 - $4::int else 0 end as level_gap,
+         ${roles.map((i) => `1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = $${12 + i}::text)) as s${i},`).join("\n         ")}
+         ${roles.map((i) => `1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = $${12 + roleCount + i}::text)) as t${i},`).join("\n         ")}
+         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1::uuid and $2::boolean)) as resume
+  from jobs j
+  cross join lateral (select case when j.employment_type in ('internship', 'graduate') then int4range(0, 0, '[]')
+    when j.level = 'entry' then int4range(0, 1, '[]') when j.level = 'mid' then int4range(2, 2, '[]')
+    when j.level = 'senior' then int4range(3, 3, '[]') end as g) grades
   left join title_embeddings te on te.title = j.clean_title
-  where j.summary_embedding is not null${changedOnly ? ` and j.changed_at > ${changedOnlyParam(roleCount, 0)}::timestamptz` : ""}
+  where j.summary_embedding is not null${incremental ? ` and j.changed_at > $${since}::timestamptz` : ""}
 ),
+-- The user's resume similarity mean and sd over every ad, and each role's best summary similarity.
 own as (
   ${
-    changedOnly
-      ? `select ${changedOnlyParam(roleCount, 1)}::float8 as resume_mean, ${changedOnlyParam(roleCount, 2)}::float8 as resume_sd`
-      : `select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd${comma}
-         ${eachRole(roleCount, (i) => `max(s.s${i}) as best${i}`)}
+    incremental
+      ? `select $${since + 1}::float8 as resume_mean, $${since + 2}::float8 as resume_sd`
+      : `select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd${roles.map((i) => `, max(s.s${i}) as best${i}`).join("")}
   from sims s`
   }
 ),
+-- Each job's features (FEATURES in matchFormula.ts).
 featured as (
-  select s.id, s.level_gap, ${roleMatchSql} as role_match, ${titleMatchSql} as title_match,
+  select s.id, s.level_gap,
+         coalesce(greatest(null::float8${roles.map((i) => `, s.s${i}`).join("")}), 0.0) as role_match,
+         coalesce(greatest(null::float8${roles.map((i) => `, s.t${i}`).join("")}), 0.0) as title_match,
          case when s.resume is null or not (o.resume_sd > 0) then 0.0 else (s.resume - o.resume_mean) / o.resume_sd end as resume_fit_vs_your_average,
-         coalesce(s.level_gap >= 2 or s.level_gap <= -2, false)
+         coalesce(abs(s.level_gap) >= 2, false)
            or (s.stage is null and params.person_stage in ('early', 'final'))
            or coalesce(s.stage = 'internship' and params.person_stage = 'graduated', false)
            or coalesce(s.stage = 'graduate' and (params.person_stage = 'early' or params.grade >= 2), false) as not_your_level
   from sims s cross join own o cross join params
 ),
+-- Each job's evidence total (evidenceTotal), held within 50 of 0, far past SCORE_CURVE's ends.
 scored as (
-  select f.*, least(${EVIDENCE_LIMIT}, greatest(-${EVIDENCE_LIMIT},
-           params.starting_point + ${weightColumn("roleMatch")} * f.role_match + ${weightColumn("titleMatch")} * f.title_match
-           + ${weightColumn("resumeFitVsYourAverage")} * f.resume_fit_vs_your_average
-           + ${weightColumn("notYourLevel")} * f.not_your_level::int)) as evidence
+  select f.*, least(50, greatest(-50,
+           params.starting_point + params.w_role_match * f.role_match + params.w_title_match * f.title_match
+           + params.w_resume_fit * f.resume_fit_vs_your_average + params.w_not_your_level * f.not_your_level::int)) as evidence
   from featured f cross join params
 ),
+-- Each job's score (matchScore).
 graded as materialized (
-  select c.*, round(${scoreSql}::numeric)::smallint as score
+  select c.*, round((case when c.evidence >= ${last[0]} then ${last[1]} ${pieces.join(" ")} else ${first[1]} end)::numeric)::smallint as score
   from scored c
 )`;
 }

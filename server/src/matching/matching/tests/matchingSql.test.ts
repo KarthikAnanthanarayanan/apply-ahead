@@ -3,17 +3,9 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
-import { MATCH_FORMULA, FEATURES, matchScore, evidenceTotal, type Feature, type MatchFormula } from "../matchFormula.js";
-import {
-  featuresOf,
-  inParallel,
-  loadJobFeatures,
-  scoreAndSave,
-  scoreChanged,
-  type Role,
-  type ScoredJob,
-  type MatchingArgs,
-} from "../matchingSql.js";
+import type { queryInParallel } from "../../../../../database/client.js";
+import { MODEL, FEATURES, matchScore, evidenceTotal, type Feature, type Model } from "../matchFormula.js";
+import { inParallel, loadJobFeatures, scoreAndSave, type MatchingArgs } from "../matchingSql.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -47,8 +39,8 @@ const close = (actual: number | null | undefined, expected: number, message?: st
   assert.ok(actual !== null && actual !== undefined && Math.abs(actual - expected) < within, `${message ?? ""} ${actual} ≈ ${expected}`);
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
-const MODEL: MatchFormula = {
-  ...MATCH_FORMULA,
+const WEIGHTED: Model = {
+  ...MODEL,
   startingPoint: -10,
   weights: {
     roleMatch: 12,
@@ -59,15 +51,12 @@ const MODEL: MatchFormula = {
   minYours: 10,
 };
 // The score rises with the summary alone: one 0.95 near the role has an evidence total of 95 - 91.5 = 3.5, a score of 100.
-const BY_TITLE = (over: Partial<MatchFormula> = {}): MatchFormula => ({
-  ...MATCH_FORMULA,
+const BY_TITLE = (over: Partial<Model> = {}): Model => ({
+  ...MODEL,
   startingPoint: -91.5,
   weights: { ...zero, roleMatch: 100 },
   ...over,
 });
-
-// Each role with a summary of its own (embedded in role_summaries by each test).
-const roleOf = (role: string): Role => ({ title: role, summary: `Role: ${role}.` });
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const user = randomUUID();
@@ -75,7 +64,7 @@ const other = randomUUID();
 const ids = new Map<string, string>(); // job name to id
 const names = new Map<string, string>(); // id to job name
 const q = (sql: string, params: unknown[] = []) => client.query(sql, params);
-const db = { query: async (text: string, values: unknown[]) => q(text, values) as never };
+const query: typeof queryInParallel = (text, values) => q(text, values);
 
 interface Facts {
   level?: string;
@@ -92,18 +81,19 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     [id, summary && vec(summary, 128), ad && vec(ad), facts.level ?? null, facts.cleanTitle ?? null, facts.type ?? null],
   );
 }
-const args = (roles: (string | Role)[], over: Partial<MatchingArgs> = {}): MatchingArgs => ({
+// Each role with a summary of its own (embedded in role_summaries by each test).
+const args = (roles: string[], over: Partial<MatchingArgs> = {}): MatchingArgs => ({
   userId: user,
-  roles: roles.map((role) => (typeof role === "string" ? roleOf(role) : role)),
+  roles: roles.map((role) => ({ title: role, summary: `Role: ${role}.` })),
   useProfile: true,
   grade: 0,
   stage: "graduated",
-  formula: MODEL,
+  model: WEIGHTED,
   ...over,
 });
-const features = async (roles: (string | Role)[], over: Partial<MatchingArgs> = {}) =>
-  new Map((await loadJobFeatures(db, args(roles, over))).map((j) => [names.get(j.job_id)!, j]));
-const score = (roles: (string | Role)[], over: Partial<MatchingArgs> = {}) => scoreAndSave(db, args(roles, over));
+const features = async (roles: string[], over: Partial<MatchingArgs> = {}) =>
+  new Map((await loadJobFeatures(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
+const score = (roles: string[], over: Partial<MatchingArgs> = {}) => scoreAndSave(args(roles, over), 1, query);
 const matches = async (userId = user) =>
   new Map(
     (await q("select job_id, match_score, applied_at from job_matches where user_id = $1", [userId])).rows.map((row) => [
@@ -135,32 +125,32 @@ async function levelGaps(grade: number) {
   return Object.fromEntries([...(await features(["nurse"], { grade }))].map(([n, j]) => [n, j.level_gap]));
 }
 
-// Each job's not_your_level for a user at this stage and grade.
+// Each job's notYourLevel for a user at this stage and grade.
 async function stageFlags(stage: MatchingArgs["stage"], grade = 0) {
-  return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, Number(j.not_your_level)]));
+  return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, j.notYourLevel]));
 }
 
 // A student's jobs at this stage, under the model in use.
 function scored(stage: MatchingArgs["stage"]) {
-  return features(["nurse"], { stage, formula: MATCH_FORMULA });
+  return features(["nurse"], { stage, model: MODEL });
 }
 
-function evidenceOf(jobs: Map<string, ScoredJob>, name: string) {
+function evidenceOf(jobs: Map<string, { evidence: number }>, name: string) {
   return jobs.get(name)!.evidence;
 }
 
-function scoreOf(jobs: Map<string, ScoredJob>, name: string) {
+function scoreOf(jobs: Map<string, { evidence: number }>, name: string) {
   return matchScore(evidenceOf(jobs, name));
 }
 
 // Every job's score, for an assertion's message.
-function allScores(jobs: Map<string, ScoredJob>) {
+function allScores(jobs: Map<string, { evidence: number }>) {
   return JSON.stringify(Object.fromEntries([...jobs].map(([n, j]) => [n, matchScore(j.evidence)])));
 }
 
 // Each job's title match to the nearest of these roles' titles, to two places.
 async function titleMatches(roles: string[]) {
-  return Object.fromEntries([...(await features(roles))].map(([n, j]) => [n, Math.round(j.title_match * 100) / 100]));
+  return Object.fromEntries([...(await features(roles))].map(([n, j]) => [n, Math.round(j.titleMatch * 100) / 100]));
 }
 
 // How many of the user's matches are in Yours.
@@ -214,8 +204,8 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     const expect = { a: [0.95, 0], b: [0.9, 0.2 / sd], c: [0.4, -0.2 / sd], d: [0.8, 0] };
     for (const [name, [match, z]] of Object.entries(expect)) {
       const j = jobs.get(name)!;
-      close(j.role_match, match!, `${name} role_match`, 1e-3);
-      close(j.resume_fit_vs_your_average, z!, `${name} resume_fit_vs_your_average`);
+      close(j.roleMatch, match!, `${name} roleMatch`, 1e-3);
+      close(j.resumeFitVsYourAverage, z!, `${name} resumeFitVsYourAverage`);
     }
   });
 
@@ -228,9 +218,9 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const jobs = await features(["nurse", "midwife"], over);
       assert.equal(jobs.size, 6);
       for (const [name, j] of jobs) {
-        close(j.evidence, evidenceTotal(MODEL, featuresOf(j)), `${name} evidence at ${grade}`, 1e-9);
+        close(j.evidence, evidenceTotal(WEIGHTED, j), `${name} evidence at ${grade}`, 1e-9);
       }
-      await score(["nurse", "midwife"], { ...over, formula: { ...MODEL, minYours: 6 } });
+      await score(["nurse", "midwife"], { ...over, model: { ...WEIGHTED, minYours: 6 } });
       for (const [name, saved] of await matches())
         assert.equal(saved.match_score, matchScore(jobs.get(name)!.evidence), `${name} score at ${grade}`);
     }
@@ -286,7 +276,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       { level: "entry", type: "internship", cleanTitle: "astronaut" },
     );
     for (let i = 0; i < 4; i++) await job(`ad ${i}`, null, { [USER_PROFILE]: 0.1 * i });
-    const { weights } = MATCH_FORMULA;
+    const { weights } = MODEL;
     const early = await scored("early");
     assert.ok(
       scoreOf(early, "internship") > scoreOf(early, "graduate") && scoreOf(early, "graduate") === scoreOf(early, "plain"),
@@ -324,7 +314,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("keeps every job scoring the cutoff or more when more than 250 do, and saves exactly those", async () => {
     await steppedJobs(300);
-    const stats = await score(["nurse"], { formula: BY_TITLE({ startingPoint: -60 }) });
+    const stats = await score(["nurse"], { model: BY_TITLE({ startingPoint: -60 }) });
     assert.equal(stats.overCutoff, 300);
     assert.equal(stats.yours, 300);
     assert.equal((await matches()).size, 300);
@@ -332,7 +322,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("tops a niche profile's Yours up to exactly 250, the jobs under the cutoff last", async () => {
     await steppedJobs(300);
-    const stats = await score(["nurse"], { formula: BY_TITLE() });
+    const stats = await score(["nurse"], { model: BY_TITLE() });
     const order = await yoursOrder();
     assert.equal(stats.yours, 250);
     assert.equal(order.length, 250);
@@ -359,12 +349,12 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       other,
       ids.get("t039"),
     ]);
-    const formula = BY_TITLE({ minYours: 20, cutoff: 101 });
-    const first = await score(["nurse"], { formula });
+    const model = BY_TITLE({ minYours: 20, cutoff: 101 });
+    const first = await score(["nurse"], { model });
     assert.deepEqual([first.yours, first.applied, first.saved, first.removed], [20, 1, 21, 0]);
-    const again = await score(["nurse"], { formula });
+    const again = await score(["nurse"], { model });
     assert.deepEqual([again.saved, again.removed], [0, 0], "nothing changed, nothing written");
-    const fewer = await score(["nurse"], { formula: { ...formula, minYours: 10 } });
+    const fewer = await score(["nurse"], { model: { ...model, minYours: 10 } });
     assert.deepEqual([fewer.yours, fewer.saved, fewer.removed], [10, 0, 10]);
     const mine = await matches();
     assert.equal(mine.size, 11);
@@ -375,70 +365,70 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("keeps a match that holds feedback once it falls off Yours, without its score, and scores it again when it's back", async () => {
     await steppedJobs(20);
-    const formula = BY_TITLE({ minYours: 10, cutoff: 101 });
-    await score(["nurse"], { formula });
+    const model = BY_TITLE({ minYours: 10, cutoff: 101 });
+    await score(["nurse"], { model });
     await q("update job_matches set seen_count = 2, best_pos = 10, feedback_at = now() where user_id = $1 and job_id = $2", [
       user,
       ids.get("t009"),
     ]);
-    const fewer = await score(["nurse"], { formula: { ...formula, minYours: 5 } });
+    const fewer = await score(["nurse"], { model: { ...model, minYours: 5 } });
     assert.equal(fewer.removed, 5);
     const seen = (await q("select match_score, seen_count from job_matches where user_id = $1 and job_id = $2", [user, ids.get("t009")]))
       .rows[0];
     assert.deepEqual(seen, { match_score: null, seen_count: 2 });
     assert.equal((await matches()).size, 6, "five in Yours, and the one kept for its feedback");
-    await score(["nurse"], { formula });
+    await score(["nurse"], { model });
     assert.notEqual((await matches()).get("t009")!.match_score, null);
   });
 
   it("keeps Yours at its size after an Apply, an Undo and a Move back, once the top-up run scores again", async () => {
     await steppedJobs(30);
-    const formula = BY_TITLE({ minYours: 20, cutoff: 101 }); // nothing reaches the cutoff: Yours is exactly 20
-    await score(["nurse"], { formula });
+    const model = BY_TITLE({ minYours: 20, cutoff: 101 }); // nothing reaches the cutoff: Yours is exactly 20
+    await score(["nurse"], { model });
     assert.equal(await yoursSize(), 20);
     // Apply: the job leaves Yours (19 left) until the top-up run brings the next best in.
     await q("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, ids.get("t000")]);
     assert.equal(await yoursSize(), 19);
-    await score(["nurse"], { formula });
+    await score(["nurse"], { model });
     assert.equal(await yoursSize(), 20);
     // Undo (or Move back): it rejoins Yours (21) until the run trims the last one off.
     await q("update job_matches set applied_at = null where user_id = $1 and job_id = $2", [user, ids.get("t000")]);
     assert.equal(await yoursSize(), 21);
-    await score(["nurse"], { formula });
+    await score(["nurse"], { model });
     assert.equal(await yoursSize(), 20);
   });
 
   it("gives a job the user applied to no place in Yours, however good, nor counts it at the cutoff", async () => {
     await steppedJobs(8);
     await q("insert into job_matches (user_id, job_id, applied_at) values ($1, $2, now())", [user, ids.get("t000")]);
-    const stats = await score(["nurse"], { formula: BY_TITLE({ startingPoint: -80, minYours: 2 }) });
+    const stats = await score(["nurse"], { model: BY_TITLE({ startingPoint: -80, minYours: 2 }) });
     assert.equal(stats.overCutoff, 7);
     assert.equal(stats.yours, 7);
     assert.equal(stats.applied, 1);
   });
 
-  it("without the profile's embedding, counts no ads and gives every job a resume_fit_vs_your_average of 0", async () => {
+  it("without the profile's embedding, counts no ads and gives every job a resumeFitVsYourAverage of 0", async () => {
     await fourJobs();
     const stats = await score(["nurse"], { useProfile: false });
     assert.equal(stats.ads, 0);
     assert.equal(stats.resumeMean, null);
     assert.equal(stats.resumeSd, null);
     const jobs = await features(["nurse"], { useProfile: false });
-    assert.ok([...jobs.values()].every((j) => j.resume_fit_vs_your_average === 0));
+    assert.ok([...jobs.values()].every((j) => j.resumeFitVsYourAverage === 0));
   });
 
-  it("gives every ad a resume_fit_vs_your_average of 0 when the user's similarities don't vary", async () => {
+  it("gives every ad a resumeFitVsYourAverage of 0 when the user's similarities don't vary", async () => {
     await job("one", title({ nurse: 0.9 }), { [USER_PROFILE]: 0.5 });
     await job("two", title({ nurse: 0.8 }), { [USER_PROFILE]: 0.5 });
     assert.equal((await score(["nurse"])).resumeSd, 0);
-    assert.ok([...(await features(["nurse"])).values()].every((j) => j.resume_fit_vs_your_average === 0));
+    assert.ok([...(await features(["nurse"])).values()].every((j) => j.resumeFitVsYourAverage === 0));
   });
 
-  it("with no roles, gives every job a role_match of 0", async () => {
+  it("with no roles, gives every job a roleMatch of 0", async () => {
     await fourJobs();
-    const jobs: ScoredJob[] = [...(await features([])).values()];
+    const jobs = [...(await features([])).values()];
     assert.equal(jobs.length, 4);
-    assert.ok(jobs.every((j) => j.role_match === 0));
+    assert.ok(jobs.every((j) => j.roleMatch === 0));
     assert.deepEqual((await score([])).best, []);
   });
 
@@ -448,8 +438,8 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       (await score(["nurse", "chef"])).best.map((b) => b !== null),
       [true, false],
     );
-    close((await features(["nurse", "chef"])).get("a")!.role_match, 0.95);
-    assert.equal((await features(["chef"])).get("a")!.role_match, 0);
+    close((await features(["nurse", "chef"])).get("a")!.roleMatch, 0.95);
+    assert.equal((await features(["chef"])).get("a")!.roleMatch, 0);
   });
 
   it("leaves out a job with no summary embedding, its ad not counting in the user's mean", async () => {
@@ -465,14 +455,12 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     await steppedJobs(300);
     await q("insert into job_matches (user_id, job_id, match_score, applied_at) values ($1, $2, 50, now())", [user, ids.get("t299")]);
     const saved: number[] = [];
-    const tracking = {
-      query: async (text: string, values: unknown[]) => {
-        const result = await q(text, values);
-        if (text.startsWith("insert into job_matches")) saved.push((values[1] as string[]).length);
-        return result as never;
-      },
+    const tracking: typeof queryInParallel = async (text, values) => {
+      const result = await q(text, values);
+      if (text.startsWith("insert into job_matches")) saved.push((values[1] as string[]).length);
+      return result;
     };
-    const stats = await scoreAndSave(tracking, args(["nurse"], { formula: BY_TITLE() }), 3);
+    const stats = await scoreAndSave(args(["nurse"], { model: BY_TITLE() }), 3, tracking);
     assert.deepEqual(saved.sort(), [100, 100, 51], "the 250 of Yours and the applied job");
     assert.equal(stats.yours, 250);
     assert.equal(stats.applied, 1);
@@ -483,13 +471,11 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   it("stops saving after a failed statement and fails the run", async () => {
     await steppedJobs(300);
     let inserts = 0;
-    const failing = {
-      query: async (text: string, values: unknown[]) => {
-        if (text.startsWith("insert into job_matches") && ++inserts === 2) throw new Error("connection lost");
-        return (await q(text, values)) as never;
-      },
+    const failing: typeof queryInParallel = async (text, values) => {
+      if (text.startsWith("insert into job_matches") && ++inserts === 2) throw new Error("connection lost");
+      return q(text, values);
     };
-    await assert.rejects(scoreAndSave(failing, args(["nurse"], { formula: BY_TITLE() }), 1), /connection lost/);
+    await assert.rejects(scoreAndSave(args(["nurse"], { model: BY_TITLE() }), 1, failing), /connection lost/);
     assert.equal(inserts, 2, "no batch starts after the failure");
   });
 });
@@ -519,26 +505,5 @@ describe("inParallel", () => {
     });
     await assert.rejects(inParallel(tasks, 2), /task 1 failed/);
     assert.deepEqual(ended.sort(), [0], "task 0 ran to its end; nothing after task 1 started");
-  });
-});
-
-describe("scoreChanged", () => {
-  it("saves the changed matches", async () => {
-    const kept = Array.from({ length: 250 }, () => [randomUUID(), 90, true]);
-    const saved: number[] = [];
-    const db = {
-      queryAll: async () => ({ rows: [{ at: new Date(), scored: 400, kept }] }) as never,
-      query: async (_text: string, values: unknown[]) => {
-        saved.push((values[1] as string[]).length);
-        return { rows: [], rowCount: (values[1] as string[]).length } as never;
-      },
-    };
-    const stats = await scoreChanged(
-      db,
-      { userId: randomUUID(), roles: [roleOf("nurse")], useProfile: true, grade: 0, stage: "graduated", formula: MODEL },
-      { key: "k", at: new Date().toISOString(), resumeMean: null, resumeSd: null },
-    );
-    assert.deepEqual(saved, [250]);
-    assert.equal(stats.saved, 250);
   });
 });

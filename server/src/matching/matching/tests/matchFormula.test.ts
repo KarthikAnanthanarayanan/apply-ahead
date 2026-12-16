@@ -1,16 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MATCH_FORMULA, FEATURES, MODEL, SCORE_CURVE, evidenceTotal, matchScore, type Feature } from "../matchFormula.js";
+import { FEATURES, SCORE_CURVE, evidenceTotal, matchScore, type Feature } from "../matchFormula.js";
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
 
-describe("the trained model", () => {
-  it("is MODEL's, with every feature weighted", () => {
-    assert.equal(MATCH_FORMULA.startingPoint, MODEL.startingPoint);
-    assert.deepEqual(Object.keys(MATCH_FORMULA.weights).sort(), [...FEATURES].sort());
-    assert.ok(Number.isInteger(MODEL.version) && /^\d{4}-\d{2}-\d{2}$/.test(MODEL.trained));
-  });
-
+describe("FEATURES", () => {
   it("scores fit only: no signal about where the job is, its work mode, type, pay, date or company", () => {
     for (const feature of FEATURES) assert.doesNotMatch(feature, /near|state|remote|place|location|type|pay|salary|posted|company/i);
   });
