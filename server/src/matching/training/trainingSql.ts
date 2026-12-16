@@ -1,10 +1,9 @@
 import { queryInParallel } from "../../../../database/client.js";
 import type { Feature } from "../matching/matchFormula.js";
 
-export type TrainingJob = { job_id: string; label: "GOOD" | "BAD" | null; weight: number | null; at: Date | null } & Record<
-  Feature,
-  number
->;
+// A job with a lesson has its label, weight and time; one without has none of them.
+export type TrainingJob = { job_id: string } & Record<Feature, number> &
+  ({ label: "GOOD" | "BAD"; weight: number; at: Date } | { label: null; weight: null; at: null });
 
 // Takes matchingArgs' parameters, all but the model's ($4-$8).
 export async function loadTrainingJobs(params: unknown[], query = queryInParallel) {
