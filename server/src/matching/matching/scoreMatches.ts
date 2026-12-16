@@ -1,4 +1,4 @@
-import { scoreAndSave } from "./matchingSql.js";
+import { scoreJobs } from "./matchingSql.js";
 import { loadProfileForMatching, saveScoredAt } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";
@@ -11,7 +11,7 @@ export async function scoreMatches(userId: string) {
   const args = matchingArgs(userId, await loadProfileForMatching(userId), await modelInUse(), new Date());
   if (!args) return null;
   await saveScoredAt(userId, null); // a run that fails part way leaves the user stale, to be scored again
-  const at = await scoreAndSave(args);
+  const at = await scoreJobs(args);
   await saveScoredAt(userId, at);
   return at;
 }

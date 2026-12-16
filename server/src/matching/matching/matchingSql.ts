@@ -1,113 +1,18 @@
 import { queryInParallel } from "../../../../database/client.js";
-import type { Feature, Model } from "./matchFormula.js";
+import type { Model } from "./matchFormula.js";
 import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 
-// Yours: every job scoring YOURS_CUTOFF or more, topped up with the next best until it has at least MIN_YOURS.
-export const YOURS_CUTOFF = 30; // a good match: always in Yours
-export const MIN_YOURS = 250; // fewer than this scoring 30+? fill up with the best of the rest
+export const YOURS_CUTOFF = 30;
+export const MIN_YOURS = 250;
 
-// What one user's matching statement scores by profile, model etc.
 export interface MatchingArgs {
   userId: string;
-  summaries: (string | null)[]; // each role's summary (at most 5), null when it has no embedding
-  titles: string[]; // each role's cleanTitle
-  grade: number; // personGrade, 0 to 3
+  summaries: (string | null)[];
+  titles: string[];
+  grade: number;
   stage: PersonStage;
   model: Model;
 }
-
-// When a run read the jobs: now(), or just before the oldest other transaction that has written or is running a
-// statement, so a job it commits after the run still counts as changed since.
-export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
-  where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
-
-// Every job graded for one user. $1 the user, $2 their grade, $3 their stage, $4 the model's starting point, $5-$8 its
-// weights (roleMatch, resumeFitVsYourAverage, titleMatch, notYourLevel), $9 the roles' summaries, $10 their titles.
-const GRADED = `
-with
--- The jobs the user applied to.
-applied as (
-  select m.job_id as id
-  from job_matches m
-  where m.user_id = $1::uuid and m.applied_at is not null
-),
--- Each job's stage, grades above the user's, and similarity to each role's summary (s1-s5) and title (t1-t5) and to the
--- user's profile. Each of the user's embeddings is a subquery run once, so the jobs are read in parallel.
-sims as (
-  select j.id,
-         case when j.employment_type in ('internship', 'graduate') then j.employment_type end as stage,
-         case when g.low > $2::int then g.low - $2 when g.high < $2 then g.high - $2 when g.kind is not null then 0 end as level_gap,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[1])) as s1,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[2])) as s2,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[3])) as s3,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[4])) as s4,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[5])) as s5,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[1])) as t1,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[2])) as t2,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[3])) as t3,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[4])) as t4,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[5])) as t5,
-         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
-  from jobs j
-  left join title_embeddings te on te.title = j.clean_title
-  left join (values ('internship', 0, 0), ('graduate', 0, 0), ('entry', 0, 1), ('mid', 2, 2), ('senior', 3, 3)) as g (kind, low, high)
-    on g.kind = case when j.employment_type in ('internship', 'graduate') then j.employment_type else j.level end
-  where j.summary_embedding is not null
-),
--- The mean and sd of the user's profile similarity over every ad.
-own as (
-  select avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd
-  from sims s
-),
--- Each job's features (FEATURES), evidence total held within 50 of 0 and score (matchScore).
-graded as (
-  select s.id, s.level_gap, f.*, e.evidence, round((100 / (1 + exp(-1.2 * (e.evidence + 1.1326))))::numeric)::smallint as score
-  from sims s
-  cross join own o
-  cross join lateral (
-    select coalesce(greatest(s.s1, s.s2, s.s3, s.s4, s.s5), 0) as role_match,
-           coalesce(greatest(s.t1, s.t2, s.t3, s.t4, s.t5), 0) as title_match,
-           case when s.resume is null or not (o.resume_sd > 0) then 0.0 else (s.resume - o.resume_mean) / o.resume_sd end as resume_fit,
-           coalesce(abs(s.level_gap) >= 2, false)
-             or (s.stage is null and $3::text in ('early', 'final'))
-             or coalesce(s.stage = 'internship' and $3 = 'graduated', false)
-             or coalesce(s.stage = 'graduate' and ($3 = 'early' or $2 >= 2), false) as not_your_level
-  ) f
-  cross join lateral (
-    select least(50, greatest(-50, $4::float8 + $5::float8 * f.role_match + $7::float8 * f.title_match
-                                    + $6::float8 * f.resume_fit + $8::float8 * f.not_your_level::int)) as evidence
-  ) e
-)`;
-
-// Scores every job, keeps Yours and the jobs applied to, saves their scores (a row written only when its score changes)
-// and takes the rest out of Yours: deleted, or unscored when it holds feedback. Returns when the run read the jobs.
-const SCORE_ALL = `${GRADED},
-ranked as (
-  select g.id, g.score, row_number() over (order by g.score desc, g.evidence desc, g.id desc) as rank
-  from graded g
-  where g.id not in (select a.id from applied a)
-),
-kept as (
-  select r.id, r.score from ranked r where r.score >= ${YOURS_CUTOFF} or r.rank <= ${MIN_YOURS}
-  union all
-  select g.id, g.score from graded g where g.id in (select a.id from applied a)
-),
-saved as (
-  insert into job_matches as m (user_id, job_id, match_score)
-  select $1, k.id, k.score from kept k
-  on conflict (user_id, job_id) do update set match_score = excluded.match_score
-  where m.match_score is distinct from excluded.match_score
-),
-deleted as (
-  delete from job_matches m
-  where m.user_id = $1 and m.applied_at is null and m.feedback_at is null and m.job_id not in (select k.id from kept k)
-),
-unscored as (
-  update job_matches m set match_score = null
-  where m.user_id = $1 and m.applied_at is null and m.feedback_at is not null and m.match_score is not null
-    and m.job_id not in (select k.id from kept k)
-)
-select to_json(${RUN_AT}) #>> '{}' as at`;
 
 const params = ({ userId, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
   userId,
@@ -122,21 +27,144 @@ const params = ({ userId, grade, stage, model: { startingPoint, weights }, summa
   titles,
 ];
 
-// This is the main logic function
-export async function scoreAndSave(args: MatchingArgs, query = queryInParallel) {
+// When the run read the jobs: now(), or just before the oldest other transaction that has written or is running a
+// statement, so a job it commits after the run still counts as changed since.
+export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
+  where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
+
+export async function scoreJobs(args: MatchingArgs, query = queryInParallel): Promise<string> {
   const { rows } = await query<{ at: string }>(SCORE_ALL, params(args));
   return rows[0]!.at;
 }
 
-// Every job's features and evidence for the user, saving nothing: what retraining learns from. Returns e.g.
-// [{ job_id, evidence: 1.2, level_gap: 0, roleMatch: 0.93, titleMatch: 0.88, resumeFitVsYourAverage: 0.4, notYourLevel: 0 }].
-export async function loadJobFeatures(args: MatchingArgs, query = queryInParallel) {
-  const { rows } = await query<{ job_id: string; evidence: number; level_gap: number | null } & Record<Feature, number>>(
-    `${GRADED}
-select g.id as job_id, g.evidence, g.level_gap, g.role_match as "roleMatch", g.title_match as "titleMatch",
-       g.resume_fit as "resumeFitVsYourAverage", g.not_your_level::int as "notYourLevel"
-from graded g`,
-    params(args),
-  );
-  return rows;
-}
+const SCORE_ALL = `
+with
+-- 1. Best role, title, and resume similarity per job
+sims as (
+  select j.id,
+         j.employment_type,
+         j.level,
+         greatest(
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[1])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[2])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[3])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[4])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[5])),
+           0
+         ) as role_match,
+         greatest(
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[1])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[2])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[3])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[4])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[5])),
+           0
+         ) as title_match,
+         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
+  from jobs j
+  left join title_embeddings te on te.title = j.clean_title
+  where j.summary_embedding is not null
+),
+
+-- 2. User's resume similarity baseline (1 row across all jobs)
+own as (
+  select avg(resume order by id) as resume_mean,
+         stddev_pop(resume order by id) as resume_sd
+  from sims
+),
+
+-- 3. Per-job resume fit (z-score, 0 without an ad or spread) and wrong_level (1 when not the user's level or stage)
+validated as (
+  select s.id,
+         s.role_match,
+         s.title_match,
+         coalesce((s.resume - o.resume_mean) / nullif(o.resume_sd, 0), 0) as resume_fit,
+         case
+           when abs(
+                  case
+                    when s.employment_type in ('internship', 'graduate') then 0
+                    when s.level = 'entry' then least($2::int, 1) -- entry takes grades 0 and 1
+                    when s.level = 'mid' then 2
+                    when s.level = 'senior' then 3
+                  end - $2::int
+                ) >= 2 -- 1 step diff is allowed, 2 is a level mismatch
+             or (s.employment_type is null or s.employment_type not in ('internship', 'graduate')) and $3::text in ('early', 'final')
+             or s.employment_type = 'internship' and $3::text = 'graduated'
+             or s.employment_type = 'graduate' and ($3::text = 'early' or $2::int >= 2)
+           then 1 else 0
+         end as wrong_level
+  from sims s
+  cross join own o
+),
+
+-- 4. Pure scoring (0-100) before filtering
+scored as (
+  select v.id,
+         least(50, greatest(-50,
+           $4::float8
+           + $5::float8 * v.role_match
+           + $7::float8 * v.title_match
+           + $6::float8 * v.resume_fit
+           + $8::float8 * v.wrong_level
+         )) as evidence,
+
+         round((100 / (1 + exp(-1.2 * (
+           least(50, greatest(-50,
+             $4::float8
+             + $5::float8 * v.role_match
+             + $7::float8 * v.title_match
+             + $6::float8 * v.resume_fit
+             + $8::float8 * v.wrong_level
+           )) + 1.1326
+         ))))::numeric)::smallint as score
+  from validated v
+),
+
+-- 5. Pick jobs to keep: top/cutoff unapplied jobs + all already-applied jobs
+applied as (
+  select job_id as id
+  from job_matches
+  where user_id = $1::uuid and applied_at is not null
+),
+ranked as (
+  select id, score, row_number() over (order by score desc, evidence desc, id desc) as rank
+  from scored
+  where id not in (select id from applied)
+),
+kept as (
+  select id, score from ranked where score >= ${YOURS_CUTOFF} or rank <= ${MIN_YOURS}
+  union
+  select sc.id, sc.score from scored sc join applied a on a.id = sc.id
+),
+
+-- 6. Sync job_matches
+saved as (
+  insert into job_matches as m (user_id, job_id, match_score)
+  select $1::uuid, k.id, k.score from kept k
+  on conflict (user_id, job_id) do update set match_score = excluded.match_score
+  where m.match_score is distinct from excluded.match_score
+),
+
+-- 7. Delete stale unapplied, no-feedback job_matches rows outside the current kept 
+deleted as (
+  delete from job_matches m
+  where m.user_id = $1::uuid
+    and m.applied_at is null
+    and m.feedback_at is null
+    and not exists (select 1 from kept k where k.id = m.job_id)
+),
+
+-- 8. Clear match_score on stale non-applied feedback rows outside kept
+unscored as (
+  update job_matches m
+  set match_score = null
+  where m.user_id = $1::uuid
+    and m.applied_at is null
+    and m.feedback_at is not null
+    and m.match_score is not null
+    and not exists (select 1 from kept k where k.id = m.job_id)
+)
+
+-- 9. When the run read the jobs
+select to_json(${RUN_AT}) #>> '{}' as at
+`;

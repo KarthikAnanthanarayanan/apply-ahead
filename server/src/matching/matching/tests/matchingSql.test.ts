@@ -4,7 +4,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import type { queryInParallel } from "../../../../../database/client.js";
-import { loadJobFeatures, scoreAndSave, type MatchingArgs } from "../matchingSql.js";
+import { scoreJobs, type MatchingArgs } from "../matchingSql.js";
+import { loadTrainingJobs } from "../../training/trainingSql.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 import { FEATURES, matchScore, type Feature, type Model } from "../matchFormula.js";
 import { modelInUse } from "../modelInUse.js";
@@ -91,8 +92,8 @@ const args = (roles: string[], over: Partial<MatchingArgs> = {}): MatchingArgs =
   ...over,
 });
 const features = async (roles: string[], over: Partial<MatchingArgs> = {}) =>
-  new Map((await loadJobFeatures(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
-const score = (roles: string[], over: Partial<MatchingArgs> = {}) => scoreAndSave(args(roles, over), query);
+  new Map((await loadTrainingJobs(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
+const score = (roles: string[], over: Partial<MatchingArgs> = {}) => scoreJobs(args(roles, over), query);
 const matches = async (userId = user) =>
   new Map(
     (await q("select job_id, match_score, applied_at from job_matches where user_id = $1", [userId])).rows.map((row) => [
@@ -118,11 +119,6 @@ const yoursOrder = async () =>
     .filter(([, m]) => m.applied_at === null)
     .sort(([, a], [, b]) => b.match_score - a.match_score)
     .map(([n, m]) => [n, m.match_score] as const);
-
-// Each job's level gap for a user at this grade.
-async function levelGaps(grade: number) {
-  return Object.fromEntries([...(await features(["nurse"], { grade }))].map(([n, j]) => [n, j.level_gap]));
-}
 
 // Each job's notYourLevel for a user at this stage and grade.
 async function stageFlags(stage: MatchingArgs["stage"], grade = 0) {
@@ -207,7 +203,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     }
   });
 
-  it("works out the evidence and score as matchScore does from the features", async () => {
+  it("saves the score matchScore gives the features training reads", async () => {
     await fourJobs();
     await job("senior", title({ nurse: 0.93 }), { [USER_PROFILE]: 0.6 }, { level: "senior" });
     await job("graduate", title({ nurse: 0.85 }), { [USER_PROFILE]: 0.4 }, { level: "entry", type: "graduate" });
@@ -215,16 +211,13 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const over = { grade };
       const jobs = await features(["nurse", "midwife"], over);
       assert.equal(jobs.size, 6);
-      for (const [name, j] of jobs) {
-        close(j.evidence, matchScore(WEIGHTED, j).evidence, `${name} evidence at ${grade}`, 1e-9);
-      }
       await score(["nurse", "midwife"], over);
       for (const [name, saved] of await matches())
         assert.equal(saved.match_score, matchScore(WEIGHTED, jobs.get(name)!).score, `${name} score at ${grade}`);
     }
   });
 
-  it("counts a job's grades above the user's from its level and stage, -1 below it, null when it states no level", async () => {
+  it("marks as not their level a job two or more grades from the user's (entry takes grades 0 and 1), never one that states no level", async () => {
     const kinds: [string, Facts][] = [
       ["internship", { level: "entry", type: "internship" }],
       ["graduate", { level: "entry", type: "graduate" }],
@@ -234,15 +227,10 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       ["none", {}],
     ];
     for (const [name, facts] of kinds) await job(name, title({ nurse: 0.9 }), null, facts);
-    const none = null;
-    assert.deepEqual(await levelGaps(0), { internship: 0, graduate: 0, entry: 0, mid: 2, senior: 3, none });
-    // junior: an entry job takes them in, an internship or graduate program is below them
-    assert.deepEqual(await levelGaps(1), { internship: -1, graduate: -1, entry: 0, mid: 1, senior: 2, none });
-    // below them by how far: a senior is three above an internship
-    assert.deepEqual(await levelGaps(2), { internship: -2, graduate: -2, entry: -1, mid: 0, senior: 1, none });
-    assert.deepEqual(await levelGaps(3), { internship: -3, graduate: -3, entry: -2, mid: -1, senior: 0, none });
-    // notYourLevel: two or more grades above or below the user (an internship after study too)
+    // an internship after study is never their level
+    assert.deepEqual(await stageFlags("graduated", 0), { internship: 1, graduate: 0, entry: 0, mid: 1, senior: 1, none: 0 });
     assert.deepEqual(await stageFlags("graduated", 1), { internship: 1, graduate: 0, entry: 0, mid: 0, senior: 1, none: 0 });
+    assert.deepEqual(await stageFlags("graduated", 2), { internship: 1, graduate: 1, entry: 0, mid: 0, senior: 0, none: 0 });
     assert.deepEqual(await stageFlags("graduated", 3), { internship: 1, graduate: 1, entry: 1, mid: 0, senior: 0, none: 0 });
   });
 

@@ -1,128 +1,102 @@
 import { databasePool, supabase } from "../../../../database/client.js";
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
-import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
 import { modelInUse, WEIGHT_COLUMNS } from "../matching/modelInUse.js";
 import { matchingArgs } from "../matching/scoreMatches.js";
-import { loadJobFeatures, MIN_YOURS, YOURS_CUTOFF } from "../matching/matchingSql.js";
-import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
+import { loadTrainingJobs, TEACHERS, type TrainingJob } from "./trainingSql.js";
 
-// Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new
-// weights as a new match_models version when, held within 20% of the current ones, they make no more mistakes on the
-// newest feedback than the model in use.
-
-// Applies needed since the current weights were trained, from at least MIN_USERS users so a handful can't steer everyone.
-const MIN_APPLIES = 300;
+const MIN_APPLIES = 300; // applies since the model in use was trained, from at least MIN_USERS users
 const MIN_USERS = 50;
-// The most lessons one user gives a retrain: their most recent.
-const MAX_LESSONS_PER_USER = 25;
-// The newest share of lessons, kept back to check the new weights on.
-const CHECK_SHARE = 0.2;
+const CHECK_SHARE = 0.2; // the newest lessons, held back to check the new weights on
 
-interface UserForLearning {
-  jobs: Awaited<ReturnType<typeof loadJobFeatures>>;
-  placeOfJob: Map<string, number>;
-  lessons: Lesson[];
-}
+export type Lesson = TrainingJob & { userId: string };
 
-const lessonKey = (lesson: Lesson) => `${lesson.userId}|${lesson.jobId}`;
-
-export async function retrainFromUsers(): Promise<{
-  outcome: "not enough feedback" | "no usable lessons" | "kept the current weights" | "saved new weights";
-  details: string[];
-}> {
+// Nightly: learns weights from users' lessons, held within 20% of the ones in use, and saves them as a new match_models
+// version when they put no more GOOD jobs below BAD ones on the newest lessons.
+export async function retrainFromUsers(): Promise<string> {
   const now = new Date();
-  const currentModel = await modelInUse();
-  const { rows: newest } = await databasePool().query<{ version: number; trained_at: Date }>(
+  const model = await modelInUse();
+  const { rows: models } = await databasePool().query<{ version: number; trained_at: Date }>(
     "select version, trained_at from match_models order by version desc limit 1",
   );
-  const { version, trained_at: trainedAt } = newest[0]!;
-  // Every job_matches row with feedback, with when its account was made (for the new-account guard).
-  const { rows } = await databasePool().query<FeedbackRow>(
-    `select f.user_id, f.job_id, f.best_pos, f.seen_count,
-            (f.applied_at is not null)::int as outcome,
-            f.feedback_at as updated_at, u.created_at as account_created
-     from job_matches f join auth.users u on u.id = f.user_id
-     where f.feedback_at is not null`,
-    [],
-  );
-  const recentApplies = rows.filter((row) => row.outcome !== 0 && row.updated_at.getTime() >= trainedAt.getTime());
-  const recentUserCount = new Set(recentApplies.map((row) => row.user_id)).size;
-  const feedbackSummary = `${recentApplies.length} applies from ${recentUserCount} users since version ${version} (${trainedAt.toISOString().slice(0, 10)})`;
-  if (recentApplies.length < MIN_APPLIES || recentUserCount < MIN_USERS)
-    return { outcome: "not enough feedback", details: [feedbackSummary, `retraining needs ${MIN_APPLIES} from ${MIN_USERS} users`] };
+  const { version, trained_at } = models[0]!;
+  const { rows: teachers } = await databasePool().query<{ user_id: string; new_applies: number }>(TEACHERS, [trained_at]);
+  const newApplies = teachers.reduce((sum, teacher) => sum + teacher.new_applies, 0);
+  const newUsers = teachers.filter((teacher) => teacher.new_applies > 0).length;
+  const feedback = `${newApplies} applies from ${newUsers} users since version ${version}`;
+  if (newApplies < MIN_APPLIES || newUsers < MIN_USERS) return `not enough feedback: ${feedback}`;
 
-  // Every user with lessons, with their open jobs' signals as their matching run reads them.
-  const users: UserForLearning[] = [];
-  for (const [userId, lessons] of lessonsByUser(rows, now)) {
-    const jobs = await loadProfileForMatching(userId)
-      .then((savedProfile) => {
-        const args = matchingArgs(userId, savedProfile, currentModel, now);
-        return args ? loadJobFeatures(args) : null;
-      })
-      .catch(() => null);
-    if (!jobs) continue;
-    const placeOfJob = new Map(jobs.map((job, i) => [job.job_id, i]));
-    const usable = lessons
-      .filter((lesson) => placeOfJob.has(lesson.jobId))
-      .sort((a, b) => b.at.getTime() - a.at.getTime())
-      .slice(0, MAX_LESSONS_PER_USER);
-    if (usable.some((lesson) => lesson.label === "GOOD") && usable.some((lesson) => lesson.label === "BAD"))
-      users.push({ jobs, placeOfJob, lessons: usable });
+  const lessons: Lesson[] = [];
+  for (const { user_id } of teachers) {
+    const args = matchingArgs(user_id, await loadProfileForMatching(user_id), model, now);
+    if (args) for (const job of await loadTrainingJobs(args)) if (job.label) lessons.push({ ...job, userId: user_id });
   }
-  // Split by time: the oldest to learn from, the newest CHECK_SHARE to check the result on.
-  const oldestFirst = users.flatMap((user) => user.lessons).sort((a, b) => a.at.getTime() - b.at.getTime() || (a.jobId < b.jobId ? -1 : 1));
-  const cut = Math.round(oldestFirst.length * (1 - CHECK_SHARE));
-  const [learnFrom, checkOn] = [oldestFirst.slice(0, cut), oldestFirst.slice(cut)];
-  if (learnFrom.length === 0 || checkOn.length === 0) return { outcome: "no usable lessons", details: [feedbackSummary] };
-  const learnFromKeys = new Set(learnFrom.map(lessonKey));
+  lessons.sort((a, b) => a.at!.getTime() - b.at!.getTime());
+  const cut = Math.round(lessons.length * (1 - CHECK_SHARE));
+  const learned = withinReach(fit(lessons.slice(0, cut)), model);
+  const [next, current] = [mistakes(lessons.slice(cut), learned), mistakes(lessons.slice(cut), model)];
+  const checked = `${feedback}; mistakes on the newest ${lessons.length - cut} lessons: ${next.toFixed(4)} new, ${current.toFixed(4)} in use`;
+  if (!(next <= current)) return `kept version ${version}: ${checked}`;
 
-  const learned = learnWeights(
-    users.map((user) => ({
-      signals: user.jobs.map((job) => FEATURES.map((feature) => job[feature])),
-      labelled: user.lessons
-        .filter((lesson) => learnFromKeys.has(lessonKey(lesson)))
-        .map((lesson) => ({ job: user.placeOfJob.get(lesson.jobId)!, label: lesson.label, weight: lesson.weight })),
-    })),
-    { weightRestraint: 0.001, sharpness: 0.25, yoursSize: MIN_YOURS },
-  );
-  const limited = limitEachMove(learned, currentModel);
-
-  const check = {
-    next: averageMistakes(users, limited, (lesson) => !learnFromKeys.has(lessonKey(lesson))),
-    now: averageMistakes(users, currentModel, (lesson) => !learnFromKeys.has(lessonKey(lesson))),
-  };
-  const rejection = whyNotBetter(check.next, check.now);
-  const details = [
-    feedbackSummary,
-    `${learnFrom.length} lessons from ${users.length} users to learn from, the newest ${checkOn.length} kept back`,
-    `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${version}'s`,
-  ];
-  if (rejection) return { outcome: "kept the current weights", details: [...details, `newest 20% of feedback: ${rejection}`] };
-
-  // A version already saved with this number is an error, so two runs can't both save it.
   const { error } = await supabase.from("match_models").insert({
     version: version + 1,
     trained_at: now.toISOString(),
-    starting_point: limited.startingPoint,
-    ...Object.fromEntries(FEATURES.map((feature) => [WEIGHT_COLUMNS[feature], limited.weights[feature]])),
+    starting_point: learned.startingPoint,
+    ...Object.fromEntries(FEATURES.map((feature) => [WEIGHT_COLUMNS[feature], learned.weights[feature]])),
   });
   if (error) throw new Error(`Could not save match model version ${version + 1}: ${error.message}`);
-  return { outcome: "saved new weights", details: [...details, `saved as version ${version + 1}`] };
+  return `saved version ${version + 1}: ${checked}`;
 }
 
-// The average mistake score of these weights over the users with GOOD and BAD lessons the filter lets through.
-function averageMistakes(users: UserForLearning[], model: Model, isCounted: (lesson: Lesson) => boolean): number {
-  const scores: number[] = [];
-  for (const user of users) {
-    const labelled = user.lessons.filter(isCounted).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
-    if (!labelled.some((job) => job.label === "GOOD") || labelled.every((job) => job.label === "GOOD")) continue;
-    // Their Yours list as these weights would make it.
-    const scored = user.jobs.map((job) => ({ id: job.job_id, ...matchScore(model, job) }));
-    scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
-    const overCutoff = scored.filter((job) => job.score >= YOURS_CUTOFF).length;
-    const yoursList = scored.slice(0, Math.max(MIN_YOURS, overCutoff));
-    scores.push(mistakeScore(labelled, placesInList(yoursList)));
+// Weighted logistic regression (GOOD 1, BAD 0) by gradient descent, on the features rescaled to mean 0 and sd 1.
+export function fit(lessons: Lesson[]): Model {
+  const mean = FEATURES.map((feature) => average(lessons.map((lesson) => lesson[feature])));
+  const sd = FEATURES.map((feature, j) => Math.sqrt(average(lessons.map((lesson) => (lesson[feature] - mean[j]!) ** 2))) || 1);
+  const rows = lessons.map((lesson) => FEATURES.map((feature, j) => (lesson[feature] - mean[j]!) / sd[j]!));
+  const totalWeight = lessons.reduce((sum, lesson) => sum + lesson.weight!, 0);
+  let start = 0;
+  const weights = FEATURES.map(() => 0);
+  for (let step = 0; step < 1000; step++) {
+    let startSlope = 0;
+    const slopes = FEATURES.map(() => 0);
+    rows.forEach((row, i) => {
+      const chance = 1 / (1 + Math.exp(-row.reduce((sum, value, j) => sum + value * weights[j]!, start)));
+      const miss = (lessons[i]!.weight! * (chance - (lessons[i]!.label === "GOOD" ? 1 : 0))) / totalWeight;
+      startSlope += miss;
+      row.forEach((value, j) => (slopes[j]! += miss * value));
+    });
+    start -= startSlope;
+    slopes.forEach((slope, j) => (weights[j]! -= slope));
   }
-  return scores.length === 0 ? NaN : scores.reduce((sum, score) => sum + score, 0) / scores.length;
+  const scaled = Object.fromEntries(FEATURES.map((feature, j) => [feature, weights[j]! / sd[j]!])) as Model["weights"];
+  return { startingPoint: start - FEATURES.reduce((sum, feature, j) => sum + scaled[feature] * mean[j]!, 0), weights: scaled };
+}
+
+const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+// Each number held within 20% of the one in use, so a retrain moves the ranking only a little and no weight changes sign.
+export function withinReach(learned: Model, current: Model): Model {
+  return {
+    startingPoint: near(learned.startingPoint, current.startingPoint),
+    weights: Object.fromEntries(
+      FEATURES.map((feature) => [feature, near(learned.weights[feature], current.weights[feature])]),
+    ) as Model["weights"],
+  };
+}
+
+const near = (value: number, now: number) => Math.min(now + Math.abs(now) * 0.2, Math.max(now - Math.abs(now) * 0.2, value));
+
+// The share of each user's GOOD-BAD pairs scored the wrong way round (a tie counts half), averaged over the users with
+// both; NaN when none has.
+export function mistakes(lessons: Lesson[], model: Model): number {
+  const shares: number[] = [];
+  for (const theirs of Map.groupBy(lessons, (lesson) => lesson.userId).values()) {
+    const goods = theirs.filter((lesson) => lesson.label === "GOOD").map((lesson) => matchScore(model, lesson).score);
+    const bads = theirs.filter((lesson) => lesson.label === "BAD").map((lesson) => matchScore(model, lesson).score);
+    if (goods.length === 0 || bads.length === 0) continue;
+    let wrong = 0;
+    for (const good of goods) for (const bad of bads) wrong += good < bad ? 1 : good === bad ? 0.5 : 0;
+    shares.push(wrong / (goods.length * bads.length));
+  }
+  return shares.reduce((sum, share) => sum + share, 0) / shares.length;
 }
