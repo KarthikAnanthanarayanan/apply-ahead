@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { JobState } from "@google/genai";
 import { gemini, withRetries } from "../../setup/geminiClient.js";
-import { batchTokens, withBatchEmbedLimit } from "../jobs/batchEmbedLimiter.js";
+import { MAX_TEXTS_IN_FLIGHT, withBatchEmbedLimit } from "../jobs/batchEmbedLimiter.js";
 import { withEmbedContentLimit } from "../profiles/embedContentLimiter.js";
 import { settings } from "../../../../../../database/env.js";
 
@@ -17,18 +17,12 @@ const BATCH_DONE = new Set<string>([
 ]);
 
 // Gemini's Batch API: half the price of embedContent, answered within minutes to hours, so only nightly work waits on it.
-// The texts go in as many batches as GEMINI_BATCH_ENQUEUED_TOKENS needs, one after another.
+// The texts go MAX_TEXTS_IN_FLIGHT at a time, one batch after another.
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
   const vectors: number[][] = [];
-  for (let start = 0; start < texts.length; ) {
-    let end = start;
-    let tokens = 0;
-    while (end < texts.length && (end === start || tokens + batchTokens(texts[end]!) <= settings.geminiBatchEnqueuedTokens)) {
-      tokens += batchTokens(texts[end++]!);
-    }
-    const batchTexts = texts.slice(start, end);
-    vectors.push(...(await withBatchEmbedLimit(tokens, () => embedOneBatch(batchTexts))));
-    start = end;
+  for (let start = 0; start < texts.length; start += MAX_TEXTS_IN_FLIGHT) {
+    const batchTexts = texts.slice(start, start + MAX_TEXTS_IN_FLIGHT);
+    vectors.push(...(await withBatchEmbedLimit(batchTexts.length, () => embedOneBatch(batchTexts))));
   }
   return vectors;
 }

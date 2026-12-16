@@ -1,27 +1,23 @@
-import { settings } from "../../../../../../database/env.js";
+// Texts in the batches running at once, and so in one batch. Tier 1 refuses (a 429 when it's created) a batch that would
+// take the embedding model's running batches past 500,000 tokens, counting a quarter of each text's characters, and
+// counts a batch until it finishes: 300 of the longest ads (6,000 characters and a title) come to about 461,000.
+export const MAX_TEXTS_IN_FLIGHT = 300;
 
-let enqueuedTokens = 0; // tokens of this process's batches Gemini hasn't finished
+const runningTexts: number[] = []; // the texts of each batch still running
 const waiters: (() => void)[] = []; // batches waiting for room
 
-// Creates a Batch API embedding batch and waits for its answer once its tokens fit in GEMINI_BATCH_ENQUEUED_TOKENS with
-// those of the batches still running. Gemini refuses a batch that doesn't fit with a 429 when it's created, and counts
-// a running batch's tokens until it finishes or is cancelled.
-export async function withBatchEmbedLimit<T>(tokens: number, batch: () => Promise<T>): Promise<T> {
-  while (enqueuedTokens > 0 && enqueuedTokens + tokens > settings.geminiBatchEnqueuedTokens) {
-    await new Promise<void>((resume) => waiters.push(resume));
+// limiter for batch api for embedding parts of jobs: runs a batch once its texts fit in MAX_TEXTS_IN_FLIGHT with those still running
+export async function withBatchEmbedLimit<T>(texts: number, batch: () => Promise<T>): Promise<T> {
+  while (runningTexts.reduce((sum, running) => sum + running, 0) + texts > MAX_TEXTS_IN_FLIGHT) {
+    await new Promise<void>((resume) => waiters.push(resume)); // wait until a batch finishes; then check again
   }
 
-  enqueuedTokens += tokens;
+  runningTexts.push(texts);
 
   try {
     return await batch();
   } finally {
-    enqueuedTokens -= tokens;
+    runningTexts.splice(runningTexts.indexOf(texts), 1);
     for (const resume of waiters.splice(0)) resume();
   }
 }
-
-// The tokens Gemini counts a text as against the limit: a quarter of its UTF-8 bytes, not what countTokens says (measured on
-// 2026-12-16 with job ads: a batch of 1,980,417 characters went in, one of 2,013,402 was refused, at countTokens 371,486
-// and 377,547, against Tier 1's 500,000).
-export const batchTokens = (text: string) => Math.ceil(Buffer.byteLength(text) / 4);
