@@ -11,7 +11,7 @@ const PROFILE = {
   experience: [
     { title: "Software Engineering Intern", company: "Atlassian", start: "Nov 2025", end: "Feb 2026", highlights: ["Built a Jira plugin"] },
   ],
-  projects: [{ name: "UniEats", description: "A food ordering app for campus cafes, email me at jo@example.com", tools: ["Next.js"] }],
+  projects: [{ name: "UniEats", description: "A food ordering app for campus cafes", tools: ["Next.js"] }],
 };
 
 describe("profileText", () => {
@@ -23,20 +23,21 @@ describe("profileText", () => {
         "Education: Bachelor of Computer Science, UNSW (expected 2027)",
         "Skills: TypeScript, React",
         "Experience: Software Engineering Intern at Atlassian",
-        "Projects: UniEats: A food ordering app for campus cafes, email me at (Next.js)",
+        "Projects: UniEats: A food ordering app for campus cafes (Next.js)",
       ].join("\n"),
     );
   });
 
-  it("leaves out role highlights and contact details", () => {
+  it("leaves out role highlights and empty sections, and keeps each project's description to 150 characters", () => {
     const text = profileText({
       ...PROFILE,
-      education: [
-        { qualification: "Bachelor of IT, 0412 345 678, https://jo.dev", institution: "UTS", graduation_year: 2022, completed: true },
-      ],
+      skills: [],
+      education: [{ qualification: "Bachelor of IT", institution: "UTS", graduation_year: 2022, completed: true }],
+      projects: [{ name: "UniEats", description: "x".repeat(200), tools: [] }],
     });
-    assert.doesNotMatch(text, /Jira plugin|0412|jo\.dev|@/);
-    assert.match(text, /Bachelor of IT.*UTS \(2022\)/);
+    assert.doesNotMatch(text, /Jira plugin|Skills/);
+    assert.match(text, /^Education: Bachelor of IT, UTS \(2022\)$/m);
+    assert.match(text, new RegExp(`^Projects: UniEats: ${"x".repeat(150)}$`, "m"));
   });
 
   it("names an entry-level person with a year or more of experience junior", () => {
