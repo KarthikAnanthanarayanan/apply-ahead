@@ -6,25 +6,17 @@ import { personGrade, personStage } from "../profile/helpers/personStageAndGrade
 import type { Model } from "./matchFormula.js";
 import { modelInUse } from "./modelInUse.js";
 
-// Scores every job for the user and saves their matches, or null without a confirmed profile or anything embedded to
-// score by.
+// Scores all the jobs that aren't scored for that user
 export async function scoreMatches(userId: string) {
   const args = matchingArgs(userId, await loadProfileForMatching(userId), await modelInUse(), new Date());
   if (!args) return null;
   await saveScoredAt(userId, null); // a run that fails part way leaves the user stale, to be scored again
-  const stats = await scoreAndSave(args);
-  await saveScoredAt(userId, stats.at);
-  console.log(
-    `user ${userId}: ${stats.yours} in Yours (${stats.overCutoff} at the cutoff or more), ${stats.applied} applied to; ` +
-      `${stats.saved} saved, ${stats.removed} removed; ${stats.ads} ads, resume similarity mean ` +
-      `${stats.resumeMean?.toFixed(3) ?? "none"} sd ${stats.resumeSd?.toFixed(3) ?? "none"}`,
-  );
-  return stats;
+  const at = await scoreAndSave(args);
+  await saveScoredAt(userId, at);
+  return at;
 }
 
-// The matching statement's inputs for a confirmed profile, or null without one or anything embedded to compare jobs with.
-// Roles are normalised without blanks or repeats, each with its first wording's summary: wanted_roles
-// ["Registered Nurse", " midwife ", "registered nurse"] -> titles ["registered nurse", "midwife"].
+//
 export function matchingArgs(userId: string, profile: Awaited<ReturnType<typeof loadProfileForMatching>>, model: Model, now: Date) {
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
   const summaryOf = new Map<string, string | null>();

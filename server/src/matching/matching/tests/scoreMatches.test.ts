@@ -4,7 +4,6 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
-import type { scoreAndSave } from "../matchingSql.js";
 import { scoreMatches } from "../scoreMatches.js";
 
 const { DATABASE_URL } = process.env;
@@ -45,7 +44,7 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("scores every job, and saves when the run read them", async () => {
     await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Registered Nurse"], [null]]);
-    const stats = (await scoreMatches(user)) as Awaited<ReturnType<typeof scoreAndSave>>;
-    assert.equal(await scoredAt(), stats.at);
+    const at = await scoreMatches(user);
+    assert.equal(await scoredAt(), at);
   });
 });

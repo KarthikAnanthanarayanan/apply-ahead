@@ -56,9 +56,9 @@ sims as (
     on g.kind = case when j.employment_type in ('internship', 'graduate') then j.employment_type else j.level end
   where j.summary_embedding is not null
 ),
--- The user's profile similarity over every ad: how many ads, the mean and the sd.
+-- The mean and sd of the user's profile similarity over every ad.
 own as (
-  select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd
+  select avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd
   from sims s
 ),
 -- Each job's features (FEATURES), evidence total held within 50 of 0 and score (matchScore).
@@ -81,7 +81,7 @@ graded as (
   ) e
 )`;
 
-// Every job graded, then Yours and the jobs applied to, with the run's numbers.
+// Every job graded, then Yours and the jobs applied to, with when the run read the jobs.
 const SCORE_ALL = `${GRADED},
 -- Every job not applied to, best first.
 ranked as (
@@ -91,15 +91,12 @@ ranked as (
 ),
 -- Yours, then the jobs applied to.
 kept as (
-  select r.id, r.score, true as in_yours from ranked r where r.score >= ${YOURS_CUTOFF} or r.rank <= ${MIN_YOURS}
+  select r.id, r.score from ranked r where r.score >= ${YOURS_CUTOFF} or r.rank <= ${MIN_YOURS}
   union all
-  select g.id, g.score, false from graded g where g.id in (select a.id from applied a)
+  select g.id, g.score from graded g where g.id in (select a.id from applied a)
 )
-select o.ads, o.resume_mean as "resumeMean", o.resume_sd as "resumeSd", to_json(${RUN_AT}) #>> '{}' as at,
-       (select count(*)::int from ranked r where r.score >= ${YOURS_CUTOFF}) as "overCutoff",
-       (select coalesce(json_agg(json_build_array(k.id, k.score, k.in_yours) order by k.in_yours desc, k.score desc, k.id desc), '[]')
-        from kept k) as kept
-from own o`;
+select to_json(${RUN_AT}) #>> '{}' as at,
+       (select coalesce(json_agg(json_build_array(k.id, k.score) order by k.score desc, k.id desc), '[]') from kept k) as kept`;
 
 // Saves these matches, writing a row only when its score changes.
 const SAVE_MATCHES = `insert into job_matches as m (user_id, job_id, match_score)
@@ -110,13 +107,9 @@ const SAVE_MATCHES = `insert into job_matches as m (user_id, job_id, match_score
 // Takes every match not applied to and not in $2 out of Yours: deleted, or unscored when it holds feedback.
 const REMOVE_MATCHES = `with gone as (
     delete from job_matches where user_id = $1 and applied_at is null and feedback_at is null and not (job_id = any ($2::uuid[]))
-    returning 1
-  ), unscored as (
-    update job_matches set match_score = null
-    where user_id = $1 and applied_at is null and feedback_at is not null and match_score is not null and not (job_id = any ($2::uuid[]))
-    returning 1
   )
-  select ((select count(*) from gone) + (select count(*) from unscored))::int as removed`;
+  update job_matches set match_score = null
+  where user_id = $1 and applied_at is null and feedback_at is not null and match_score is not null and not (job_id = any ($2::uuid[]))`;
 
 const params = ({ userId, useProfile, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
   userId,
@@ -132,21 +125,14 @@ const params = ({ userId, useProfile, grade, stage, model: { startingPoint, weig
   titles,
 ];
 
-// Grades every job for the user, saves Yours and the jobs applied to, and takes out the rest. Returns e.g.
-// { ads: 17143, resumeMean: 0.63, resumeSd: 0.036, at: "2026-12-16T01:02:03.456789+00:00", overCutoff: 240, yours: 250,
-// applied: 1, saved: 12, removed: 3 }.
+// Grades every job for the user, saves Yours and the jobs applied to, and takes out the rest. Returns when the run read
+// the jobs, e.g. "2026-12-16T01:02:03.456789+00:00".
 export async function scoreAndSave(args: MatchingArgs, query = queryInParallel) {
-  type Kept = [id: string, score: number, inYours: boolean][];
-  type Stats = { ads: number; resumeMean: number | null; resumeSd: number | null; at: string; overCutoff: number };
-  const { rows } = await query<Stats & { kept: Kept }>(SCORE_ALL, params(args));
-  const { kept, ...stats } = rows[0]!;
+  const { rows } = await query<{ at: string; kept: [id: string, score: number][] }>(SCORE_ALL, params(args));
+  const { at, kept } = rows[0]!;
   const ids = kept.map(([id]) => id);
-  const [saved, removed] = await Promise.all([
-    query(SAVE_MATCHES, [args.userId, ids, kept.map(([, score]) => score)]),
-    query<{ removed: number }>(REMOVE_MATCHES, [args.userId, ids]),
-  ]);
-  const yours = kept.filter(([, , inYours]) => inYours).length;
-  return { ...stats, yours, applied: kept.length - yours, saved: saved.rowCount ?? 0, removed: removed.rows[0]!.removed };
+  await Promise.all([query(SAVE_MATCHES, [args.userId, ids, kept.map(([, score]) => score)]), query(REMOVE_MATCHES, [args.userId, ids])]);
+  return at;
 }
 
 // Every job's features and evidence for the user, saving nothing: what retraining learns from. Returns e.g.

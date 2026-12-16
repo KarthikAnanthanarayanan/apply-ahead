@@ -158,6 +158,11 @@ async function yoursSize() {
   return [...(await matches())].filter(([, m]) => m.applied_at === null).length;
 }
 
+// Where each of the user's matches is stored: a row written again moves.
+async function matchRows() {
+  return (await q("select array_agg(ctid::text order by job_id) as rows from job_matches where user_id = $1", [user])).rows[0].rows;
+}
+
 // Runs the matching SQL against temporary tables of the same names, which the session reads before the real ones, so the
 // database's own jobs and matches don't count. Each test fills them; nothing is kept.
 describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
@@ -192,11 +197,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("gives each job its nearest role's similarity and its ad's z-score", async () => {
     await fourJobs();
-    const stats = await score(["nurse", "midwife"]);
     const sd = Math.sqrt((0 ** 2 + 0.2 ** 2 + 0.2 ** 2) / 3); // the population sd of 0.5, 0.7 and 0.3
-    assert.equal(stats.ads, 3);
-    close(stats.resumeMean, 0.5, "mean");
-    close(stats.resumeSd, sd, "sd");
     // Summaries are halfvecs: their similarities are good to about three places.
     const jobs = await features(["nurse", "midwife"]);
     const expect = { a: [0.95, 0], b: [0.9, 0.2 / sd], c: [0.4, -0.2 / sd], d: [0.8, 0] };
@@ -312,20 +313,16 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
 
   it("keeps every job scoring the cutoff or more when more than 250 do, and saves exactly those", async () => {
     await steppedJobs(300);
-    const stats = await score(["nurse"], { model: BY_TITLE({ startingPoint: -60 }) });
-    assert.equal(stats.overCutoff, 300);
-    assert.equal(stats.yours, 300);
+    await score(["nurse"], { model: BY_TITLE({ startingPoint: -60 }) });
     assert.equal((await matches()).size, 300);
   });
 
   it("tops a niche profile's Yours up to exactly 250, the jobs under the cutoff last", async () => {
     await steppedJobs(300);
-    const stats = await score(["nurse"], { model: BY_TITLE() });
+    await score(["nurse"], { model: BY_TITLE() });
     const order = await yoursOrder();
-    assert.equal(stats.yours, 250);
     assert.equal(order.length, 250);
     const over = order.filter(([, s]) => s >= 30).length;
-    assert.equal(stats.overCutoff, over);
     assert.ok(over > 0 && over < 250, `${over} at the cutoff or more`);
     assert.ok(
       order.slice(over).every(([, s]) => s < 30),
@@ -348,12 +345,14 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       ids.get("t299"),
     ]);
     const model = BY_TITLE({ startingPoint: -60 }); // every job reaches the cutoff
-    const first = await score(["nurse"], { model });
-    assert.deepEqual([first.yours, first.applied, first.saved, first.removed], [299, 1, 300, 0]);
-    const again = await score(["nurse"], { model });
-    assert.deepEqual([again.saved, again.removed], [0, 0], "nothing changed, nothing written");
-    const fewer = await score(["nurse"], { model: BY_TITLE() });
-    assert.deepEqual([fewer.yours, fewer.removed], [250, 49]);
+    await score(["nurse"], { model });
+    assert.equal(await yoursSize(), 299);
+    assert.equal((await matches()).size, 300);
+    const written = await matchRows();
+    await score(["nurse"], { model });
+    assert.deepEqual(await matchRows(), written, "nothing changed, nothing written");
+    await score(["nurse"], { model: BY_TITLE() });
+    assert.equal(await yoursSize(), 250);
     const mine = await matches();
     assert.equal(mine.size, 251);
     assert.notEqual(mine.get("t000")!.applied_at, null, "the applied job stays, graded");
@@ -369,8 +368,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       user,
       ids.get("t280"),
     ]);
-    const fewer = await score(["nurse"], { model: BY_TITLE() });
-    assert.equal(fewer.removed, 50);
+    await score(["nurse"], { model: BY_TITLE() });
     const seen = (await q("select match_score, seen_count from job_matches where user_id = $1 and job_id = $2", [user, ids.get("t280")]))
       .rows[0];
     assert.deepEqual(seen, { match_score: null, seen_count: 2 });
@@ -396,21 +394,16 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.equal(await yoursSize(), 250);
   });
 
-  it("gives a job the user applied to no place in Yours, however good, nor counts it at the cutoff", async () => {
+  it("gives a job the user applied to no place in Yours, however good, and still saves its score", async () => {
     await steppedJobs(8);
     await q("insert into job_matches (user_id, job_id, applied_at) values ($1, $2, now())", [user, ids.get("t000")]);
-    const stats = await score(["nurse"], { model: BY_TITLE({ startingPoint: -80 }) });
-    assert.equal(stats.overCutoff, 7);
-    assert.equal(stats.yours, 7);
-    assert.equal(stats.applied, 1);
+    await score(["nurse"], { model: BY_TITLE({ startingPoint: -80 }) });
+    assert.equal(await yoursSize(), 7);
+    assert.ok((await matches()).get("t000")!.match_score >= 30);
   });
 
-  it("without the profile's embedding, counts no ads and gives every job a resumeFitVsYourAverage of 0", async () => {
+  it("without the profile's embedding, gives every job a resumeFitVsYourAverage of 0", async () => {
     await fourJobs();
-    const stats = await score(["nurse"], { useProfile: false });
-    assert.equal(stats.ads, 0);
-    assert.equal(stats.resumeMean, null);
-    assert.equal(stats.resumeSd, null);
     const jobs = await features(["nurse"], { useProfile: false });
     assert.ok([...jobs.values()].every((j) => j.resumeFitVsYourAverage === 0));
   });
@@ -418,7 +411,6 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   it("gives every ad a resumeFitVsYourAverage of 0 when the user's similarities don't vary", async () => {
     await job("one", title({ nurse: 0.9 }), { [USER_PROFILE]: 0.5 });
     await job("two", title({ nurse: 0.8 }), { [USER_PROFILE]: 0.5 });
-    assert.equal((await score(["nurse"])).resumeSd, 0);
     assert.ok([...(await features(["nurse"])).values()].every((j) => j.resumeFitVsYourAverage === 0));
   });
 
@@ -438,10 +430,9 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   it("leaves out a job with no summary embedding, its ad not counting in the user's mean", async () => {
     await fourJobs();
     await job("unsummarised", null, { [USER_PROFILE]: 0.99 });
-    assert.ok(!(await features(["nurse"])).has("unsummarised"));
-    const stats = await score(["nurse"]);
-    assert.equal(stats.ads, 3);
-    close(stats.resumeMean, 0.5);
+    const jobs = await features(["nurse"]);
+    assert.ok(!jobs.has("unsummarised"));
+    close(jobs.get("b")!.resumeFitVsYourAverage, 0.2 / Math.sqrt(0.08 / 3), "b's z-score over a, b and c's ads alone");
   });
 
   it("fails the run when a save fails", async () => {
