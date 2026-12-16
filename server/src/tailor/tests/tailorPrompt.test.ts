@@ -52,25 +52,19 @@ const JOB = {
 };
 
 describe("buildTailorPrompt", () => {
-  it("builds the reference's prompt", () => {
+  it("builds the instructions, then the job, the profile and what to give back", () => {
     const prompt = buildTailorPrompt({ job: JOB, user: { name: "Liam Nguyen", email: "liam.nguyen@example.com" }, profile: PROFILE });
+    assert.ok(prompt.startsWith("You are an expert Australian resume writer for students and graduates."));
     assert.equal(
-      prompt,
+      prompt.slice(prompt.indexOf("\n\nTHE JOB\n") + 2),
       [
-        "You are an expert Australian resume writer. Tailor my resume to the job below and give it to me as a PDF.",
-        "",
-        "RULES",
-        "- Use ONLY facts from MY PROFILE. Never invent employers, dates, skills, tools, numbers or results.",
-        "- One page, Australian English, ATS-friendly: plain headings (Summary, Experience, Projects, Education, Skills), no tables, columns, icons or photo.",
-        "- Order my experience and projects by how relevant they are to this job.",
-        "- 2 to 4 bullets per role, each starting with a strong verb, keeping every number my profile gives.",
-        "- A two-sentence summary written for this job.",
-        "",
         "THE JOB",
         "Winter Software Engineering Intern 2027 at Harbourline Payments (Sydney NSW)",
         `Ad: ${JOB.ad}`,
         "",
         "MY PROFILE",
+        "Name: Liam Nguyen",
+        "Contact: liam.nguyen@example.com",
         "Level: entry",
         "Education: Bachelor of Computer Science, University of New South Wales, expected 2027",
         "Skills: TypeScript, JavaScript, React, Node.js, Python, Java, PostgreSQL, Git",
@@ -83,11 +77,10 @@ describe("buildTailorPrompt", () => {
         "Projects:",
         "- UniEats: a meal deal finder for UNSW students. 1,100 monthly users. (Next.js, Node.js, PostgreSQL)",
         "",
-        "OUTPUT",
-        "- Create the resume as a PDF file I can download, named Liam-Nguyen-Harbourline-Payments-resume.pdf.",
-        "- Put my name and contact details at the top: Liam Nguyen, liam.nguyen@example.com.",
-        "- Do it now, without asking me questions.",
-        "- If you cannot create files here, give me the full resume as text ready to paste into a document.",
+        "WHAT TO GIVE ME",
+        "1. The PDF, made with code and checked to be one A4 page, named Liam_Nguyen_Harbourline_Payments_Resume.pdf. Do it now, without asking me questions.",
+        "2. Then, in at most 5 short lines: the ad's requirements you covered, and any it asks for that my profile doesn't show, so I can add them myself if they're true.",
+        "If you can't create files here, give me the full resume as formatted text instead, ready to paste into a document.",
       ].join("\n"),
     );
   });
@@ -102,24 +95,33 @@ describe("buildTailorPrompt", () => {
     assert.ok(lines.includes("Analyst"));
     assert.ok(lines.includes(`Ad: ${"x".repeat(2_500)}`));
     assert.ok(lines.includes("- Tutor (2024 – Present)"));
-    assert.ok(lines.includes("- Create the resume as a PDF file I can download, named resume.pdf."));
-    assert.ok(lines.includes("- Put my name and contact details at the top: sam@example.com."));
+    assert.ok(lines.some((line) => line.includes(" named Resume.pdf.")));
+    assert.ok(lines.includes("Contact: sam@example.com"));
+  });
+
+  it("fits a full prompt in the links", () => {
+    const prompt = buildTailorPrompt({
+      job: { ...JOB, ad: "Build and test REST APIs. ".repeat(100) },
+      user: { name: "Liam Nguyen", email: "liam.nguyen@example.com" },
+      profile: PROFILE,
+    });
+    assert.equal(tailorLinks(prompt).prefilled, true);
   });
 });
 
 describe("tailorLinks", () => {
-  it("puts a prompt up to 6,000 encoded characters in the links", () => {
+  it("puts a prompt up to 16,000 encoded characters in the links", () => {
     const links = tailorLinks("Tailor my resume & more");
     assert.deepEqual(links, {
       chatgpt: "https://chatgpt.com/?q=Tailor%20my%20resume%20%26%20more",
       claude: "https://claude.ai/new?q=Tailor%20my%20resume%20%26%20more",
       prefilled: true,
     });
-    assert.equal(tailorLinks("x".repeat(6_000)).prefilled, true);
+    assert.equal(tailorLinks("x".repeat(16_000)).prefilled, true);
   });
 
   it("gives the plain pages for a longer prompt, to paste it there", () => {
-    assert.deepEqual(tailorLinks("x".repeat(5_999) + " "), {
+    assert.deepEqual(tailorLinks("x".repeat(15_999) + " "), {
       chatgpt: "https://chatgpt.com/",
       claude: "https://claude.ai/new",
       prefilled: false,

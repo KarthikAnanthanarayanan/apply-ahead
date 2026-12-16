@@ -28,7 +28,16 @@ export const tailoredJobs = new Map<string, Ai>();
 const liftedJobs = new Set<string>();
 
 const CIRCUMFERENCE = 188.5;
-const HEADINGS = new Set(["RULES", "THE JOB", "MY PROFILE", "OUTPUT"]);
+const HEADINGS = new Set([
+  "HOW FAR TO TAILOR (this is the most important part)",
+  "STRUCTURE (top to bottom, single column, standard headings exactly as written)",
+  "BULLETS",
+  "LAYOUT OF THE PDF",
+  "BEFORE YOU SEND IT, CHECK",
+  "THE JOB",
+  "MY PROFILE",
+  "WHAT TO GIVE ME",
+]);
 
 // Tailor your resume: the score now and tailored (when tailoring lifts it), the prompt, and the AIs to open it in. A
 // picked AI's link opens it in a new tab (a real link, so it's never blocked) and copies the prompt as a spare; half a
