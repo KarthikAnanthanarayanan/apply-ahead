@@ -51,3 +51,68 @@ export async function saveProfile(userId: string, profile: ConfirmedProfile): Pr
     );
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }
+
+// Saves the profile's embedding.
+export async function saveProfileEmbedding(userId: string, embedding: string, db: Database = databasePool()): Promise<void> {
+  await db.query("update profiles set profile_embedding = $2 where id = $1", [userId, embedding]);
+}
+
+// Saves the profile's role summaries and the hash that marks it embedded.
+export async function saveRoleSummariesAndHash(
+  userId: string,
+  summaries: string[],
+  hash: string,
+  db: Database = databasePool(),
+): Promise<void> {
+  await db.query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
+}
+
+// Each of these summaries role_summaries doesn't have yet, once.
+export async function loadUnembeddedRoleSummaries(summaries: string[], db: Database = databasePool()): Promise<{ summary: string }[]> {
+  const { rows } = await db.query<{ summary: string }>(
+    `select distinct summary
+     from unnest($1::text[]) summary
+     where not exists (select 1 from role_summaries r where r.summary = summary.summary)`,
+    [summaries],
+  );
+  return rows;
+}
+
+// Saves these summaries' embeddings in role_summaries. How many were new.
+export async function saveRoleSummaryEmbeddings(
+  rows: { summary: string; embedding: string }[],
+  db: Database = databasePool(),
+): Promise<number> {
+  const { rowCount } = await db.query(
+    `insert into role_summaries (summary, embedding)
+     select * from unnest($1::text[], $2::halfvec[])
+     on conflict do nothing`,
+    [rows.map((row) => row.summary), rows.map((row) => row.embedding)],
+  );
+  return rowCount!;
+}
+
+// Each of these role titles title_embeddings doesn't have yet, once.
+export async function loadUnembeddedRoleTitles(titles: string[], db: Database = databasePool()): Promise<{ title: string }[]> {
+  const { rows } = await db.query<{ title: string }>(
+    `select distinct title
+     from unnest($1::text[]) title
+     where not exists (select 1 from title_embeddings t where t.title = title.title)`,
+    [titles],
+  );
+  return rows;
+}
+
+// Saves these role titles' embeddings in title_embeddings, which jobs with that clean title read too. How many were new.
+export async function saveRoleTitleEmbeddings(
+  rows: { title: string; embedding: string }[],
+  db: Database = databasePool(),
+): Promise<number> {
+  const { rowCount } = await db.query(
+    `insert into title_embeddings (title, embedding)
+     select * from unnest($1::text[], $2::halfvec[])
+     on conflict do nothing`,
+    [rows.map((row) => row.title), rows.map((row) => row.embedding)],
+  );
+  return rowCount!;
+}

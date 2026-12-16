@@ -1,4 +1,4 @@
-import { databasePool } from "../../../../../../database/client.js";
+import { saveRoleSummariesAndHash } from "../../../../../../database/queries/profiles.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedProfile } from "./profileContents.js";
 import { embedRoleSummaries, roleSummaries } from "./profileSummaries.js";
@@ -8,5 +8,5 @@ import { embedRoleTitles } from "./profileTitles.js";
 export async function embedConfirmedProfile(userId: string, profile: ConfirmedProfile, hash: string): Promise<void> {
   const summaries = roleSummaries(profile);
   await Promise.all([embedRoleSummaries(summaries), embedRoleTitles(profile), embedProfile(userId, profile)]);
-  await databasePool().query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
+  await saveRoleSummariesAndHash(userId, summaries, hash);
 }
