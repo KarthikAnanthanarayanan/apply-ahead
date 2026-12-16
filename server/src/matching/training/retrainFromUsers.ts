@@ -15,15 +15,19 @@ const REACH = 0.2; // each learned number stays within 20% of the one in use
 // Runs nightly and learns weights from users' clicks and saves them as the next match_models version when they make fewer
 // mistakes than the model in use. Tests pass their own database.
 export async function retrainFromUsers(
-  db = { modelInUse, loadProfileForMatching, loadTrainingJobs, saveMatchModel, pool: databasePool() },
+  loadModel = modelInUse,
+  loadProfile = loadProfileForMatching,
+  loadJobs = loadTrainingJobs,
+  saveModel = saveMatchModel,
+  pool = databasePool(),
 ) {
   const now = new Date();
 
   // 1. Load the model in use: { version: 11, trainedAt, startingPoint: -38.065, weights: { roleMatch: 31.68, ... } }
-  const inUse = await db.modelInUse();
+  const inUse = await loadModel();
 
   // 2. Load the teachers, [{ user_id: "a1b2…", new_applies: 7 }, ...], and stop without enough applies since inUse
-  const { rows: teachers } = await db.pool.query<{ user_id: string; new_applies: number }>(TEACHERS, [inUse.trainedAt]);
+  const { rows: teachers } = await pool.query<{ user_id: string; new_applies: number }>(TEACHERS, [inUse.trainedAt]);
   let newApplies = 0;
   let newUsers = 0;
   for (const teacher of teachers) {
@@ -36,8 +40,8 @@ export async function retrainFromUsers(
   // 3. Every teacher's jobs with a lesson: { job_id, roleMatch: 0.93, ..., label: "GOOD", weight: 2, at, userId: "a1b2…" }
   const lessons = [];
   for (const { user_id } of teachers) {
-    const params = featureArgs(user_id, await db.loadProfileForMatching(user_id), now);
-    if (params) for (const job of await db.loadTrainingJobs(params)) if (job.label) lessons.push({ ...job, userId: user_id });
+    const params = featureArgs(user_id, await loadProfile(user_id), now);
+    if (params) for (const job of await loadJobs(params)) if (job.label) lessons.push({ ...job, userId: user_id });
   }
 
   // 4. Oldest first: the oldest 80% lessons (job_matches + features) to learn from, the newest 20% to check on
@@ -47,7 +51,8 @@ export async function retrainFromUsers(
   const checkOn = lessons.slice(cut);
 
   // 5. Learn weights from learnFrom by weighted logistic regression (GOOD 1, BAD 0)
-  // 5a. Standardise each feature to mean 0 and sd 1 (an sd of 0 counts as 1): scaled[lesson][feature]
+
+  // 5a. Standardise each feature to mean 0 and sd 1 (an sd of 0 counts as 1): SO ONE FEATURE DOESN'T COUNT AGGRESSIVELY BUT THE DISTNACE FROM THEIR AVG DOES
   const mean: number[] = [];
   const sd: number[] = [];
   for (let j = 0; j < FEATURES.length; j++) {
@@ -135,6 +140,6 @@ export async function retrainFromUsers(
   // 8. Keep the model in use unless the learned one makes fewer mistakes; then save it as the next version
   const checked = `${feedback}; mistakes on the newest ${checkOn.length} lessons: ${learnedMistakes.toFixed(4)} new, ${inUseMistakes.toFixed(4)} in use`;
   if (learnedMistakes >= inUseMistakes) return `kept version ${inUse.version}: ${checked}`;
-  await db.saveMatchModel(inUse.version + 1, now, learned);
+  await saveModel(inUse.version + 1, now, learned);
   return `saved version ${inUse.version + 1}: ${checked}`;
 }

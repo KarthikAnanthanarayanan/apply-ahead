@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import "../../../../../database/env.js";
+import "../../../../../env/server.js";
 import pg from "pg";
 import { FEATURES, type Feature, type Model } from "../../matching/matchFormula.js";
 import { retrainFromUsers } from "../retrainFromUsers.js";
@@ -53,13 +53,13 @@ function fiftyUsers(learn: Lesson[], check: Lesson[]) {
 async function retrain(jobs: Record<string, TrainingJob[]>, newApplies = 6) {
   const saved: { version: number; model: Model }[] = [];
   const teachers = Object.keys(jobs).map((user_id) => ({ user_id, new_applies: newApplies }));
-  const result = await retrainFromUsers({
-    modelInUse: async () => IN_USE,
-    loadProfileForMatching: async () => PROFILE,
-    loadTrainingJobs: async (params) => jobs[params[0] as string],
-    saveMatchModel: async (version, _trainedAt, model) => void saved.push({ version, model }),
-    pool: { query: async () => ({ rows: teachers }) } as unknown as pg.Pool,
-  });
+  const result = await retrainFromUsers(
+    async () => IN_USE,
+    async () => PROFILE,
+    async (params) => jobs[params[0] as string],
+    async (version, _trainedAt, model) => void saved.push({ version, model }),
+    { query: async () => ({ rows: teachers }) } as unknown as pg.Pool,
+  );
   return { result, saved };
 }
 
