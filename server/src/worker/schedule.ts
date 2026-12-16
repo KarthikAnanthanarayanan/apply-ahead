@@ -82,7 +82,5 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   await boss.work(DISCOVER_COMPANIES, () => logFailure(DISCOVER_COMPANIES, discoverCompanies));
 
   // When scheduler puts in nightly message to retrain weights
-  await boss.work(RECALIBRATE_MATCHING, () =>
-    logFailure(RECALIBRATE_MATCHING, async () => console.log(`Recalibration: ${await retrainFromUsers()}`)),
-  );
+  await boss.work(RECALIBRATE_MATCHING, () => logFailure(RECALIBRATE_MATCHING, () => retrainFromUsers()));
 }

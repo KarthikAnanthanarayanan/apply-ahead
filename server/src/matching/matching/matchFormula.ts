@@ -8,5 +8,5 @@ export type Model = { startingPoint: number; weights: Record<Feature, number> };
 export function matchScore(model: Model, features: Record<Feature, number>) {
   let evidence = model.startingPoint;
   for (const feature of FEATURES) evidence += model.weights[feature] * features[feature];
-  return { evidence, score: Math.round(100 / (1 + Math.exp(-1.2 * (evidence + 1.1326)))) };
+  return Math.round(100 / (1 + Math.exp(-1.2 * (evidence + 1.1326))));
 }

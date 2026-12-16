@@ -142,22 +142,18 @@ async function stageFlags(stage: PersonStage, grade = 0) {
   return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, j.notYourLevel]));
 }
 
-// A student's jobs at this stage, under this model: each one's evidence and score.
+// A student's jobs at this stage, under this model: each one's score.
 async function scored(stage: PersonStage, model: Model) {
   return new Map([...(await features(["nurse"], { stage, model }))].map(([n, j]) => [n, matchScore(model, j)]));
 }
 
-function evidenceOf(jobs: Map<string, { evidence: number }>, name: string) {
-  return jobs.get(name)!.evidence;
-}
-
-function scoreOf(jobs: Map<string, { score: number }>, name: string) {
-  return jobs.get(name)!.score;
+function scoreOf(jobs: Map<string, number>, name: string) {
+  return jobs.get(name)!;
 }
 
 // Every job's score, for an assertion's message.
-function allScores(jobs: Map<string, { score: number }>) {
-  return JSON.stringify(Object.fromEntries([...jobs].map(([n, j]) => [n, j.score])));
+function allScores(jobs: Map<string, number>) {
+  return JSON.stringify(Object.fromEntries(jobs));
 }
 
 // Each job's title match to the nearest of these roles' titles, to two places.
@@ -230,7 +226,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       assert.equal(jobs.size, 6);
       await score(["nurse", "midwife"], over);
       for (const [name, saved] of await matches())
-        assert.equal(saved.match_score, matchScore(WEIGHTED, jobs.get(name)!).score, `${name} score at ${grade}`);
+        assert.equal(saved.match_score, matchScore(WEIGHTED, jobs.get(name)!), `${name} score at ${grade}`);
     }
   });
 
@@ -286,7 +282,6 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       allScores(early),
     );
     assert.ok(scoreOf(early, "mid") > scoreOf(early, "other internship"), allScores(early));
-    close(evidenceOf(early, "internship") - evidenceOf(early, "graduate"), -model.weights.notYourLevel);
     const final = await scored("final", model);
     assert.ok(
       scoreOf(final, "internship") === scoreOf(final, "graduate") && scoreOf(final, "graduate") > scoreOf(final, "plain"),

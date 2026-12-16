@@ -34,8 +34,7 @@ export async function retrainFromUsers(
     newApplies += teacher.new_applies;
     if (teacher.new_applies > 0) newUsers++;
   }
-  const feedback = `${newApplies} applies from ${newUsers} users since version ${inUse.version}`;
-  if (newApplies < MIN_APPLIES || newUsers < MIN_USERS) return `not enough feedback: ${feedback}`;
+  if (newApplies < MIN_APPLIES || newUsers < MIN_USERS) return;
 
   // 3. Every teacher's jobs with a lesson: { job_id, roleMatch: 0.93, ..., label: "GOOD", weight: 2, at, userId: "a1b2…" }
   const lessons = [];
@@ -53,93 +52,96 @@ export async function retrainFromUsers(
   // 5. Learn weights from learnFrom by weighted logistic regression (GOOD 1, BAD 0)
 
   // 5a. Standardise each feature to mean 0 and sd 1 (an sd of 0 counts as 1): SO ONE FEATURE DOESN'T COUNT AGGRESSIVELY BUT THE DISTNACE FROM THEIR AVG DOES
-  const mean: number[] = [];
-  const sd: number[] = [];
-  for (let j = 0; j < FEATURES.length; j++) {
+  const stats: { mean: number; sd: number }[] = [];
+
+  // [
+  //   { job_id: "j22…", userId: "a1b2…", roleMatch: 0.93, resumeFitVsYourAverage: 0.4,  titleMatch: 0.88, notYourLevel: 0, label: "GOOD", weight: 1,    at: 2026-11-28T09:14:00Z },
+  //   { job_id: "j08…", userId: "c3d4…", roleMatch: 0.71, resumeFitVsYourAverage: -0.6, titleMatch: 0.52, notYourLevel: 1, label: "BAD",  weight: 0.25, at: 2026-11-30T21:30:00Z },
+  //   { job_id: "j63…", userId: "a1b2…", roleMatch: 0.88, resumeFitVsYourAverage: 1.2,  titleMatch: 0.79, notYourLevel: 0, label: "GOOD", weight: 2,    at: 2026-12-03T13:15:00Z },
+  //   ...
+  // ]
+  for (const feature of FEATURES) {
     let sum = 0;
-    for (const lesson of learnFrom) sum += lesson[FEATURES[j]];
-    mean[j] = sum / learnFrom.length;
+    for (const lesson of learnFrom) sum += lesson[feature];
+
+    const mean = sum / learnFrom.length;
+
     let squares = 0;
-    for (const lesson of learnFrom) squares += (lesson[FEATURES[j]] - mean[j]) ** 2;
-    sd[j] = Math.sqrt(squares / learnFrom.length) || 1;
+    for (const lesson of learnFrom) squares += (lesson[feature] - mean) ** 2;
+
+    stats.push({ mean, sd: Math.sqrt(squares / learnFrom.length) || 1 });
   }
-  const scaled = learnFrom.map((lesson) => FEATURES.map((feature, j) => (lesson[feature] - mean[j]) / sd[j]));
+
+  // standarsises each of those 4 featurs and outputs a num as seen below (scaled is just a parallel indexed array)
+  // [
+  //   [ 2.3,  0.4,  1.1, -0.5],   // lesson 1: role match well above average
+  //   [ 0.1, -0.6, -0.8,  2.0],   // lesson 2: wrong level (1, when most lessons are 0)
+  //   ...
+  // ]
+  const scaled = learnFrom.map((lesson) => FEATURES.map((feature, j) => (lesson[feature] - stats[j].mean) / stats[j].sd));
   let totalWeight = 0;
   for (const lesson of learnFrom) totalWeight += lesson.weight;
 
   // 5b. Gradient descent: each step moves the starting point and every weight against the slope of the weighted misses
-  let start = 0;
-  const weights = FEATURES.map(() => 0);
+  let start = 0; // initial int (-31...)
+  const weights = FEATURES.map(() => 0); // set all the features weights to 0 to initialise
+
   for (let step = 0; step < STEPS; step++) {
-    let startSlope = 0;
-    const slopes = FEATURES.map(() => 0);
+    // loop nudges each weight over a 1000 iterations based on how badly we miss
+    let startSlope = 0; // same as slopes but for starting point
+    const slopes = FEATURES.map(() => 0); // how much we nudge a weight in a direction based on how bad we miss
+
     for (let i = 0; i < learnFrom.length; i++) {
       let evidence = start;
+
       for (let j = 0; j < FEATURES.length; j++) evidence += scaled[i][j] * weights[j];
+
+      // miss = importance × (chance − target) / totalWeight
       const miss = (learnFrom[i].weight * (1 / (1 + Math.exp(-evidence)) - (learnFrom[i].label === "GOOD" ? 1 : 0))) / totalWeight;
-      startSlope += miss;
+
+      startSlope += miss; // increment startSlope by the average of misses (no scale its not a weight but a constant and the feature of that weight is 1 liek how the feature of weigth is feature)
       for (let j = 0; j < FEATURES.length; j++) slopes[j] += miss * scaled[i][j];
     }
-    start -= startSlope;
+
+    start -= startSlope; // The slope points in the direction that would make the misses worse, so you step the opposite way
     for (let j = 0; j < FEATURES.length; j++) weights[j] -= slopes[j];
   }
 
-  // 5c. Back to the original scale: each weight over its sd, the starting point less each weight times its mean
+  // 5c. Back to the original scale: unscale each weight!
   let shift = 0;
   for (let j = 0; j < FEATURES.length; j++) {
-    weights[j] /= sd[j];
-    shift += weights[j] * mean[j];
+    weights[j] /= stats[j].sd;
+    shift += weights[j] * stats[j].mean;
   }
 
-  // 6. Clamp each number to within 20% of the one in use, so a retrain moves the ranking a little and no weight changes sign
-  const startReach = Math.abs(inUse.startingPoint) * REACH;
-  const learned: Model = {
-    startingPoint: Math.min(inUse.startingPoint + startReach, Math.max(inUse.startingPoint - startReach, start - shift)),
-    weights: { ...inUse.weights },
+  // 6. Keep each learned number within 20% of the value in use
+  const capped = (old: number, learned: number) => {
+    const lower = old - Math.abs(old) * REACH;
+    const upper = old + Math.abs(old) * REACH;
+    if (learned < lower) return lower;
+    if (learned > upper) return upper;
+    return learned;
   };
-  for (let j = 0; j < FEATURES.length; j++) {
-    const weightInUse = inUse.weights[FEATURES[j]];
-    const reach = Math.abs(weightInUse) * REACH;
-    learned.weights[FEATURES[j]] = Math.min(weightInUse + reach, Math.max(weightInUse - reach, weights[j]));
-  }
+  start = capped(inUse.startingPoint, start - shift);
+  for (let j = 0; j < FEATURES.length; j++) weights[j] = capped(inUse.weights[FEATURES[j]], weights[j]);
 
-  // 7. On checkOn, each user's share of GOOD-BAD pairs scored the wrong way round (a tie counts half) under each model,
-  //    averaged over the users with a pair; stop when none has one
-  const byUser = new Map<string, typeof checkOn>();
-  for (const lesson of checkOn) {
-    if (!byUser.has(lesson.userId)) byUser.set(lesson.userId, []);
-    byUser.get(lesson.userId)!.push(lesson);
-  }
-  let learnedShares = 0;
-  let inUseShares = 0;
-  let usersWithPairs = 0;
-  for (const theirs of byUser.values()) {
-    let pairs = 0;
-    let learnedWrong = 0;
-    let inUseWrong = 0;
-    for (const good of theirs) {
-      if (good.label !== "GOOD") continue;
-      for (const bad of theirs) {
-        if (bad.label !== "BAD") continue;
-        pairs++;
-        const learnedGap = matchScore(learned, good).score - matchScore(learned, bad).score;
-        const inUseGap = matchScore(inUse, good).score - matchScore(inUse, bad).score;
-        learnedWrong += learnedGap < 0 ? 1 : learnedGap === 0 ? 0.5 : 0;
-        inUseWrong += inUseGap < 0 ? 1 : inUseGap === 0 ? 0.5 : 0;
-      }
+  // 7. Count each model's mistakes: a student's GOOD job scored no higher than one of their BAD jobs
+  const learned: Model = { startingPoint: start, weights: { ...inUse.weights } };
+  for (let j = 0; j < FEATURES.length; j++) learned.weights[FEATURES[j]] = weights[j]; // overwrite old model with new weights
+
+  let learnedWrong = 0;
+  let inUseWrong = 0;
+  for (const good of checkOn) {
+    // loop through the newest 20% of jobs
+    if (good.label !== "GOOD") continue;
+    for (const bad of checkOn) {
+      if (bad.label !== "BAD" || bad.userId !== good.userId) continue;
+      if (matchScore(learned, good) <= matchScore(learned, bad)) learnedWrong++;
+      if (matchScore(inUse, good) <= matchScore(inUse, bad)) inUseWrong++;
     }
-    if (pairs === 0) continue;
-    learnedShares += learnedWrong / pairs;
-    inUseShares += inUseWrong / pairs;
-    usersWithPairs++;
   }
-  if (usersWithPairs === 0) return `kept version ${inUse.version}: not enough GOOD/BAD pairs to compare`;
-  const learnedMistakes = learnedShares / usersWithPairs;
-  const inUseMistakes = inUseShares / usersWithPairs;
 
   // 8. Keep the model in use unless the learned one makes fewer mistakes; then save it as the next version
-  const checked = `${feedback}; mistakes on the newest ${checkOn.length} lessons: ${learnedMistakes.toFixed(4)} new, ${inUseMistakes.toFixed(4)} in use`;
-  if (learnedMistakes >= inUseMistakes) return `kept version ${inUse.version}: ${checked}`;
+  if (learnedWrong >= inUseWrong) return;
   await saveModel(inUse.version + 1, now, learned);
-  return `saved version ${inUse.version + 1}: ${checked}`;
 }

@@ -49,18 +49,19 @@ function fiftyUsers(learn: Lesson[], check: Lesson[]) {
   return jobs;
 }
 
-// Runs retraining on these jobs, each user a teacher with this many applies since the model in use.
+// Runs retraining on these jobs, each user a teacher with this many applies since the model in use, and returns what it
+// saved.
 async function retrain(jobs: Record<string, TrainingJob[]>, newApplies = 6) {
   const saved: { version: number; model: Model }[] = [];
   const teachers = Object.keys(jobs).map((user_id) => ({ user_id, new_applies: newApplies }));
-  const result = await retrainFromUsers(
+  await retrainFromUsers(
     async () => IN_USE,
     async () => PROFILE,
     async (params) => jobs[params[0] as string],
     async (version, _trainedAt, model) => void saved.push({ version, model }),
     { query: async () => ({ rows: teachers }) } as unknown as pg.Pool,
   );
-  return { result, saved };
+  return saved;
 }
 
 // Role match predicts GOOD; title match is the same everywhere.
@@ -71,29 +72,26 @@ const BY_ROLE: Lesson[] = [
   ["BAD", 0.3, 0.5],
   ["BAD", 0.2, 0.5],
 ];
+// The model in use puts these BAD jobs, high on title match, above the GOOD ones; one learned from BY_ROLE doesn't.
+const ROLE_OVER_TITLE: Lesson[] = [
+  ["GOOD", 0.9, 0.5],
+  ["GOOD", 0.9, 0.5],
+  ["BAD", 0.5, 0.95],
+  ["BAD", 0.5, 0.95],
+  ["BAD", 0.5, 0.95],
+];
 
 describe("retrainFromUsers", () => {
-  it("stops without 300 applies since the model in use, from 50 users", async () => {
-    const jobs = fiftyUsers(BY_ROLE, BY_ROLE);
-    assert.deepEqual(await retrain(jobs, 5), { result: "not enough feedback: 250 applies from 50 users since version 3", saved: [] });
+  it("saves nothing without 300 applies since the model in use, from 50 users", async () => {
+    const jobs = fiftyUsers(BY_ROLE, ROLE_OVER_TITLE);
+    assert.deepEqual(await retrain(jobs, 5), []);
     delete jobs.u0;
-    assert.deepEqual(await retrain(jobs, 7), { result: "not enough feedback: 343 applies from 49 users since version 3", saved: [] });
+    assert.deepEqual(await retrain(jobs, 7), []);
   });
 
   it("learns from the oldest 80%, holds every number within 20% of the one in use, and saves it when it makes fewer mistakes", async () => {
-    // The model in use puts these BAD jobs, high on title match, above the GOOD ones; the learned one leans on role match.
-    const roleOverTitle: Lesson[] = [
-      ["GOOD", 0.9, 0.5],
-      ["GOOD", 0.9, 0.5],
-      ["BAD", 0.5, 0.95],
-      ["BAD", 0.5, 0.95],
-      ["BAD", 0.5, 0.95],
-    ];
-    const { result, saved } = await retrain(fiftyUsers(BY_ROLE, roleOverTitle));
-    assert.equal(
-      result,
-      "saved version 4: 300 applies from 50 users since version 3; mistakes on the newest 50 lessons: 0.0000 new, 1.0000 in use",
-    );
+    const saved = await retrain(fiftyUsers(BY_ROLE, ROLE_OVER_TITLE));
+    assert.equal(saved.length, 1);
     assert.equal(saved[0].version, 4);
     assert.equal(saved[0].model.weights.roleMatch, 12); // role match predicts GOOD: up as far as it may go
     for (const [learned, inUse] of [
@@ -103,7 +101,7 @@ describe("retrainFromUsers", () => {
       assert.ok(Math.abs(learned - inUse) <= Math.abs(inUse) * 0.2 + 1e-9, `${learned} within 20% of ${inUse}`);
   });
 
-  it("counts a tie as half a mistake, and keeps the model in use when the learned one makes as many", async () => {
+  it("keeps the model in use when every pair is a tie, so both make as many mistakes", async () => {
     const ties: Lesson[] = [
       ["GOOD", 0.9, 0.5],
       ["GOOD", 0.9, 0.5],
@@ -111,9 +109,7 @@ describe("retrainFromUsers", () => {
       ["BAD", 0.9, 0.5],
       ["BAD", 0.9, 0.5],
     ];
-    const { result, saved } = await retrain(fiftyUsers(BY_ROLE, ties));
-    assert.match(result, /^kept version 3: .*: 0\.5000 new, 0\.5000 in use$/);
-    assert.deepEqual(saved, []);
+    assert.deepEqual(await retrain(fiftyUsers(BY_ROLE, ties)), []);
   });
 
   it("keeps the model in use when the learned one puts more GOOD jobs below BAD ones", async () => {
@@ -131,9 +127,7 @@ describe("retrainFromUsers", () => {
       ["BAD", 0.5, 0.85],
       ["BAD", 0.5, 0.85],
     ];
-    const { result, saved } = await retrain(fiftyUsers(byTitle, roleOverTitle));
-    assert.match(result, /^kept version 3: .*: 1\.0000 new, 0\.0000 in use$/);
-    assert.deepEqual(saved, []);
+    assert.deepEqual(await retrain(fiftyUsers(byTitle, roleOverTitle)), []);
   });
 
   it("keeps the model in use when no user in the newest 20% has both a GOOD and a BAD", async () => {
@@ -144,10 +138,7 @@ describe("retrainFromUsers", () => {
       ["GOOD", 0.6, 0.5],
       ["GOOD", 0.5, 0.5],
     ];
-    assert.deepEqual(await retrain(fiftyUsers(BY_ROLE, goods)), {
-      result: "kept version 3: not enough GOOD/BAD pairs to compare",
-      saved: [],
-    });
+    assert.deepEqual(await retrain(fiftyUsers(BY_ROLE, goods)), []);
   });
 });
 

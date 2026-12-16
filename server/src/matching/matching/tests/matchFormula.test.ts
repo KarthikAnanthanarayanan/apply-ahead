@@ -13,12 +13,12 @@ describe("FEATURES", () => {
 describe("matchScore", () => {
   const formula = { startingPoint: -2, weights: { ...zero, roleMatch: 4, resumeFitVsYourAverage: 1, notYourLevel: -3 } };
   // The score of a job whose evidence total is this.
-  const scoreAt = (evidence: number) => matchScore({ startingPoint: evidence, weights: zero }, zero).score;
+  const scoreAt = (evidence: number) => matchScore({ startingPoint: evidence, weights: zero }, zero);
 
   it("totals the evidence as the startingPoint plus each weight times its feature", () => {
-    assert.equal(matchScore(formula, zero).evidence, -2);
-    assert.equal(matchScore(formula, { ...zero, roleMatch: 0.5 }).evidence, 0);
-    assert.equal(matchScore(formula, { ...zero, roleMatch: 1, resumeFitVsYourAverage: 0.5, notYourLevel: 1 }).evidence, -2 + 4 + 0.5 - 3);
+    assert.equal(matchScore(formula, zero), scoreAt(-2));
+    assert.equal(matchScore(formula, { ...zero, roleMatch: 0.5 }), scoreAt(0));
+    assert.equal(matchScore(formula, { ...zero, roleMatch: 1, resumeFitVsYourAverage: 0.5, notYourLevel: 1 }), scoreAt(-2 + 4 + 0.5 - 3));
   });
 
   it("reaches Yours's cutoff of 30 from -1.8586 and 70 at -0.43, 0 far below and 100 far above", () => {
