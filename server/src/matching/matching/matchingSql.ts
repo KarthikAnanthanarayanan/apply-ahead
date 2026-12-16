@@ -11,7 +11,7 @@ export interface MatchingArgs {
   userId: string;
   summaries: (string | null)[]; // each role's summary (at most 5), null when it has no embedding
   titles: string[]; // each role's cleanTitle
-  useProfile: boolean; // false until the current profile is embedded
+  useProfile: boolean;
   grade: number; // personGrade, 0 to 3
   stage: PersonStage;
   model: Model;
