@@ -27,11 +27,6 @@ const params = ({ userId, grade, stage, model: { startingPoint, weights }, summa
   titles,
 ];
 
-// When the run read the jobs: now(), or just before the oldest other transaction that has written or is running a
-// statement, so a job it commits after the run still counts as changed since.
-export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
-  where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
-
 export async function scoreJobs(args: MatchingArgs, query = queryInParallel): Promise<string> {
   const { rows } = await query<{ at: string }>(SCORE_ALL, params(args));
   return rows[0]!.at;
@@ -166,5 +161,5 @@ unscored as (
 )
 
 -- 9. When the run read the jobs
-select to_json(${RUN_AT}) #>> '{}' as at
+select to_json(now()) #>> '{}' as at
 `;
