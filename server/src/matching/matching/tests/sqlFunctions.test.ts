@@ -246,7 +246,7 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
 
 describe("a matching run's time (RUN_AT)", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("is before the changed_at of a job saved by a transaction that started before the run and commits after it", async () => {
-    const { RUN_AT } = await import("../../../../../database/queries/matching.js");
+    const { RUN_AT } = await import("../matchingSql.js");
     const writer = new pg.Client({ connectionString: DATABASE_URL });
     const scorer = new pg.Client({ connectionString: DATABASE_URL });
     await Promise.all([writer.connect(), scorer.connect()]);

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import "../env.js";
+import "../../../../../database/env.js";
 import pg from "pg";
-import type { queryInParallel } from "../client.js";
-import { loadJobFeatures, scoreAndSave, type MatchingArgs } from "../queries/matching.js";
-import { baseTitle } from "../../server/src/jobBoards/ingest/parse/levelAndPay.js";
-import { FEATURES, matchScore, evidenceTotal, type Feature, type Model } from "../../server/src/matching/matching/matchFormula.js";
-import { modelInUse } from "../../server/src/matching/matching/modelInUse.js";
+import type { queryInParallel } from "../../../../../database/client.js";
+import { loadJobFeatures, scoreAndSave, type MatchingArgs } from "../matchingSql.js";
+import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
+import { FEATURES, matchScore, evidenceTotal, type Feature, type Model } from "../matchFormula.js";
+import { modelInUse } from "../modelInUse.js";
 
 const { DATABASE_URL } = process.env;
 

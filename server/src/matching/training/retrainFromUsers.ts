@@ -4,7 +4,7 @@ import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter }
 import { evidenceTotal, FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
 import { modelInUse, WEIGHT_COLUMNS } from "../matching/modelInUse.js";
 import { matchingArgs } from "../matching/scoreMatches.js";
-import { loadJobFeatures, MIN_YOURS, YOURS_CUTOFF } from "../../../../database/queries/matching.js";
+import { loadJobFeatures, MIN_YOURS, YOURS_CUTOFF } from "../matching/matchingSql.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
 
 // Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new

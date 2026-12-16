@@ -1,6 +1,6 @@
-import { queryInParallel } from "../client.js";
-import type { Feature, Model } from "../../server/src/matching/matching/matchFormula.js";
-import type { PersonStage } from "../../server/src/matching/profile/helpers/personStageAndGrade.js";
+import { queryInParallel } from "../../../../database/client.js";
+import type { Feature, Model } from "./matchFormula.js";
+import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 
 // Yours is every job not applied to scoring YOURS_CUTOFF or more, topped up with the next best to MIN_YOURS.
 export const YOURS_CUTOFF = 30;

@@ -1,4 +1,4 @@
-import { scoreAndSave } from "../../../../database/queries/matching.js";
+import { scoreAndSave } from "./matchingSql.js";
 import { loadProfileForMatching, saveScoredAt } from "../../../../database/queries/profiles.js";
 import { normaliseTitle } from "../../../../database/queries/titles.js";
 import { baseTitle } from "../../jobBoards/ingest/parse/levelAndPay.js";

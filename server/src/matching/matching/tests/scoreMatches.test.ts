@@ -4,7 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
-import type { scoreAndSave } from "../../../../../database/queries/matching.js";
+import type { scoreAndSave } from "../matchingSql.js";
 import { scoreMatches } from "../scoreMatches.js";
 
 const { DATABASE_URL } = process.env;
