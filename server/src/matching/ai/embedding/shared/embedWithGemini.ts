@@ -22,35 +22,34 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let start = 0; start < texts.length; start += MAX_TEXTS_IN_FLIGHT) {
     const batchTexts = texts.slice(start, start + MAX_TEXTS_IN_FLIGHT);
-    vectors.push(...(await withBatchEmbedLimit(batchTexts.length, () => embedOneBatch(batchTexts))));
+    const batchJob = await withBatchEmbedLimit(batchTexts.length, async () => {
+      let batchJob = await gemini.batches.createEmbeddings({
+        model: settings.geminiEmbeddingModel,
+        src: {
+          inlinedRequests: {
+            contents: batchTexts.map((text) => ({ role: "user", parts: [{ text }] })),
+            config: { outputDimensionality: EMBEDDING_DIMENSIONS },
+          },
+        },
+      });
+      // The batch is paid for once created: a failed check is tried again, rather than abandoning it, until checks have
+      // failed MAX_FAILED_CHECKS times in a row.
+      for (let failedChecks = 0; !BATCH_DONE.has(batchJob.state ?? ""); ) {
+        await sleep(BATCH_POLL_MS);
+        try {
+          batchJob = await gemini.batches.get({ name: batchJob.name! });
+          failedChecks = 0;
+        } catch (err) {
+          if (++failedChecks >= MAX_FAILED_CHECKS) throw err;
+        }
+      }
+      return batchJob;
+    });
+    if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
+      throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`);
+    vectors.push(...batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response!.embedding!.values!));
   }
   return vectors;
-}
-
-async function embedOneBatch(texts: string[]): Promise<number[][]> {
-  let batchJob = await gemini.batches.createEmbeddings({
-    model: settings.geminiEmbeddingModel,
-    src: {
-      inlinedRequests: {
-        contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
-        config: { outputDimensionality: EMBEDDING_DIMENSIONS },
-      },
-    },
-  });
-  // The batch is paid for once created: a failed check is tried again, rather than abandoning it, until checks have
-  // failed MAX_FAILED_CHECKS times in a row.
-  for (let failedChecks = 0; !BATCH_DONE.has(batchJob.state ?? ""); ) {
-    await sleep(BATCH_POLL_MS);
-    try {
-      batchJob = await gemini.batches.get({ name: batchJob.name! });
-      failedChecks = 0;
-    } catch (err) {
-      if (++failedChecks >= MAX_FAILED_CHECKS) throw err;
-    }
-  }
-  if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
-    throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`);
-  return batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response!.embedding!.values!);
 }
 
 // One embedding per text, in one request.
