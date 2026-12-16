@@ -1,7 +1,7 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
 import type { Context, MiddlewareHandler } from "hono";
 import { getConnInfo } from "@hono/node-server/conninfo";
-import { requireEnv } from "../../../database/env.js";
+import { requireEnv } from "../../../env/server.js";
 import type { ApiEnv } from "./app.js";
 
 // Supabase signs its access tokens with an ES256 key whose public half is SUPABASE_JWT_KEYS (the project's

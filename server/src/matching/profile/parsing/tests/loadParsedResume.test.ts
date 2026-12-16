@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import pg from "pg";
 import { loadResumeStatus } from "../loadParsedResume.js";
 import { PROFILE } from "./fakeResumeAndGemini.js";
-import "../../../../../../database/env.js";
+import "../../../../../../env/server.js";
 
 const { DATABASE_URL } = process.env;
 

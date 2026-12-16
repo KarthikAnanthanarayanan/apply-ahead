@@ -1,0 +1,3 @@
+# Secrets: only the .env.example files are in git
+.env*
+!.env.example

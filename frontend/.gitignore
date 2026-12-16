@@ -1,7 +1,0 @@
-# Dependencies (npm ci here, or npm ci in project/ for every package)
-node_modules/
-
-# Build and Playwright output
-dist/
-test-results/
-playwright-report/

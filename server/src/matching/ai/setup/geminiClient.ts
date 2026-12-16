@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { ApiError, GoogleGenAI } from "@google/genai";
-import { settings } from "../../../../../database/env.js";
+import { settings } from "../../../../../env/server.js";
 
 // Sentinel error for error handling and is thrown while the model's daily quota is used up.
 export const dailyQuotaUsedUp = new Error("Gemini's daily quota is used up");

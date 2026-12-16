@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import "../../../../../database/env.js";
+import "../../../../../env/server.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
 import { scoreMatches } from "../scoreMatches.js";

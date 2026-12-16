@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { syncConcurrency, withBoardTurn } from "../concurrency.js";
-import { settings } from "../../../../../../database/env.js";
+import { settings } from "../../../../../../env/server.js";
 
 describe("syncConcurrency", () => {
   it("syncs as many of a board's companies at once as SYNC_OWN_HOST_CONCURRENCY says for boards with a host per company, at most SYNC_CONCURRENCY_MAX", () => {

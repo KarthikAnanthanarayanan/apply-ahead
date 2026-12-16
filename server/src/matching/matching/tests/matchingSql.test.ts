@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import "../../../../../database/env.js";
+import "../../../../../env/server.js";
 import pg from "pg";
 import type { queryInParallel } from "../../../../../database/client.js";
 import { scoreJobs } from "../matchingSql.js";

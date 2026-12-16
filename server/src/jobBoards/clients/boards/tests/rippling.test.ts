@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fetchDescription, fetchJobs } from "../rippling.js";
-import { settings } from "../../../../../../database/env.js";
+import { settings } from "../../../../../../env/server.js";
 
 const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;

@@ -3,7 +3,7 @@ import { parseResume } from "../matching/profile/parsing/parseResume.js";
 import { prepareMatches } from "../matching/profile/confirming/confirmProfile.js";
 import { NOTIFY_POLLING_SECONDS, PARSE_RESUME, PREPARE_MATCHES } from "./queues.js";
 import { isLastAttempt, logFailure } from "./boss.js";
-import { settings } from "../../../database/env.js";
+import { settings } from "../../../env/server.js";
 
 // The work the API queues for a user: parsing their resume and preparing their matches.
 export async function startAdhocWork(boss: PgBoss): Promise<void> {

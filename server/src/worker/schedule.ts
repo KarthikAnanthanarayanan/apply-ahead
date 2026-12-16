@@ -18,7 +18,7 @@ import {
   SYNC_JOBS_QUEUES,
 } from "./queues.js";
 import { isLastAttempt, logFailure, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
-import { settings } from "../../../database/env.js";
+import { settings } from "../../../env/server.js";
 
 // The work that runs on a schedule: the nightly chain, recalibration and discovery.
 export async function startScheduledWork(boss: PgBoss): Promise<void> {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
 import { withGenerationLimit } from "../generationLimiter.js";
-import { settings } from "../../../../../../database/env.js";
+import { settings } from "../../../../../../env/server.js";
 
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 

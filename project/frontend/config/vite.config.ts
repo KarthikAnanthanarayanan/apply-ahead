@@ -1,14 +1,14 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../src/site/siteFiles.ts";
-import { assertLocalUrls } from "../../src/site/assertLocalUrls.ts";
+import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../frontend/src/site/siteFiles.ts";
+import { assertLocalUrls } from "../../../env/frontend.ts";
 
-// frontend/project: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
-// frontend/src, which index.html's /src/main.tsx names. Its .env files are in the repo's project/config/env/frontend.
+// project/frontend: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
+// frontend/src, which index.html's /src/main.tsx names. Its .env files are in the repo's env/frontend.
 const root = fileURLToPath(new URL("..", import.meta.url));
-const src = fileURLToPath(new URL("../../src/", import.meta.url));
-const envDir = fileURLToPath(new URL("../../../project/config/env/frontend", import.meta.url));
+const src = fileURLToPath(new URL("../../../frontend/src/", import.meta.url));
+const envDir = fileURLToPath(new URL("../../../env/frontend", import.meta.url));
 
 export default defineConfig(({ mode }) => {
   // Vite reads .env.production only for --mode production; every other mode (development, vitest's test) reads
@@ -60,7 +60,7 @@ export default defineConfig(({ mode }) => {
       },
       { name: "feed-preload", transformIndexHtml: (html) => html.replace("<!-- feed-preload -->", feedPreload) },
     ],
-    server: { port: 5173, proxy },
+    server: { port: 5173, proxy, fs: { allow: [fileURLToPath(new URL("../..", import.meta.url)), src] } }, // project/ (root and the packages) and the code
     preview: { port: 4173, proxy },
     test: {
       environment: "jsdom",

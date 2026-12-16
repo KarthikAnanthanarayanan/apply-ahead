@@ -19,8 +19,8 @@ export default defineConfig({
     { name: "phone", use: { ...devices["Desktop Chrome"], viewport: { width: 375, height: 812 }, hasTouch: true, isMobile: true } },
   ],
   webServer: {
-    command: "npm run dev:local",
-    cwd: "../..",
+    command: "npm run frontend:local",
+    cwd: "../..", // project/
     url: baseURL,
     reuseExistingServer: true,
   },

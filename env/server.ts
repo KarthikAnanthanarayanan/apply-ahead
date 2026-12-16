@@ -1,11 +1,11 @@
 import path from "node:path";
 import dotenv from "dotenv";
 
-// Which project/config/env/server/.env.<name> the server, worker, scripts and tests load: local (the Docker Supabase) unless
+// Which env/server/.env.<name> the server, worker, scripts and tests load: local (the Docker Supabase) unless
 // APP_ENV names production. Imported for its side effect before anything reads process.env or connects.
 const appEnv = process.env.APP_ENV?.trim() || "local";
 if (appEnv !== "local" && appEnv !== "production") throw new Error(`APP_ENV must be local or production, got "${appEnv}"`);
-const envFile = path.resolve(import.meta.dirname, `../project/config/env/server/.env.${appEnv}`);
+const envFile = path.resolve(import.meta.dirname, `../env/server/.env.${appEnv}`);
 
 dotenv.config({ path: envFile, quiet: true });
 
@@ -51,7 +51,7 @@ const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requir
   "PROSPLE_CLIENT_SECRET",
 );
 
-// Every tuning setting, documented in project/config/env/server/.env.example (connection and deployment settings, such
+// Every tuning setting, documented in env/server/.env.example (connection and deployment settings, such
 // as DATABASE_URL and CORS_ORIGINS, are read where they're used). Read once when the process starts, so a missing
 // or unusable one stops the API or worker straight away instead of failing a nightly step or a user's request later.
 // Plain values: a test changes one by assigning to it.
@@ -93,7 +93,7 @@ export function requireEnv<const Names extends readonly string[]>(...names: Name
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
-        "Set it in project/config/env/server/.env.local or .env.production (see project/config/env/server/.env.example).",
+        "Set it in env/server/.env.local or .env.production (see env/server/.env.example).",
     );
   }
   return names.map((name) => process.env[name]!.trim()) as { [K in keyof Names]: string };

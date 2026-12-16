@@ -1,8 +1,10 @@
-# Dependencies: prettier here; npm ci here installs every package's too
+# Dependencies, the frontend's build, and Playwright's output
 node_modules/
+dist/
+test-results/
+playwright-report/
 
-# Secrets and the Supabase CLI's local files: only the .env.example files are in git
-.env*
-!.env.example
+# The Supabase CLI's secrets and local files
+config/supabase/.env*
 config/supabase/.branches/
 config/supabase/.temp/
