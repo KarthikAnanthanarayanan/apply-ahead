@@ -34,7 +34,6 @@ export async function scoreMatches(userId: string) {
 //     userId: "a1b2…",
 //     summaries: ["Role: data analyst. Level: entry.", null],
 //     titles: ["data analyst", "software engineer"],
-//     useProfile: true,
 //     grade: 1,
 //     stage: "early",
 //     model: { startingPoint: -38.065, weights: { ... } },
@@ -42,16 +41,14 @@ export async function scoreMatches(userId: string) {
 //
 // or null: no profile, no level, no wanted roles, or nothing embedded yet
 export function matchingArgs(userId: string, profile: Awaited<ReturnType<typeof loadProfileForMatching>>, model: Model, now: Date) {
-  if (!profile?.level || profile.wanted_roles.length === 0) return null;
+  if (!profile?.level || profile.wanted_roles.length === 0 || profile.profile_hash === null) return null;
   const summaryOf = new Map<string, string | null>();
   profile.wanted_roles.forEach((role, i) => {
     const title = normaliseTitle(role);
     if (title && !summaryOf.has(title)) summaryOf.set(title, profile.role_summaries[i] ?? null);
   });
   const summaries = [...summaryOf.values()];
-  const useProfile = profile.profile_hash !== null;
-  if (!useProfile && summaries.every((summary) => summary === null)) return null;
   const titles = [...summaryOf.keys()].map(baseTitle);
   const [grade, stage] = [personGrade(profile.level, profile.years_experience), personStage(profile.education, now, profile.level)];
-  return { userId, summaries, titles, useProfile, grade, stage, model };
+  return { userId, summaries, titles, grade, stage, model };
 }

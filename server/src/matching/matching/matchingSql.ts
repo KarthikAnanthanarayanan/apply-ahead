@@ -11,7 +11,6 @@ export interface MatchingArgs {
   userId: string;
   summaries: (string | null)[]; // each role's summary (at most 5), null when it has no embedding
   titles: string[]; // each role's cleanTitle
-  useProfile: boolean;
   grade: number; // personGrade, 0 to 3
   stage: PersonStage;
   model: Model;
@@ -22,9 +21,8 @@ export interface MatchingArgs {
 export const RUN_AT = `least(now(), (select min(xact_start) - interval '1 millisecond' from pg_stat_activity
   where backend_type = 'client backend' and pid <> pg_backend_pid() and (backend_xid is not null or state = 'active')))`;
 
-// Every job graded for one user. $1 the user, $2 whether their profile embedding is current, $3 their grade, $4 their
-// stage, $5 the model's starting point, $6-$9 its weights (roleMatch, resumeFitVsYourAverage, titleMatch, notYourLevel),
-// $10 the roles' summaries, $11 their titles.
+// Every job graded for one user. $1 the user, $2 their grade, $3 their stage, $4 the model's starting point, $5-$8 its
+// weights (roleMatch, resumeFitVsYourAverage, titleMatch, notYourLevel), $9 the roles' summaries, $10 their titles.
 const GRADED = `
 with
 -- The jobs the user applied to.
@@ -38,18 +36,18 @@ applied as (
 sims as (
   select j.id,
          case when j.employment_type in ('internship', 'graduate') then j.employment_type end as stage,
-         case when g.low > $3::int then g.low - $3 when g.high < $3 then g.high - $3 when g.kind is not null then 0 end as level_gap,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($10::text[])[1])) as s1,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($10::text[])[2])) as s2,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($10::text[])[3])) as s3,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($10::text[])[4])) as s4,
-         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($10::text[])[5])) as s5,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($11::text[])[1])) as t1,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($11::text[])[2])) as t2,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($11::text[])[3])) as t3,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($11::text[])[4])) as t4,
-         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($11::text[])[5])) as t5,
-         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1 and $2::boolean)) as resume
+         case when g.low > $2::int then g.low - $2 when g.high < $2 then g.high - $2 when g.kind is not null then 0 end as level_gap,
+         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[1])) as s1,
+         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[2])) as s2,
+         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[3])) as s3,
+         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[4])) as s4,
+         1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[5])) as s5,
+         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[1])) as t1,
+         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[2])) as t2,
+         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[3])) as t3,
+         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[4])) as t4,
+         1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[5])) as t5,
+         1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
   from jobs j
   left join title_embeddings te on te.title = j.clean_title
   left join (values ('internship', 0, 0), ('graduate', 0, 0), ('entry', 0, 1), ('mid', 2, 2), ('senior', 3, 3)) as g (kind, low, high)
@@ -71,13 +69,13 @@ graded as (
            coalesce(greatest(s.t1, s.t2, s.t3, s.t4, s.t5), 0) as title_match,
            case when s.resume is null or not (o.resume_sd > 0) then 0.0 else (s.resume - o.resume_mean) / o.resume_sd end as resume_fit,
            coalesce(abs(s.level_gap) >= 2, false)
-             or (s.stage is null and $4::text in ('early', 'final'))
-             or coalesce(s.stage = 'internship' and $4 = 'graduated', false)
-             or coalesce(s.stage = 'graduate' and ($4 = 'early' or $3 >= 2), false) as not_your_level
+             or (s.stage is null and $3::text in ('early', 'final'))
+             or coalesce(s.stage = 'internship' and $3 = 'graduated', false)
+             or coalesce(s.stage = 'graduate' and ($3 = 'early' or $2 >= 2), false) as not_your_level
   ) f
   cross join lateral (
-    select least(50, greatest(-50, $5::float8 + $6::float8 * f.role_match + $8::float8 * f.title_match
-                                    + $7::float8 * f.resume_fit + $9::float8 * f.not_your_level::int)) as evidence
+    select least(50, greatest(-50, $4::float8 + $5::float8 * f.role_match + $7::float8 * f.title_match
+                                    + $6::float8 * f.resume_fit + $8::float8 * f.not_your_level::int)) as evidence
   ) e
 )`;
 
@@ -111,9 +109,8 @@ const REMOVE_MATCHES = `with gone as (
   update job_matches set match_score = null
   where user_id = $1 and applied_at is null and feedback_at is not null and match_score is not null and not (job_id = any ($2::uuid[]))`;
 
-const params = ({ userId, useProfile, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
+const params = ({ userId, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
   userId,
-  useProfile,
   grade,
   stage,
   startingPoint,

@@ -85,7 +85,6 @@ const args = (roles: string[], over: Partial<MatchingArgs> = {}): MatchingArgs =
   userId: user,
   summaries: roles.map((role) => `Role: ${role}.`),
   titles: roles.map(baseTitle),
-  useProfile: true,
   grade: 0,
   stage: "graduated",
   model: WEIGHTED,
@@ -400,12 +399,6 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     await score(["nurse"], { model: BY_TITLE({ startingPoint: -80 }) });
     assert.equal(await yoursSize(), 7);
     assert.ok((await matches()).get("t000")!.match_score >= 30);
-  });
-
-  it("without the profile's embedding, gives every job a resumeFitVsYourAverage of 0", async () => {
-    await fourJobs();
-    const jobs = await features(["nurse"], { useProfile: false });
-    assert.ok([...jobs.values()].every((j) => j.resumeFitVsYourAverage === 0));
   });
 
   it("gives every ad a resumeFitVsYourAverage of 0 when the user's similarities don't vary", async () => {
