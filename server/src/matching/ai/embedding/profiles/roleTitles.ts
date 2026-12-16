@@ -7,14 +7,17 @@ import { embedContent } from "../shared/embedWithGemini.js";
 
 // Embeds the wanted roles' titles ("Software Engineer Intern" -> "software engineer") title_embeddings doesn't have yet.
 export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> {
-  const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
+  const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role))); // cached so just like before, we check before embedding
+
   const { rows } = await databasePool().query<{ title: string }>(
     "select distinct title from unnest($1::text[]) title where not exists (select 1 from title_embeddings t where t.title = title.title)",
     [titles],
   );
+
   if (rows.length === 0) return;
   const missing = rows.map((row) => row.title);
   const vectors = await embedContent(missing.map((title) => `task: sentence similarity | query: ${title}`));
+
   await databasePool().query(
     "insert into title_embeddings (title, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
     [missing, vectors.map(summaryVector)],
