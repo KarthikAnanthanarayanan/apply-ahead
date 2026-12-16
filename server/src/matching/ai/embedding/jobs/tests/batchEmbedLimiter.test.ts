@@ -20,4 +20,8 @@ describe("withBatchEmbedLimit", () => {
     await Promise.all([a, b, c]);
     assert.deepEqual(started, ["a", "c", "b"]);
   });
+
+  it("runs a batch of more than MAX_TEXTS_IN_FLIGHT texts once nothing else is running", async () => {
+    assert.equal(await withBatchEmbedLimit(MAX_TEXTS_IN_FLIGHT + 1, async () => "ran"), "ran");
+  });
 });
