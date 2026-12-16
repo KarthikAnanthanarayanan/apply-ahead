@@ -4,43 +4,150 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { FEATURES, type Feature, type Model } from "../../matching/matchFormula.js";
-import { fit, mistakes, withinReach, type Lesson } from "../retrainFromUsers.js";
-import { loadTrainingJobs } from "../trainingSql.js";
+import { retrainFromUsers } from "../retrainFromUsers.js";
+import { loadTrainingJobs, type TrainingJob } from "../trainingSql.js";
 
 const { DATABASE_URL } = process.env;
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
-const lesson = (userId: string, label: "GOOD" | "BAD", roleMatch: number): Lesson => ({
-  ...zero,
-  roleMatch,
-  job_id: randomUUID(),
-  userId,
-  label,
-  weight: 1,
-  at: new Date(),
-});
+const IN_USE = {
+  version: 3,
+  trainedAt: new Date(0),
+  startingPoint: -13.5,
+  weights: { roleMatch: 10, resumeFitVsYourAverage: 1, titleMatch: 10, notYourLevel: -2 },
+};
+const PROFILE = {
+  level: "entry" as const,
+  years_experience: 0,
+  wanted_roles: ["Nurse"],
+  role_summaries: ["Role: nurse."],
+  profile_hash: "hash",
+  skills: [],
+  education: [],
+  experience: [],
+  projects: [],
+};
+type Lesson = ["GOOD" | "BAD", number, number]; // label, roleMatch, titleMatch
 
-describe("learning", () => {
-  it("fits a positive weight on a feature that predicts GOOD", () => {
-    const lessons = [0.9, 0.8, 0.85, 0.7].map((match) => lesson("u", "GOOD", match));
-    lessons.push(...[0.3, 0.4, 0.75, 0.2].map((match) => lesson("u", "BAD", match)));
-    assert.ok(fit(lessons).weights.roleMatch > 0);
+// 50 users' jobs: users 0-39 have the learn lessons, users 40-49 (the newest 20%) the check ones, each a minute apart
+// after the user before's, and every user one job without a lesson.
+function fiftyUsers(learn: Lesson[], check: Lesson[]) {
+  const jobs: Record<string, TrainingJob[]> = {};
+  for (let user = 0; user < 50; user++) {
+    jobs[`u${user}`] = [{ ...zero, job_id: randomUUID(), label: null, weight: null, at: null }];
+    for (const [i, [label, roleMatch, titleMatch]] of (user < 40 ? learn : check).entries())
+      jobs[`u${user}`].push({
+        ...zero,
+        roleMatch,
+        titleMatch,
+        job_id: randomUUID(),
+        label,
+        weight: 1,
+        at: new Date((user * 10 + i) * 60_000),
+      });
+  }
+  return jobs;
+}
+
+// Runs retraining on these jobs, each user a teacher with this many applies since the model in use.
+async function retrain(jobs: Record<string, TrainingJob[]>, newApplies = 6) {
+  const saved: { version: number; model: Model }[] = [];
+  const teachers = Object.keys(jobs).map((user_id) => ({ user_id, new_applies: newApplies }));
+  const result = await retrainFromUsers({
+    modelInUse: async () => IN_USE,
+    loadProfileForMatching: async () => PROFILE,
+    loadTrainingJobs: async (params) => jobs[params[0] as string],
+    saveMatchModel: async (version, _trainedAt, model) => void saved.push({ version, model }),
+    pool: { query: async () => ({ rows: teachers }) } as unknown as pg.Pool,
+  });
+  return { result, saved };
+}
+
+// Role match predicts GOOD; title match is the same everywhere.
+const BY_ROLE: Lesson[] = [
+  ["GOOD", 0.9, 0.5],
+  ["GOOD", 0.8, 0.5],
+  ["BAD", 0.5, 0.5],
+  ["BAD", 0.3, 0.5],
+  ["BAD", 0.2, 0.5],
+];
+
+describe("retrainFromUsers", () => {
+  it("stops without 300 applies since the model in use, from 50 users", async () => {
+    const jobs = fiftyUsers(BY_ROLE, BY_ROLE);
+    assert.deepEqual(await retrain(jobs, 5), { result: "not enough feedback: 250 applies from 50 users since version 3", saved: [] });
+    delete jobs.u0;
+    assert.deepEqual(await retrain(jobs, 7), { result: "not enough feedback: 343 applies from 49 users since version 3", saved: [] });
   });
 
-  it("holds every number within 20% of the one in use, so none changes sign", () => {
-    const current: Model = { startingPoint: -10, weights: { roleMatch: 10, resumeFitVsYourAverage: 1, titleMatch: 0, notYourLevel: -2 } };
-    const learned: Model = { startingPoint: 0, weights: { roleMatch: 11, resumeFitVsYourAverage: -5, titleMatch: 3, notYourLevel: 2 } };
-    assert.deepEqual(withinReach(learned, current), {
-      startingPoint: -8,
-      weights: { roleMatch: 11, resumeFitVsYourAverage: 0.8, titleMatch: 0, notYourLevel: -1.6 },
+  it("learns from the oldest 80%, holds every number within 20% of the one in use, and saves it when it makes fewer mistakes", async () => {
+    // The model in use puts these BAD jobs, high on title match, above the GOOD ones; the learned one leans on role match.
+    const roleOverTitle: Lesson[] = [
+      ["GOOD", 0.9, 0.5],
+      ["GOOD", 0.9, 0.5],
+      ["BAD", 0.5, 0.95],
+      ["BAD", 0.5, 0.95],
+      ["BAD", 0.5, 0.95],
+    ];
+    const { result, saved } = await retrain(fiftyUsers(BY_ROLE, roleOverTitle));
+    assert.equal(
+      result,
+      "saved version 4: 300 applies from 50 users since version 3; mistakes on the newest 50 lessons: 0.0000 new, 1.0000 in use",
+    );
+    assert.equal(saved[0].version, 4);
+    assert.equal(saved[0].model.weights.roleMatch, 12); // role match predicts GOOD: up as far as it may go
+    for (const [learned, inUse] of [
+      [saved[0].model.startingPoint, IN_USE.startingPoint],
+      ...FEATURES.map((f) => [saved[0].model.weights[f], IN_USE.weights[f]]),
+    ])
+      assert.ok(Math.abs(learned - inUse) <= Math.abs(inUse) * 0.2 + 1e-9, `${learned} within 20% of ${inUse}`);
+  });
+
+  it("counts a tie as half a mistake, and keeps the model in use when the learned one makes as many", async () => {
+    const ties: Lesson[] = [
+      ["GOOD", 0.9, 0.5],
+      ["GOOD", 0.9, 0.5],
+      ["BAD", 0.9, 0.5],
+      ["BAD", 0.9, 0.5],
+      ["BAD", 0.9, 0.5],
+    ];
+    const { result, saved } = await retrain(fiftyUsers(BY_ROLE, ties));
+    assert.match(result, /^kept version 3: .*: 0\.5000 new, 0\.5000 in use$/);
+    assert.deepEqual(saved, []);
+  });
+
+  it("keeps the model in use when the learned one puts more GOOD jobs below BAD ones", async () => {
+    const byTitle: Lesson[] = [
+      ["GOOD", 0.3, 0.9],
+      ["GOOD", 0.4, 0.8],
+      ["BAD", 0.9, 0.3],
+      ["BAD", 0.8, 0.4],
+      ["BAD", 0.7, 0.2],
+    ];
+    const roleOverTitle: Lesson[] = [
+      ["GOOD", 0.9, 0.5],
+      ["GOOD", 0.9, 0.5],
+      ["BAD", 0.5, 0.85],
+      ["BAD", 0.5, 0.85],
+      ["BAD", 0.5, 0.85],
+    ];
+    const { result, saved } = await retrain(fiftyUsers(byTitle, roleOverTitle));
+    assert.match(result, /^kept version 3: .*: 1\.0000 new, 0\.0000 in use$/);
+    assert.deepEqual(saved, []);
+  });
+
+  it("keeps the model in use when no user in the newest 20% has both a GOOD and a BAD", async () => {
+    const goods: Lesson[] = [
+      ["GOOD", 0.9, 0.5],
+      ["GOOD", 0.8, 0.5],
+      ["GOOD", 0.7, 0.5],
+      ["GOOD", 0.6, 0.5],
+      ["GOOD", 0.5, 0.5],
+    ];
+    assert.deepEqual(await retrain(fiftyUsers(BY_ROLE, goods)), {
+      result: "kept version 3: not enough GOOD/BAD pairs to compare",
+      saved: [],
     });
-  });
-
-  it("counts each user's GOOD-BAD pairs scored the wrong way round, a tie as half, NaN without a pair", () => {
-    const byRole: Model = { startingPoint: -50, weights: { ...zero, roleMatch: 100 } };
-    const lessons = [lesson("a", "GOOD", 0.9), lesson("a", "BAD", 0.5), lesson("b", "GOOD", 0.5), lesson("b", "BAD", 0.5)];
-    assert.equal(mistakes(lessons, byRole), (0 + 0.5) / 2);
-    assert.ok(Number.isNaN(mistakes([lesson("a", "GOOD", 0.9)], byRole)));
   });
 });
 
