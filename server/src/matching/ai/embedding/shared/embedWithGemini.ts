@@ -50,11 +50,14 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   return batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response!.embedding!.values!);
 }
 
-// One embedding per text, in one request.
+// One embedding per profile component
+// texts sent:   ["task: sentence similarity | query: Role: data analyst. Level: entry.", "task: search result | query: Level: entry\nEducation: ..."]
+// returns:      [[0.0213, -0.1187, ...], [-0.0145, 0.0732, ...]]   (one 768-number vector per text, in the same order)
 export async function embedContent(texts: string[]): Promise<number[][]> {
   const response = await withRetries(settings.geminiEmbeddingModel, () =>
     withEmbedContentLimit(texts.length, () =>
       gemini.models.embedContent({
+        // different API connection to above
         model: settings.geminiEmbeddingModel,
         contents: texts.map((text) => ({ role: "user", parts: [{ text }] })),
         config: { outputDimensionality: EMBEDDING_DIMENSIONS },
