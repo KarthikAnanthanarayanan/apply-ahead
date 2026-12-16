@@ -1,13 +1,14 @@
 import { queryInParallel } from "../../../../database/client.js";
 import type { Feature } from "../matching/matchFormula.js";
-import type { MatchingArgs } from "../matching/matchingSql.js";
 
 export type TrainingJob = { job_id: string; label: "GOOD" | "BAD" | null; weight: number | null; at: Date | null } & Record<
   Feature,
   number
 >;
 
-export async function loadTrainingJobs({ userId, grade, stage, summaries, titles }: Omit<MatchingArgs, "model">, query = queryInParallel) {
+// Takes matchingArgs' parameters, all but the model's ($4-$8).
+export async function loadTrainingJobs(params: unknown[], query = queryInParallel) {
+  const [userId, grade, stage, , , , , , summaries, titles] = params;
   const { rows } = await query<TrainingJob>(TRAINING_JOBS, [userId, grade, stage, summaries, titles]);
   return rows;
 }

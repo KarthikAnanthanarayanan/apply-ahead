@@ -28,8 +28,8 @@ export async function retrainFromUsers(): Promise<string> {
 
   const lessons: Lesson[] = [];
   for (const { user_id } of teachers) {
-    const args = matchingArgs(user_id, await loadProfileForMatching(user_id), model, now);
-    if (args) for (const job of await loadTrainingJobs(args)) if (job.label) lessons.push({ ...job, userId: user_id });
+    const params = matchingArgs(user_id, await loadProfileForMatching(user_id), model, now);
+    if (params) for (const job of await loadTrainingJobs(params)) if (job.label) lessons.push({ ...job, userId: user_id });
   }
   lessons.sort((a, b) => a.at!.getTime() - b.at!.getTime());
   const cut = Math.round(lessons.length * (1 - CHECK_SHARE));

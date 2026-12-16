@@ -8,10 +8,10 @@ import { modelInUse } from "./modelInUse.js";
 
 // Scores all the jobs that aren't scored for that user
 export async function scoreMatches(userId: string) {
-  const args = matchingArgs(userId, await loadProfileForMatching(userId), await modelInUse(), new Date());
-  if (!args) return null;
+  const params = matchingArgs(userId, await loadProfileForMatching(userId), await modelInUse(), new Date());
+  if (!params) return null;
   await saveScoredAt(userId, null); // a run that fails part way leaves the user stale, to be scored again
-  const at = await scoreJobs(args);
+  const at = await scoreJobs(params);
   await saveScoredAt(userId, at);
   return at;
 }
@@ -29,15 +29,15 @@ export async function scoreMatches(userId: string) {
 //   model:   { startingPoint: -38.065, weights: { roleMatch: 31.68, resumeFitVsYourAverage: 0.57, titleMatch: 6.96, notYourLevel: -3 } }
 //   now:     2026-12-16
 //
-// out:
-//   {
-//     userId: "a1b2…",
-//     summaries: ["Role: data analyst. Level: entry.", null],
-//     titles: ["data analyst", "software engineer"],
-//     grade: 1,
-//     stage: "early",
-//     model: { startingPoint: -38.065, weights: { ... } },
-//   }
+// out: the matching SQL's parameters
+//   [
+//     "a1b2…",                                            // $1 userId
+//     1,                                                  // $2 grade
+//     "early",                                            // $3 stage
+//     -38.065, 31.68, 0.57, 6.96, -3,                     // $4-$8 startingPoint, roleMatch, resumeFitVsYourAverage, titleMatch, notYourLevel
+//     ["Role: data analyst. Level: entry.", null],        // $9 summaries
+//     ["data analyst", "software engineer"],              // $10 titles
+//   ]
 //
 // or null: no profile, no level, no wanted roles, or nothing embedded yet
 export function matchingArgs(userId: string, profile: Awaited<ReturnType<typeof loadProfileForMatching>>, model: Model, now: Date) {
@@ -49,6 +49,16 @@ export function matchingArgs(userId: string, profile: Awaited<ReturnType<typeof 
   });
   const summaries = [...summaryOf.values()];
   const titles = [...summaryOf.keys()].map(baseTitle);
-  const [grade, stage] = [personGrade(profile.level, profile.years_experience), personStage(profile.education, now, profile.level)];
-  return { userId, summaries, titles, grade, stage, model };
+  return [
+    userId, // $1
+    personGrade(profile.level, profile.years_experience), // $2
+    personStage(profile.education, now, profile.level), // $3
+    model.startingPoint, // $4
+    model.weights.roleMatch, // $5
+    model.weights.resumeFitVsYourAverage, // $6
+    model.weights.titleMatch, // $7
+    model.weights.notYourLevel, // $8
+    summaries, // $9
+    titles, // $10
+  ];
 }

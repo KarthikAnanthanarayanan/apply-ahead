@@ -1,35 +1,11 @@
 import { queryInParallel } from "../../../../database/client.js";
-import type { Model } from "./matchFormula.js";
-import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 
 export const YOURS_CUTOFF = 30;
 export const MIN_YOURS = 250;
 
-export interface MatchingArgs {
-  userId: string;
-  summaries: (string | null)[];
-  titles: string[];
-  grade: number;
-  stage: PersonStage;
-  model: Model;
-}
-
-const params = ({ userId, grade, stage, model: { startingPoint, weights }, summaries, titles }: MatchingArgs) => [
-  userId,
-  grade,
-  stage,
-  startingPoint,
-  weights.roleMatch,
-  weights.resumeFitVsYourAverage,
-  weights.titleMatch,
-  weights.notYourLevel,
-  summaries,
-  titles,
-];
-
-export async function scoreJobs(args: MatchingArgs, query = queryInParallel): Promise<string> {
+export async function scoreJobs(params: unknown[], query = queryInParallel): Promise<string> {
   const at = new Date().toISOString();
-  await query(SCORE_ALL, params(args));
+  await query(SCORE_ALL, params);
   return at;
 }
 
@@ -157,5 +133,5 @@ where m.user_id = $1::uuid
   and m.applied_at is null
   and m.feedback_at is not null
   and m.match_score is not null
-  and not exists (select 1 from kept k where k.id = m.job_id)
+  and not exists (select 1 from kept k where k.id = m.job_id) -- outside of kept so kept is >= 250
 `;

@@ -4,7 +4,8 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import type { queryInParallel } from "../../../../../database/client.js";
-import { scoreJobs, type MatchingArgs } from "../matchingSql.js";
+import { scoreJobs } from "../matchingSql.js";
+import type { PersonStage } from "../../profile/helpers/personStageAndGrade.js";
 import { loadTrainingJobs } from "../../training/trainingSql.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
 import { FEATURES, matchScore, type Feature, type Model } from "../matchFormula.js";
@@ -81,19 +82,28 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     [id, summary && vec(summary, 128), ad && vec(ad), facts.level ?? null, facts.cleanTitle ?? null, facts.type ?? null],
   );
 }
-// Each role with a summary of its own (embedded in role_summaries by each test).
-const args = (roles: string[], over: Partial<MatchingArgs> = {}): MatchingArgs => ({
-  userId: user,
-  summaries: roles.map((role) => `Role: ${role}.`),
-  titles: roles.map(baseTitle),
-  grade: 0,
-  stage: "graduated",
-  model: WEIGHTED,
-  ...over,
-});
-const features = async (roles: string[], over: Partial<MatchingArgs> = {}) =>
+// The matching parameters, as matchingArgs makes them, for these roles: each with a summary of its own (embedded in
+// role_summaries by each test).
+interface Over {
+  grade?: number;
+  stage?: PersonStage;
+  model?: Model;
+}
+const args = (roles: string[], { grade = 0, stage = "graduated", model = WEIGHTED }: Over = {}) => [
+  user,
+  grade,
+  stage,
+  model.startingPoint,
+  model.weights.roleMatch,
+  model.weights.resumeFitVsYourAverage,
+  model.weights.titleMatch,
+  model.weights.notYourLevel,
+  roles.map((role) => `Role: ${role}.`),
+  roles.map(baseTitle),
+];
+const features = async (roles: string[], over: Over = {}) =>
   new Map((await loadTrainingJobs(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
-const score = (roles: string[], over: Partial<MatchingArgs> = {}) => scoreJobs(args(roles, over), query);
+const score = (roles: string[], over: Over = {}) => scoreJobs(args(roles, over), query);
 const matches = async (userId = user) =>
   new Map(
     (await q("select job_id, match_score, applied_at from job_matches where user_id = $1", [userId])).rows.map((row) => [
@@ -121,12 +131,12 @@ const yoursOrder = async () =>
     .map(([n, m]) => [n, m.match_score] as const);
 
 // Each job's notYourLevel for a user at this stage and grade.
-async function stageFlags(stage: MatchingArgs["stage"], grade = 0) {
+async function stageFlags(stage: PersonStage, grade = 0) {
   return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, j.notYourLevel]));
 }
 
 // A student's jobs at this stage, under this model: each one's evidence and score.
-async function scored(stage: MatchingArgs["stage"], model: Model) {
+async function scored(stage: PersonStage, model: Model) {
   return new Map([...(await features(["nurse"], { stage, model }))].map(([n, j]) => [n, matchScore(model, j)]));
 }
 

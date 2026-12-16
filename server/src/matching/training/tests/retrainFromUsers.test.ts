@@ -65,7 +65,7 @@ const job = async (feedback: { applied?: Date; at: Date; place?: number | null; 
 };
 const lessons = async () =>
   new Map(
-    (await loadTrainingJobs({ userId: user, summaries: [], titles: [], grade: 0, stage: "graduated" }, (text, values) => q(text, values)))
+    (await loadTrainingJobs([user, 0, "graduated", 0, 0, 0, 0, 0, [], []], (text, values) => q(text, values)))
       .filter((row) => row.label)
       .map((row) => [row.job_id, { label: row.label, weight: row.weight }]),
   );
