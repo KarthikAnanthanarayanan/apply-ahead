@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { FEATURES, SCORE_CURVE, evidenceTotal, matchScore, type Feature } from "../matchFormula.js";
+import { FEATURES, evidenceTotal, matchScore, type Feature } from "../matchFormula.js";
 
 const zero = Object.fromEntries(FEATURES.map((feature) => [feature, 0])) as Record<Feature, number>;
 
@@ -21,8 +21,10 @@ describe("evidenceTotal", () => {
 });
 
 describe("matchScore", () => {
-  it("goes through each point of SCORE_CURVE, 0 below it and 100 above it", () => {
-    for (const [evidence, score] of SCORE_CURVE) assert.equal(matchScore(evidence), score);
+  it("reaches Yours's cutoff of 30 from -1.8586 and 70 at -0.43, 0 far below and 100 far above", () => {
+    assert.equal(matchScore(-1.8587), 29);
+    assert.equal(matchScore(-1.8586), 30);
+    assert.equal(matchScore(-0.43), 70);
     assert.equal(matchScore(-20), 0);
     assert.equal(matchScore(20), 100);
   });

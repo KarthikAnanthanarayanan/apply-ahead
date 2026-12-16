@@ -201,7 +201,7 @@ export const JobCard = memo(function JobCard({
   );
 });
 
-// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band, the server's SCORE_CURVE), slate below, faded under 50.
+// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band), slate below, faded under 50.
 // The first time it comes into view in a visit, its arc sweeps round from empty to the score (the .sweep animation in
 // app.css: 1400ms after 100ms) while the number counts up with it (quartic, 900ms, after 120ms). After that the ring is
 // full and still: scrolling back, switching tabs, redrawing and new scores never replay it. With reduced motion it's

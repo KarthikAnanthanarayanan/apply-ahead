@@ -190,7 +190,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
 // The user's last run read the jobs this long after the newest job change or saved model.
 function scoredAfterNewest(client: pg.Client, user: string, interval: string) {
   return client.query(
-    `update profiles set scored_key = 'k', scored_at = greatest(
+    `update profiles set scored_at = greatest(
        (select max(changed_at) from jobs), (select max(trained_at) from match_models), '-infinity') + $2::interval
      where id = $1`,
     [user, interval],
@@ -221,7 +221,7 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
 
   it("is true for a confirmed user never scored in full, or whose last full run failed", async () => {
     await client.query(
-      "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_key = null, scored_at = null where id = $1",
+      "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_at = null where id = $1",
       [user],
     );
     assert.equal(await areMatchesStale(user, client), true);
@@ -246,7 +246,7 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
 
 describe("a matching run's time (RUN_AT)", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("is before the changed_at of a job saved by a transaction that started before the run and commits after it", async () => {
-    const { RUN_AT } = await import("../matchingSql.js");
+    const { RUN_AT } = await import("../../../../../database/queries/matching.js");
     const writer = new pg.Client({ connectionString: DATABASE_URL });
     const scorer = new pg.Client({ connectionString: DATABASE_URL });
     await Promise.all([writer.connect(), scorer.connect()]);

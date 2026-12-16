@@ -21,6 +21,10 @@ export async function areMatchesStale(userId: string, db: Database = databasePoo
   return rows[0]?.stale === true;
 }
 
+// When the user's last matching run read the jobs, or null while one is under way or after one failed.
+export const saveScoredAt = (userId: string, at: string | null) =>
+  databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
+
 // The profile the user confirmed, with wanted_roles in the order the user gave them.
 export const loadProfile = (userId: string) =>
   selectProfile<ConfirmedProfile>(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");

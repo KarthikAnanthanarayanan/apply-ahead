@@ -63,10 +63,7 @@ export function mistakeScore(labelled: { id: string; label: Label }[], places: M
 
 // The new weights with each number kept within 20% of the weights in use now, so one retrain can only change the
 // ranking a little. A weight in use now of 0 can't move. A sign-limited weight keeps its sign.
-export function limitEachMove<T extends Pick<Model, "startingPoint" | "weights">>(
-  learned: T,
-  current: Pick<Model, "startingPoint" | "weights">,
-): T {
+export function limitEachMove(learned: Model, current: Model): Model {
   const weights = { ...learned.weights };
   for (const feature of FEATURES) weights[feature] = withinReach(learned.weights[feature], current.weights[feature]);
   return keepSigns({ ...learned, startingPoint: withinReach(learned.startingPoint, current.startingPoint), weights });
@@ -98,7 +95,7 @@ const dotProduct = (a: number[], b: number[]) => a.reduce((sum, v, i) => sum + v
 export function learnWeights(
   people: Person[],
   { weightRestraint, sharpness, yoursSize }: { weightRestraint: number; sharpness: number; yoursSize: number },
-): Pick<Model, "startingPoint" | "weights"> {
+): Model {
   const allSignals = people.flatMap((person) => person.signals);
   const { average, spread } = averageAndSpread(allSignals);
   const rescaledPeople = people.map((person) => ({

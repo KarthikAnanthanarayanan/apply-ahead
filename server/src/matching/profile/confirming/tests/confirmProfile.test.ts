@@ -170,7 +170,7 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
       if (init?.method === "POST" || String(input).includes(":batchEmbedContents")) writes.push(String(input));
       return embedding(input, init);
     }) as typeof fetch;
-    await client.query("update profiles set scored_key = null, scored_at = null where id = $1", [user]);
+    await client.query("update profiles set scored_at = null where id = $1", [user]);
     assert.ok((await confirm(ACCOUNTANT)).ok);
     assert.deepEqual(writes, []);
     assert.equal(queued.length, 1);

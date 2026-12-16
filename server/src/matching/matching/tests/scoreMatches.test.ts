@@ -4,21 +4,15 @@ import { after, before, describe, it } from "node:test";
 import "../../../../../database/env.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../../database/client.js";
-import type { scoreAndSave } from "../matchingSql.js";
+import type { scoreAndSave } from "../../../../../database/queries/matching.js";
 import { scoreMatches } from "../scoreMatches.js";
 
 const { DATABASE_URL } = process.env;
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const user = randomUUID();
-const state = async () =>
-  (
-    await client.query<{ key: string | null; at: string | null; resumeMean: number | null; resumeSd: number | null }>(
-      `select scored_key as key, to_json(scored_at) #>> '{}' as at, resume_mean as "resumeMean", resume_sd as "resumeSd"
-       from profiles where id = $1`,
-      [user],
-    )
-  ).rows[0]!;
+const scoredAt = async () =>
+  (await client.query<{ at: string | null }>("select to_json(scored_at) #>> '{}' as at from profiles where id = $1", [user])).rows[0]!.at;
 
 // Against the local database: a user committed for it, scored against every open job there, and deleted after with
 // their matches.
@@ -49,27 +43,9 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     await client.query("update profiles set wanted_roles = '{}', role_summaries = '{}', profile_hash = 'h' where id = $1", [user]);
   });
 
-  it("scores every job, and leaves its key, read time and averages for the incremental runs", async () => {
-    await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [
-      user,
-      ["Registered Nurse", " midwife ", "registered nurse"],
-      [null, null, null],
-    ]);
+  it("scores every job, and saves when the run read them", async () => {
+    await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Registered Nurse"], [null]]);
     const stats = (await scoreMatches(user)) as Awaited<ReturnType<typeof scoreAndSave>>;
-    assert.equal(stats.best.length, 2, "the roles normalised, without repeats");
-    const saved = await state();
-    assert.equal(saved.at, stats.at);
-    assert.deepEqual([saved.resumeMean, saved.resumeSd], [stats.resumeMean, stats.resumeSd]);
-  });
-
-  it("grades only the changed jobs on an incremental run with the last full run's key, and every job when anything changed", async () => {
-    // Only a full run returns how many ads it compared.
-    const full = await state();
-    assert.ok(!("ads" in (await scoreMatches(user, true))!));
-    assert.equal((await state()).key, full.key);
-
-    await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Midwife"], [null]]);
-    assert.ok("ads" in (await scoreMatches(user, true))!);
-    assert.notEqual((await state()).key, full.key, "a full run, its new key saved");
+    assert.equal(await scoredAt(), stats.at);
   });
 });

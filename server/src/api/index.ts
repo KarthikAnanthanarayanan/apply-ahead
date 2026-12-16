@@ -44,9 +44,9 @@ const app = createApp(
     setApplied: (userId, jobId, applied) => setApplied(userId, jobId, applied ? new Date().toISOString() : null),
     topUpYours: (userId) => scoreMatches(userId),
     feedback: { seen: recordJobsSeen, applied: recordApply },
-    // Opening the app: a user whose matches are stale is scored first, grading only the jobs changed since their last run.
+    // Opening the app: a user whose matches are stale is scored first.
     loadProfile: async (userId) => {
-      if (await areMatchesStale(userId)) await scoreMatches(userId, true);
+      if (await areMatchesStale(userId)) await scoreMatches(userId);
       const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
       // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
       return { profile: profile?.level && profile.wanted_roles.length > 0 ? profile : null, matches };

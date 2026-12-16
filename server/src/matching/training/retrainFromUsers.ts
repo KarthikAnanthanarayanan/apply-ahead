@@ -2,9 +2,9 @@ import { databasePool, supabase } from "../../../../database/client.js";
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
 import { evidenceTotal, FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
-import { modelInUse, WEIGHT_COLUMNS, type MatchModelRow } from "../matching/modelInUse.js";
+import { modelInUse, WEIGHT_COLUMNS } from "../matching/modelInUse.js";
 import { matchingArgs } from "../matching/scoreMatches.js";
-import { loadJobFeatures } from "../matching/matchingSql.js";
+import { loadJobFeatures, MIN_YOURS, YOURS_CUTOFF } from "../../../../database/queries/matching.js";
 import { lessonsByUser, type FeedbackRow, type Lesson } from "./lessonsFromFeedback.js";
 
 // Retrains the match model nightly (worker: recalibrate-matching) from job_matches' feedback alone, and saves the new
@@ -33,6 +33,10 @@ export async function retrainFromUsers(): Promise<{
 }> {
   const now = new Date();
   const currentModel = await modelInUse();
+  const { rows: newest } = await databasePool().query<{ version: number; trained_at: Date }>(
+    "select version, trained_at from match_models order by version desc limit 1",
+  );
+  const { version, trained_at: trainedAt } = newest[0]!;
   // Every job_matches row with feedback, with when its account was made (for the new-account guard).
   const { rows } = await databasePool().query<FeedbackRow>(
     `select f.user_id, f.job_id, f.best_pos, f.seen_count,
@@ -42,9 +46,9 @@ export async function retrainFromUsers(): Promise<{
      where f.feedback_at is not null`,
     [],
   );
-  const recentApplies = rows.filter((row) => row.outcome !== 0 && row.updated_at.getTime() >= new Date(currentModel.trained).getTime());
+  const recentApplies = rows.filter((row) => row.outcome !== 0 && row.updated_at.getTime() >= trainedAt.getTime());
   const recentUserCount = new Set(recentApplies.map((row) => row.user_id)).size;
-  const feedbackSummary = `${recentApplies.length} applies from ${recentUserCount} users since version ${currentModel.version} (${currentModel.trained.slice(0, 10)})`;
+  const feedbackSummary = `${recentApplies.length} applies from ${recentUserCount} users since version ${version} (${trainedAt.toISOString().slice(0, 10)})`;
   if (recentApplies.length < MIN_APPLIES || recentUserCount < MIN_USERS)
     return { outcome: "not enough feedback", details: [feedbackSummary, `retraining needs ${MIN_APPLIES} from ${MIN_USERS} users`] };
 
@@ -80,9 +84,9 @@ export async function retrainFromUsers(): Promise<{
         .filter((lesson) => learnFromKeys.has(lessonKey(lesson)))
         .map((lesson) => ({ job: user.placeOfJob.get(lesson.jobId)!, label: lesson.label, weight: lesson.weight })),
     })),
-    { ...currentModel.learnedWith, yoursSize: currentModel.minYours },
+    { weightRestraint: 0.001, sharpness: 0.25, yoursSize: MIN_YOURS },
   );
-  const limited = limitEachMove({ ...currentModel, ...learned }, currentModel);
+  const limited = limitEachMove(learned, currentModel);
 
   const check = {
     next: averageMistakes(users, limited, (lesson) => !learnFromKeys.has(lessonKey(lesson))),
@@ -92,20 +96,19 @@ export async function retrainFromUsers(): Promise<{
   const details = [
     feedbackSummary,
     `${learnFrom.length} lessons from ${users.length} users to learn from, the newest ${checkOn.length} kept back`,
-    `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${currentModel.version}'s`,
+    `mistakes on the newest 20%: ${check.next.toFixed(4)} with the new weights, ${check.now.toFixed(4)} with version ${version}'s`,
   ];
   if (rejection) return { outcome: "kept the current weights", details: [...details, `newest 20% of feedback: ${rejection}`] };
 
   // A version already saved with this number is an error, so two runs can't both save it.
-  const model = {
-    version: currentModel.version + 1,
+  const { error } = await supabase.from("match_models").insert({
+    version: version + 1,
     trained_at: now.toISOString(),
     starting_point: limited.startingPoint,
     ...Object.fromEntries(FEATURES.map((feature) => [WEIGHT_COLUMNS[feature], limited.weights[feature]])),
-  } as MatchModelRow;
-  const { error } = await supabase.from("match_models").insert(model);
-  if (error) throw new Error(`Could not save match model version ${model.version}: ${error.message}`);
-  return { outcome: "saved new weights", details: [...details, `saved as version ${currentModel.version + 1}`] };
+  });
+  if (error) throw new Error(`Could not save match model version ${version + 1}: ${error.message}`);
+  return { outcome: "saved new weights", details: [...details, `saved as version ${version + 1}`] };
 }
 
 // The average mistake score of these weights over the users with GOOD and BAD lessons the filter lets through.
@@ -120,8 +123,8 @@ function averageMistakes(users: UserForLearning[], model: Model, isCounted: (les
       return { id: job.job_id, evidence, score: matchScore(evidence) };
     });
     scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
-    const overCutoff = scored.filter((job) => job.score >= model.cutoff).length;
-    const yoursList = scored.slice(0, Math.max(model.minYours, overCutoff));
+    const overCutoff = scored.filter((job) => job.score >= YOURS_CUTOFF).length;
+    const yoursList = scored.slice(0, Math.max(MIN_YOURS, overCutoff));
     scores.push(mistakeScore(labelled, placesInList(yoursList)));
   }
   return scores.length === 0 ? NaN : scores.reduce((sum, score) => sum + score, 0) / scores.length;
