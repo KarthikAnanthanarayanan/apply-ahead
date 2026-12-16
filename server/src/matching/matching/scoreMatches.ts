@@ -16,7 +16,31 @@ export async function scoreMatches(userId: string) {
   return at;
 }
 
+// Validate model and user profile AND conversion
+// in:
+//   userId:  "a1b2…"
+//   profile: {
+//     level: "entry", years_experience: 0.5,
+//     wanted_roles:   ["Data Analyst", " data analyst ", "Software Engineer Intern"],
+//     role_summaries: ["Role: data analyst. Level: entry.", "Role: data analyst. Level: entry.", null],
+//     profile_hash: "3f9a…",
+//     education: [{ qualification: "Bachelor of IT", institution: "UTS", graduation_year: 2029, completed: false }],
+//   }
+//   model:   { startingPoint: -38.065, weights: { roleMatch: 31.68, resumeFitVsYourAverage: 0.57, titleMatch: 6.96, notYourLevel: -3 } }
+//   now:     2026-12-16
 //
+// out:
+//   {
+//     userId: "a1b2…",
+//     summaries: ["Role: data analyst. Level: entry.", null],
+//     titles: ["data analyst", "software engineer"],
+//     useProfile: true,
+//     grade: 1,
+//     stage: "early",
+//     model: { startingPoint: -38.065, weights: { ... } },
+//   }
+//
+// or null: no profile, no level, no wanted roles, or nothing embedded yet
 export function matchingArgs(userId: string, profile: Awaited<ReturnType<typeof loadProfileForMatching>>, model: Model, now: Date) {
   if (!profile?.level || profile.wanted_roles.length === 0) return null;
   const summaryOf = new Map<string, string | null>();
