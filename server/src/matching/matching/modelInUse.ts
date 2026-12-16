@@ -1,7 +1,7 @@
 import { supabase } from "../../../../database/client.js";
 import { FEATURES, type Feature, type Model } from "./matchFormula.js";
 
-// match_models' column for each feature's weight.
+// struct tags lowk
 export const WEIGHT_COLUMNS = {
   roleMatch: "role_match",
   resumeFitVsYourAverage: "resume_fit_vs_your_average",
@@ -9,7 +9,7 @@ export const WEIGHT_COLUMNS = {
   notYourLevel: "not_your_level",
 } as const satisfies Record<Feature, string>;
 
-// The newest saved match model.
+// Gets newest model weights
 export async function modelInUse(): Promise<Model> {
   const { data, error } = await supabase
     .from("match_models")
