@@ -6,7 +6,7 @@ import pg from "pg";
 import type { queryInParallel } from "../../../../../database/client.js";
 import { loadJobFeatures, scoreAndSave, type MatchingArgs } from "../matchingSql.js";
 import { baseTitle } from "../../../jobBoards/ingest/parse/levelAndPay.js";
-import { FEATURES, matchScore, evidenceTotal, type Feature, type Model } from "../matchFormula.js";
+import { FEATURES, matchScore, type Feature, type Model } from "../matchFormula.js";
 import { modelInUse } from "../modelInUse.js";
 
 const { DATABASE_URL } = process.env;
@@ -130,22 +130,22 @@ async function stageFlags(stage: MatchingArgs["stage"], grade = 0) {
   return Object.fromEntries([...(await features(["nurse"], { stage, grade }))].map(([n, j]) => [n, j.notYourLevel]));
 }
 
-// A student's jobs at this stage, under this model.
-function scored(stage: MatchingArgs["stage"], model: Model) {
-  return features(["nurse"], { stage, model });
+// A student's jobs at this stage, under this model: each one's evidence and score.
+async function scored(stage: MatchingArgs["stage"], model: Model) {
+  return new Map([...(await features(["nurse"], { stage, model }))].map(([n, j]) => [n, matchScore(model, j)]));
 }
 
 function evidenceOf(jobs: Map<string, { evidence: number }>, name: string) {
   return jobs.get(name)!.evidence;
 }
 
-function scoreOf(jobs: Map<string, { evidence: number }>, name: string) {
-  return matchScore(evidenceOf(jobs, name));
+function scoreOf(jobs: Map<string, { score: number }>, name: string) {
+  return jobs.get(name)!.score;
 }
 
 // Every job's score, for an assertion's message.
-function allScores(jobs: Map<string, { evidence: number }>) {
-  return JSON.stringify(Object.fromEntries([...jobs].map(([n, j]) => [n, matchScore(j.evidence)])));
+function allScores(jobs: Map<string, { score: number }>) {
+  return JSON.stringify(Object.fromEntries([...jobs].map(([n, j]) => [n, j.score])));
 }
 
 // Each job's title match to the nearest of these roles' titles, to two places.
@@ -207,7 +207,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     }
   });
 
-  it("works out the evidence as the model does from the features, and the score as matchScore does from the evidence", async () => {
+  it("works out the evidence and score as matchScore does from the features", async () => {
     await fourJobs();
     await job("senior", title({ nurse: 0.93 }), { [USER_PROFILE]: 0.6 }, { level: "senior" });
     await job("graduate", title({ nurse: 0.85 }), { [USER_PROFILE]: 0.4 }, { level: "entry", type: "graduate" });
@@ -216,11 +216,11 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const jobs = await features(["nurse", "midwife"], over);
       assert.equal(jobs.size, 6);
       for (const [name, j] of jobs) {
-        close(j.evidence, evidenceTotal(WEIGHTED, j), `${name} evidence at ${grade}`, 1e-9);
+        close(j.evidence, matchScore(WEIGHTED, j).evidence, `${name} evidence at ${grade}`, 1e-9);
       }
       await score(["nurse", "midwife"], over);
       for (const [name, saved] of await matches())
-        assert.equal(saved.match_score, matchScore(jobs.get(name)!.evidence), `${name} score at ${grade}`);
+        assert.equal(saved.match_score, matchScore(WEIGHTED, jobs.get(name)!).score, `${name} score at ${grade}`);
     }
   });
 

@@ -61,7 +61,7 @@ own as (
   select count(s.resume)::int as ads, avg(s.resume order by s.id) as resume_mean, stddev_pop(s.resume order by s.id) as resume_sd
   from sims s
 ),
--- Each job's features (FEATURES), evidence total held within 50 of 0 (evidenceTotal) and score (matchScore).
+-- Each job's features (FEATURES), evidence total held within 50 of 0 and score (matchScore).
 graded as (
   select s.id, s.level_gap, f.*, e.evidence, round((100 / (1 + exp(-1.2 * (e.evidence + 1.1326))))::numeric)::smallint as score
   from sims s

@@ -1,7 +1,7 @@
 import { databasePool, supabase } from "../../../../database/client.js";
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { learnWeights, limitEachMove, mistakeScore, placesInList, whyNotBetter } from "./learnWeights.js";
-import { evidenceTotal, FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
+import { FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
 import { modelInUse, WEIGHT_COLUMNS } from "../matching/modelInUse.js";
 import { matchingArgs } from "../matching/scoreMatches.js";
 import { loadJobFeatures, MIN_YOURS, YOURS_CUTOFF } from "../matching/matchingSql.js";
@@ -118,10 +118,7 @@ function averageMistakes(users: UserForLearning[], model: Model, isCounted: (les
     const labelled = user.lessons.filter(isCounted).map((lesson) => ({ id: lesson.jobId, label: lesson.label }));
     if (!labelled.some((job) => job.label === "GOOD") || labelled.every((job) => job.label === "GOOD")) continue;
     // Their Yours list as these weights would make it.
-    const scored = user.jobs.map((job) => {
-      const evidence = evidenceTotal(model, job);
-      return { id: job.job_id, evidence, score: matchScore(evidence) };
-    });
+    const scored = user.jobs.map((job) => ({ id: job.job_id, ...matchScore(model, job) }));
     scored.sort((a, b) => b.score - a.score || b.evidence - a.evidence || (a.id < b.id ? 1 : -1));
     const overCutoff = scored.filter((job) => job.score >= YOURS_CUTOFF).length;
     const yoursList = scored.slice(0, Math.max(MIN_YOURS, overCutoff));
