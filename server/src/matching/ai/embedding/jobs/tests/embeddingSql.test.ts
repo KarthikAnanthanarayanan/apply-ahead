@@ -94,7 +94,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [
       { content_key: key, title: `content a ${tag}`, ad: "Duties" },
     ]);
-    assert.equal(await saveJobContentEmbeddings([{ key, embedding: at(0.5) }], client), 1);
+    assert.equal(await saveJobContentEmbeddings([{ content_key: key, embedding: at(0.5) }], client), 1);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), []);
 
     // A job saved later with the key takes the embedding; one whose key changes loses it until it's embedded.
@@ -111,9 +111,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
     await q("update jobs set clean_title = $2 where id = $1", [first, cleanTitle]);
-    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), [
-      { clean_title: cleanTitle, title: `Summary ${tag}`, level: null },
-    ]);
+    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), [{ clean_title: cleanTitle, level: null }]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
     assert.equal(await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }], client), 1);
     assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), []);

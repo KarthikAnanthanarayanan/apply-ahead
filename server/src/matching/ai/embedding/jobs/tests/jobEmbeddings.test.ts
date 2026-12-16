@@ -5,6 +5,7 @@ import "../../../../../../../database/env.js";
 import pg from "pg";
 import { embedJobContents } from "../jobContents.js";
 import { embedJobSummaries } from "../jobSummaries.js";
+import { embedJobTitles } from "../jobTitles.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -65,6 +66,7 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
 
   after(async () => {
     await client.query("delete from companies where id = $1", [companyId]);
+    await client.query("delete from title_embeddings where title like $1", [`%${run}%`]);
     await client.end();
   });
 
@@ -104,6 +106,27 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     assert.deepEqual(
       rows.map((row) => row.e),
       [kept, kept, kept, kept],
+    );
+  });
+
+  it("embeds each clean title once, for similarity, keeping its first dimensions, for every job with it", async () => {
+    const [chef, nurse] = [`chef ${run}`, `nurse ${run}`];
+    await addJobs([
+      { title: `Chef ${run}`, clean_title: chef },
+      { title: `Head Chef ${run}`, clean_title: chef },
+      { title: `Nurse ${run}`, clean_title: nurse },
+    ]);
+    geminiEmbeds();
+    await embedJobTitles([]);
+    assert.deepEqual(asked, []);
+    await embedJobTitles([chef, nurse]);
+    assert.deepEqual(asked, [[`task: sentence similarity | query: ${chef}`, `task: sentence similarity | query: ${nurse}`]]);
+    const { rows } = await client.query<{ e: string }>("select embedding::text as e from title_embeddings where title = any($1)", [
+      [chef, nurse],
+    ]);
+    assert.deepEqual(
+      rows.map((row) => row.e),
+      [kept, kept],
     );
   });
 });
