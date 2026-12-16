@@ -6,8 +6,7 @@ let runningTexts = 0; // texts in batches still running AND TEXT = ONE STRING SE
 const waiters: (() => void)[] = []; // batches waiting for room
 
 export async function withBatchEmbedLimit<T>(texts: number, batch: () => Promise<T>): Promise<T> {
-  // A batch alone always runs: a page of clean titles can hold more than 300 (short) summaries, and would otherwise wait forever
-  while (runningTexts > 0 && runningTexts + texts > MAX_TEXTS_IN_FLIGHT) {
+  while (runningTexts + texts > MAX_TEXTS_IN_FLIGHT) {
     await new Promise<void>((resume) => waiters.push(resume)); // wait until a batch finishes; then check again
   }
 

@@ -84,30 +84,25 @@ export async function saveJobContentEmbeddings(
   return saved[0]!.jobs;
 }
 
-// Each clean title and level without a summary embedding: what its summary is built from (jobSummaryText). Every level of
-// the first limit clean titles (of these, or any) after the clean title after.
+// One row for each clean title and level without a summary embedding (of these clean titles, or any), after after
+// ([clean_title, level or ""]) in that order, at most limit: what its summary is built from (jobSummaryText).
 export async function loadUnembeddedJobSummaries(
   cleanTitles: string[] | null,
-  after: string | null,
+  after: [string, string] | null,
   limit: number,
   db: Database = databasePool(),
 ): Promise<{ clean_title: string; level: string | null }[]> {
   const { rows } = await db.query<{ clean_title: string; level: string | null }>(
-    `select distinct j.clean_title, j.level
+    `select j.clean_title, j.level
      from jobs j
      where j.summary_embedding is null
-       and j.clean_title in (
-         select distinct u.clean_title
-         from jobs u
-         where u.summary_embedding is null
-           and u.clean_title is not null
-           and ($1::text[] is null or u.clean_title = any ($1))
-           and ($2::text is null or u.clean_title > $2)
-         order by 1
-         limit $3
-       )
-     order by j.clean_title, j.level`,
-    [cleanTitles, after, limit],
+       and j.clean_title is not null
+       and ($1::text[] is null or j.clean_title = any ($1))
+       and ($2::text is null or (j.clean_title, coalesce(j.level, '')) > ($2, $3::text))
+     group by j.clean_title, j.level
+     order by j.clean_title, coalesce(j.level, '')
+     limit $4`,
+    [cleanTitles, after?.[0] ?? null, after?.[1] ?? null, limit],
   );
   return rows;
 }

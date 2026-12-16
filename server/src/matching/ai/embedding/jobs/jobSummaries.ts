@@ -5,7 +5,7 @@ import { MAX_TEXTS_IN_FLIGHT } from "./batchEmbedLimiter.js";
 
 // only for jobs that don't have this embedding
 export async function embedJobSummaries(cleanTitles: string[] | null = null): Promise<void> {
-  for (let after: string | null = null; ;) {
+  for (let after: [string, string] | null = null; ;) {
     // one row per clean_title and level, the database groups them:
     // [
     //   { clean_title: "data analyst", level: "entry" },
@@ -14,8 +14,8 @@ export async function embedJobSummaries(cleanTitles: string[] | null = null): Pr
     const rows = await loadUnembeddedJobSummaries(cleanTitles, after, MAX_TEXTS_IN_FLIGHT); // one batch
     if (rows.length === 0) return;
 
-    // "engineer": the last clean_title of this page, where the next page starts after
-    after = rows.at(-1)!.clean_title;
+    // ["engineer", "senior"]: the last clean_title and level of this page, where the next page starts after
+    after = [rows.at(-1)!.clean_title, rows.at(-1)!.level ?? ""];
 
     // sent: [
     //   "task: sentence similarity | query: Role: data analyst. Level: entry.",

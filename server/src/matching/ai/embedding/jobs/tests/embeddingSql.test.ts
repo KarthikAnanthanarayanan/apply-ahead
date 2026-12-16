@@ -107,6 +107,26 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
+  it("pages summaries on clean title and level, so a page ending partway through a title's levels skips none", async () => {
+    const cleanTitle = `paged ${tag}`;
+    for (const level of [null, "entry", "senior"]) {
+      const id = await job(`Paged ${tag}`);
+      await q("update jobs set clean_title = $2, level = $3 where id = $1", [id, cleanTitle, level]);
+    }
+    const pages = [];
+    for (let after: [string, string] | null = null; ;) {
+      const rows = await loadUnembeddedJobSummaries([cleanTitle], after, 1, client);
+      if (rows.length === 0) break;
+      pages.push(rows);
+      after = [rows.at(-1)!.clean_title, rows.at(-1)!.level ?? ""];
+    }
+    assert.deepEqual(pages, [
+      [{ clean_title: cleanTitle, level: null }],
+      [{ clean_title: cleanTitle, level: "entry" }],
+      [{ clean_title: cleanTitle, level: "senior" }],
+    ]);
+  });
+
   it("shares one summary embedding among jobs alike in clean title and level, keeping its first 128 dimensions", async () => {
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
