@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import type { Level } from "../../../shared/levels.js";
+import type { Level } from "../../../matching/profile/helpers/profileSchemas.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { hasSeparateDescriptions } from "../../clients/index.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";

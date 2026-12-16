@@ -11,7 +11,6 @@ import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 import { rateLimit } from "./middleware.js";
-import { upTo } from "../shared/cut.js";
 
 // Everything the routes need, passed in so tests can run the app without Supabase or pg-boss.
 export interface SignedInServices {
@@ -224,7 +223,7 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
 
 const MAX_SEEN_JOB_IDS = 50; // job ids in one POST /jobs/seen
 
-const SeenSchema = z.object({ jobIds: upTo(z.uuid(), MAX_SEEN_JOB_IDS) });
+const SeenSchema = z.object({ jobIds: z.array(z.uuid()).transform((ids) => ids.slice(0, MAX_SEEN_JOB_IDS)) });
 
 // Marks the user's own match applied (POST) or moves it back to their open matches (DELETE).
 const appliedRoute = (services: SignedInServices, applied: boolean) => async (c: Context<ApiEnv>) => {

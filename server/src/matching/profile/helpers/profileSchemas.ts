@@ -1,6 +1,15 @@
 import { z } from "zod";
-import { upTo, textUpTo } from "../../../shared/cut.js";
-import { LEVELS } from "../../../shared/levels.js";
+
+// Entry covers students, interns, graduates and juniors; senior covers leads, managers and executives.
+export const LEVELS = ["entry", "mid", "senior"] as const;
+export type Level = (typeof LEVELS)[number];
+
+// A list cut to its first max entries rather than refused; maxItems tells Gemini the limit.
+const upTo = <T extends z.ZodType>(entry: T, max: number) =>
+  z
+    .array(entry)
+    .meta({ maxItems: max })
+    .transform((items) => items.slice(0, max));
 
 // Trimmed, on one line: control characters, line breaks and broken unicode become spaces.
 const text = z
@@ -45,7 +54,7 @@ export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
 
 // What the user confirms, saved to profiles.
 export const ConfirmedProfileSchema = z.object({
-  wanted_roles: upTo(text.pipe(textUpTo(100)), 5)
+  wanted_roles: upTo(text.transform((value) => value.slice(0, 100)), 5)
     .transform((roles) => [...new Set(roles.filter(Boolean))])
     .check(z.minLength(1)),
   level: z.enum(LEVELS),
