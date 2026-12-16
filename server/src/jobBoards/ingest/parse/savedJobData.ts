@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../../database/queries/titles.js";
-import { embeddingText } from "../../../matching/ai/embedding/jobs/jobContents.js";
 import type { Level } from "../../../shared/levels.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { hasSeparateDescriptions } from "../../clients/index.js";
@@ -22,7 +21,7 @@ export function jobDataToSave(
     description: hasSeparateDescriptions(jobBoard) && typeof rawData.description === "string" ? rawData.description : null,
     ad,
     level: level ?? null,
-    content_key: ad ? createHash("sha256").update(embeddingText({ title, ad })).digest("hex") : null,
+    content_key: ad ? createHash("sha256").update(`title: ${title} | text: ${ad}`).digest("hex") : null, // of the text jobContents.ts embeds
     clean_title: baseTitle(normaliseTitle(title)),
   };
 }

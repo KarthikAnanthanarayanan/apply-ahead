@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { embeddingText } from "../../../../matching/ai/embedding/jobs/jobContents.js";
 import type { JobBoard } from "../../../clients/common/types.js";
 import { hasSeparateDescriptions } from "../../../clients/index.js";
 import { paragraphKey } from "../adWithoutBoilerplate.js";
@@ -27,12 +26,7 @@ describe("jobDataToSave", () => {
     const read = jobDataToSave("ashby", "Delivery Driver", raw, "mid", NONE);
     assert.equal(read.level, "mid");
     assert.equal(typeof read.ad, "string");
-    assert.equal(
-      read.content_key,
-      createHash("sha256")
-        .update(embeddingText({ title: "Delivery Driver", ad: read.ad as string }))
-        .digest("hex"),
-    );
+    assert.equal(read.content_key, createHash("sha256").update(`title: Delivery Driver | text: ${read.ad}`).digest("hex"));
     assert.equal(jobDataToSave("ashby", "Delivery Driver", { ...raw }, undefined, NONE).content_key, read.content_key);
     assert.notEqual(jobDataToSave("ashby", "Courier", raw, undefined, NONE).content_key, read.content_key);
   });

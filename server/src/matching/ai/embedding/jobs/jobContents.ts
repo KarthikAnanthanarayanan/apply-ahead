@@ -10,14 +10,8 @@ export async function embedJobContents(keys: string[] | null = null): Promise<vo
     const rows = await loadUnembeddedJobContents(keys, after, PAGE);
     if (rows.length === 0) return;
     after = rows.at(-1)!.content_key;
-    const vectors = await embedByBatch(rows.map(embeddingText));
+    // "title: Graduate Nurse | text: About the role ...", whose hash is the jobs' content_key (savedJobData.ts)
+    const vectors = await embedByBatch(rows.map((row) => `title: ${row.title} | text: ${row.ad}`));
     await saveJobContentEmbeddings(rows.map((row, i) => ({ key: row.content_key, embedding: toVector(vectors[i]!) })));
   }
-}
-
-// RETRIEVAL_DOCUMENT: what a job's content embedding (jobs.content_embedding) is of, built from its row: its title with its
-// ad (jobs.ad). Its hash is the job's content_key, so jobs alike in both share one embedding.
-//   "title: Graduate Nurse | text: About the role ..."
-export function embeddingText(job: { title: string; ad: string }): string {
-  return `title: ${job.title} | text: ${job.ad}`;
 }
