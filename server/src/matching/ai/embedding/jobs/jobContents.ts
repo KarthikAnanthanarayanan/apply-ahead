@@ -1,39 +1,18 @@
 import { loadUnembeddedJobContents, saveJobContentEmbeddings } from "../../../../../../database/queries/jobs.js";
-import { embedInBatches, toVector, type EmbedResult } from "../shared/embedInBatches.js";
+import { embedByBatch, toVector } from "../shared/embedWithGemini.js";
 
-// Embeds the content of jobs still without a content embedding (of these content keys, or every job's), once per key,
-// and gives each key's embedding to all its jobs. batch: each page in one Batch API request (embedByBatch).
-export async function embedJobContents(
-  keys: string[] | null = null,
-  { page = 200, batch = false } = {},
-): Promise<EmbedResult & { missing: number; jobs: number }> {
-  const result = { embedded: 0, errors: [] as string[], quotaReached: false, missing: 0, jobs: 0 };
-  const wanted = keys === null ? null : [...new Set(keys)];
-  for (let after: string | null = null; ;) {
-    const rows = await loadUnembeddedJobContents(wanted, after, page);
-    if (rows.length === 0) break;
+const PAGE = 2000; // content keys embedded in one Batch API request
+
+// Embeds the content of jobs without a content embedding (of these content keys, or every job's), once per key, and gives
+// each key's embedding to all its jobs.
+export async function embedJobContents(keys: string[] | null = null): Promise<void> {
+  for (let after: string | null = null; ; ) {
+    const rows = await loadUnembeddedJobContents(keys, after, PAGE);
+    if (rows.length === 0) return;
     after = rows.at(-1)!.content_key;
-    result.missing += rows.length;
-    const contents = rows.flatMap((row) =>
-      row.ad ? [{ key: row.content_key, text: embeddingText({ title: row.title, ad: row.ad }) }] : [],
-    );
-    const done = await embedInBatches(
-      contents,
-      (content) => content.text,
-      async (batchContents, vectors) => {
-        result.jobs += await saveJobContentEmbeddings(
-          batchContents.map((content, i) => ({ key: content.key, embedding: toVector(vectors[i]!) })),
-        );
-      },
-      "job contents",
-      batch ? page : null,
-    );
-    result.embedded += done.embedded;
-    result.errors.push(...done.errors);
-    if (done.quotaReached) return { ...result, quotaReached: true };
-    if (rows.length < page) break;
+    const vectors = await embedByBatch(rows.map(embeddingText));
+    await saveJobContentEmbeddings(rows.map((row, i) => ({ key: row.content_key, embedding: toVector(vectors[i]!) })));
   }
-  return result;
 }
 
 // RETRIEVAL_DOCUMENT: what a job's content embedding (jobs.content_embedding) is of, built from its row: its title with its

@@ -1,8 +1,7 @@
 import { databasePool } from "../../../../../../database/client.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
-import { embedContent } from "../shared/embedWithGemini.js";
-import { toVector } from "../shared/embedInBatches.js";
+import { embedContent, toVector } from "../shared/embedWithGemini.js";
 import { GRADE_WORDS } from "../shared/summaryText.js";
 
 // Embedding the whole profile

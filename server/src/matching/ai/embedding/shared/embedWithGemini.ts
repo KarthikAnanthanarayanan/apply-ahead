@@ -35,7 +35,6 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
       failedChecks = 0;
     } catch (err) {
       if (++failedChecks >= MAX_FAILED_CHECKS) throw err;
-      console.warn(`Checking Gemini batch ${batchJob.name} failed, checking again: ${(err as Error).message}`);
     }
   }
   if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
@@ -56,3 +55,13 @@ export async function embedContent(texts: string[]): Promise<number[][]> {
   );
   return response.embeddings!.map((embedding) => embedding.values!);
 }
+
+// converts number from embedding LLM to store in DB
+export function toVector(values: number[]): string {
+  return `[${values.join(",")}]`;
+}
+
+// What's kept of a summary's embedding (jobs.summary_embedding, role_summaries): its first dimensions, which rank jobs
+// by summary as the whole embedding does (Gemini's embeddings put the most in the first), in a fraction of the space.
+export const SUMMARY_DIMENSIONS = 128;
+export const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));

@@ -5,7 +5,7 @@ import "../../../../../../../database/env.js";
 import pg from "pg";
 import { embedJobContents } from "../jobContents.js";
 import { embedJobSummaries } from "../jobSummaries.js";
-import { SUMMARY_DIMENSIONS } from "../../shared/embedInBatches.js";
+import { SUMMARY_DIMENSIONS } from "../../shared/embedWithGemini.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -17,17 +17,21 @@ const kept = `[${Array.from({ length: SUMMARY_DIMENSIONS }, (_, k) => k).join(",
 let companyId: string;
 let asked: string[][];
 
-// Gemini, answering each embedContent request with one embedding per text, and remembering the texts. The database
+// Gemini's Batch API, answering each batch at once with one embedding per text, and remembering the texts. The database
 // is still asked through fetch.
 function geminiEmbeds() {
   asked = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-    if (!String(input).includes(":batchEmbedContents")) return realFetch(input, init);
-    const texts = (JSON.parse(String(init!.body)).requests as { content: { parts: { text: string }[] } }[]).map(
-      (request) => request.content.parts[0]!.text,
-    );
+    if (!String(input).includes(":asyncBatchEmbedContent")) return realFetch(input, init);
+    const texts = (
+      JSON.parse(String(init!.body)).batch.inputConfig.requests.requests as { request: { content: { parts: { text: string }[] } } }[]
+    ).map(({ request }) => request.content.parts[0]!.text);
     asked.push(texts);
-    return Response.json({ embeddings: texts.map(() => ({ values: Array.from({ length: 768 }, (_, k) => k) })) });
+    const inlinedResponses = texts.map(() => ({ response: { embedding: { values: Array.from({ length: 768 }, (_, k) => k) } } }));
+    return Response.json({
+      name: "batches/test",
+      metadata: { state: "BATCH_STATE_SUCCEEDED", output: { inlinedEmbedContentResponses: { inlinedResponses } } },
+    });
   }) as typeof fetch;
 }
 
@@ -65,7 +69,7 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     await client.end();
   });
 
-  it("embeds each content key once, as a document, giving it to every job with that key, a page of keys at a time", async () => {
+  it("embeds each content key with an ad once, as a document, giving it to every job with that key", async () => {
     const [a, b, c] = [`a-${run}`, `b-${run}`, `c-${run}`];
     const ids = await addJobs([
       { title: "Chef", content_key: a, ad: "Cook the menu." },
@@ -74,10 +78,10 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
       { title: "Empty", content_key: c },
     ]);
     geminiEmbeds();
-    assert.equal((await embedJobContents([])).missing, 0);
-    const result = await embedJobContents([a, b, b, c], { page: 1 });
-    assert.deepEqual(asked, [["title: Chef | text: Cook the menu."], ["title: Nurse | text: Care for patients."]]);
-    assert.deepEqual({ embedded: result.embedded, missing: result.missing, jobs: result.jobs }, { embedded: 2, missing: 3, jobs: 3 });
+    await embedJobContents([]);
+    assert.deepEqual(asked, []);
+    await embedJobContents([a, b, c]);
+    assert.deepEqual(asked, [["title: Chef | text: Cook the menu.", "title: Nurse | text: Care for patients."]]);
     const { rows } = await client.query("select id from jobs where id = any($1) and content_embedding is not null", [ids]);
     assert.equal(rows.length, 3);
   });
@@ -91,40 +95,16 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
       { title: `Graduate Nurse ${run}`, clean_title: nurse, level: "entry" },
     ]);
     geminiEmbeds();
-    assert.equal((await embedJobSummaries([])).missing, 0);
-    const result = await embedJobSummaries([chef, nurse, nurse], { page: 1 });
+    await embedJobSummaries([]);
+    assert.deepEqual(asked, []);
+    await embedJobSummaries([chef, nurse]);
     assert.deepEqual(asked, [
-      [`task: sentence similarity | query: Role: ${chef}. Level: mid.`],
-      [`task: sentence similarity | query: Role: ${nurse}. Level: entry.`],
+      [`task: sentence similarity | query: Role: ${chef}. Level: mid.`, `task: sentence similarity | query: Role: ${nurse}. Level: entry.`],
     ]);
-    assert.deepEqual({ embedded: result.embedded, missing: result.missing, jobs: result.jobs }, { embedded: 2, missing: 2, jobs: 4 });
     const { rows } = await client.query<{ e: string }>("select summary_embedding::text as e from jobs where id = any($1)", [ids]);
     assert.deepEqual(
       rows.map((row) => row.e),
       [kept, kept, kept, kept],
     );
-  });
-
-  // Runs last: the client skips a used-up daily quota for an hour.
-  it("stops when Gemini's daily quota runs out, leaving the rest for the next run", async () => {
-    const [a, b] = [`qa-${run}`, `qb-${run}`];
-    const ids = await addJobs([
-      { title: "Chef", content_key: a, ad: "Cook." },
-      { title: "Nurse", content_key: b, ad: "Care." },
-    ]);
-    const quota = JSON.stringify({ error: { code: 429, details: [{ violations: [{ quotaId: "EmbedContentRequestsPerDay" }] }] } });
-    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) =>
-      String(input).includes(":batchEmbedContents") ? new Response(quota, { status: 429 }) : realFetch(input, init)) as typeof fetch;
-    const warn = console.warn;
-    console.warn = () => {};
-    try {
-      const result = await embedJobContents([a, b], { page: 1 });
-      assert.equal(result.quotaReached, true);
-      assert.equal(result.missing, 1);
-    } finally {
-      console.warn = warn;
-    }
-    const { rows } = await client.query("select id from jobs where id = any($1) and content_embedding is not null", [ids]);
-    assert.equal(rows.length, 0);
   });
 });

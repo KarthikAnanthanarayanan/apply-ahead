@@ -41,19 +41,20 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
   }
 }
 
-// One job for each content key without a content embedding (of these keys, or any), after the key after in key
-// order, at most limit, with its title and ad: what its content text is made from.
+// One job with an ad for each content key without a content embedding (of these keys, or any), after the key after in
+// key order, at most limit, with its title and ad: what its content text is made from.
 export async function loadUnembeddedJobContents(
   keys: string[] | null,
   after: string | null,
   limit: number,
   db: Database = databasePool(),
-): Promise<{ content_key: string; title: string; ad: string | null }[]> {
-  const { rows } = await db.query<{ content_key: string; title: string; ad: string | null }>(
+): Promise<{ content_key: string; title: string; ad: string }[]> {
+  const { rows } = await db.query<{ content_key: string; title: string; ad: string }>(
     `select distinct on (j.content_key) j.content_key, j.title, j.ad
      from jobs j
      where j.content_embedding is null
        and j.content_key is not null
+       and j.ad is not null
        and ($1::text[] is null or j.content_key = any ($1))
        and ($2::text is null or j.content_key > $2)
      order by j.content_key, j.id

@@ -89,7 +89,11 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const key = `key ${tag}`;
     const first = await job(`content a ${tag}`);
     await q("update jobs set content_key = $2, description = 'Duties' where id = $1", [first, key]);
-    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [{ content_key: key, title: `content a ${tag}`, ad: null }]);
+    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [], "not a job without an ad");
+    await q("update jobs set ad = 'Duties' where id = $1", [first]);
+    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [
+      { content_key: key, title: `content a ${tag}`, ad: "Duties" },
+    ]);
     assert.equal(await saveJobContentEmbeddings([{ key, embedding: at(0.5) }], client), 1);
     assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), []);
 

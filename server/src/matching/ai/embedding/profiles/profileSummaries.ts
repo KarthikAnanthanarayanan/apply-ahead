@@ -2,8 +2,7 @@ import { databasePool } from "../../../../../../database/client.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
-import { summaryVector } from "../shared/embedInBatches.js";
-import { embedContent } from "../shared/embedWithGemini.js";
+import { embedContent, summaryVector } from "../shared/embedWithGemini.js";
 import { GRADE_WORDS, summaryText } from "../shared/summaryText.js";
 
 // ["Software Engineer Intern"] at entry -> ["Role: software engineer. Level: entry."]

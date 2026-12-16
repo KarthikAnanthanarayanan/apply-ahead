@@ -2,8 +2,7 @@ import { databasePool } from "../../../../../../database/client.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
-import { summaryVector } from "../shared/embedInBatches.js";
-import { embedContent } from "../shared/embedWithGemini.js";
+import { embedContent, summaryVector } from "../shared/embedWithGemini.js";
 
 // Embeds the wanted roles' titles ("Software Engineer Intern" -> "software engineer") title_embeddings doesn't have yet.
 export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> {
