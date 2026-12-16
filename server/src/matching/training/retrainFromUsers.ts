@@ -3,30 +3,44 @@ import { saveMatchModel } from "../../../../database/queries/matchModels.js";
 import { loadProfileForMatching } from "../../../../database/queries/profiles.js";
 import { FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
 import { modelInUse } from "../matching/modelInUse.js";
-import { matchingArgs } from "../matching/scoreMatches.js";
+import { featureArgs } from "../matching/scoreMatches.js";
 import { loadTrainingJobs, TEACHERS, type TrainingJob } from "./trainingSql.js";
 
 const MIN_APPLIES = 300; // min applies across 50 users for wide sample
 const MIN_USERS = 50; // same but user count for wide sample
-const CHECK_SHARE = 0.2; // the newest lessons, held back to check the new weights on
+const CHECK_SHARE = 0.2; // the newest lessons FOR final validation
 
 export type Lesson = TrainingJob & { label: "GOOD" | "BAD"; userId: string };
 
 // Function that runs nightly for retraining the weights based on user's clicks and saves to match_models
 export async function retrainFromUsers(): Promise<string> {
   const now = new Date();
-  const model = await modelInUse();
-  const { rows: teachers } = await databasePool().query<{ user_id: string; new_applies: number }>(TEACHERS, [model.trainedAt]);
-  const newApplies = teachers.reduce((sum, teacher) => sum + teacher.new_applies, 0);
-  const newUsers = teachers.filter((teacher) => teacher.new_applies > 0).length;
-  const feedback = `${newApplies} applies from ${newUsers} users since version ${model.version}`;
-  if (newApplies < MIN_APPLIES || newUsers < MIN_USERS) return `not enough feedback: ${feedback}`;
+  const model = await modelInUse(); // get current model in use
 
+  // [
+  //   { user_id: "a1b2…", new_applies: 7 },
+  //   { user_id: "c3d4…", new_applies: 0 },   // has older feedback, but no applies since the prev model was gotten
+  //   { user_id: "e5f6…", new_applies: 12 },
+  // ]
+  const { rows: teachers } = await databasePool().query<{ user_id: string; new_applies: number }>(TEACHERS, [model.trainedAt]);
+  const newApplies = teachers.reduce((sum, teacher) => sum + teacher.new_applies, 0); // totalApplies
+  const newUsers = teachers.filter((teacher) => teacher.new_applies > 0).length; // totalUsers
+  const feedback = `${newApplies} applies from ${newUsers} users since version ${model.version}`;
+  if (newApplies < MIN_APPLIES || newUsers < MIN_USERS) return `not enough feedback: ${feedback}`; // guardrail for training
+
+  // convert to feature args which are also positional
+  //   params:  ["a1b2…", 1, "early", ["Role: data analyst. Level: entry.", null], ["data analyst", "software engineer"]]
+  //   lessons: [
+  //     { job_id: "j91…", roleMatch: 0.93, titleMatch: 0.88, resumeFitVsYourAverage: 0.4, notYourLevel: 0, label: "GOOD", weight: 2, at: 2026-12-10T03:12:00Z, userId: "a1b2…" },
+  //     { job_id: "j47…", roleMatch: 0.71, titleMatch: 0.52, resumeFitVsYourAverage: -0.6, notYourLevel: 1, label: "BAD", weight: 0.25, at: 2026-12-12T08:40:00Z, userId: "a1b2…" },
+  //     ...every teacher's lessons, in one list
+  //   ]
   const lessons: Lesson[] = [];
   for (const { user_id } of teachers) {
-    const params = matchingArgs(user_id, await loadProfileForMatching(user_id), model, now);
-    if (params) for (const job of await loadTrainingJobs(params)) if (job.label) lessons.push({ ...job, userId: user_id });
+    const params = featureArgs(user_id, await loadProfileForMatching(user_id), now); // get user's profile for wanted_roles, level, YOE, education
+    if (params) for (const job of await loadTrainingJobs(params)) if (job.label) lessons.push({ ...job, userId: user_id }); // load jobs calculated by the user's profile and put in format
   }
+
   lessons.sort((a, b) => a.at.getTime() - b.at.getTime());
   const cut = Math.round(lessons.length * (1 - CHECK_SHARE));
   const learned = withinReach(fit(lessons.slice(0, cut)), model);

@@ -1,32 +1,31 @@
 import { queryInParallel } from "../../../../database/client.js";
 import type { Feature } from "../matching/matchFormula.js";
 
-// A job with a lesson has its label, weight and time; one without has none of them.
+// A job with a lesson has its label, weight and time and one without has none of them.
 export type TrainingJob = { job_id: string } & Record<Feature, number> &
   ({ label: "GOOD" | "BAD"; weight: number; at: Date } | { label: null; weight: null; at: null });
 
-// Takes matchingArgs' parameters, all but the model's ($4-$8).
+// Takes featureArgs' parameters ($1-$5).
 export async function loadTrainingJobs(params: unknown[], query = queryInParallel) {
-  const [userId, grade, stage, , , , , , summaries, titles] = params;
-  const { rows } = await query<TrainingJob>(TRAINING_JOBS, [userId, grade, stage, summaries, titles]);
+  const { rows } = await query<TrainingJob>(TRAINING_JOBS, params);
   return rows;
 }
 
 // Users who can teach: accounts over a day old with feedback, each with how many applies they made since $1.
 export const TEACHERS = `
 select m.user_id,
-       count(*) filter (where m.applied_at is not null and m.feedback_at >= $1::timestamptz)::int as new_applies
+       count(*) filter (where m.applied_at is not null and m.feedback_at >= $1::timestamptz)::int as new_applies -- current model gotten at
 from job_matches m
 join auth.users u on u.id = m.user_id
 where m.feedback_at is not null
-  and u.created_at < now() - interval '1 day'
+  and u.created_at < now() - interval '1 day' -- older than a day so new users aren't counted
 group by m.user_id
 `;
 
-// Steps 1-3 are matchingSql.ts's: every job's features as matching scores them, with the user's lesson on it.
+// Basically combines every job_match and recalculates features (weights) for each so we can nudge each -> features are fixed but weights will be shifted
 const TRAINING_JOBS = `
 with
--- 1. Best role, title, and resume similarity per job
+-- 1. Best role, title, and resume similarity per job (just recalculates the matches and this is first step)
 sims as (
   select j.id,
          j.employment_type,
@@ -84,7 +83,7 @@ validated as (
   cross join own o
 ),
 
--- 4. The user's feedback, with the applies within a minute either side of each (more than 3 is clicking, not choosing)
+-- 4. Get each job its feedback data AS WE CALCULATED THE FEATURES IN STEPS 1-3
 feedback as (
   select m.job_id,
          m.applied_at,
@@ -98,20 +97,27 @@ feedback as (
     and m.job_id in (select id from sims)
 ),
 
--- 5. The user's 25 newest lessons: an apply is GOOD, weighted log2(place + 1) up to 3 (a job found further down counts
---    more); a job seen in the top 20 in 2+ sessions and never applied to is a quarter-weight BAD
+-- 5.  Apply is GOOD (the lower the apply, nudge it up more than a job applied that's towards the top -> log2(place+1)). 
+--     Seen is BAD (job in top 20 that's seen 2 times is bad so we do -0.25)
+-- 0.25 and log2 are the SAMPLE WEIGHTS on how much each lesson counts in training, scored by the rules above 
 lessons as (
-  select f.job_id,
-         f.feedback_at as at,
-         case when f.applied_at is not null then 'GOOD' else 'BAD' end as label,
-         case when f.applied_at is null then 0.25 else least(3, coalesce(log(2, f.best_pos + 1.0), 3)) end::float8 as weight,
-         row_number() over (order by f.feedback_at desc) as newest
-  from feedback f
-  where (f.applied_at is not null and f.applies_near <= 3)
-     or (f.applied_at is null and f.seen_count >= 2 and f.best_pos <= 20)
+  -- applied → GOOD, counting log2(place + 1), at most 3 (an apply further down counts more)
+  select job_id, feedback_at as at, 'GOOD' as label, least(3, coalesce(log(2, best_pos + 1.0), 3))::float8 as weight
+  from feedback where applied_at is not null and applies_near <= 3
+
+  union all
+
+  -- seen, not applied → BAD, counting 0.25
+  select job_id, feedback_at, 'BAD', 0.25
+  from feedback where applied_at is null and seen_count >= 2 and best_pos <= 20
+
+  order by at desc
+  limit 25
 )
 
 -- 6. Every job's features, with its lesson when it has one
+-- validated = GETS ALL THE FEATURES
+-- LESSONS = GETS ALL THE USER-BEHAVIOUR
 select v.id as job_id,
        v.role_match as "roleMatch",
        v.title_match as "titleMatch",
@@ -121,5 +127,5 @@ select v.id as job_id,
        l.weight,
        l.at
 from validated v
-left join lessons l on l.job_id = v.id and l.newest <= 25
+left join lessons l on l.job_id = v.id
 `;

@@ -17,19 +17,19 @@ sims as (
          j.employment_type,
          j.level,
          greatest(
-           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[1])),
-           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[2])),
-           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[3])),
-           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[4])),
-           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($9::text[])[5])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($4::text[])[1])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($4::text[])[2])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($4::text[])[3])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($4::text[])[4])),
+           1 - (j.summary_embedding <=> (select r.embedding from role_summaries r where r.summary = ($4::text[])[5])),
            0
          ) as role_match,
          greatest(
-           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[1])),
-           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[2])),
-           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[3])),
-           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[4])),
-           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($10::text[])[5])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($5::text[])[1])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($5::text[])[2])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($5::text[])[3])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($5::text[])[4])),
+           1 - (te.embedding <=> (select t.embedding from title_embeddings t where t.title = ($5::text[])[5])),
            0
          ) as title_match,
          1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
@@ -73,20 +73,20 @@ validated as (
 scored as (
   select v.id,
          least(50, greatest(-50,
-           $4::float8
-           + $5::float8 * v.role_match
-           + $7::float8 * v.title_match
-           + $6::float8 * v.resume_fit
-           + $8::float8 * v.wrong_level
+           $6::float8
+           + $7::float8 * v.role_match
+           + $9::float8 * v.title_match
+           + $8::float8 * v.resume_fit
+           + $10::float8 * v.wrong_level
          )) as evidence,
 
          round((100 / (1 + exp(-1.2 * (
            least(50, greatest(-50,
-             $4::float8
-             + $5::float8 * v.role_match
-             + $7::float8 * v.title_match
-             + $6::float8 * v.resume_fit
-             + $8::float8 * v.wrong_level
+             $6::float8
+             + $7::float8 * v.role_match
+             + $9::float8 * v.title_match
+             + $8::float8 * v.resume_fit
+             + $10::float8 * v.wrong_level
            )) + 1.1326
          ))))::numeric)::smallint as score
   from validated v

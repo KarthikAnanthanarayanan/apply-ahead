@@ -82,28 +82,35 @@ async function job(name: string, summary: Record<number, number> | null, ad: Rec
     [id, summary && vec(summary, 128), ad && vec(ad), facts.level ?? null, facts.cleanTitle ?? null, facts.type ?? null],
   );
 }
-// The matching parameters, as matchingArgs makes them, for these roles: each with a summary of its own (embedded in
+// The parameters, as featureArgs makes them, for these roles: each with a summary of its own (embedded in
 // role_summaries by each test).
 interface Over {
   grade?: number;
   stage?: PersonStage;
   model?: Model;
 }
-const args = (roles: string[], { grade = 0, stage = "graduated", model = WEIGHTED }: Over = {}) => [
+const args = (roles: string[], { grade = 0, stage = "graduated" }: Over = {}) => [
   user,
   grade,
   stage,
-  model.startingPoint,
-  model.weights.roleMatch,
-  model.weights.resumeFitVsYourAverage,
-  model.weights.titleMatch,
-  model.weights.notYourLevel,
   roles.map((role) => `Role: ${role}.`),
   roles.map(baseTitle),
 ];
 const features = async (roles: string[], over: Over = {}) =>
   new Map((await loadTrainingJobs(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
-const score = (roles: string[], over: Over = {}) => scoreJobs(args(roles, over), query);
+// Matching's parameters: featureArgs', then the model's, as scoreMatches adds them.
+const score = (roles: string[], { model = WEIGHTED, ...over }: Over = {}) =>
+  scoreJobs(
+    [
+      ...args(roles, over),
+      model.startingPoint,
+      model.weights.roleMatch,
+      model.weights.resumeFitVsYourAverage,
+      model.weights.titleMatch,
+      model.weights.notYourLevel,
+    ],
+    query,
+  );
 const matches = async (userId = user) =>
   new Map(
     (await q("select job_id, match_score, applied_at from job_matches where user_id = $1", [userId])).rows.map((row) => [
