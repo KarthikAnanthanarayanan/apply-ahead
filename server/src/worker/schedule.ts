@@ -3,9 +3,7 @@ import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
 import { deleteCompaniesWithFetchFailures, loadCompanies } from "../../../database/queries/companies.js";
-import { embedJobContents } from "../matching/ai/embedding/jobs/jobContents.js";
-import { embedJobSummaries } from "../matching/ai/embedding/jobs/jobSummaries.js";
-import { embedJobTitles } from "../matching/ai/embedding/jobs/jobTitles.js";
+import { embedJobs } from "../matching/ai/embedding/jobs/embedJobs.js";
 import { deleteFeedbackBefore } from "../../../database/queries/feedback.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { retrainFromUsers } from "../matching/training/retrainFromUsers.js";
@@ -75,15 +73,7 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   await boss.work(EMBED_JOBS, { includeMetadata: true }, ([job]) =>
     runStep(
       job!,
-      async () => {
-        const contents = await embedJobContents(null, { page: 2000, batch: true });
-        console.log(`Embedded ${contents.embedded}/${contents.missing} job contents, for ${contents.jobs} jobs`);
-        const summaries = await embedJobSummaries(null, { page: 5000, batch: true });
-        console.log(`Embedded ${summaries.embedded}/${summaries.missing} job summaries, for ${summaries.jobs} jobs`);
-        console.log(`Embedded ${await embedJobTitles(5000)} job titles`);
-        const errors = [...contents.errors, ...summaries.errors];
-        if (errors.length > 0) throw new Error(errors.join("\n"));
-      },
+      embedJobs,
       () => queueNext(boss, CLEANSE_DATA), // Put a message into CLEANSE_DATA queue
     ),
   );

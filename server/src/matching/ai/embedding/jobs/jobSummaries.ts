@@ -5,7 +5,7 @@ import { jobSummaryText } from "../shared/summaryText.js";
 
 // Embeds the summaries of jobs still without a summary embedding (of jobs with these clean titles, or every job), once
 // each, and gives each summary's embedding to all its jobs. A summary is built from the job's row (jobSummaryText), and
-// embedded as role summaries are (roleSummaries.ts), so the two compare. page: clean titles a page.
+// embedded as role summaries are (profileSummaries.ts), so the two compare. page: clean titles a page.
 export async function embedJobSummaries(
   cleanTitles: string[] | null = null,
   { page = 500, batch = false } = {},

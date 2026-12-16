@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { profileText } from "../profileText.js";
+import { profileText } from "../profileContents.js";
 
 const PROFILE = {
   wanted_roles: ["Software Engineer"],
