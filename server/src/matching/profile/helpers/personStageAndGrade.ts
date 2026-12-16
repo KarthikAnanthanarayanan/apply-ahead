@@ -1,5 +1,4 @@
-import type { Level } from "./profileSchemas.js";
-import type { ResumeProfile } from "./profileSchemas.js";
+import type { Level, ResumeProfile } from "./profileSchemas.js";
 
 export type PersonStage = "early" | "final" | "graduated";
 
