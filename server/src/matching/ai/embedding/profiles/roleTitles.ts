@@ -1,10 +1,23 @@
+import { databasePool } from "../../../../../../database/client.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
-import { embedIfNew } from "../shared/embedIfNew.js";
+import { summaryVector } from "../shared/embedInBatches.js";
+import { embedContent } from "../shared/embedWithGemini.js";
+import { similarityText } from "../shared/summaryText.js";
 
-// ("software engineer") -> [0.0871, 0.0034, -0.0629, ...], for each wanted role's title title_embeddings doesn't have yet.
-export async function embedTitlesIfNew(profile: ConfirmedProfile): Promise<number> {
-  const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role))); // ["Software Engineer Intern", "Data Analyst Intern"] -> ["software engineer", "data analyst"]
-  return embedIfNew(titles, "title_embeddings", "title", "titles", null);
+// Embeds the wanted roles' titles ("Software Engineer Intern" -> "software engineer") title_embeddings doesn't have yet.
+export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> {
+  const titles = profile.wanted_roles.map((role) => baseTitle(normaliseTitle(role)));
+  const { rows } = await databasePool().query<{ title: string }>(
+    "select distinct title from unnest($1::text[]) title where not exists (select 1 from title_embeddings t where t.title = title.title)",
+    [titles],
+  );
+  if (rows.length === 0) return;
+  const missing = rows.map((row) => row.title);
+  const vectors = await embedContent(missing.map(similarityText));
+  await databasePool().query(
+    "insert into title_embeddings (title, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
+    [missing, vectors.map(summaryVector)],
+  );
 }

@@ -1,16 +1,28 @@
+import { databasePool } from "../../../../../../database/client.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
-import { embedIfNew } from "../shared/embedIfNew.js";
-import { GRADE_WORDS, summaryText } from "../shared/summaryText.js";
+import { summaryVector } from "../shared/embedInBatches.js";
+import { embedContent } from "../shared/embedWithGemini.js";
+import { GRADE_WORDS, similarityText, summaryText } from "../shared/summaryText.js";
 
-// Each wanted role's summary, in the user's order, at their grade.
+// ["Software Engineer Intern"] at entry -> ["Role: software engineer. Level: entry."]
 export function roleSummaries(profile: ConfirmedProfile): string[] {
-  const grade = personGrade(profile.level, profile.years_experience); // ("entry", 0.5) -> 1
-  return profile.wanted_roles.map((role) => summaryText(normaliseTitle(role), GRADE_WORDS[grade])); // ["Software Engineer Intern", "Data Analyst Intern"] -> ["software engineer intern: entry level, ...", "data analyst intern: entry level, ..."]
+  const grade = GRADE_WORDS[personGrade(profile.level, profile.years_experience)];
+  return profile.wanted_roles.map((role) => summaryText(normaliseTitle(role), grade));
 }
 
-// ("software engineer intern", "entry") -> [0.0213, -0.1187, 0.0452, ...], for each summary role_summaries doesn't have yet.
-export async function embedSummaryIfNew(summaries: string[]): Promise<number> {
-  return embedIfNew(summaries, "role_summaries", "summary", "role summaries", null);
+// Embeds the summaries role_summaries doesn't have yet.
+export async function embedRoleSummaries(summaries: string[]): Promise<void> {
+  const { rows } = await databasePool().query<{ summary: string }>(
+    "select distinct summary from unnest($1::text[]) summary where not exists (select 1 from role_summaries r where r.summary = summary.summary)",
+    [summaries],
+  );
+  if (rows.length === 0) return;
+  const missing = rows.map((row) => row.summary);
+  const vectors = await embedContent(missing.map(similarityText));
+  await databasePool().query(
+    "insert into role_summaries (summary, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
+    [missing, vectors.map(summaryVector)],
+  );
 }
