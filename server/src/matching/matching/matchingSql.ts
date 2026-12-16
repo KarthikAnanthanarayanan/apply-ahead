@@ -2,16 +2,16 @@ import { queryInParallel } from "../../../../database/client.js";
 import type { Feature, Model } from "./matchFormula.js";
 import type { PersonStage } from "../profile/helpers/personStageAndGrade.js";
 
-// Yours is every job not applied to scoring YOURS_CUTOFF or more, topped up with the next best to MIN_YOURS.
-export const YOURS_CUTOFF = 30;
-export const MIN_YOURS = 250;
+// Yours: every job scoring YOURS_CUTOFF or more, topped up with the next best until it has at least MIN_YOURS.
+export const YOURS_CUTOFF = 30; // a good match: always in Yours
+export const MIN_YOURS = 250; // fewer than this scoring 30+? fill up with the best of the rest
 
-// What one user's matching statement scores by.
+// What one user's matching statement scores by profile, model etc.
 export interface MatchingArgs {
   userId: string;
-  summaries: (string | null)[]; // each role's summary (at most 5), null while it has no embedding
-  titles: string[]; // each role's baseTitle
-  useProfile: boolean; // false while the profile's embedding is for text it no longer has: every resumeFitVsYourAverage is 0
+  summaries: (string | null)[]; // each role's summary (at most 5), null when it has no embedding
+  titles: string[]; // each role's cleanTitle
+  useProfile: boolean; // false until the current profile is embedded
   grade: number; // personGrade, 0 to 3
   stage: PersonStage;
   model: Model;
@@ -125,8 +125,7 @@ const params = ({ userId, useProfile, grade, stage, model: { startingPoint, weig
   titles,
 ];
 
-// Grades every job for the user, saves Yours and the jobs applied to, and takes out the rest. Returns when the run read
-// the jobs, e.g. "2026-12-16T01:02:03.456789+00:00".
+// This is the main logic function
 export async function scoreAndSave(args: MatchingArgs, query = queryInParallel) {
   const { rows } = await query<{ at: string; kept: [id: string, score: number][] }>(SCORE_ALL, params(args));
   const { at, kept } = rows[0]!;
