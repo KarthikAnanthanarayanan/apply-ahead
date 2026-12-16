@@ -33,6 +33,6 @@ export async function withEmbedContentLimit<T>(texts: number, request: () => Pro
     return await request();
   } finally {
     inFlight--;
-    for (const resume of waiters.splice(0)) resume();
+    for (const resume of waiters.splice(0)) resume(); // wake everyone to go to the top of the while loop
   }
 }
