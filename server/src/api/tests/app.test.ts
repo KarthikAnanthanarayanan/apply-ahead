@@ -28,6 +28,7 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
       prepareMatchesAgain: async () => false,
+      tailor: async () => ({ ok: false, missing: "job" }),
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
       loadStats: async () => ({ jobs: 3, employers: 2, workModes: [], employmentTypes: [] }),
       clientAddress: clientAddressReader(2),
@@ -46,6 +47,7 @@ describe("API auth", () => {
     ["POST", "/api/profile/confirm"],
     ["GET", "/api/jobs/yours"],
     ["GET", "/api/jobs/applied"],
+    ["GET", "/api/tailor/7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   ] as const) {
     it(`rejects ${method} ${path} without a token`, async () => {
       const res = await app().request(path, { method });
@@ -614,5 +616,38 @@ describe("feedback for retraining", () => {
   it("takes an empty seen batch, recording nothing", async () => {
     const { feedback } = recorder();
     assert.deepEqual(await (await postSeen(feedback, { jobIds: [] })).json(), { recorded: 0 });
+  });
+});
+
+describe("GET /api/tailor/:jobId", () => {
+  const JOB_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const claims = { sub: "alice", email: "alice@example.com", user_metadata: { full_name: "Alice Ng" } };
+  // A token as the verified one would be: its claims in the middle part (userIdFromToken is stubbed, so unsigned here).
+  const token = `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+  const tailorApp = (tailor: SignedInServices["tailor"]) =>
+    app({ userIdFromToken: async (sent) => (sent === token ? "alice" : null), tailor });
+
+  it("returns the prompt, links and scores for the token's user, with the token's claims", async () => {
+    const asked: unknown[] = [];
+    const links = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p", prefilled: true };
+    const res = await tailorApp(async (...args) => {
+      asked.push(args);
+      return { ok: true, prompt: "p", links, score: 80, tailoredScore: 88 };
+    }).request(`/api/tailor/${JOB_ID}?userId=bob`, { headers: auth(token) });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { prompt: "p", links, score: 80, tailoredScore: 88 });
+    assert.deepEqual(asked, [["alice", JOB_ID, claims]]);
+  });
+
+  it("answers 404 for a job that doesn't exist or has closed", async () => {
+    const res = await tailorApp(async () => ({ ok: false, missing: "job" })).request(`/api/tailor/${JOB_ID}`, { headers: auth(token) });
+    assert.equal(res.status, 404);
+    assert.deepEqual(await res.json(), { error: "That job is no longer open." });
+  });
+
+  it("answers 409 without a confirmed profile, and 400 for a job id that isn't one", async () => {
+    const noProfile = tailorApp(async () => ({ ok: false, missing: "profile" }));
+    assert.equal((await noProfile.request(`/api/tailor/${JOB_ID}`, { headers: auth(token) })).status, 409);
+    assert.equal((await noProfile.request("/api/tailor/not-a-job", { headers: auth(token) })).status, 400);
   });
 });

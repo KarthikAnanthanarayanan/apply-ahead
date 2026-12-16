@@ -1,9 +1,11 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { createPortal } from "react-dom";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
-import { OutIcon, TickIcon } from "../../components/Icons";
+import { OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./jobLabels";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
+import { TailorDialog, tailoredJobs, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;
 
@@ -59,6 +61,7 @@ export const JobCard = memo(function JobCard({
   onMoveBack,
   onAddProfile,
   locked,
+  tailor,
 }: {
   job: Job | Match;
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
@@ -67,6 +70,7 @@ export const JobCard = memo(function JobCard({
   onMoveBack: (job: Job | Match) => void;
   onAddProfile: () => void; // a visitor's "See score"
   locked: boolean; // a visitor's row: its score waits for a profile
+  tailor: TailorSession | null; // signed in with a confirmed profile: a job not applied to has Tailor beside Apply
 }) {
   const ref = useRef<HTMLElement>(null);
   const match = isMatch(job) ? job : null;
@@ -109,6 +113,30 @@ export const JobCard = memo(function JobCard({
             ? `${Math.round(days / 7)} weeks ago`
             : "2+ months ago";
   const applied = appliedOn !== null;
+  const tailorButton = useRef<HTMLButtonElement>(null);
+  const [tailoring, setTailoring] = useState(false);
+  const [tailoredIn, setTailoredIn] = useState(() => tailoredJobs.get(job.jobId) ?? null);
+  const closeTailor = useCallback(() => {
+    setTailoring(false);
+    tailorButton.current?.focus();
+  }, []);
+  const applyLink = job.applyUrl && (
+    <a
+      className={`apply${applied ? " apply-again" : ""}`}
+      href={job.applyUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => onApply(job, e)}
+      onAuxClick={(e) => e.button === 1 && onApply(job, e)}
+    >
+      {applied ? "Open again" : "Apply"}
+      <span className="sr">
+        {applied ? ":" : " to"} {job.title}
+        {company && ` at ${company}`} (opens in a new tab)
+      </span>
+      <OutIcon />
+    </a>
+  );
 
   const classes = ["job", phase !== "waiting" && "in", phase === "instant" && "instant", leaving && "leaving"];
   return (
@@ -172,22 +200,24 @@ export const JobCard = memo(function JobCard({
           )}
         </div>
         <div className="act">
-          {job.applyUrl && (
-            <a
-              className={`apply${applied ? " apply-again" : ""}`}
-              href={job.applyUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(e) => onApply(job, e)}
-              onAuxClick={(e) => e.button === 1 && onApply(job, e)}
-            >
-              {applied ? "Open again" : "Apply"}
-              <span className="sr">
-                {applied ? ":" : " to"} {job.title}
-                {company && ` at ${company}`} (opens in a new tab)
-              </span>
-              <OutIcon />
-            </a>
+          {/* Tailoring and applying are one control, read left to right: tailor, then apply. */}
+          {tailor && !applied ? (
+            <div className="pair">
+              <button
+                ref={tailorButton}
+                type="button"
+                className={`tailor${tailoredIn ? " done" : ""}`}
+                aria-haspopup="dialog"
+                onClick={() => setTailoring(true)}
+              >
+                {tailoredIn ? <TickIcon /> : <SparkIcon />}
+                {tailoredIn ? "Tailored" : "Tailor"}
+                <span className="sr"> your resume for {job.title}</span>
+              </button>
+              {applyLink}
+            </div>
+          ) : (
+            applyLink
           )}
           {appliedChip("applied-m", appliedOn)}
           {applied && (
@@ -197,6 +227,12 @@ export const JobCard = memo(function JobCard({
           )}
         </div>
       </div>
+      {tailoring &&
+        tailor &&
+        createPortal(
+          <TailorDialog job={job} session={tailor} onClose={closeTailor} onSent={setTailoredIn} onApply={onApply} />,
+          document.body,
+        )}
     </article>
   );
 });

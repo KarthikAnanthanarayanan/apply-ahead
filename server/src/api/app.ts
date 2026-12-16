@@ -10,7 +10,8 @@ import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/p
 import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
-import { rateLimit } from "./middleware.js";
+import type { Tailored } from "../tailor/tailor.js";
+import { rateLimit, tokenClaims } from "./middleware.js";
 
 // Everything the routes need, passed in so tests can run the app without Supabase or pg-boss.
 export interface SignedInServices {
@@ -35,6 +36,8 @@ export interface SignedInServices {
   matchesPreparation: (userId: string) => Promise<{ preparing: boolean; failed: boolean }>;
   // Queues the user's failed prepare-matches job again: false when their newest one hasn't failed.
   prepareMatchesAgain: (userId: string) => Promise<boolean>;
+  // The Tailor resume dialog's prompt, links and scores; claims: the request's verified token's, for the name and email.
+  tailor: (userId: string, jobId: string, claims: Record<string, unknown>) => Promise<Tailored>;
 }
 
 export interface JobStats {
@@ -110,7 +113,7 @@ export function createApp(
     await next();
   });
 
-  for (const routes of [resumeRoutes, profileRoutes, jobsRoutes]) signedInRoutes.route("/", routes(services));
+  for (const routes of [resumeRoutes, profileRoutes, jobsRoutes, tailorRoutes]) signedInRoutes.route("/", routes(services));
   app.route(API_PREFIX, signedInRoutes);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));
@@ -272,6 +275,25 @@ function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
     if (!parsedBody.success) return c.json({ error: z.prettifyError(parsedBody.error) }, 400);
     const recorded = await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
     return c.json({ recorded });
+  });
+
+  return routes;
+}
+
+function tailorRoutes(services: SignedInServices): Hono<ApiEnv> {
+  const routes = new Hono<ApiEnv>();
+
+  // The prompt for the user's resume tailored to the job, ready to open in ChatGPT or Claude.
+  const readRate = rateLimit({ name: "tailor", limit: 120, windowMs: 60_000 });
+  routes.get("/tailor/:jobId", readRate, async (c) => {
+    const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
+    if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
+    // The signed-in middleware has verified this token.
+    const claims = tokenClaims((c.req.header("authorization") ?? "").split(" ")[1] ?? "");
+    const tailored = await services.tailor(c.get("userId"), parsedJobId.data, claims);
+    if (!tailored.ok && tailored.missing === "job") return c.json({ error: "That job is no longer open." }, 404);
+    if (!tailored.ok) return c.json({ error: "Add your profile to tailor your resume." }, 409);
+    return c.json({ prompt: tailored.prompt, links: tailored.links, score: tailored.score, tailoredScore: tailored.tailoredScore });
   });
 
   return routes;

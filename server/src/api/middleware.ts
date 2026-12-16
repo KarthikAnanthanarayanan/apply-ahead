@@ -45,6 +45,9 @@ export async function userIdFromToken(token: string, keys: PublicKeysById): Prom
   return claims.sub;
 }
 
+// The claims of a token userIdFromToken has already verified, such as email and user_metadata; empty when it can't be read.
+export const tokenClaims = (token: string): Record<string, unknown> => decodeTokenPart(token.split(".")[1] ?? "") ?? {};
+
 // Rate limit every user who runs on 1 API process
 export function rateLimit({
   name,

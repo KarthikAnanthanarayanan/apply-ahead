@@ -456,6 +456,8 @@ export default function App() {
     },
     [hideToast],
   );
+  // Signed in with a confirmed profile: the cards offer Tailor.
+  const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
   useEffect(() => {
     request<Stats>("/stats").then(setStats, () => setStats(null));
@@ -851,7 +853,8 @@ export default function App() {
         return;
       }
       if (leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
-      void moveToApplied(job, event.currentTarget.closest<HTMLElement>("article.job"));
+      // The Tailor dialog's Apply isn't inside the card.
+      void moveToApplied(job, event.currentTarget.closest<HTMLElement>("article.job") ?? cardOf(job.jobId));
     },
     [tab, leaving, moveToApplied, showToast],
   );
@@ -1436,6 +1439,7 @@ export default function App() {
                 retry={retry}
                 sentinel={sentinel}
                 onApply={applyToJob}
+                tailor={tailor}
                 onMoveBack={(job) => void moveBack(job, shownList.clickedAt[job.jobId] ?? null)}
                 goProfile={() => go("profile")}
                 seeScore={() => {

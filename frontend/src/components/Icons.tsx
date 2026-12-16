@@ -39,6 +39,26 @@ export const TickIcon = () => (
   </svg>
 );
 
+export const SparkIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" />
+  </svg>
+);
+
+export const CopyIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps} aria-hidden="true">
+    <rect x="9" y="9" width="11" height="11" rx="2.5" />
+    <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
+  </svg>
+);
+
+// The Tailor dialog's arrow from the score now to the tailored one.
+export const LiftArrowIcon = () => (
+  <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">
+    <path d="M1 8h26M21 2l6 6-6 6" />
+  </svg>
+);
+
 export const CrossIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps} aria-hidden="true">
     <path d="M6 6l12 12M18 6L6 18" />

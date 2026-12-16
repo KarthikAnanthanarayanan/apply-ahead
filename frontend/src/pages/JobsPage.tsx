@@ -7,6 +7,7 @@ import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, typ
 import { headlineLines } from "../features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
 import { MatchingBanner, type MatchingRun } from "../features/jobs/MatchingBanner";
+import type { TailorSession } from "../features/jobs/TailorDialog";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../features/jobs/jobLabels";
 import { prefersReducedMotion } from "../lib/reducedMotion";
 
@@ -46,6 +47,7 @@ export function JobsPage(props: {
   retry: () => void;
   sentinel: RefObject<HTMLDivElement | null>;
   onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
+  tailor: TailorSession | null; // signed in with a confirmed profile: cards offer Tailor
   onMoveBack: (job: Job | Match) => void;
   goProfile: () => void;
   seeScore: () => void; // a visitor's "See score" on a row
@@ -293,6 +295,7 @@ export function JobsPage(props: {
               onMoveBack={props.onMoveBack}
               onAddProfile={props.seeScore}
               locked={!ready}
+              tailor={props.tailor}
             />
           ))}
           {error && items.length > 0 && (

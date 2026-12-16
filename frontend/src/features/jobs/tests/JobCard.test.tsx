@@ -1,8 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Job } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
 import { JobCard } from "../JobCard";
+import { tailoredJobs, type TailorSession } from "../TailorDialog";
 
 const JOB: Job = {
   jobId: "j1",
@@ -22,16 +23,23 @@ const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000 -
 const posted = (postedAt: string) =>
   renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelector('.mc[data-c="slate"]')?.textContent ?? null;
 
-function renderCard(locked: boolean, job: Job | Match = JOB, appliedOn: string | null = null) {
+function renderCard(
+  locked: boolean,
+  job: Job | Match = JOB,
+  appliedOn: string | null = null,
+  tailor: TailorSession | null = null,
+  onApply = vi.fn(),
+) {
   return render(
     <JobCard
       job={job}
       appliedOn={appliedOn}
       leaving={false}
-      onApply={vi.fn()}
+      onApply={onApply}
       onMoveBack={vi.fn()}
       onAddProfile={vi.fn()}
       locked={locked}
+      tailor={tailor}
     />,
   );
 }
@@ -99,3 +107,107 @@ describe("JobCard's Apply", () => {
     expect(screen.getByRole("button", { name: /^Move back\s*Data Analyst to your jobs$/ })).toBeTruthy();
   });
 });
+
+describe("JobCard's Tailor", () => {
+  const PROMPT = "You are an expert.\n\nRULES\n- Use ONLY facts.";
+  const LINKS = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p", prefilled: true };
+  let session: TailorSession;
+  let answer: object;
+
+  beforeEach(() => {
+    tailoredJobs.clear();
+    session = { token: "t", toast: vi.fn() };
+    answer = { prompt: PROMPT, links: LINKS, score: 82, tailoredScore: 90 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 })),
+    );
+    document.execCommand = vi.fn(() => true);
+    document.addEventListener("click", stopNavigation);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.removeEventListener("click", stopNavigation);
+  });
+
+  it("joins Tailor to Apply for a signed-in user's job not applied to", () => {
+    const { container } = renderCard(false, MATCH, null, session);
+    const tailor = screen.getByRole("button", { name: /^Tailor\s*your resume for Data Analyst$/ });
+    expect(tailor.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(container.querySelector(".pair")!.contains(screen.getByRole("link", { name: /^Apply/ }))).toBe(true);
+  });
+
+  it("leaves Tailor out for a visitor and on an applied job", () => {
+    renderCard(true);
+    expect(screen.queryByRole("button", { name: /Tailor/ })).toBeNull();
+    renderCard(false, MATCH, "4 Dec", session);
+    expect(screen.queryByRole("button", { name: /Tailor/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /^Open again/ })).toBeTruthy();
+  });
+
+  it("says Tailored for a job tailored this session", () => {
+    tailoredJobs.set(MATCH.jobId, "Claude");
+    renderCard(false, MATCH, null, session);
+    const tailor = screen.getByRole("button", { name: /^Tailored\s*your resume/ });
+    expect(tailor.className).toBe("tailor done");
+  });
+
+  it("opens the dialog with the prompt, the lift and real links, and after a pick offers Apply", async () => {
+    const onApply = vi.fn();
+    renderCard(false, MATCH, null, session, onApply);
+    fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
+    expect(screen.getByRole("dialog", { name: "Tailor your resume" })).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent("Writing your prompt");
+    const chatgpt = await screen.findByRole("link", { name: "ChatGPT, opens with your prompt in a new tab" });
+    expect(fetch).toHaveBeenCalledWith("/api/tailor/j1", expect.objectContaining({ headers: { authorization: "Bearer t" } }));
+    expect(chatgpt.getAttribute("href")).toBe(LINKS.chatgpt);
+    expect(chatgpt.getAttribute("target")).toBe("_blank");
+    expect(chatgpt.getAttribute("rel")).toBe("noopener");
+    expect(screen.getByRole("link", { name: "Claude, opens with your prompt in a new tab" }).getAttribute("href")).toBe(LINKS.claude);
+    expect(screen.getByRole("img", { name: "Tailoring lifts this match from 82 to 90" })).toBeTruthy();
+    expect(document.querySelector("pre b")!.textContent).toBe("RULES");
+
+    fireEvent.click(chatgpt);
+    expect(document.execCommand).toHaveBeenCalledWith("copy");
+    expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
+    expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Tailored/ })).toBeTruthy();
+    expect(tailoredJobs.get("j1")).toBe("ChatGPT");
+
+    fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));
+    expect(onApply).toHaveBeenCalledWith(MATCH, expect.anything());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("marks a prompt too long for a link to paste, and shows no rings without a lift", async () => {
+    answer = {
+      prompt: PROMPT,
+      links: { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", prefilled: false },
+      score: 82,
+      tailoredScore: 82,
+    };
+    renderCard(false, MATCH, null, session);
+    fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
+    const claude = await screen.findByRole("link", { name: "Claude: your prompt is copied, paste it in the new tab" });
+    expect(screen.queryByRole("img", { name: /Tailoring lifts/ })).toBeNull();
+    fireEvent.click(claude);
+    expect(session.toast).toHaveBeenCalledWith("Prompt copied. Paste it in Claude.");
+  });
+
+  it("closes on Escape, giving focus back to Tailor", async () => {
+    renderCard(false, MATCH, null, session);
+    const tailor = screen.getByRole("button", { name: /^Tailor/ });
+    fireEvent.click(tailor);
+    await screen.findByRole("link", { name: /^ChatGPT/ });
+    act(() => {
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(tailor);
+  });
+});
+
+// The links open nothing in jsdom.
+function stopNavigation(event: Event) {
+  event.preventDefault();
+}
