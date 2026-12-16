@@ -45,6 +45,6 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   it("scores every job, and saves when the run read them", async () => {
     await client.query("update profiles set wanted_roles = $2, role_summaries = $3 where id = $1", [user, ["Registered Nurse"], [null]]);
     const at = await scoreMatches(user);
-    assert.equal(await scoredAt(), at);
+    assert.equal(new Date((await scoredAt())!).toISOString(), at);
   });
 });

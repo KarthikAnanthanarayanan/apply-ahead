@@ -28,8 +28,9 @@ const params = ({ userId, grade, stage, model: { startingPoint, weights }, summa
 ];
 
 export async function scoreJobs(args: MatchingArgs, query = queryInParallel): Promise<string> {
-  const { rows } = await query<{ at: string }>(SCORE_ALL, params(args));
-  return rows[0]!.at;
+  const at = new Date().toISOString();
+  await query(SCORE_ALL, params(args));
+  return at;
 }
 
 const SCORE_ALL = `
@@ -147,19 +148,14 @@ deleted as (
     and m.applied_at is null
     and m.feedback_at is null
     and not exists (select 1 from kept k where k.id = m.job_id)
-),
-
--- 8. Clear match_score on stale non-applied feedback rows outside kept
-unscored as (
-  update job_matches m
-  set match_score = null
-  where m.user_id = $1::uuid
-    and m.applied_at is null
-    and m.feedback_at is not null
-    and m.match_score is not null
-    and not exists (select 1 from kept k where k.id = m.job_id)
 )
 
--- 9. When the run read the jobs
-select to_json(now()) #>> '{}' as at
+-- 8. Clear match_score on stale non-applied feedback rows outside kept
+update job_matches m
+set match_score = null
+where m.user_id = $1::uuid
+  and m.applied_at is null
+  and m.feedback_at is not null
+  and m.match_score is not null
+  and not exists (select 1 from kept k where k.id = m.job_id)
 `;
