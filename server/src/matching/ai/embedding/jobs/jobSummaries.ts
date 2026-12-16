@@ -1,6 +1,6 @@
 import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../../database/queries/jobs.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
-import { embedByBatch, summaryVector } from "../shared/embedWithGemini.js";
+import { embedByBatch } from "../shared/embedWithGemini.js";
 import { jobSummaryText } from "../shared/summaryText.js";
 import { MAX_TEXTS_IN_FLIGHT } from "./batchEmbedLimiter.js";
 
@@ -16,7 +16,7 @@ export async function embedJobSummaries(cleanTitles: string[] | null = null): Pr
     const vectors = await embedByBatch([...summaries.keys()].map((summary) => `task: sentence similarity | query: ${summary}`));
     await saveJobSummaryEmbeddings(
       [...summaries.values()].flatMap((jobs, i) =>
-        jobs.map(({ clean_title, level }) => ({ clean_title, level, embedding: summaryVector(vectors[i]!) })),
+        jobs.map(({ clean_title, level }) => ({ clean_title, level, embedding: JSON.stringify(vectors[i]!.slice(0, 128)) })),
       ),
     );
   }

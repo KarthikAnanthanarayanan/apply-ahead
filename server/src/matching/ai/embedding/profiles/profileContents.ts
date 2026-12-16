@@ -1,7 +1,7 @@
 import { databasePool } from "../../../../../../database/client.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
-import { embedContent, toVector } from "../shared/embedWithGemini.js";
+import { embedContent } from "../shared/embedWithGemini.js";
 import { GRADE_WORDS } from "../shared/summaryText.js";
 
 // Embedding the whole profile
@@ -16,7 +16,7 @@ const PROJECT_CHARS = 150; // MAX for each project description
 // { level: "entry", education: [...], skills: ["TypeScript", "Go", ...], experience: [...], projects: [...] } -> [-0.0145, 0.0732, 0.0218, ...],
 export async function embedProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const [vector] = await embedContent([`task: search result | query: ${profileText(profile)}`]); // take first vector which is the only one
-  await databasePool().query("update profiles set profile_embedding = $2 where id = $1", [userId, toVector(vector!)]);
+  await databasePool().query("update profiles set profile_embedding = $2 where id = $1", [userId, JSON.stringify(vector)]);
 }
 
 // Converts the profile to a nice data structure for gemini

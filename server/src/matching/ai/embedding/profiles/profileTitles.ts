@@ -2,7 +2,7 @@ import { databasePool } from "../../../../../../database/client.js";
 import { normaliseTitle } from "../../../../../../database/queries/titles.js";
 import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
-import { embedContent, summaryVector } from "../shared/embedWithGemini.js";
+import { embedContent } from "../shared/embedWithGemini.js";
 
 // Embeds the wanted roles' titles ("Software Engineer Intern" -> "software engineer") title_embeddings doesn't have yet.
 export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> {
@@ -19,6 +19,6 @@ export async function embedRoleTitles(profile: ConfirmedProfile): Promise<void> 
 
   await databasePool().query(
     "insert into title_embeddings (title, embedding) select * from unnest($1::text[], $2::halfvec[]) on conflict do nothing",
-    [missing, vectors.map(summaryVector)],
+    [missing, vectors.map((vector) => JSON.stringify(vector.slice(0, 128)))], // halfvec(128): the first dimensions rank as the whole does
   );
 }

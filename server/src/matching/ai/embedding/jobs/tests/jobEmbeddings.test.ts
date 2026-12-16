@@ -5,7 +5,6 @@ import "../../../../../../../database/env.js";
 import pg from "pg";
 import { embedJobContents } from "../jobContents.js";
 import { embedJobSummaries } from "../jobSummaries.js";
-import { SUMMARY_DIMENSIONS } from "../../shared/embedWithGemini.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -13,7 +12,7 @@ const client = new pg.Client({ connectionString: DATABASE_URL });
 const run = randomUUID().slice(0, 8);
 const realFetch = globalThis.fetch;
 // A 768-dimension embedding whose kth component is k, so what's kept of it shows.
-const kept = `[${Array.from({ length: SUMMARY_DIMENSIONS }, (_, k) => k).join(",")}]`;
+const kept = `[${Array.from({ length: 128 }, (_, k) => k).join(",")}]`;
 let companyId: string;
 let asked: string[][];
 

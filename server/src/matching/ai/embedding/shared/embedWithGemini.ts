@@ -15,11 +15,15 @@ const BATCH_DONE = new Set<string>([
   JobState.JOB_STATE_EXPIRED,
 ]);
 
-// Gemini's Batch API: half the price of embedContent, answered within minutes to hours, so only nightly work waits on it.
-// One batch of at most MAX_TEXTS_IN_FLIGHT texts, one embedding per text.
+// Embed using Gemini's Batch API
+// texts sent:   ["title: Graduate Nurse | text: ...", "title: Data Analyst | text: ...", ...]   (300)
+// returns:      [[0.0213, -0.1187, ...], [0.0871, 0.0034, ...], ...]                           (300 vectors)
 export async function embedByBatch(texts: string[]): Promise<number[][]> {
+  // already batched before it gets here
   const batchJob = await withRetries(settings.geminiEmbeddingModel, () =>
+    // wrapper for 3 expo retries passing in the model to store when a certain model blocked you out
     withBatchEmbedLimit(texts.length, async () => {
+      // THROWS THE ERROR TO WITHRETRIES so we handle stuff there for pg boss to throw (remember, throw goes to the nearest top level catch)
       let batchJob = await gemini.batches.createEmbeddings({
         model: settings.geminiEmbeddingModel,
         src: {
@@ -29,15 +33,20 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
           },
         },
       });
+
+      // continously loop over to check for batch jobs
       while (!BATCH_DONE.has(batchJob.state ?? "")) {
         await sleep(BATCH_POLL_MS);
         batchJob = await gemini.batches.get({ name: batchJob.name! });
       }
-      return batchJob;
+
+      return batchJob; // batchJob = batchJob (inner is assigned to outer, fucking idiotic)
     }),
   );
+
   if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
-    throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`);
+    throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`); // throw error to be caught in withRetries
+
   return batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response!.embedding!.values!);
 }
 
@@ -54,13 +63,3 @@ export async function embedContent(texts: string[]): Promise<number[][]> {
   );
   return response.embeddings!.map((embedding) => embedding.values!);
 }
-
-// converts number from embedding LLM to store in DB
-export function toVector(values: number[]): string {
-  return `[${values.join(",")}]`;
-}
-
-// What's kept of a summary's embedding (jobs.summary_embedding, role_summaries): its first dimensions, which rank jobs
-// by summary as the whole embedding does (Gemini's embeddings put the most in the first), in a fraction of the space.
-export const SUMMARY_DIMENSIONS = 128;
-export const summaryVector = (embedding: number[]) => toVector(embedding.slice(0, SUMMARY_DIMENSIONS));
