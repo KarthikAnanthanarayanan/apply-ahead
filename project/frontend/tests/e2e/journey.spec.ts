@@ -414,3 +414,12 @@ test("Yours, More roles and Applied each page to the end with no repeats or gaps
   await scrollToEnd(page, more.length);
   expect(await shownIds(page)).toEqual(more);
 });
+
+test("How's count of jobs shortlisted is the number in Yours, leaving out the jobs applied to", async ({ page }) => {
+  const token = await matchedUser(page);
+  const shortlisted = page.locator(".stat").filter({ hasText: "shortlisted for you" }).locator("b");
+  const top = await everyId("/jobs/yours", token);
+  await callApi(`/jobs/${top[0]}/applied`, { token, method: "POST" });
+  await page.goto("/#how");
+  await expect(shortlisted).toHaveText((await everyId("/jobs/yours", token)).length.toLocaleString("en-AU"));
+});
