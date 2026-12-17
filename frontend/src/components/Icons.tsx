@@ -45,13 +45,6 @@ export const SparkIcon = () => (
   </svg>
 );
 
-export const CopyIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps} aria-hidden="true">
-    <rect x="9" y="9" width="11" height="11" rx="2.5" />
-    <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
-  </svg>
-);
-
 // The Tailor dialog's arrow from the score now to the tailored one.
 export const LiftArrowIcon = () => (
   <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">

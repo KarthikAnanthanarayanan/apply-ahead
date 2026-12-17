@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import type { Match } from "../../api/matches";
-import { ChevronIcon, CopyIcon, CrossIcon, LiftArrowIcon, OutIcon, TickIcon } from "../../components/Icons";
+import { CrossIcon, LiftArrowIcon, OutIcon, TickIcon } from "../../components/Icons";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
@@ -28,18 +28,8 @@ export const tailoredJobs = new Map<string, Ai>();
 const liftedJobs = new Set<string>();
 
 const CIRCUMFERENCE = 188.5;
-const HEADINGS = new Set([
-  "HOW FAR TO TAILOR (this is the most important part)",
-  "STRUCTURE (top to bottom, single column, standard headings exactly as written)",
-  "BULLETS",
-  "LAYOUT OF THE PDF",
-  "BEFORE YOU SEND IT, CHECK",
-  "THE JOB",
-  "MY PROFILE",
-  "WHAT TO GIVE ME",
-]);
 
-// Tailor your resume: the score now and tailored (when tailoring lifts it), the prompt, and the AIs to open it in. A
+// Tailor your resume: the score now and tailored (when tailoring lifts it), and the AIs to open the prompt in. A
 // picked AI's link opens it in a new tab (a real link, so it's never blocked) and copies the prompt as a spare; half a
 // second later the dialog says where it opened, with Apply under it.
 export function TailorDialog({
@@ -60,8 +50,6 @@ export function TailorDialog({
   const [error, setError] = useState("");
   const [sentTo, setSentTo] = useState<Ai | null>(() => tailoredJobs.get(job.jobId) ?? null);
   const [picking, setPicking] = useState(false); // Change: the AIs again
-  const [whole, setWhole] = useState(false); // the whole prompt shown
-  const [copied, setCopied] = useState(false);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
@@ -121,47 +109,10 @@ export function TailorDialog({
             <div className="tl-loading" role="status">
               <span className="sr">Writing your prompt</span>
               <i />
-              <i />
             </div>
           )}
           {error && <p role="alert">{error}</p>}
           {showLift && <Lift jobId={job.jobId} score={score} tailored={tailoredScore} />}
-          {tailored && (
-            <div className={`tl-prompt${whole ? " open" : ""}`}>
-              <button
-                type="button"
-                className={`tl-copy${copied ? " ok" : ""}`}
-                aria-label="Copy the prompt"
-                title="Copy"
-                onClick={() => {
-                  copyNow(tailored.prompt);
-                  setCopied(true);
-                  session.toast("Prompt copied.");
-                  timers.current.push(setTimeout(() => setCopied(false), 1600));
-                }}
-              >
-                {copied ? <TickIcon /> : <CopyIcon />}
-              </button>
-              <pre id="tl-p">
-                {tailored.prompt.split("\n").map((line, i) => (
-                  <span key={i}>
-                    {i > 0 && "\n"}
-                    {HEADINGS.has(line) ? <b>{line}</b> : line}
-                  </span>
-                ))}
-              </pre>
-              <button
-                type="button"
-                className="tl-more"
-                aria-expanded={whole}
-                aria-controls="tl-p"
-                aria-label={whole ? "Show less of the prompt" : "Show the whole prompt"}
-                onClick={() => setWhole(!whole)}
-              >
-                <ChevronIcon />
-              </button>
-            </div>
-          )}
           {tailored &&
             (sentTo && !picking ? (
               <div className="tl-sent">

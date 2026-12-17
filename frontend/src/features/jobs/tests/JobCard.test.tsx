@@ -109,7 +109,7 @@ describe("JobCard's Apply", () => {
 });
 
 describe("JobCard's Tailor", () => {
-  const PROMPT = "You are an expert.\n\nBULLETS\n- Keep every number.";
+  const PROMPT = "You are an expert.";
   const LINKS = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p", prefilled: true };
   let session: TailorSession;
   let answer: object;
@@ -165,7 +165,7 @@ describe("JobCard's Tailor", () => {
     expect(chatgpt.getAttribute("rel")).toBe("noopener");
     expect(screen.getByRole("link", { name: "Claude, opens with your prompt in a new tab" }).getAttribute("href")).toBe(LINKS.claude);
     expect(screen.getByRole("img", { name: "Tailoring lifts this match from 82 to 90" })).toBeTruthy();
-    expect(document.querySelector("pre b")!.textContent).toBe("BULLETS");
+    expect(document.querySelector("pre")).toBeNull(); // the prompt isn't shown, only opened
 
     fireEvent.click(chatgpt);
     expect(document.execCommand).toHaveBeenCalledWith("copy");
