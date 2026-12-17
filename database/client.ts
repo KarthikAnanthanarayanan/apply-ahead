@@ -16,20 +16,19 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 export const DATABASE_CONNECTIONS = 6;
 
 let pool: pg.Pool | undefined;
+let testDatabase: Database | null = null;
 
 // Where a query in database/queries runs: the pool, or a test's own connection inside the transaction it rolls back.
 export type Database = Pick<pg.Pool, "query">;
 
-// The direct connection to the database (DATABASE_URL) every SQL query shares. Opened on first use; idle connections don't
-// keep a script running.
-export function databasePool(): pg.Pool {
-  if (!pool) {
-    pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: DATABASE_CONNECTIONS, allowExitOnIdle: true });
-    // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
-    // has already let that connection go; the next query opens another.
-    pool.on("error", () => {});
-  }
-  return pool;
+// The direct connection to the database (DATABASE_URL) every SQL query shares, or the test's own while it has set one.
+export function databasePool(): Database {
+  return testDatabase ?? openPool();
+}
+
+// Every query runs on this test connection, inside the transaction the test rolls back, until null puts the pool back.
+export function useDatabaseForTests(db: Database | null): void {
+  testDatabase = db;
 }
 
 export async function closeDatabasePool(): Promise<void> {
@@ -41,7 +40,7 @@ export async function closeDatabasePool(): Promise<void> {
 // Runs one statement with the planner told parallel workers cost nothing to start, so it reads a big table with every
 // worker the database allows instead of judging the table too small.
 export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
-  const client = await databasePool().connect();
+  const client = await openPool().connect();
   let broken = false;
   try {
     await client.query("begin; set local parallel_setup_cost = 0; set local parallel_tuple_cost = 0");
@@ -54,6 +53,17 @@ export async function queryInParallel<R extends object>(text: string, values: un
   } finally {
     client.release(broken); // a connection that can't even roll back isn't handed out again
   }
+}
+
+// Opened on first use; idle connections don't keep a script running.
+function openPool(): pg.Pool {
+  if (!pool) {
+    pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: DATABASE_CONNECTIONS, allowExitOnIdle: true });
+    // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
+    // has already let that connection go; the next query opens another.
+    pool.on("error", () => {});
+  }
+  return pool;
 }
 
 const RETRIES = 3;

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
+import { useDatabaseForTests } from "../../../../../../database/client.js";
 import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
 import { normaliseTitle } from "../../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 
@@ -43,6 +44,9 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     await client.end();
   });
 
+  beforeEach(() => useDatabaseForTests(client));
+  afterEach(() => useDatabaseForTests(null));
+
   it("normalises a title as normaliseTitle does, as the database's title keys do", async () => {
     for (const title of [
       "  Senior\t\tData   Analyst \n",
@@ -77,7 +81,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const pages = [];
     let after: [string, string] | null = null;
     while (true) {
-      const rows = await loadUnembeddedJobSummaries([cleanTitle], after, 1, client);
+      const rows = await loadUnembeddedJobSummaries([cleanTitle], after, 1);
       if (rows.length === 0) break;
       pages.push(rows);
       after = [rows.at(-1)!.clean_title, rows.at(-1)!.level ?? ""];
@@ -93,10 +97,10 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     const cleanTitle = `summary ${tag}`;
     const first = await job(`Summary ${tag}`);
     await q("update jobs set clean_title = $2 where id = $1", [first, cleanTitle]);
-    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), [{ clean_title: cleanTitle, level: null }]);
+    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10), [{ clean_title: cleanTitle, level: null }]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
-    assert.equal(await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }], client), 1);
-    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10, client), []);
+    assert.equal(await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }]), 1);
+    assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10), []);
     assert.equal(await summaryOf(first), embedding);
 
     // A job saved later alike in both takes the embedding; one whose level changes loses it until it's embedded.

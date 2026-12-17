@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
+import { useDatabaseForTests } from "../../../../database/client.js";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
@@ -18,13 +19,12 @@ const jobs: Record<string, string> = {};
 let company: string;
 const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
-const list = (userId: string, limit: number, after: [number, string] | null = null) =>
-  loadYoursRows(NO_FILTERS, limit, after, userId, client);
+const list = (userId: string, limit: number, after: [number, string] | null = null) => loadYoursRows(NO_FILTERS, limit, after, userId);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
 // Alice's Applied, paged by date.
-const appliedView = (limit = 10, after: [string, string] | null = null) => loadAppliedRows(NO_FILTERS, limit, after, alice, client);
+const appliedView = (limit = 10, after: [string, string] | null = null) => loadAppliedRows(NO_FILTERS, limit, after, alice);
 
 // The job ids of Alice's matches in a view.
 async function viewIds(name: "yours" | "applied") {
@@ -33,7 +33,7 @@ async function viewIds(name: "yours" | "applied") {
 
 // The test's jobs in the feed, leaving out those graded for userId.
 async function feedIds(userId: string | null) {
-  return (await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${title}`] }, 100000, null, userId, client)).map((r) => r.job_id).sort();
+  return (await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${title}`] }, 100000, null, userId)).map((r) => r.job_id).sort();
 }
 
 // Runs the match and feed queries against the database inside a transaction that is rolled back.
@@ -75,6 +75,9 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     await client.query("rollback");
     await client.end();
   });
+
+  beforeEach(() => useDatabaseForTests(client));
+  afterEach(() => useDatabaseForTests(null));
 
   it("lists only the user's matches, best score first, then by job id", async () => {
     assert.deepEqual(
@@ -131,8 +134,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       assert.ok(!(await viewIds("yours")).includes(jobs.unknown!));
       assert.ok(!(await viewIds("applied")).includes(jobs.unknown!));
       const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, NO_FILTERS, client), { yours: 2, more: all - 2, applied: 0 });
-      const more = await loadFeedRows(NO_FILTERS, 100000, null, alice, client);
+      assert.deepEqual(await countMatchViews(alice, NO_FILTERS), { yours: 2, more: all - 2, applied: 0 });
+      const more = await loadFeedRows(NO_FILTERS, 100000, null, alice);
       assert.ok(
         more.some((row) => row.job_id === jobs.unknown),
         "its job is in More roles",
@@ -155,7 +158,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
           [alice],
         )
       ).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, NO_FILTERS, client), { yours: 2, more: others, applied: 1 });
+      assert.deepEqual(await countMatchViews(alice, NO_FILTERS), { yours: 2, more: others, applied: 1 });
     } finally {
       await client.query("rollback to savepoint bands");
     }
@@ -211,9 +214,12 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
     await client.end();
   });
 
+  beforeEach(() => useDatabaseForTests(client));
+  afterEach(() => useDatabaseForTests(null));
+
   it("is false for a user without a confirmed profile", async () => {
-    assert.equal(await areMatchesStale(user, client), false);
-    assert.equal(await areMatchesStale(randomUUID(), client), false);
+    assert.equal(await areMatchesStale(user), false);
+    assert.equal(await areMatchesStale(randomUUID()), false);
   });
 
   it("is true for a confirmed user never scored in full, or whose last full run failed", async () => {
@@ -221,14 +227,14 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       "update profiles set level = 'mid', wanted_roles = '{Nurse}', role_summaries = '{NULL}', scored_at = null where id = $1",
       [user],
     );
-    assert.equal(await areMatchesStale(user, client), true);
+    assert.equal(await areMatchesStale(user), true);
   });
 
   it("is false when nothing changed since their last run read the jobs, and true once a job did", async () => {
     await scoredAfterNewest(client, user, "1 second");
-    assert.equal(await areMatchesStale(user, client), false);
+    assert.equal(await areMatchesStale(user), false);
     await scoredAfterNewest(client, user, "-1 second");
-    assert.equal(await areMatchesStale(user, client), true);
+    assert.equal(await areMatchesStale(user), true);
   });
 
   it("is true once a newer match model is saved", async () => {
@@ -237,6 +243,6 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       `insert into match_models (version, trained_at, starting_point)
        values ((select coalesce(max(version), 0) + 1 from match_models), now() + interval '1 hour', 0)`,
     );
-    assert.equal(await areMatchesStale(user, client), true);
+    assert.equal(await areMatchesStale(user), true);
   });
 });

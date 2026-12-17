@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../../../client.js";
+import { databasePool } from "../../../client.js";
 
 // The search bar and filter chips, each null when off.
 export interface JobFilters {
@@ -35,9 +35,8 @@ export async function loadFeedRows(
   limit: number,
   after: [string, string] | null,
   userId: string | null,
-  db: Database = databasePool(),
 ): Promise<FeedRow[]> {
-  const { rows } = await db.query<FeedRow>(
+  const { rows } = await databasePool().query<FeedRow>(
     `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url, j.work_mode, j.employment_type,
             to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
             (select t.ai from tailored_jobs t where t.user_id = $5 and t.job_id = j.id) as tailored_in
@@ -55,8 +54,8 @@ export async function loadFeedRows(
 }
 
 // Total number of jobs in others feed as per these filters (signed out)
-export async function countFeed(filters: JobFilters, db: Database = databasePool()): Promise<number> {
-  const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from jobs j where ${PASSES_FILTERS}`, [
+export async function countFeed(filters: JobFilters): Promise<number> {
+  const { rows } = await databasePool().query<{ n: number }>(`select count(*)::int as n from jobs j where ${PASSES_FILTERS}`, [
     filters.words,
     filters.states,
     filters.modes,

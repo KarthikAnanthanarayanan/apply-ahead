@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../../../client.js";
+import { databasePool } from "../../../client.js";
 import { type FeedRow, type JobFilters, PASSES_FILTERS } from "./feed.js";
 
 export interface MatchRow extends FeedRow {
@@ -18,9 +18,8 @@ export async function loadYoursRows(
   limit: number,
   after: [number, string] | null,
   userId: string,
-  db: Database = databasePool(),
 ): Promise<MatchRow[]> {
-  const { rows } = await db.query<MatchRow>(
+  const { rows } = await databasePool().query<MatchRow>(
     `select ${CARD_COLUMNS}
      from job_matches m
      join jobs j on j.id = m.job_id
@@ -44,12 +43,8 @@ export async function countMatches(userId: string): Promise<number> {
 }
 
 // Each tab's job count for the filters: { yours: 12, more: 4031, applied: 3 }. More is every filtered job not in the other two. SIGNED IN
-export async function countMatchViews(
-  userId: string,
-  filters: JobFilters,
-  db: Database = databasePool(),
-): Promise<{ yours: number; more: number; applied: number }> {
-  const { rows } = await db.query<{ yours: number; more: number; applied: number }>(
+export async function countMatchViews(userId: string, filters: JobFilters): Promise<{ yours: number; more: number; applied: number }> {
+  const { rows } = await databasePool().query<{ yours: number; more: number; applied: number }>(
     `with mine as (
        select m.applied_at
        from job_matches m

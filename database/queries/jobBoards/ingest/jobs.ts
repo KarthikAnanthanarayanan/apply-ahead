@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../../../client.js";
+import { databasePool } from "../../../client.js";
 import type { JobRow } from "../../../../server/jobBoards/ingest/ingestJobs.js";
 
 export type StoredJobs = Map<
@@ -11,9 +11,14 @@ export type StoredJobs = Map<
 >;
 
 // for deduping (withDescriptions for the nested descriptions board so we parse that descirption -> ad right after ingestion)
-export async function loadStoredJobs(companyId: string, withDescriptions = false, db: Database = databasePool()): Promise<StoredJobs> {
+export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
   // posted_at as PostgREST wrote it ("2026-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
-  const { rows } = await db.query<{ board_job_id: string; posted_at: string; content_hash: string | null; description?: string | null }>(
+  const { rows } = await databasePool().query<{
+    board_job_id: string;
+    posted_at: string;
+    content_hash: string | null;
+    description?: string | null;
+  }>(
     `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
      from jobs
      where company_id = $1`,
@@ -31,8 +36,8 @@ export async function loadStoredJobs(companyId: string, withDescriptions = false
   );
 }
 
-export async function upsertJobRows(rows: Omit<JobRow, "raw">[], db: Database = databasePool()): Promise<void> {
-  await db.query(
+export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<void> {
+  await databasePool().query(
     `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url, description, ad, level, content_key,
                        clean_title, work_mode, employment_type, posted_at, pay, content_hash)
      select * from unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[],
@@ -65,17 +70,16 @@ export async function upsertJobRows(rows: Omit<JobRow, "raw">[], db: Database = 
 }
 
 // Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
-export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[], db: Database = databasePool()): Promise<void> {
-  await db.query(`delete from jobs where company_id = $1 and board_job_id = any ($2::text[])`, [companyId, boardJobIds]);
+export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
+  await databasePool().query(`delete from jobs where company_id = $1 and board_job_id = any ($2::text[])`, [companyId, boardJobIds]);
 }
 
 // finds jobs with no content embedding yet and uses cache logic
 export async function loadUnembeddedJobContents(
   after: string | null,
   limit: number,
-  db: Database = databasePool(),
 ): Promise<{ content_key: string; title: string; ad: string }[]> {
-  const { rows } = await db.query<{ content_key: string; title: string; ad: string }>(
+  const { rows } = await databasePool().query<{ content_key: string; title: string; ad: string }>(
     `select distinct on (j.content_key) j.content_key, j.title, j.ad
      from jobs j
      where j.content_embedding is null
@@ -90,11 +94,8 @@ export async function loadUnembeddedJobContents(
 }
 
 // Gives every job without a content embedding whose content key is one of these its embedding. How many jobs got one.
-export async function saveJobContentEmbeddings(
-  rows: { content_key: string; embedding: string }[],
-  db: Database = databasePool(),
-): Promise<number> {
-  const { rows: saved } = await db.query<{ jobs: number }>(
+export async function saveJobContentEmbeddings(rows: { content_key: string; embedding: string }[]): Promise<number> {
+  const { rows: saved } = await databasePool().query<{ jobs: number }>(
     `with saved as (
        update jobs j
        set content_embedding = e.embedding::extensions.vector
@@ -115,9 +116,8 @@ export async function loadUnembeddedJobSummaries(
   cleanTitles: string[] | null,
   after: [string, string] | null,
   limit: number,
-  db: Database = databasePool(),
 ): Promise<{ clean_title: string; level: string | null }[]> {
-  const { rows } = await db.query<{ clean_title: string; level: string | null }>(
+  const { rows } = await databasePool().query<{ clean_title: string; level: string | null }>(
     `select j.clean_title, j.level
      from jobs j
      where j.summary_embedding is null
@@ -133,11 +133,8 @@ export async function loadUnembeddedJobSummaries(
 }
 
 // Puts embeddign for every job without a summary embedding alike in clean title and level to one of these its embedding
-export async function saveJobSummaryEmbeddings(
-  rows: { clean_title: string; level: string | null; embedding: string }[],
-  db: Database = databasePool(),
-): Promise<number> {
-  const { rows: saved } = await db.query<{ jobs: number }>(
+export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<number> {
+  const { rows: saved } = await databasePool().query<{ jobs: number }>(
     `with saved as (
        update jobs j
        set summary_embedding = e.embedding::extensions.halfvec
@@ -158,9 +155,8 @@ export async function loadUnembeddedJobTitles(
   cleanTitles: string[] | null,
   after: string | null,
   limit: number,
-  db: Database = databasePool(),
 ): Promise<{ clean_title: string }[]> {
-  const { rows } = await db.query<{ clean_title: string }>(
+  const { rows } = await databasePool().query<{ clean_title: string }>(
     `select distinct j.clean_title
      from jobs j
      where j.clean_title is not null
@@ -175,11 +171,8 @@ export async function loadUnembeddedJobTitles(
 }
 
 // Saves these clean titles' embeddings in title_embeddings (cache logic again)
-export async function saveJobTitleEmbeddings(
-  rows: { clean_title: string; embedding: string }[],
-  db: Database = databasePool(),
-): Promise<void> {
-  await db.query(
+export async function saveJobTitleEmbeddings(rows: { clean_title: string; embedding: string }[]): Promise<void> {
+  await databasePool().query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,

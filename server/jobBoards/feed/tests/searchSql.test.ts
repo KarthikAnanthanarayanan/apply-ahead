@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
+import { useDatabaseForTests } from "../../../../database/client.js";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
@@ -19,16 +20,16 @@ const jobs: Record<string, string> = {};
 const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
 const feed = async (filters: Partial<JobFilters>, limit = 10) =>
-  (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
-const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters }, client);
+  (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null)).map((r) => r.job_id);
+const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters });
 const matches = (view: "yours" | "applied", filters: Partial<JobFilters> = {}) =>
-  (view === "yours" ? loadYoursRows : loadAppliedRows)({ ...NO_FILTERS, ...filters }, 10, null, user, client);
+  (view === "yours" ? loadYoursRows : loadAppliedRows)({ ...NO_FILTERS, ...filters }, 10, null, user);
 const list = async (filters: Partial<JobFilters>) => (await matches("yours", filters)).map((r) => r.job_id);
 
 const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
 
 async function viewCounts(filters: Partial<JobFilters>) {
-  const { yours, applied } = await countMatchViews(user, { ...NO_FILTERS, ...filters }, client);
+  const { yours, applied } = await countMatchViews(user, { ...NO_FILTERS, ...filters });
   return { yours, applied };
 }
 
@@ -91,13 +92,16 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     await client.end();
   });
 
+  beforeEach(() => useDatabaseForTests(client));
+  afterEach(() => useDatabaseForTests(null));
+
   it("lists matching jobs newest posted first, and pages without repeats", async () => {
     const all = [jobs.freshGrad, jobs.agencyGrad, jobs.freshGrad2, jobs.welder, jobs.grad, jobs.loose, jobs.remote, jobs.part];
     assert.deepEqual(await feed({ words: [`(^|\\W)${tag}`] }), all);
     const paged: string[] = [];
     let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const result = await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${tag}`] }, 2, cursor, null, client);
+      const result = await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${tag}`] }, 2, cursor, null);
       paged.push(...result.map((r) => r.job_id));
       if (result.length === 0) break;
       cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
@@ -109,10 +113,10 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   it("shows a recruitment agency's job in every feed, the visitor's included, under the name it's attributed to", async () => {
     const words = [`(^|\\W)${tag}`];
     // The visitor feed, and its count, found by the agency's name as well as the title.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, null, client))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, null))?.company, agency);
     assert.equal(await count({ words: ["(^|\\W)pearl recruitment", `(^|\\W)${tag}`] }), 1);
     // A signed-in user's More roles: the jobs not graded for them.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, user, client))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, user))?.company, agency);
     await client.query("savepoint agency");
     try {
       // Yours, then Applied, once it's matched.
@@ -126,11 +130,11 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   });
 
   it("pages through the whole unfiltered feed in posting order without repeats", async () => {
-    const rows = (await loadFeedRows(NO_FILTERS, 60, null, null, client)).map((r) => r.job_id);
+    const rows = (await loadFeedRows(NO_FILTERS, 60, null, null)).map((r) => r.job_id);
     const paged: string[] = [];
     let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const result = await loadFeedRows(NO_FILTERS, 15, cursor, null, client);
+      const result = await loadFeedRows(NO_FILTERS, 15, cursor, null);
       paged.push(...result.map((r) => r.job_id));
       cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
     }
@@ -166,7 +170,7 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
 
   it("counts every tab with the search words as well as the filters", async () => {
     const words = [`(^|\\W)${tag}`];
-    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, words: words }, client), { yours: 3, more: 5, applied: 0 });
+    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, words: words }), { yours: 3, more: 5, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)react"], states: ["Victoria"] }), { yours: 2, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
   });

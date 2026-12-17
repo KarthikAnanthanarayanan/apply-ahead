@@ -1,4 +1,4 @@
-import { type Database, databasePool, supabase } from "../../../client.js";
+import { databasePool, supabase } from "../../../client.js";
 import type { ConfirmedProfile } from "../../../../server/matching/profile/helpers/profileSchemas.js";
 
 // resumes.user_id references profiles, so create profile first.
@@ -9,8 +9,8 @@ export async function createProfileIfMissing(userId: string): Promise<void> {
 
 // Whether a confirmed user's matches are out of date: never scored in full, or a job changed or a model was saved since
 // the last full run read them. False without a confirmed profile.
-export async function areMatchesStale(userId: string, db: Database = databasePool()): Promise<boolean> {
-  const { rows } = await db.query<{ stale: boolean | null }>(
+export async function areMatchesStale(userId: string): Promise<boolean> {
+  const { rows } = await databasePool().query<{ stale: boolean | null }>(
     `select p.scored_at is null
               or exists (select 1 from jobs where changed_at > p.scored_at)
               or exists (select 1 from match_models where trained_at > p.scored_at) as stale
@@ -70,23 +70,18 @@ export async function saveProfile(userId: string, profile: ConfirmedProfile): Pr
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }
 
-export async function saveProfileEmbedding(userId: string, embedding: string, db: Database = databasePool()): Promise<void> {
-  await db.query("update profiles set profile_embedding = $2 where id = $1", [userId, embedding]);
+export async function saveProfileEmbedding(userId: string, embedding: string): Promise<void> {
+  await databasePool().query("update profiles set profile_embedding = $2 where id = $1", [userId, embedding]);
 }
 
 // Saves the profile's role summaries and the hash that marks it embedded.
-export async function saveRoleSummariesAndHash(
-  userId: string,
-  summaries: string[],
-  hash: string,
-  db: Database = databasePool(),
-): Promise<void> {
-  await db.query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
+export async function saveRoleSummariesAndHash(userId: string, summaries: string[], hash: string): Promise<void> {
+  await databasePool().query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
 }
 
 // Each of these summaries role_summaries doesn't have yet, once.
-export async function loadUnembeddedRoleSummaries(summaries: string[], db: Database = databasePool()): Promise<{ summary: string }[]> {
-  const { rows } = await db.query<{ summary: string }>(
+export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<{ summary: string }[]> {
+  const { rows } = await databasePool().query<{ summary: string }>(
     `select distinct summary
      from unnest($1::text[]) summary
      where not exists (select 1 from role_summaries r where r.summary = summary.summary)`,
@@ -96,11 +91,8 @@ export async function loadUnembeddedRoleSummaries(summaries: string[], db: Datab
 }
 
 // Saves these summaries' embeddings in role_summaries.
-export async function saveRoleSummaryEmbeddings(
-  rows: { summary: string; embedding: string }[],
-  db: Database = databasePool(),
-): Promise<void> {
-  await db.query(
+export async function saveRoleSummaryEmbeddings(rows: { summary: string; embedding: string }[]): Promise<void> {
+  await databasePool().query(
     `insert into role_summaries (summary, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,
@@ -109,8 +101,8 @@ export async function saveRoleSummaryEmbeddings(
 }
 
 // Each of these role titles title_embeddings doesn't have yet, once.
-export async function loadUnembeddedRoleTitles(titles: string[], db: Database = databasePool()): Promise<{ title: string }[]> {
-  const { rows } = await db.query<{ title: string }>(
+export async function loadUnembeddedRoleTitles(titles: string[]): Promise<{ title: string }[]> {
+  const { rows } = await databasePool().query<{ title: string }>(
     `select distinct title
      from unnest($1::text[]) title
      where not exists (select 1 from title_embeddings t where t.title = title.title)`,
@@ -120,8 +112,8 @@ export async function loadUnembeddedRoleTitles(titles: string[], db: Database = 
 }
 
 // Saves these role titles' embeddings in title_embeddings, which jobs with that clean title read too.
-export async function saveRoleTitleEmbeddings(rows: { title: string; embedding: string }[], db: Database = databasePool()): Promise<void> {
-  await db.query(
+export async function saveRoleTitleEmbeddings(rows: { title: string; embedding: string }[]): Promise<void> {
+  await databasePool().query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,

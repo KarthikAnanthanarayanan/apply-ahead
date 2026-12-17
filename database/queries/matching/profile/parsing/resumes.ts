@@ -1,4 +1,4 @@
-import { type Database, databasePool, supabase } from "../../../../client.js";
+import { databasePool, supabase } from "../../../../client.js";
 
 const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 
@@ -13,9 +13,9 @@ export interface ResumeRow {
   gemini_profile: unknown; // Gemini's reading once it's parsed; a new upload clears it
 }
 
-// The user's one resume.
-export async function loadResume(userId: string, db: Database = databasePool()): Promise<ResumeRow | null> {
-  const { rows } = await db.query<ResumeRow>(
+// The user's one, latest resume
+export async function loadResume(userId: string): Promise<ResumeRow | null> {
+  const { rows } = await databasePool().query<ResumeRow>(
     `select id, user_id, file_hash, to_json(uploaded_at) #>> '{}' as uploaded_at, parse_status, gemini_profile
      from resumes
      where user_id = $1`,
@@ -48,8 +48,8 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
 
 // Deletes the user's resume file once its parse is over, keeping the row, unless a newer upload, still parsing, has
 // replaced the file.
-export async function deleteResumeFile(userId: string, db: Database = databasePool()): Promise<void> {
-  const { rows } = await db.query<{ parsing: boolean }>(
+export async function deleteResumeFile(userId: string): Promise<void> {
+  const { rows } = await databasePool().query<{ parsing: boolean }>(
     `select exists (select 1 from resumes where user_id = $1 and parse_status = 'parsing') as parsing`,
     [userId],
   );
@@ -59,13 +59,8 @@ export async function deleteResumeFile(userId: string, db: Database = databasePo
 }
 
 // False when the upload was replaced or deleted, or is no longer parsing.
-export async function saveParsedProfile(
-  userId: string,
-  fileHash: string,
-  profile: unknown,
-  db: Database = databasePool(),
-): Promise<boolean> {
-  const { rowCount } = await db.query(
+export async function saveParsedProfile(userId: string, fileHash: string, profile: unknown): Promise<boolean> {
+  const { rowCount } = await databasePool().query(
     `update resumes set gemini_profile = $3::jsonb, parse_status = 'ready'
      where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,
     [userId, fileHash, JSON.stringify(profile)],
@@ -75,11 +70,11 @@ export async function saveParsedProfile(
 
 // The user is asked to upload a resume again, whatever the reason. An upload that has
 // since replaced this one is left parsing.
-export async function markResumeFailed(userId: string, fileHash: string, db: Database = databasePool()): Promise<void> {
-  await db.query(`update resumes set parse_status = 'failed' where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`, [
-    userId,
-    fileHash,
-  ]);
+export async function markResumeFailed(userId: string, fileHash: string): Promise<void> {
+  await databasePool().query(
+    `update resumes set parse_status = 'failed' where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,
+    [userId, fileHash],
+  );
 }
 
 export async function uploadResumeFile(userId: string, bytes: Uint8Array, contentType: string): Promise<void> {

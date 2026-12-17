@@ -1,0 +1,1 @@
+- Query functions never take a database parameter; tests use useDatabaseForTests.

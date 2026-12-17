@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../../../client.js";
+import { databasePool } from "../../../client.js";
 import { type JobFilters, PASSES_FILTERS } from "./feed.js";
 import { CARD_COLUMNS, type MatchRow } from "./matches.js";
 
@@ -8,9 +8,8 @@ export async function loadAppliedRows(
   limit: number,
   after: [string, string] | null,
   userId: string,
-  db: Database = databasePool(),
 ): Promise<MatchRow[]> {
-  const { rows } = await db.query<MatchRow>(
+  const { rows } = await databasePool().query<MatchRow>(
     `select ${CARD_COLUMNS}
      from job_matches m
      join jobs j on j.id = m.job_id
@@ -25,8 +24,8 @@ export async function loadAppliedRows(
 }
 
 // Saves a job to job_matches!
-export async function setApplied(userId: string, jobId: string, appliedAt: string, db: Database = databasePool()) {
-  const { rows } = await db.query<{ applied_at: string }>(
+export async function setApplied(userId: string, jobId: string, appliedAt: string) {
+  const { rows } = await databasePool().query<{ applied_at: string }>(
     `insert into job_matches (user_id, job_id, applied_at)
      select p.id, j.id, $3::timestamptz from profiles p, jobs j where p.id = $1 and j.id = $2
      on conflict (user_id, job_id) do update set applied_at = excluded.applied_at
@@ -37,8 +36,8 @@ export async function setApplied(userId: string, jobId: string, appliedAt: strin
 }
 
 // Delete job fromm apply if we didn't match it and user wrongly matched it
-export async function clearApplied(userId: string, jobId: string, db: Database = databasePool()) {
-  const { rowCount } = await db.query(
+export async function clearApplied(userId: string, jobId: string) {
+  const { rowCount } = await databasePool().query(
     `with removed as ( -- if job was originally in more roles feed
        delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null returning 1
      ), kept as ( -- if job was originally in yours feed
