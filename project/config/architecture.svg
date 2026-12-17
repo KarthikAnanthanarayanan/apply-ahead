@@ -1,0 +1,714 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2453" height="3816" viewBox="0 0 2453 3816">
+<defs>
+<marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5B5B5B"/></marker>
+<style>
+text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; text-anchor: middle; }
+.t { font-size: 16px; font-weight: 700; fill: #1F1F1F; }
+.s { font-size: 13px; fill: #6B6B6B; }
+.l { font-size: 13px; font-weight: 600; fill: #4A4A4A; }
+.h { font-size: 12px; font-weight: 700; fill: #8A8A8A; letter-spacing: 1.5px; text-anchor: start; }
+.a { fill: none; stroke: #5B5B5B; stroke-width: 1.6; marker-end: url(#h); }
+.b { fill: none; stroke: #5B5B5B; stroke-width: 1.6; }
+</style>
+</defs>
+<rect width="2453" height="3816" fill="#FFFFFF"/>
+<text x="56" y="48" class="h">WEEKLY DISCOVERY: SEARCH THE NEWEST SNAPSHOT</text>
+<rect x="56" y="70" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="103" class="t">Weekly trigger</text>
+<text x="151" y="125" class="s">pg-boss cron · Sat 10am</text>
+<rect x="295" y="70" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="103" class="t">Discovery queue</text>
+<text x="390" y="125" class="s">exclusive · 12 h · 1 retry 1 h</text>
+<rect x="534" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="103" class="t">Newest snapshot</text>
+<text x="629" y="125" class="s">Common Crawl index id</text>
+<rect x="773" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="103" class="t">Already searched?</text>
+<text x="868" y="125" class="s">crawl_runs · stop if so</text>
+<rect x="1012" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="103" class="t">Load index blocks</text>
+<text x="1107" y="125" class="s">cluster.idx · 120 s timeout</text>
+<rect x="1251" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="103" class="t">Read the blocks</text>
+<text x="1346" y="125" class="s">15 URL patterns · 10 boards</text>
+<rect x="1490" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="103" class="t">Busy or failing</text>
+<text x="1585" y="125" class="s">1 s apart · 5 tries · 5 s</text>
+<rect x="1729" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="103" class="t">Retry failed blocks</text>
+<text x="1824" y="125" class="s">once more, else run fails</text>
+<rect x="1968" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="103" class="t">Read board ids</text>
+<text x="2063" y="125" class="s">no private · no site paths</text>
+<rect x="2207" y="70" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="103" class="t">Skip saved boards</text>
+<text x="2302" y="125" class="s">already in companies</text>
+<path d="M246,108 L295,108" class="a"/>
+<path d="M485,108 L534,108" class="a"/>
+<path d="M724,108 L773,108" class="a"/>
+<path d="M963,108 L1012,108" class="a"/>
+<path d="M1202,108 L1251,108" class="a"/>
+<path d="M1441,108 L1490,108" class="a"/>
+<path d="M1680,108 L1729,108" class="a"/>
+<path d="M1919,108 L1968,108" class="a"/>
+<path d="M2158,108 L2207,108" class="a"/>
+<text x="56" y="224" class="h">WEEKLY DISCOVERY: VERIFY AND SAVE</text>
+<rect x="56" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="279" class="t">Each board in turn</text>
+<text x="151" y="301" class="s">boards at once · 1 s apart</text>
+<rect x="295" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="279" class="t">Host lock</text>
+<text x="390" y="301" class="s">shared with the nightly sync</text>
+<rect x="534" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="279" class="t">Fetch its jobs</text>
+<text x="629" y="301" class="s">the board's public API</text>
+<rect x="773" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="279" class="t">Retry rate-limited</text>
+<text x="868" y="301" class="s">once more after 60 s</text>
+<rect x="1012" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="279" class="t">Keep AU boards</text>
+<text x="1107" y="301" class="s">at least one Australian job</text>
+<rect x="1251" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="279" class="t">Save companies</text>
+<text x="1346" y="301" class="s">upsert into companies</text>
+<rect x="1490" y="246" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="279" class="t">Record snapshot</text>
+<text x="1585" y="301" class="s">crawl_runs · counts</text>
+<path d="M246,284 L295,284" class="a"/>
+<path d="M485,284 L534,284" class="a"/>
+<path d="M724,284 L773,284" class="a"/>
+<path d="M963,284 L1012,284" class="a"/>
+<path d="M1202,284 L1251,284" class="a"/>
+<path d="M1441,284 L1490,284" class="a"/>
+<text x="56" y="400" class="h">NIGHTLY JOB SYNC: DISPATCH</text>
+<rect x="56" y="422" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="455" class="t">Nightly trigger</text>
+<text x="151" y="477" class="s">pg-boss cron · 3am Sydney</text>
+<rect x="295" y="422" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="455" class="t">Dispatch queue</text>
+<text x="390" y="477" class="s">exclusive · 15 min · 1 retry</text>
+<rect x="534" y="422" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="455" class="t">Load companies</text>
+<text x="629" y="477" class="s">every company, every night</text>
+<rect x="773" y="422" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="455" class="t">Group by board</text>
+<text x="868" y="477" class="s">13 job boards</text>
+<rect x="1012" y="422" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="455" class="t">Queue each company</text>
+<text x="1107" y="477" class="s">500 an insert · company key</text>
+<rect x="1251" y="422" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="455" class="t">None queued?</text>
+<text x="1346" y="477" class="s">queue embed-jobs at once</text>
+<path d="M246,460 L295,460" class="a"/>
+<path d="M485,460 L534,460" class="a"/>
+<path d="M724,460 L773,460" class="a"/>
+<path d="M963,460 L1012,460" class="a"/>
+<path d="M1202,460 L1251,460" class="a"/>
+<text x="56" y="576" class="h">SYNC QUEUES, ALL AT ONCE</text>
+<rect x="56" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="631" class="t">Workday</text>
+<text x="151" y="653" class="s">5 workers · lock per tenant</text>
+<rect x="295" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="631" class="t">BambooHR</text>
+<text x="390" y="653" class="s">5 workers · own host each</text>
+<rect x="534" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="629" y="631" class="t">Teamtailor</text>
+<text x="629" y="653" class="s">5 workers · own host each</text>
+<rect x="773" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="868" y="631" class="t">Greenhouse</text>
+<text x="868" y="653" class="s">1 worker · one API host</text>
+<rect x="1012" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1107" y="631" class="t">Lever</text>
+<text x="1107" y="653" class="s">1 worker · US and EU hosts</text>
+<rect x="1251" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1346" y="631" class="t">Ashby</text>
+<text x="1346" y="653" class="s">1 worker · one API host</text>
+<rect x="1490" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1585" y="631" class="t">Workable</text>
+<text x="1585" y="653" class="s">1 worker · one API host</text>
+<rect x="1729" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1824" y="631" class="t">SmartRecruiters</text>
+<text x="1824" y="653" class="s">1 worker · one API host</text>
+<rect x="1968" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="2063" y="631" class="t">Rippling</text>
+<text x="2063" y="653" class="s">1 worker · one API host</text>
+<rect x="2207" y="598" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="2302" y="631" class="t">JobAdder</text>
+<text x="2302" y="653" class="s">1 worker · one API host</text>
+<text x="56" y="752" class="h">SYNC QUEUES, CONTINUED</text>
+<rect x="56" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="807" class="t">Oracle</text>
+<text x="151" y="829" class="s">1 worker · one API host</text>
+<rect x="295" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="807" class="t">Prosple</text>
+<text x="390" y="829" class="s">1 worker · one API host</text>
+<rect x="534" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="629" y="807" class="t">Every sync queue</text>
+<text x="629" y="829" class="s">sync-{board}-jobs · singleton</text>
+<rect x="1012" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1107" y="807" class="t">Expiry and retry</text>
+<text x="1107" y="829" class="s">2 h · 1 retry after 15 min</text>
+<rect x="1251" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1346" y="807" class="t">Finished jobs</text>
+<text x="1346" y="829" class="s">kept 2 days, not 7</text>
+<rect x="1490" y="774" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1585" y="807" class="t">Worker cap</text>
+<text x="1585" y="829" class="s">SYNC_CONCURRENCY_MAX</text>
+<text x="56" y="928" class="h">EVERY SYNC JOB: ONE COMPANY, FETCHED</text>
+<rect x="56" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="983" class="t">Host lock</text>
+<text x="151" y="1005" class="s">one company per host at once</text>
+<rect x="295" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="983" class="t">Load stored jobs</text>
+<text x="390" y="1005" class="s">ids · dates · ads, first</text>
+<rect x="534" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="983" class="t">Board slot</text>
+<text x="629" y="1005" class="s">1 s between company starts</text>
+<rect x="773" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="983" class="t">Fetch job board</text>
+<text x="868" y="1005" class="s">15 s · 429/503 tried 5 times</text>
+<rect x="1012" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="983" class="t">Skip known asks</text>
+<text x="1107" y="1005" class="s">stored Workday ads · names</text>
+<rect x="1251" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="983" class="t">Fetch failed?</text>
+<text x="1346" y="1005" class="s">last try: fetch_failures + 1</text>
+<rect x="1490" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="983" class="t">Name the company</text>
+<text x="1585" y="1005" class="s">placeholder names only</text>
+<rect x="1729" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="983" class="t">Filter jobs</text>
+<text x="1824" y="1005" class="s">Australia · apply link</text>
+<rect x="1968" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="983" class="t">Keep every posting</text>
+<text x="2063" y="1005" class="s">one row per board job id</text>
+<rect x="2207" y="950" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="983" class="t">Record fetch</text>
+<text x="2302" y="1005" class="s">fetch_failures back to 0</text>
+<path d="M246,988 L295,988" class="a"/>
+<path d="M485,988 L534,988" class="a"/>
+<path d="M724,988 L773,988" class="a"/>
+<path d="M963,988 L1012,988" class="a"/>
+<path d="M1202,988 L1251,988" class="a"/>
+<path d="M1441,988 L1490,988" class="a"/>
+<path d="M1680,988 L1729,988" class="a"/>
+<path d="M1919,988 L1968,988" class="a"/>
+<path d="M2158,988 L2207,988" class="a"/>
+<text x="56" y="1104" class="h">EVERY SYNC JOB: ADS READ AND SAVED</text>
+<rect x="56" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="1159" class="t">Fetch missing ads</text>
+<text x="151" y="1181" class="s">7 boards · 1 s apart</text>
+<rect x="295" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="1159" class="t">Fill from the ad</text>
+<text x="390" y="1181" class="s">work mode · job type</text>
+<rect x="534" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="1159" class="t">Drop closed ads</text>
+<text x="629" y="1181" class="s">says applications closed</text>
+<rect x="773" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="1159" class="t">Rekey stored jobs</text>
+<text x="868" y="1181" class="s">same job, new key</text>
+<rect x="1012" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="1159" class="t">Skip unchanged</text>
+<text x="1107" y="1181" class="s">content_hash · read v6</text>
+<rect x="1251" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="1159" class="t">Drop boilerplate</text>
+<text x="1346" y="1181" class="s">employer's repeated text</text>
+<rect x="1490" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="1159" class="t">Read the ads</text>
+<text x="1585" y="1181" class="s">facts · summary · clean title</text>
+<rect x="1729" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="1159" class="t">Save in batches</text>
+<text x="1824" y="1181" class="s">50 a batch · upsert</text>
+<rect x="1968" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="1159" class="t">Copy embeddings</text>
+<text x="2063" y="1181" class="s">trigger · same ad or summary</text>
+<rect x="2207" y="1126" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="1159" class="t">Stamp changed_at</text>
+<text x="2302" y="1181" class="s">trigger · real changes only</text>
+<path d="M246,1164 L295,1164" class="a"/>
+<path d="M485,1164 L534,1164" class="a"/>
+<path d="M724,1164 L773,1164" class="a"/>
+<path d="M963,1164 L1012,1164" class="a"/>
+<path d="M1202,1164 L1251,1164" class="a"/>
+<path d="M1441,1164 L1490,1164" class="a"/>
+<path d="M1680,1164 L1729,1164" class="a"/>
+<path d="M1919,1164 L1968,1164" class="a"/>
+<path d="M2158,1164 L2207,1164" class="a"/>
+<text x="56" y="1280" class="h">EVERY SYNC JOB: CLOSE AND HAND ON</text>
+<rect x="56" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="1335" class="t">Bad batch?</text>
+<text x="151" y="1357" class="s">save its rows one by one</text>
+<rect x="295" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="1335" class="t">Close old jobs</text>
+<text x="390" y="1357" class="s">not listed: deleted</text>
+<rect x="534" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="1335" class="t">Empty listing?</text>
+<text x="629" y="1357" class="s">kept 1 night, then deleted</text>
+<rect x="773" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="1335" class="t">Any errors?</text>
+<text x="868" y="1357" class="s">retried once after 15 min</text>
+<rect x="1012" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="1335" class="t">Settle the job</text>
+<text x="1107" y="1357" class="s">complete or fail, last try</text>
+<rect x="1251" y="1302" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="1335" class="t">Last sync done?</text>
+<text x="1346" y="1357" class="s">none unfinished in 13 queues</text>
+<rect x="1490" y="1302" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1585" y="1335" class="t">Queue embed-jobs</text>
+<text x="1585" y="1357" class="s">once · singleton key</text>
+<path d="M246,1340 L295,1340" class="a"/>
+<path d="M485,1340 L534,1340" class="a"/>
+<path d="M724,1340 L773,1340" class="a"/>
+<path d="M963,1340 L1012,1340" class="a"/>
+<path d="M1202,1340 L1251,1340" class="a"/>
+<path d="M1441,1340 L1490,1340" class="a"/>
+<text x="56" y="1456" class="h">AFTER THE SYNCS</text>
+<rect x="56" y="1478" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="1511" class="t">Embed queue</text>
+<text x="151" y="1533" class="s">exclusive · 2 h · 1 retry</text>
+<rect x="295" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="1511" class="t">Batch API</text>
+<text x="390" y="1533" class="s">half price · polled every 30 s</text>
+<rect x="534" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="1511" class="t">Embed job ads</text>
+<text x="629" y="1533" class="s">2,000 a page · 768 dims</text>
+<rect x="773" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="1511" class="t">Embed summaries</text>
+<text x="868" y="1533" class="s">5,000 a page · 128 dims</text>
+<rect x="1012" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="1511" class="t">Embed titles</text>
+<text x="1107" y="1533" class="s">5,000 a request · 128 dims</text>
+<rect x="1251" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="1511" class="t">Some failed?</text>
+<text x="1346" y="1533" class="s">tried again next night</text>
+<rect x="1490" y="1478" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1585" y="1511" class="t">Cleanse queue</text>
+<text x="1585" y="1533" class="s">exclusive · 30 min · 1 retry</text>
+<rect x="1729" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="1511" class="t">Delete companies</text>
+<text x="1824" y="1533" class="s">fetch_failures ≥ 3 · with jobs</text>
+<rect x="1968" y="1478" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="1511" class="t">Forget feedback</text>
+<text x="2063" y="1533" class="s">not updated in 90 days</text>
+<path d="M246,1516 L295,1516" class="a"/>
+<path d="M485,1516 L534,1516" class="a"/>
+<path d="M724,1516 L773,1516" class="a"/>
+<path d="M963,1516 L1012,1516" class="a"/>
+<path d="M1202,1516 L1251,1516" class="a"/>
+<path d="M1441,1516 L1490,1516" class="a"/>
+<path d="M1680,1516 L1729,1516" class="a"/>
+<path d="M1919,1516 L1968,1516" class="a"/>
+<text x="56" y="1632" class="h">NIGHTLY RECALIBRATION</text>
+<rect x="56" y="1654" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="1687" class="t">Nightly trigger</text>
+<text x="151" y="1709" class="s">pg-boss cron · 1am Sydney</text>
+<rect x="295" y="1654" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="1687" class="t">Recalibrate queue</text>
+<text x="390" y="1709" class="s">exclusive · 1 h · 1 retry</text>
+<rect x="534" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="1687" class="t">Load feedback</text>
+<text x="629" y="1709" class="s">applies · sightings</text>
+<rect x="773" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="1687" class="t">Enough new?</text>
+<text x="868" y="1709" class="s">300 applies · 50 users</text>
+<rect x="1012" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="1687" class="t">Turn into lessons</text>
+<text x="1107" y="1709" class="s">apply GOOD · seen BAD 0.25</text>
+<rect x="1251" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="1687" class="t">Guards</text>
+<text x="1346" y="1709" class="s">day-old accounts · 3 in 60 s</text>
+<rect x="1490" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="1687" class="t">Split by time</text>
+<text x="1585" y="1709" class="s">oldest 80% · newest 20%</text>
+<rect x="1729" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="1687" class="t">Learn weights</text>
+<text x="1824" y="1709" class="s">25 per user · move ≤ 20%</text>
+<rect x="1968" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="1687" class="t">Keep if better</text>
+<text x="2063" y="1709" class="s">no more mistakes on 20%</text>
+<rect x="2207" y="1654" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="1687" class="t">Save version</text>
+<text x="2302" y="1709" class="s">match_models</text>
+<path d="M246,1692 L295,1692" class="a"/>
+<path d="M485,1692 L534,1692" class="a"/>
+<path d="M724,1692 L773,1692" class="a"/>
+<path d="M963,1692 L1012,1692" class="a"/>
+<path d="M1202,1692 L1251,1692" class="a"/>
+<path d="M1441,1692 L1490,1692" class="a"/>
+<path d="M1680,1692 L1729,1692" class="a"/>
+<path d="M1919,1692 L1968,1692" class="a"/>
+<path d="M2158,1692 L2207,1692" class="a"/>
+<text x="56" y="1808" class="h">SIGN IN</text>
+<rect x="56" y="1830" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="151" y="1863" class="t">Open the app</text>
+<text x="151" y="1885" class="s">React 19 · Vite SPA</text>
+<rect x="295" y="1830" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="390" y="1863" class="t">Sign in</text>
+<text x="390" y="1885" class="s">Google · Microsoft</text>
+<rect x="534" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="1863" class="t">Supabase Auth</text>
+<text x="629" y="1885" class="s">OAuth · PKCE · linked by email</text>
+<rect x="773" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="1863" class="t">Session</text>
+<text x="868" y="1885" class="s">JWT · refreshed · stored</text>
+<rect x="1012" y="1830" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="1107" y="1863" class="t">Signed-in app</text>
+<text x="1107" y="1885" class="s">back on their page</text>
+<rect x="1251" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="1863" class="t">Call the API</text>
+<text x="1346" y="1885" class="s">GET /profile · Bearer token</text>
+<rect x="1490" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="1863" class="t">Rate limit</text>
+<text x="1585" y="1885" class="s">600 a minute per IP</text>
+<rect x="1729" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="1863" class="t">Check the token</text>
+<text x="1824" y="1885" class="s">ES256 · JWKS · no request</text>
+<rect x="1968" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="1863" class="t">Stale matches?</text>
+<text x="2063" y="1885" class="s">no run · job · model newer</text>
+<rect x="2207" y="1830" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="1863" class="t">Score now</text>
+<text x="2302" y="1885" class="s">changed jobs only</text>
+<path d="M246,1868 L295,1868" class="a"/>
+<path d="M485,1868 L534,1868" class="a"/>
+<path d="M724,1868 L773,1868" class="a"/>
+<path d="M963,1868 L1012,1868" class="a"/>
+<path d="M1202,1868 L1251,1868" class="a"/>
+<path d="M1441,1868 L1490,1868" class="a"/>
+<path d="M1680,1868 L1729,1868" class="a"/>
+<path d="M1919,1868 L1968,1868" class="a"/>
+<path d="M2158,1868 L2207,1868" class="a"/>
+<text x="56" y="1984" class="h">RESUME UPLOAD</text>
+<rect x="56" y="2006" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="151" y="2039" class="t">Upload resume</text>
+<text x="151" y="2061" class="s">PDF · DOCX · 10 MB</text>
+<rect x="295" y="2006" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="2039" class="t">Rate limit</text>
+<text x="390" y="2061" class="s">10 uploads an hour</text>
+<rect x="534" y="2006" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="2039" class="t">Check the file</text>
+<text x="629" y="2061" class="s">not empty · magic bytes</text>
+<rect x="773" y="2006" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="2039" class="t">Uploaded before?</text>
+<text x="868" y="2061" class="s">SHA-256 · reuse its parse</text>
+<rect x="1012" y="2006" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="2039" class="t">Daily cap</text>
+<text x="1107" y="2061" class="s">5 new resumes in 24 h</text>
+<rect x="1251" y="2006" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="2039" class="t">Store the file</text>
+<text x="1346" y="2061" class="s">resumes bucket</text>
+<rect x="1490" y="2006" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="1585" y="2039" class="t">Queue parse</text>
+<text x="1585" y="2061" class="s">newest upload replaces</text>
+<path d="M246,2044 L295,2044" class="a"/>
+<path d="M485,2044 L534,2044" class="a"/>
+<path d="M724,2044 L773,2044" class="a"/>
+<path d="M963,2044 L1012,2044" class="a"/>
+<path d="M1202,2044 L1251,2044" class="a"/>
+<path d="M1441,2044 L1490,2044" class="a"/>
+<text x="56" y="2160" class="h">RESUME PARSE</text>
+<rect x="56" y="2182" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="2215" class="t">Parse queue</text>
+<text x="151" y="2237" class="s">stately · 15 min · 2 retries</text>
+<rect x="295" y="2182" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="390" y="2215" class="t">50 parse workers</text>
+<text x="390" y="2237" class="s">woken by NOTIFY · poll 30 s</text>
+<rect x="534" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="2215" class="t">Newer upload?</text>
+<text x="629" y="2237" class="s">fail it · delete its file</text>
+<rect x="773" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="2215" class="t">Download file</text>
+<text x="868" y="2237" class="s">gone: ask for it again</text>
+<rect x="1012" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="2215" class="t">Read the text</text>
+<text x="1107" y="2237" class="s">8 readers · 256 MB · 30 s</text>
+<rect x="1251" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="2215" class="t">Enough text?</text>
+<text x="1346" y="2237" class="s">200 chars · first 30,000</text>
+<rect x="1490" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="2215" class="t">Looks like resume?</text>
+<text x="1585" y="2237" class="s">sections · a year · contact</text>
+<rect x="1729" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="2215" class="t">Ask Gemini</text>
+<text x="1824" y="2237" class="s">kept to the schema · used as is</text>
+<rect x="1968" y="2182" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="2215" class="t">Save the parse</text>
+<text x="2063" y="2237" class="s">then delete the file</text>
+<path d="M246,2220 L295,2220" class="a"/>
+<path d="M485,2220 L534,2220" class="a"/>
+<path d="M724,2220 L773,2220" class="a"/>
+<path d="M963,2220 L1012,2220" class="a"/>
+<path d="M1202,2220 L1251,2220" class="a"/>
+<path d="M1441,2220 L1490,2220" class="a"/>
+<path d="M1680,2220 L1729,2220" class="a"/>
+<path d="M1919,2220 L1968,2220" class="a"/>
+<text x="56" y="2336" class="h">PROFILE</text>
+<rect x="56" y="2358" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="151" y="2391" class="t">Parsing screen</text>
+<text x="151" y="2413" class="s">GET /resume every 1.5 s</text>
+<rect x="295" y="2358" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="390" y="2391" class="t">Review details</text>
+<text x="390" y="2413" class="s">roles · level · history</text>
+<rect x="534" y="2358" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="629" y="2391" class="t">Confirm details</text>
+<text x="629" y="2413" class="s">20 an hour · 64 KB · checked</text>
+<rect x="773" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="2391" class="t">Save profile</text>
+<text x="868" y="2413" class="s">profiles · level · details</text>
+<rect x="1012" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="2391" class="t">Role summaries</text>
+<text x="1107" y="2413" class="s">embed new only · 128 dims</text>
+<rect x="1251" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="2391" class="t">Role titles</text>
+<text x="1346" y="2413" class="s">embed new only · shared</text>
+<rect x="1490" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="2391" class="t">Profile text</text>
+<text x="1585" y="2413" class="s">embed when its hash changes</text>
+<rect x="1729" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="2391" class="t">Save roles</text>
+<text x="1824" y="2413" class="s">with their summaries</text>
+<rect x="1968" y="2358" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="2391" class="t">Score now</text>
+<text x="2063" y="2413" class="s">every job · in the request</text>
+<path d="M246,2396 L295,2396" class="a"/>
+<path d="M485,2396 L534,2396" class="a"/>
+<path d="M724,2396 L773,2396" class="a"/>
+<path d="M963,2396 L1012,2396" class="a"/>
+<path d="M1202,2396 L1251,2396" class="a"/>
+<path d="M1441,2396 L1490,2396" class="a"/>
+<path d="M1680,2396 L1729,2396" class="a"/>
+<path d="M1919,2396 L1968,2396" class="a"/>
+<text x="56" y="2512" class="h">MATCHING</text>
+<rect x="56" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="2567" class="t">In the API</text>
+<text x="151" y="2589" class="s">confirm · open · apply</text>
+<rect x="295" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="2567" class="t">Database pool</text>
+<text x="390" y="2589" class="s">6 shared connections</text>
+<rect x="534" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="2567" class="t">Read profile</text>
+<text x="629" y="2589" class="s">roles · resume · model</text>
+<rect x="773" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="2567" class="t">Same inputs?</text>
+<text x="868" y="2589" class="s">yes: changed jobs only</text>
+<rect x="1012" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="2567" class="t">Score in SQL</text>
+<text x="1107" y="2589" class="s">one statement · parallel scan</text>
+<rect x="1251" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="2567" class="t">Role match</text>
+<text x="1346" y="2589" class="s">summaries · titles</text>
+<rect x="1490" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="2567" class="t">Ad fit</text>
+<text x="1585" y="2589" class="s">vs their average fit</text>
+<rect x="1729" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="2567" class="t">Level · stage</text>
+<text x="1824" y="2589" class="s">2+ up · intern then grad</text>
+<rect x="1968" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="2567" class="t">Logistic model</text>
+<text x="2063" y="2589" class="s">chance · saved weights</text>
+<rect x="2207" y="2534" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="2567" class="t">Score</text>
+<text x="2302" y="2589" class="s">0-100 curve</text>
+<path d="M246,2572 L295,2572" class="a"/>
+<path d="M485,2572 L534,2572" class="a"/>
+<path d="M724,2572 L773,2572" class="a"/>
+<path d="M963,2572 L1012,2572" class="a"/>
+<path d="M1202,2572 L1251,2572" class="a"/>
+<path d="M1441,2572 L1490,2572" class="a"/>
+<path d="M1680,2572 L1729,2572" class="a"/>
+<path d="M1919,2572 L1968,2572" class="a"/>
+<path d="M2158,2572 L2207,2572" class="a"/>
+<text x="56" y="2688" class="h">MATCHING: SAVE</text>
+<rect x="56" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="2743" class="t">Yours</text>
+<text x="151" y="2765" class="s">score ≥ 30 · at least 250</text>
+<rect x="295" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="2743" class="t">Save in batches</text>
+<text x="390" y="2765" class="s">100 each · at once</text>
+<rect x="534" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="2743" class="t">Remove the rest</text>
+<text x="629" y="2765" class="s">rows with feedback kept</text>
+<rect x="773" y="2710" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="2743" class="t">Save state</text>
+<text x="868" y="2765" class="s">key · averages · time</text>
+<path d="M246,2748 L295,2748" class="a"/>
+<path d="M485,2748 L534,2748" class="a"/>
+<path d="M724,2748 L773,2748" class="a"/>
+<text x="56" y="2864" class="h">SIGNED-IN REQUESTS</text>
+<rect x="56" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="151" y="2919" class="t">Browse matches</text>
+<text x="151" y="2941" class="s">GET /jobs/yours · /applied</text>
+<rect x="295" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="2919" class="t">Page of matches</text>
+<text x="390" y="2941" class="s">30 a page · 100 at most</text>
+<rect x="534" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="629" y="2919" class="t">More roles</text>
+<text x="629" y="2941" class="s">GET /jobs/more</text>
+<rect x="773" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="868" y="2919" class="t">Seen jobs</text>
+<text x="868" y="2941" class="s">top 20 · 800 ms on screen</text>
+<rect x="1012" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="2919" class="t">Send seen</text>
+<text x="1107" y="2941" class="s">every 15 s · 50 ids · 30/min</text>
+<rect x="1251" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="1346" y="2919" class="t">Apply or undo</text>
+<text x="1346" y="2941" class="s">120 a minute</text>
+<rect x="1490" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="2919" class="t">Record apply</text>
+<text x="1585" y="2941" class="s">feedback for retraining</text>
+<rect x="1729" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="2919" class="t">Top up Yours</text>
+<text x="1824" y="2941" class="s">full run · in the request</text>
+<path d="M246,2924 L295,2924" class="a"/>
+<path d="M963,2924 L1012,2924" class="a"/>
+<path d="M1441,2924 L1490,2924" class="a"/>
+<path d="M1680,2924 L1729,2924" class="a"/>
+<rect x="1968" y="2886" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="2063" y="2919" class="t">Tailor resume</text>
+<text x="2063" y="2941" class="s">GET /tailor/:jobId</text>
+<rect x="2207" y="2886" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2302" y="2919" class="t">Build prompt</text>
+<text x="2302" y="2941" class="s">ad + profile · AI links</text>
+<path d="M2158,2924 L2207,2924" class="a"/>
+<text x="56" y="3040" class="h">SIGNED OUT</text>
+<rect x="56" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="151" y="3095" class="t">Open the site</text>
+<text x="151" y="3117" class="s">no account needed</text>
+<rect x="295" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="3095" class="t">Rate limit</text>
+<text x="390" y="3117" class="s">120 a minute per IP</text>
+<rect x="534" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="3095" class="t">Job feed</text>
+<text x="629" y="3117" class="s">GET /jobs/more · keyword ?q=</text>
+<rect x="773" y="3062" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="868" y="3095" class="t">Public job list</text>
+<text x="868" y="3117" class="s">newest first · 30 a page</text>
+<rect x="1012" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="1107" y="3095" class="t">Stats</text>
+<text x="1107" y="3117" class="s">GET /stats · 60/min per IP</text>
+<path d="M246,3100 L295,3100" class="a"/>
+<path d="M485,3100 L534,3100" class="a"/>
+<path d="M724,3100 L773,3100" class="a"/>
+<text x="56" y="3216" class="h">BOARD REQUEST RULES</text>
+<rect x="56" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="3271" class="t">Board API timeout</text>
+<text x="151" y="3293" class="s">15 s a request</text>
+<rect x="295" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="3271" class="t">Busy board</text>
+<text x="390" y="3293" class="s">429/503: 2 s doubling · 5</text>
+<rect x="534" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="3271" class="t">Longest wait</text>
+<text x="629" y="3293" class="s">60 s, else next night</text>
+<rect x="773" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="3271" class="t">Pages</text>
+<text x="868" y="3293" class="s">1 s apart</text>
+<rect x="1012" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="3271" class="t">Company starts</text>
+<text x="1107" y="3293" class="s">1 s apart per board</text>
+<rect x="1251" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="3271" class="t">Host lock</text>
+<text x="1346" y="3293" class="s">one company per host</text>
+<text x="56" y="3392" class="h">GEMINI LIMITS</text>
+<rect x="56" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="151" y="3447" class="t">Generate limit</text>
+<text x="151" y="3469" class="s">150 a minute · 60 at once</text>
+<rect x="295" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="3447" class="t">Embed limit</text>
+<text x="390" y="3469" class="s">1,000 texts/min · 12 at once</text>
+<rect x="534" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="3447" class="t">Refused (429 · 503)</text>
+<text x="629" y="3469" class="s">1 s, 2 s · 3 tries</text>
+<rect x="773" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="868" y="3447" class="t">Gemini’s wait</text>
+<text x="868" y="3469" class="s">retryDelay, at most 5 min</text>
+<rect x="1012" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="3447" class="t">Daily quota</text>
+<text x="1107" y="3469" class="s">model skipped for 1 h</text>
+<rect x="1251" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="3447" class="t">Waiting</text>
+<text x="1346" y="3469" class="s">woken when room frees up</text>
+<rect x="1490" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="3447" class="t">Embed request</text>
+<text x="1585" y="3469" class="s">100 texts · 768 dims</text>
+<rect x="1729" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="3447" class="t">Request timeout</text>
+<text x="1824" y="3469" class="s">120 s</text>
+<text x="56" y="3568" class="h">WORKER PROCESS AND DATABASE CONNECTIONS</text>
+<rect x="56" y="3590" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="151" y="3623" class="t">One worker</text>
+<text x="151" y="3645" class="s">every queue · graceful stop</text>
+<rect x="295" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="390" y="3623" class="t">On start</text>
+<text x="390" y="3645" class="s">fill missing role summaries</text>
+<rect x="534" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="629" y="3623" class="t">Warm readers</text>
+<text x="629" y="3645" class="s">8 resume readers ready</text>
+<rect x="773" y="3590" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="868" y="3623" class="t">Schedules</text>
+<text x="868" y="3645" class="s">always on · Sydney time</text>
+<rect x="1012" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1107" y="3623" class="t">Session pooler</text>
+<text x="1107" y="3645" class="s">15 clients in all</text>
+<rect x="1251" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1346" y="3623" class="t">Worker pg-boss</text>
+<text x="1346" y="3645" class="s">3 + 1 LISTEN connection</text>
+<rect x="1490" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1585" y="3623" class="t">Matching pool</text>
+<text x="1585" y="3645" class="s">6 connections</text>
+<rect x="1729" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="1824" y="3623" class="t">API pg-boss</text>
+<text x="1824" y="3645" class="s">2 · sends jobs only</text>
+<rect x="1968" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="2063" y="3623" class="t">Left for scripts</text>
+<text x="2063" y="3645" class="s">3 · migrations by hand</text>
+<path d="M2302,146 L2302,194 L28,194 L28,284 L56,284" class="a"/>
+<path d="M1346,322 L1346,370 L629,370 L629,422" class="a"/>
+<text x="987" y="363" class="l" style="text-anchor:middle">new companies join the next sync</text>
+<path d="M1107,498 L1107,546 L28,546 L28,812 L56,812" class="a"/>
+<path d="M1107,546 L2302,546" class="b"/>
+<path d="M390,546 L390,598" class="a"/>
+<path d="M629,546 L629,598" class="a"/>
+<path d="M868,546 L868,598" class="a"/>
+<path d="M1107,546 L1107,598" class="a"/>
+<path d="M1346,546 L1346,598" class="a"/>
+<path d="M1585,546 L1585,598" class="a"/>
+<path d="M1824,546 L1824,598" class="a"/>
+<path d="M2063,546 L2063,598" class="a"/>
+<path d="M2302,546 L2302,598" class="a"/>
+<path d="M28,636 L56,636" class="a"/>
+<path d="M28,722 L629,722" class="b"/>
+<path d="M390,722 L390,774" class="a"/>
+<path d="M629,722 L629,774" class="a"/>
+<text x="1585" y="539" class="l" style="text-anchor:middle">one job per company, on its board's queue</text>
+<path d="M151,850 L151,898" class="b"/>
+<path d="M390,850 L390,898" class="b"/>
+<path d="M629,850 L629,898" class="b"/>
+<path d="M629,898 L28,898 L28,988 L56,988" class="a"/>
+<text x="641" y="891" class="l" style="text-anchor:start">each worker syncs one company at a time</text>
+<path d="M2302,1026 L2302,1074 L28,1074 L28,1164 L56,1164" class="a"/>
+<path d="M2302,1202 L2302,1250 L28,1250 L28,1340 L56,1340" class="a"/>
+<path d="M1585,1378 L1585,1426 L28,1426 L28,1516 L56,1516" class="a"/>
+<text x="806" y="1419" class="l" style="text-anchor:middle">once every sync is done</text>
+<path d="M2397,1164 L2425,1164 L2425,1790 L2078,1790 L2078,1830" class="a"/>
+<text x="2251" y="1783" class="l" style="text-anchor:middle">a job changed</text>
+<path d="M2302,1730 L2302,1760 L2048,1760 L2048,1830" class="a"/>
+<text x="2155" y="1753" class="l" style="text-anchor:middle">a newer model</text>
+<path d="M1107,1906 L1107,1954 L28,1954 L28,2044 L56,2044" class="a"/>
+<text x="567" y="1947" class="l" style="text-anchor:middle">new user</text>
+<path d="M1585,2082 L1585,2130 L28,2130 L28,2220 L56,2220" class="a"/>
+<path d="M2063,2258 L2063,2306 L28,2306 L28,2396 L56,2396" class="a"/>
+<path d="M2063,2434 L2063,2458 L176,2458 L176,2534" class="a"/>
+<text x="1107" y="2451" class="l" style="text-anchor:middle">full run, right away</text>
+<path d="M2397,1868 L2425,1868 L2425,2484 L216,2484 L216,2534" class="a"/>
+<text x="1824" y="2477" class="l" style="text-anchor:middle">if stale: changed jobs only</text>
+<path d="M2302,2610 L2302,2658 L28,2658 L28,2748 L56,2748" class="a"/>
+<path d="M868,2786 L868,2834 L28,2834 L28,2924 L56,2924" class="a"/>
+<rect x="56" y="3756" width="28" height="20" rx="5" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="96" y="3771" class="l" style="text-anchor:start">What a user does</text>
+<rect x="416" y="3756" width="28" height="20" rx="5" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="456" y="3771" class="l" style="text-anchor:start">Schedules, queues and workers</text>
+<rect x="776" y="3756" width="28" height="20" rx="5" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="816" y="3771" class="l" style="text-anchor:start">Server steps and rules</text>
+<rect x="1136" y="3756" width="28" height="20" rx="5" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="1176" y="3771" class="l" style="text-anchor:start">What users see</text>
+</svg>
