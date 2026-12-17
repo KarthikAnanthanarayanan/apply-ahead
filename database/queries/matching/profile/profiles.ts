@@ -3,12 +3,14 @@ import type { ConfirmedProfile } from "../../../../server/matching/profile/helpe
 
 // resumes.user_id references profiles, so create profile first.
 export async function createProfileIfMissing(userId: string): Promise<void> {
+  // userId is created by supabaseAuth when user first signs in
   const { error } = await supabase.from("profiles").upsert({ id: userId }, { onConflict: "id", ignoreDuplicates: true });
   if (error) throw new Error(`Could not create profile: ${error.message}`);
 }
 
-// Whether a confirmed user's matches are out of date: never scored in full, or a job changed or a model was saved since
-// the last full run read them. False without a confirmed profile.
+// decides if studnet's matches need rescoring when they open the app
+// 1. jobs have changed after profile being scored
+// 2. models have changed since profile been scored
 export async function areMatchesStale(userId: string): Promise<boolean> {
   const { rows } = await databasePool().query<{ stale: boolean | null }>(
     `select p.scored_at is null
@@ -21,24 +23,23 @@ export async function areMatchesStale(userId: string): Promise<boolean> {
   return rows[0]?.stale === true;
 }
 
-// When the user's last matching run read the jobs, or null while one is under way or after one failed.
+// When the user's last matching run scores the jobs, or null while one is under way or after one failed.
 export async function saveScoredAt(userId: string, at: string | null): Promise<void> {
   await databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
 }
 
-// The profile the user confirmed, with wanted_roles in the order the user gave them. Null until they confirm one: uploading a
-// resume first makes the row without a level or roles.
+// load profile for displaying in ui after user confirmed
 export async function loadProfile(userId: string): Promise<ConfirmedProfile | null> {
   const { rows } = await databasePool().query<ConfirmedProfile>(
     `select level, years_experience, skills, education, experience, projects, contact, achievements, certifications, wanted_roles
      from profiles
-     where id = $1 and level is not null and wanted_roles <> '{}'`,
+     where id = $1 and level is not null and wanted_roles <> '{}'`, // means it hasn't been confirmed yet and maybe even being parsed atm
     [userId],
   );
   return rows[0] ?? null;
 }
 
-// The confirmed profile with its roles' summaries and the hash of the profile whose embedding is saved.
+// Only select cols matching need of each query, that's why the pick is there
 type MatchingProfile = Pick<
   ConfirmedProfile,
   "level" | "years_experience" | "skills" | "education" | "experience" | "projects" | "wanted_roles"
@@ -47,7 +48,7 @@ type MatchingProfile = Pick<
   role_summaries: (string | null)[];
 };
 
-// Null as loadProfile.
+// returns null exactly in the same cases as loadPropfile, just some cols stripped away
 export async function loadProfileForMatching(userId: string): Promise<MatchingProfile | null> {
   const { rows } = await databasePool().query<MatchingProfile>(
     `select level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries
@@ -58,8 +59,6 @@ export async function loadProfileForMatching(userId: string): Promise<MatchingPr
   return rows[0] ?? null;
 }
 
-// Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
-// summaries, the profile's embedding and its hash are saved together by server/matching/ai/embedding/profiles/embedConfirmedProfile.ts.
 export async function saveProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const { wanted_roles, level, years_experience, skills, education, experience, projects, contact, achievements, certifications } = profile;
   const role_summaries = wanted_roles.map(() => null);
@@ -87,12 +86,12 @@ export async function saveProfileEmbedding(userId: string, embedding: string): P
   await databasePool().query("update profiles set profile_embedding = $2 where id = $1", [userId, embedding]);
 }
 
-// Saves the profile's role summaries and the hash that marks it embedded.
+// only save after title, role, summaires are embedded
 export async function saveRoleSummariesAndHash(userId: string, summaries: string[], hash: string): Promise<void> {
   await databasePool().query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
 }
 
-// Each of these summaries role_summaries doesn't have yet, once.
+// do we need to embed these check
 export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<{ summary: string }[]> {
   const { rows } = await databasePool().query<{ summary: string }>(
     `select distinct summary
@@ -103,7 +102,6 @@ export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<
   return rows;
 }
 
-// Saves these summaries' embeddings in role_summaries.
 export async function saveRoleSummaryEmbeddings(rows: { summary: string; embedding: string }[]): Promise<void> {
   await databasePool().query(
     `insert into role_summaries (summary, embedding)
@@ -113,7 +111,7 @@ export async function saveRoleSummaryEmbeddings(rows: { summary: string; embeddi
   );
 }
 
-// Each of these role titles title_embeddings doesn't have yet, once.
+// do we need to embed this title check
 export async function loadUnembeddedRoleTitles(titles: string[]): Promise<{ title: string }[]> {
   const { rows } = await databasePool().query<{ title: string }>(
     `select distinct title
@@ -124,7 +122,6 @@ export async function loadUnembeddedRoleTitles(titles: string[]): Promise<{ titl
   return rows;
 }
 
-// Saves these role titles' embeddings in title_embeddings, which jobs with that clean title read too.
 export async function saveRoleTitleEmbeddings(rows: { title: string; embedding: string }[]): Promise<void> {
   await databasePool().query(
     `insert into title_embeddings (title, embedding)
