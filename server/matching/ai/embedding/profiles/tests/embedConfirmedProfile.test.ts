@@ -16,6 +16,7 @@ const PROFILE = {
   projects: [],
   contact: {},
   achievements: [],
+  certifications: [],
 };
 
 // Gemini, answering each embedContent request with one embedding per text, and remembering the texts; or failing every

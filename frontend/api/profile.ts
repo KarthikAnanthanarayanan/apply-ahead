@@ -36,6 +36,7 @@ export interface ConfirmedProfile {
   projects: ProfileProject[];
   contact: Contact;
   achievements: string[];
+  certifications: string[];
 }
 
 export interface SavedProfile {

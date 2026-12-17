@@ -11,6 +11,7 @@ export interface ResumeProfile {
   projects: ProfileProject[];
   contact?: Contact; // missing on a resume read before contact details were
   achievements?: string[];
+  certifications?: string[]; // missing on a resume read before certifications were
 }
 
 export interface ResumeStatus {

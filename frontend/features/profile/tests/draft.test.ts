@@ -15,7 +15,7 @@ const saved: ConfirmedProfile = {
       completed: false,
       grade: "Credit average",
     },
-    { qualification: "Basic Life Support certificate", institution: null, graduation_year: null, completed: true },
+    { qualification: "Certificate III in Individual Support", institution: "TAFE NSW", graduation_year: 2022, completed: true },
   ],
   experience: [
     {
@@ -38,6 +38,7 @@ const saved: ConfirmedProfile = {
     website: null,
   },
   achievements: ["Dean's Merit List 2025"],
+  certifications: ["Basic Life Support certificate, 2024"],
 };
 
 describe("profile draft", () => {
@@ -60,7 +61,7 @@ describe("profile draft", () => {
     expect([sent.years_experience, sent.skills]).toEqual([saved.years_experience, saved.skills]);
     expect(sent.education).toEqual(saved.education);
     expect(sent.experience).toEqual(saved.experience);
-    expect([sent.contact, sent.achievements]).toEqual([saved.contact, saved.achievements]);
+    expect([sent.contact, sent.achievements, sent.certifications]).toEqual([saved.contact, saved.achievements, saved.certifications]);
     expect(sent.projects).toEqual([
       {
         name: "Falls prevention audit",

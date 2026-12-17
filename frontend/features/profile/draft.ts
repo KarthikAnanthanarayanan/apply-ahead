@@ -44,6 +44,7 @@ export interface Draft {
   projects: { name: string; desc: string; tools: string[] }[];
   contact: Record<(typeof CONTACT_FIELDS)[number], string>;
   achievements: string[]; // one per line as typed
+  certifications: string[]; // one per line as typed
 }
 
 export const blankDraft: Draft = {
@@ -61,6 +62,7 @@ export const blankDraft: Draft = {
   projects: [],
   contact: { name: "", phone: "", email: "", location: "", linkedin: "", github: "", website: "" },
   achievements: [],
+  certifications: [],
 };
 
 function details(
@@ -69,6 +71,7 @@ function details(
   projects: ProfileProject[],
   contact: Contact = {},
   achievements: string[] = [],
+  certifications: string[] = [],
 ) {
   const [first, ...more] = education;
   return {
@@ -80,6 +83,7 @@ function details(
     moreEducation: more,
     contact: { ...blankDraft.contact, ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, contact[field] ?? ""])) },
     achievements,
+    certifications,
     experience: experience.map((role) => ({
       title: role.title,
       company: role.company ?? "",
@@ -110,7 +114,7 @@ export function draftFromProfile(profile: ConfirmedProfile): Draft {
     level: profile.level,
     yearsExperience: profile.years_experience,
     skills: profile.skills,
-    ...details(profile.education, profile.experience, profile.projects, profile.contact, profile.achievements),
+    ...details(profile.education, profile.experience, profile.projects, profile.contact, profile.achievements, profile.certifications),
   };
 }
 
@@ -120,7 +124,7 @@ export function draftFromResume(resume: ResumeProfile): Draft {
     level: resume.level,
     yearsExperience: resume.years_experience,
     skills: resume.skills,
-    ...details(resume.education, resume.experience, resume.projects, resume.contact, resume.achievements),
+    ...details(resume.education, resume.experience, resume.projects, resume.contact, resume.achievements, resume.certifications),
   };
 }
 
@@ -180,6 +184,7 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
       .filter((project) => project.description),
     contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, draft.contact[field].trim() || null])),
     achievements: draft.achievements.map((line) => line.trim()).filter(Boolean),
+    certifications: draft.certifications.map((line) => line.trim()).filter(Boolean),
   };
 }
 

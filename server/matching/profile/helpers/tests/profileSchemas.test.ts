@@ -16,6 +16,7 @@ const PROFILE = {
   projects: [],
   contact: {},
   achievements: [],
+  certifications: [],
 };
 
 describe("ResumeProfileSchema", () => {
@@ -41,7 +42,7 @@ describe("ResumeProfileSchema", () => {
     assert.equal(properties.experience!.maxItems, 8);
     assert.equal(properties.experience!.items.properties.highlights!.maxItems, 2);
     assert.equal(properties.projects!.maxItems, 6);
-    for (const field of ["projects", "experience", "education", "skills", "suggested_roles", "contact", "achievements"]) {
+    for (const field of ["projects", "experience", "education", "skills", "suggested_roles", "contact", "achievements", "certifications"]) {
       assert.ok(schema.required.includes(field), `${field} isn't required`);
       assert.ok(RESUME_PARSING_INSTRUCTION.includes(field), `the rules don't mention ${field}`);
     }

@@ -8,6 +8,7 @@ import { GRADE_WORDS } from "../shared/summaryText.js";
 //   Level: entry
 //   Education: Bachelor of Information Technology, University of Technology Sydney (expected 2029)
 //   Skills: TypeScript, Go, PostgreSQL, React, ...
+//   Certifications: AWS Certified Solutions Architect – Associate, 2025
 //   Experience: Software Engineer Intern at UpGuard; Data Analyst Intern at UNSW
 //   Projects: ApplySmart: job matching for Australian students... (TypeScript, PostgreSQL, Gemini)
 
@@ -20,7 +21,15 @@ export async function embedProfile(userId: string, profile: ConfirmedProfile): P
 }
 
 // Converts the profile to a nice data structure for gemini
-export function profileText({ level, years_experience, education, skills, experience, projects }: ConfirmedProfile): string {
+export function profileText({
+  level,
+  years_experience,
+  education,
+  skills,
+  certifications,
+  experience,
+  projects,
+}: ConfirmedProfile): string {
   return [
     `Level: ${GRADE_WORDS[personGrade(level, years_experience)]}`,
     // "Bachelor of Nursing, Deakin University (2025)", or "(expected 2027)" while studying.
@@ -33,6 +42,7 @@ export function profileText({ level, years_experience, education, skills, experi
         )
         .join("; ")}`,
     skills.length > 0 && `Skills: ${skills.join(", ")}`,
+    certifications.length > 0 && `Certifications: ${certifications.join("; ")}`,
     experience.length > 0 &&
       `Experience: ${experience.map((role) => (role.company ? `${role.title} at ${role.company}` : role.title)).join("; ")}`,
     projects.length > 0 &&

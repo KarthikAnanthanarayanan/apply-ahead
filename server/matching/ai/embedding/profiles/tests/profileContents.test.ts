@@ -14,16 +14,18 @@ const PROFILE = {
   projects: [{ name: "UniEats", description: "A food ordering app for campus cafes", tools: ["Next.js"] }],
   contact: {},
   achievements: [],
+  certifications: ["AWS Certified Cloud Practitioner, 2025"],
 };
 
 describe("profileText", () => {
-  it("names the level, education, skills, roles held and where, and projects", () => {
+  it("names the level, education, skills, certifications, roles held and where, and projects", () => {
     assert.equal(
       profileText(PROFILE),
       [
         "Level: entry",
         "Education: Bachelor of Computer Science, UNSW (expected 2027)",
         "Skills: TypeScript, React",
+        "Certifications: AWS Certified Cloud Practitioner, 2025",
         "Experience: Software Engineering Intern at Atlassian",
         "Projects: UniEats: A food ordering app for campus cafes (Next.js)",
       ].join("\n"),
@@ -34,10 +36,11 @@ describe("profileText", () => {
     const text = profileText({
       ...PROFILE,
       skills: [],
+      certifications: [],
       education: [{ qualification: "Bachelor of IT", institution: "UTS", graduation_year: 2022, completed: true }],
       projects: [{ name: "UniEats", description: "x".repeat(200), tools: [] }],
     });
-    assert.doesNotMatch(text, /Jira plugin|Skills/);
+    assert.doesNotMatch(text, /Jira plugin|Skills|Certifications/);
     assert.match(text, /^Education: Bachelor of IT, UTS \(2022\)$/m);
     assert.match(text, new RegExp(`^Projects: UniEats: ${"x".repeat(150)}$`, "m"));
   });

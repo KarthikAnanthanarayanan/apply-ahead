@@ -53,6 +53,7 @@ const PROFILE: ConfirmedProfile = {
     website: null,
   },
   achievements: ["Dean's List 2025", "President, UNSW Computing Society"],
+  certifications: ["AWS Certified Cloud Practitioner, 2025"],
 };
 
 const JOB = {
@@ -85,6 +86,8 @@ describe("buildTailorPrompt", () => {
         "  - Served 200+ customers a shift during peak times",
         "Projects:",
         "- UniEats: a meal deal finder for UNSW students. 1,100 monthly users. (Next.js, Node.js, PostgreSQL)",
+        "Certifications:",
+        "- AWS Certified Cloud Practitioner, 2025",
         "Achievements:",
         "- Dean's List 2025",
         "- President, UNSW Computing Society",
@@ -106,6 +109,7 @@ describe("buildTailorPrompt", () => {
         experience: [{ title: "Tutor", company: null, start: "2024", end: null, highlights: [] }],
         contact: {},
         achievements: [],
+        certifications: [],
       },
     });
     const lines = prompt.split("\n");
@@ -113,7 +117,7 @@ describe("buildTailorPrompt", () => {
     assert.ok(lines.includes(`Ad: ${"x".repeat(2_500)}`));
     assert.ok(lines.includes("- Tutor (2024 – Present)"));
     assert.ok(lines.some((line) => line.includes(" named Resume.pdf.")));
-    assert.ok(!lines.some((line) => line.startsWith("Contact:") || line === "Achievements:"));
+    assert.ok(!lines.some((line) => line.startsWith("Contact:") || line === "Achievements:" || line === "Certifications:"));
   });
 
   it("fits a full prompt in the links", () => {

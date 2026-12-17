@@ -23,13 +23,11 @@ describe("buildResumeParsingInstruction", () => {
     assert.match(RESUME_PARSING_INSTRUCTION, /"Software Engineer Intern", "Software Engineer", "Data Analyst Intern", "Data Analyst"/);
   });
 
-  it("asks for each qualification in parts, and puts every licence and certification in skills, exactly as named", () => {
+  it("asks for each qualification in parts, and puts every licence in skills and every certification in certifications", () => {
     assert.match(RESUME_PARSING_INSTRUCTION, /qualification: the qualification as named/);
     assert.match(RESUME_PARSING_INSTRUCTION, /completed: false while they're still studying for it/);
-    assert.match(
-      RESUME_PARSING_INSTRUCTION,
-      /Every licence, registration, clearance and certification the resume names always goes in skills/,
-    );
+    assert.match(RESUME_PARSING_INSTRUCTION, /Every licence, registration and clearance the resume names always goes in skills/);
+    assert.match(RESUME_PARSING_INSTRUCTION, /Certifications go in certifications \(rule 14\), never in skills/);
   });
 });
 

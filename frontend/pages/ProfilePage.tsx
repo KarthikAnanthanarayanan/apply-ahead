@@ -39,6 +39,12 @@ const SECTION_ICONS = {
       <path d="M8.5 14L7 22l5-3 5 3-1.5-8" />
     </>,
   ),
+  Certifications: icon(
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M7 9h10M7 13h5M15 17v4l2-1 2 1v-4" />
+    </>,
+  ),
   Contact: icon(
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />
@@ -272,6 +278,19 @@ export function ProfilePage({
             placeholder="Awards, scholarships and leadership, one per line"
             value={draft.achievements.join("\n")}
             onChange={(e) => setDraft({ achievements: e.target.value.split("\n") })}
+          />
+        </Section>
+        <Section title="Certifications">
+          <label className="sr" htmlFor="p-cert">
+            Certifications, one per line
+          </label>
+          <textarea
+            className="input area"
+            id="p-cert"
+            rows={3}
+            placeholder="Certifications, one per line, e.g. AWS Certified Solutions Architect – Associate, 2025"
+            value={draft.certifications.join("\n")}
+            onChange={(e) => setDraft({ certifications: e.target.value.split("\n") })}
           />
         </Section>
       </div>

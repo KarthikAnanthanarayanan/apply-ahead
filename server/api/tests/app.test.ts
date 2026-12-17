@@ -400,6 +400,7 @@ describe("GET /profile", () => {
             projects: [],
             contact: {},
             achievements: [],
+            certifications: [],
           },
           matches: 4,
         };
@@ -417,6 +418,7 @@ describe("GET /profile", () => {
         projects: [],
         contact: {},
         achievements: [],
+        certifications: [],
       },
       matches: 4,
     });

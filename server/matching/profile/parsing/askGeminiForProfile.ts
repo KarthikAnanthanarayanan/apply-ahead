@@ -41,7 +41,7 @@ ROLES AND SKILLS
     Bad, for a computer science student: "Software Engineer", "Software Developer", "Graduate Software Engineer" (synonyms, and a stage word other than Intern)
     Bad, for a student more than a year from finishing: "Software Engineer Intern", "Backend Developer Intern", "Software Engineer" (a subset of another track, and a plain title)
     Good, for a registered nurse who previously managed a retail store: "Registered Nurse", "Practice Nurse", "Retail Store Manager"
-7. skills are their most relevant tools, technologies, methods, licences and professional skills, most important first, at most 30, named as the resume names them ("PostgreSQL", not "databases"; "Xero", not "accounting software"). Every licence, registration, clearance and certification the resume names always goes in skills, exactly as named ("AHPRA registration", "A-grade electrical licence", "White Card", "CPA", "NV1 clearance", "First Aid certificate"), even when that leaves less room for other skills, because employers look for them.
+7. skills are their most relevant tools, technologies, methods, licences and professional skills, most important first, at most 30, named as the resume names them ("PostgreSQL", not "databases"; "Xero", not "accounting software"). Every licence, registration and clearance the resume names always goes in skills, exactly as named ("AHPRA registration", "A-grade electrical licence", "White Card", "CPA", "NV1 clearance"), even when that leaves less room for other skills, because employers look for them. Certifications go in certifications (rule 14), never in skills.
 
 EXPERIENCE AND PROJECTS
 8. experience lists paid, contract, volunteer and board roles, at most 8. If they have more, keep the 8 most relevant to their suggested roles, which is usually the most recent. List them most recent first. start and end are "YYYY-MM" ("2024-07" for July 2024), or "YYYY" if the resume gives only the year; end is null if they're still there ("Present", "Current", "now").
@@ -55,7 +55,7 @@ EXPERIENCE AND PROJECTS
     Bad: two highlights about one piece of work ("Built a rostering spreadsheet to reduce errors", "Cut rostering errors by 30%"); Good: "Built a rostering spreadsheet that cut errors by 30%"
 
 EDUCATION
-11. education lists each formal qualification (degrees, diplomas, and trade or vocational certificates such as a Certificate III), most recent first, at most 4. Licences, registrations and professional certifications go in skills, not here. Each entry has separate parts:
+11. education lists each formal qualification (degrees, diplomas, and trade or vocational certificates such as a Certificate III), most recent first, at most 4. Licences and registrations go in skills and certifications in certifications, not here. Each entry has separate parts:
     qualification: the qualification as named, with its field ("Bachelor of Computer Science", "Certificate III in Electrotechnology"), never the institution, a year or words like "expected"
     institution: the university, TAFE or college as named ("University of New South Wales", "TAFE NSW"), or null
     graduation_year: the year they finished, or the year they expect to finish if they're still studying, as a number; null if the resume gives neither
@@ -64,9 +64,10 @@ EDUCATION
     Good, for "Bachelor of Computer Science, UNSW, 2024 - 2027 (expected), WAM 82": {"qualification": "Bachelor of Computer Science", "institution": "UNSW", "graduation_year": 2027, "completed": false, "grade": "WAM 82"}
     Good, for "Certificate III in Electrotechnology - TAFE NSW, 2021": {"qualification": "Certificate III in Electrotechnology", "institution": "TAFE NSW", "graduation_year": 2021, "completed": true, "grade": null}
 
-ACHIEVEMENTS AND CONTACT
-12. achievements are awards, prizes, scholarships, competition results, dean's list and leadership positions in clubs, societies or teams, at most 8, most impressive first, each one short line in the resume's words ("President, UTS Computing Society, 2025", "Dean's Merit List 2024"). Grades go in education and roles in experience: never repeat them here.
+ACHIEVEMENTS, CONTACT AND CERTIFICATIONS
+12. achievements are awards, prizes, scholarships, competition results, dean's list and leadership positions in clubs, societies or teams, at most 8, most impressive first, each one short line in the resume's words ("President, UTS Computing Society, 2025", "Dean's Merit List 2024"). Grades go in education, roles in experience and certifications in certifications: never repeat them here.
 13. contact is the candidate's name and contact details as the resume gives them, each null when it doesn't: name, phone, email, location (city and state only, "Sydney NSW", never a street address), linkedin, github and website (full links as written).
+14. certifications are the professional, vendor and short-course certifications the resume names, at most 8, most relevant first, each one line as named, with the year if given ("AWS Certified Solutions Architect – Associate, 2025", "Google Data Analytics Professional Certificate", "First Aid certificate (HLTAID011)"). Never put them in skills, education or achievements.
 
 Today is ${today.toLocaleDateString("en-AU", { day: "numeric", month: "long", year: "numeric", timeZone: "Australia/Sydney" })}. A student expecting to finish in ${academicYear(today) + 1} or later is more than a year from finishing.`;
 }

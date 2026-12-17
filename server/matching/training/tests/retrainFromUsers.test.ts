@@ -28,6 +28,7 @@ const PROFILE = {
   projects: [],
   contact: {},
   achievements: [],
+  certifications: [],
 };
 type Lesson = ["GOOD" | "BAD", number, number]; // label, roleMatch, titleMatch
 

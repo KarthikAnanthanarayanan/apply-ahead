@@ -14,18 +14,23 @@ STRUCTURE (top to bottom, single column, standard headings exactly as written)
 1. Header: my name, large, then my contact details on one line, separated by " | ". Use only the details given below; no photo, date of birth, gender, full street address or "Resume" title.
 2. Summary: 2 to 3 lines written for THIS job: what I am (e.g. "Second-year Information Technology student at UTS"), the role I'm targeting in the ad's words, my 2 or 3 strongest matches to it with a proof point, and when I graduate or am available if I'm studying. No "I", no clichés ("passionate", "hard-working", "team player") unless proven in the same sentence.
 3. Education first if I'm studying or graduated in the last two years, otherwise after Experience: qualification, institution, dates ("Feb 2026 – Nov 2029 (expected)"), plus my grade, scholarships, awards or coursework only if given below and relevant.
-4. Experience: reverse-chronological. Each role: title, employer, dates ("Jul 2026 – Dec 2026"), then 2 to 4 bullets, most relevant first. Give the most relevant role the most bullets.
-5. Projects: the most relevant first, 1 to 3 bullets each, naming the tools used. For a student, strong projects matter as much as jobs: give them room.
-6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows, and only ones that strengthen this application; leave out vague ones.
-7. Achievements and leadership, if my profile lists any that aren't already under Education: one line each, the most relevant first.
+4. Experience: reverse-chronological. Each role: title, employer, dates ("Jul 2026 – Dec 2026"), then its bullets (see BULLETS).
+5. Projects: the most relevant first, naming the tools used. Keep every project bullet from MY PROFILE, reworded for this job and ordered most relevant first; cut one only if the page overflows. For a student, strong projects matter as much as jobs: give them room.
+6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows, and only ones that strengthen this application; leave out vague ones. Distinct skills only: never restate a bullet as a skill.
+7. Certifications, whenever my profile has any: one line each, most relevant to the job first. Never invent one, and leave the section out if there are none.
+8. Achievements and Leadership, whenever my profile has any: awards, scholarships, leadership roles, volunteering and mentoring. One line each, most relevant to the job first. Achievements never repeats what Education already shows. Never invent one, and leave the section out if there are none.
 
 BULLETS
+- Include every bullet from MY PROFILE, reworded for this job and ordered most relevant first. Never drop a result, number, leadership or mentoring point because it seems less relevant: reword it towards the job instead.
+- Only cut if the resume would go over one page, and then cut the least relevant bullet from the oldest role first.
+- Most relevant role: as many bullets as my profile gives (up to 5). Other roles: every bullet they have (up to 4).
 - Use Google's formula wherever my profile allows it: accomplished X, as measured by Y, by doing Z. Start with a strong past-tense action verb (present tense for a current role), say what I did and how (tools, methods), then the result or scale.
 - Keep every number, percentage, user count and scale my profile gives, and put it early in the bullet. Never make one up; where there's no number, show scope instead (who used it, how often, how many people, what it replaced).
 - One line each where possible, two at most. No "responsible for", "helped with", "various", "successfully", or first-person pronouns. Vary the verbs; never start two bullets in a row with the same one.
 
 LAYOUT OF THE PDF
-- A4 portrait, one page, filled: aim for 90 to 100% of the page with no overflow. If it's short, add more true, relevant bullets, project detail or skills; if it's long, cut the least relevant bullets first. Never go below 10 pt body text or 1.5 cm margins to make it fit.
+- A4 portrait, one page, filled: aim for 90 to 100% of the page with no overflow. Never go below 10 pt body text or 1.5 cm margins to make it fit.
+- Fill the page: if it ends with more than a few lines free, add back any bullet or achievement you left out before shrinking anything else.
 - Clean and modern but ATS-safe: one column, left-aligned, real selectable text (build it with code, never as an image), no tables, text boxes, columns, icons, graphics, colour blocks, or headers and footers. Name 20 to 22 pt bold; section headings 11 to 12 pt bold in capitals with a thin rule under them; body 10.5 to 11 pt in a standard font (Calibri, Arial or Helvetica); simple round bullets; dates right-aligned on the same line as each role.
 - Australian English throughout (organised, analyse, programme for events, program for software).
 
@@ -42,7 +47,7 @@ export function buildTailorPrompt({
 }: {
   job: { title: string; company: string | null; ad: string | null };
   user: { name: string }; // the sign-in name, for a profile whose resume gave none
-  profile: Pick<ConfirmedProfile, "education" | "skills" | "experience" | "projects" | "contact" | "achievements">;
+  profile: Pick<ConfirmedProfile, "education" | "skills" | "experience" | "projects" | "contact" | "achievements" | "certifications">;
 }) {
   const { contact } = profile;
   const name = contact.name || user.name;
@@ -92,6 +97,7 @@ export function buildTailorPrompt({
         `- ${project.description.startsWith(project.name) ? project.description : `${project.name}: ${project.description}`}` +
         (project.tools.length ? ` (${project.tools.join(", ")})` : ""),
     ),
+    ...(profile.certifications.length ? ["Certifications:", ...profile.certifications.map((certification) => `- ${certification}`)] : []),
     ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
     "",
     "WHAT TO GIVE ME",
