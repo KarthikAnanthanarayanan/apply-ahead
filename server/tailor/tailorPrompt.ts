@@ -29,10 +29,23 @@ BULLETS
 - One line each where possible, two at most. No "responsible for", "helped with", "various", "successfully", or first-person pronouns. Vary the verbs; never start two bullets in a row with the same one.
 
 LAYOUT OF THE PDF
-- A4 portrait, one page, filled: aim for 90 to 100% of the page with no overflow. Never go below 10 pt body text or 1.5 cm margins to make it fit.
-- Fill the page: if it ends with more than a few lines free, add back any bullet or achievement you left out before shrinking anything else.
-- Clean and modern but ATS-safe: one column, left-aligned, real selectable text (build it with code, never as an image), no tables, text boxes, columns, icons, graphics, colour blocks, or headers and footers. Name 20 to 22 pt bold; section headings 11 to 12 pt bold in capitals with a thin rule under them; body 10.5 to 11 pt in a standard font (Calibri, Arial or Helvetica); simple round bullets; dates right-aligned on the same line as each role.
-- Australian English throughout (organised, analyse, programme for events, program for software).
+- A4, one page, 1.5 cm margins, one column, real selectable text built with code (never an image), no tables, text boxes, icons, photos, colours or headers and footers.
+- Font: a classic serif (EB Garamond, Garamond or Georgia), with Times New Roman as the fallback. Body 10.5 to 11 pt; never below 10 pt.
+- Header, centred:
+  · My name on its own line, 22 to 24 pt, bold.
+  · One line under it, 10 to 10.5 pt: email | phone | city and state | LinkedIn | GitHub or portfolio, in that order, only the ones MY PROFILE gives, separated by " | ". Links are clickable, shown short ("linkedin.com/in/name", never "https://www."), in the same colour as the text.
+  · A thin full-width rule under the contact line.
+- Section headings: bold capitals, 11.5 to 12 pt, with a thin full-width rule under each, and the same space before every heading.
+- Each role is two lines, then its bullets:
+  · Line 1: **Employer** on the left, **Mmm YYYY – Mmm YYYY** (or "Present") on the right, both bold.
+  · Line 2: *Job title* on the left, *City, State* (or *Remote*) on the right, both italic.
+  · Several titles at one employer: one line per title, *Title | Mmm YYYY – Mmm YYYY* in italics, each with its own bullets.
+- Education, the same way: **Institution** left and **Mmm YYYY** (graduation, "expected" if not finished) right in bold; *Qualification* left and *City, State* right in italics; then one bullet for grade, honours and scholarships if MY PROFILE has any.
+- Projects: **Project name** left in bold, *tools* right in italics, then its bullets.
+- Bullets: round "•", hanging indent so wrapped lines align with the text, not the bullet. A bullet with two or more distinct results may use sub-bullets ("◦") for them; otherwise no sub-bullets.
+- Skills: one line per group, "**Label:** skill; skill; skill", separated by semicolons; wrapped lines start at the left margin.
+- Bold and italics only where listed above: never inside bullet text.
+- Dates abbreviated the same way everywhere: "Aug 2023", never "August 2023" or "08/2023".
 
 BEFORE YOU SEND IT, CHECK
 - It is exactly one page, and fills most of it.
