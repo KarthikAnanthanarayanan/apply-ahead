@@ -1,5 +1,5 @@
-import { test, expect, type Page } from "@playwright/test";
-import { admin, signInAs } from "./session";
+import { expect, type Page } from "@playwright/test";
+import { admin, callApi, scrollToEnd, signInAs, tabCount, test } from "./session";
 
 // A made-up resume for the tests to upload and parse.
 const RESUME_TEXT = `Jack O'Brien
@@ -173,4 +173,160 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(page.getByRole("status").filter({ hasText: `Signed in as ${email}.` })).toBeVisible();
   // The headline settles on the shortlist once the profile is loaded.
   await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible({ timeout: 8 * 60 * 1000 });
+});
+
+// A visitor, never signed in.
+
+test("More roles pages to the end of a search with no repeats or gaps, and its count is the list's length", async ({ page }) => {
+  const pages: string[] = [];
+  for (let cursor: string | null = "", at = 0; cursor !== null && at < 10; at++) {
+    const feed: { jobs: { jobId: string }[]; nextCursor: string | null } = await callApi<{
+      jobs: { jobId: string }[];
+      nextCursor: string | null;
+    }>(`/jobs/more?q=electrician${cursor ? `&cursor=${cursor}` : ""}`);
+    pages.push(...feed.jobs.map((job) => job.jobId));
+    cursor = feed.nextCursor;
+  }
+  expect(pages.length).toBeGreaterThan(30); // more than one page
+
+  await page.goto("/");
+  const search = page.getByRole("searchbox", { name: /Search by role or company/ });
+  await search.fill("electrician");
+  await search.press("Enter");
+  await expect.poll(() => tabCount(page, "more")).toBe(pages.length);
+  await scrollToEnd(page, pages.length);
+  expect(await page.locator("article.job").evaluateAll((cards) => cards.map((card) => card.getAttribute("data-id")))).toEqual(pages);
+});
+
+test("the search runs on Enter, not as the visitor types, and emptying the box shows every job again", async ({ page }) => {
+  const searched: string[] = [];
+  page.on("request", (request) => {
+    const q = new URL(request.url()).searchParams.get("q");
+    if (request.url().includes("/api/jobs/more") && q) searched.push(q);
+  });
+  await page.goto("/");
+  await expect(page.locator("article.job").first()).toBeVisible();
+  const all = await tabCount(page, "more");
+  const search = page.getByRole("searchbox", { name: /Search by role or company/ });
+  await search.pressSequentially("electrician", { delay: 30 });
+  await page.waitForTimeout(800);
+  expect(searched).toEqual([]);
+  await search.press("Enter");
+  await expect.poll(() => searched).toEqual(["electrician"]);
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  expect(await tabCount(page, "more")).toBeLessThan(all);
+  await search.fill("");
+  await expect.poll(() => tabCount(page, "more")).toBe(all);
+  await expect(page.locator("article.job h3").first()).not.toContainText(/electrician/i);
+
+  // The arrow button searches too.
+  await search.fill("electrician");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  await search.fill("zzqqxxnothing");
+  await search.press("Enter");
+  await expect(page.getByRole("heading", { name: "Nothing matches that search" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toHaveValue("");
+  await expect.poll(() => tabCount(page, "more")).toBe(all);
+});
+
+// Each filter (one with under 1,000 jobs, so the tab shows its count in full): the tab counts what the API counts, every card shown passes it, and clearing it brings every job back.
+for (const { group, chip, query, passes } of [
+  { group: "Location", chip: "NT", query: "state=NT", passes: /\b(NT|Northern Territory)\b|Remote/ },
+  { group: "Work mode", chip: "Remote", query: "mode=remote", passes: /Remote/ },
+  { group: "Job type", chip: "Casual", query: "type=casual", passes: /Casual/ },
+]) {
+  test(`the ${group} filter ${chip}`, async ({ page }) => {
+    const { total } = await callApi<{ total: number }>(`/jobs/more?${query}`);
+    await page.goto("/");
+    await expect(page.locator("article.job").first()).toBeVisible();
+    const all = await tabCount(page, "more");
+    const filters = page.getByRole("button", { name: /^Filters/ });
+    await filters.click();
+    const panel = page.getByRole("group", { name: "Filter jobs" });
+    await panel.getByRole("group", { name: group }).getByRole("button", { name: chip, exact: true }).click();
+    await expect(filters).toHaveAccessibleName("Filters, 1 on");
+    await expect.poll(() => tabCount(page, "more")).toBe(total);
+    await expect(panel.getByRole("status")).toHaveText(`${total} jobs shown`);
+    const cards = page.locator("article.job");
+    await expect(cards.first()).toBeVisible();
+    for (const text of await cards.allInnerTexts()) expect(text).toMatch(passes);
+    await panel.getByRole("button", { name: "Clear filters" }).click();
+    await expect(filters).toHaveAccessibleName("Filters");
+    await expect.poll(() => tabCount(page, "more")).toBe(all);
+  });
+}
+
+test("Yours shows a visitor what a profile gets them, and leads to Add your profile", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("tab", { name: "Yours" }).click();
+  await expect(page.getByRole("heading", { name: "See which jobs are yours" })).toBeVisible();
+  await page.getByRole("tabpanel").getByRole("button", { name: "Add your profile" }).click();
+  await expect(page).toHaveURL(/#profile$/);
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+});
+
+test("Tailor and See score lead a visitor to Add your profile, where saving one asks them to sign in", async ({ page }) => {
+  await page.goto("/");
+  const card = page.locator("article.job").first();
+  await card.getByRole("button", { name: /^Tailor your resume/ }).click();
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Jobs" }).click();
+  await page
+    .locator("article.job")
+    .first()
+    .getByRole("button", { name: /^See score for/ })
+    .click();
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+
+  await page.getByRole("button", { name: "No resume handy? Fill in the basics" }).click();
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Add at least one role first");
+  const role = page.getByRole("textbox", { name: "Roles" });
+  await role.fill("Electrician");
+  await role.press("Enter");
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("Apply opens the job and keeps it in Applied on this device, and Move back returns it", async ({ page }) => {
+  await page.goto("/");
+  // A search, so the tab shows its count in full.
+  const search = page.getByRole("searchbox", { name: /Search by role or company/ });
+  await search.fill("electrician");
+  await search.press("Enter");
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  const first = page.locator("article.job").first();
+  await expect(first).toBeVisible();
+  const more = await tabCount(page, "more");
+  const jobId = (await first.getAttribute("data-id"))!;
+  const href = (await first.getByRole("link", { name: /^Apply/ }).getAttribute("href"))!;
+  const opened = page.context().waitForEvent("page");
+  await first.getByRole("link", { name: /^Apply/ }).click();
+  const jobPage = await opened;
+  expect(jobPage.url()).toBe(href);
+  await jobPage.close(); // back on ApplyAhead, the card moves
+  await expect(page.getByRole("status").filter({ hasText: "Saved to Applied." })).toBeVisible();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  expect(await tabCount(page, "more")).toBe(more - 1);
+
+  await page.reload();
+  await search.fill("electrician");
+  await search.press("Enter");
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  const applied = page.locator(`article.job[data-id="${jobId}"]`);
+  await expect(applied).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
+  await applied.getByRole("button", { name: /^Move back/ }).click();
+  await expect(page.getByRole("heading", { name: "Nothing matches that search" })).toBeVisible();
+  expect(await tabCount(page, "clicked")).toBe(0);
+  expect(await tabCount(page, "more")).toBe(more);
+  await page.getByRole("tab", { name: /More roles/ }).click();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
 });
