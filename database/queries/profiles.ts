@@ -56,7 +56,6 @@ export async function saveProfile(userId: string, profile: ConfirmedProfile): Pr
   if (error) throw new Error(`Could not save profile: ${error.message}`);
 }
 
-// Saves the profile's embedding.
 export async function saveProfileEmbedding(userId: string, embedding: string, db: Database = databasePool()): Promise<void> {
   await db.query("update profiles set profile_embedding = $2 where id = $1", [userId, embedding]);
 }
@@ -82,18 +81,17 @@ export async function loadUnembeddedRoleSummaries(summaries: string[], db: Datab
   return rows;
 }
 
-// Saves these summaries' embeddings in role_summaries. How many were new.
+// Saves these summaries' embeddings in role_summaries.
 export async function saveRoleSummaryEmbeddings(
   rows: { summary: string; embedding: string }[],
   db: Database = databasePool(),
-): Promise<number> {
-  const { rowCount } = await db.query(
+): Promise<void> {
+  await db.query(
     `insert into role_summaries (summary, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,
     [rows.map((row) => row.summary), rows.map((row) => row.embedding)],
   );
-  return rowCount!;
 }
 
 // Each of these role titles title_embeddings doesn't have yet, once.
@@ -107,16 +105,12 @@ export async function loadUnembeddedRoleTitles(titles: string[], db: Database = 
   return rows;
 }
 
-// Saves these role titles' embeddings in title_embeddings, which jobs with that clean title read too. How many were new.
-export async function saveRoleTitleEmbeddings(
-  rows: { title: string; embedding: string }[],
-  db: Database = databasePool(),
-): Promise<number> {
-  const { rowCount } = await db.query(
+// Saves these role titles' embeddings in title_embeddings, which jobs with that clean title read too.
+export async function saveRoleTitleEmbeddings(rows: { title: string; embedding: string }[], db: Database = databasePool()): Promise<void> {
+  await db.query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,
     [rows.map((row) => row.title), rows.map((row) => row.embedding)],
   );
-  return rowCount!;
 }

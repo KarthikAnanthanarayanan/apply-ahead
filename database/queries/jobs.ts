@@ -151,16 +151,15 @@ export async function loadUnembeddedJobTitles(
   return rows;
 }
 
-// Saves these clean titles' embeddings in title_embeddings, which every job with that clean title reads. How many were new.
+// Saves these clean titles' embeddings in title_embeddings, which every job with that clean title reads.
 export async function saveJobTitleEmbeddings(
   rows: { clean_title: string; embedding: string }[],
   db: Database = databasePool(),
-): Promise<number> {
-  const { rowCount } = await db.query(
+): Promise<void> {
+  await db.query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])
      on conflict do nothing`,
     [rows.map((row) => row.clean_title), rows.map((row) => row.embedding)],
   );
-  return rowCount!;
 }

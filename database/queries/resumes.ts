@@ -19,7 +19,7 @@ const RESUME_COLUMNS = "id, user_id, file_hash, uploaded_at, parse_status, gemin
 export async function loadResume(userId: string): Promise<ResumeRow | null> {
   const { data, error } = await supabase.from("resumes").select(RESUME_COLUMNS).eq("user_id", userId).maybeSingle();
   if (error) throw new Error(`Could not load resume: ${error.message}`);
-  return data as ResumeRow | null;
+  return data;
 }
 
 // Makes this upload the user's one resume, parsing: their earlier upload and its parse are replaced, and the parse is
@@ -91,7 +91,7 @@ export async function uploadResumeFile(userId: string, bytes: Uint8Array, conten
 // The user's resume file, or null when there's none.
 export async function downloadResumeFile(userId: string): Promise<Uint8Array | null> {
   const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(userId);
-  if (error && (error as { statusCode?: string }).statusCode === "404") return null;
+  if (error && error.statusCode === "404") return null;
   if (error) throw new Error(`Could not download resume: ${error.message}`);
   return new Uint8Array(await file.arrayBuffer());
 }

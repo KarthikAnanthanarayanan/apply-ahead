@@ -150,7 +150,7 @@ export async function setApplied(userId: string, jobId: string, appliedAt: strin
     .select("applied_at")
     .maybeSingle();
   if (error) throw new Error(`Could not update the match: ${error.message}`);
-  if (data || appliedAt === null) return data ? (data.applied_at as string | null) : undefined;
+  if (data || appliedAt === null) return data ? data.applied_at : undefined;
 
   const { data: added, error: addError } = await supabase
     .from("job_matches")
@@ -159,5 +159,5 @@ export async function setApplied(userId: string, jobId: string, appliedAt: strin
     .single();
   if (addError?.code === FOREIGN_KEY_VIOLATION) return undefined; // no such job, or no profile
   if (addError) throw new Error(`Could not save the job to Applied: ${addError.message}`);
-  return added.applied_at as string;
+  return added.applied_at;
 }
