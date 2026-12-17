@@ -10,7 +10,7 @@ import { type UploadResult, FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/p
 import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
-import type { Tailored } from "../tailor/tailor.js";
+import type { tailorResume } from "../tailor/tailor.js";
 import { rateLimit, tokenClaims } from "./middleware.js";
 
 // Everything the routes need, passed in so tests can run the app without Supabase or pg-boss.
@@ -37,7 +37,7 @@ export interface SignedInServices {
   // Queues the user's failed prepare-matches job again: false when their newest one hasn't failed.
   prepareMatchesAgain: (userId: string) => Promise<boolean>;
   // The Tailor resume dialog's prompt, links and scores; claims: the request's verified token's, for the name and email.
-  tailor: (userId: string, jobId: string, claims: Record<string, unknown>) => Promise<Tailored>;
+  tailor: (userId: string, jobId: string, claims: Record<string, unknown>) => ReturnType<typeof tailorResume>;
 }
 
 export interface JobStats {

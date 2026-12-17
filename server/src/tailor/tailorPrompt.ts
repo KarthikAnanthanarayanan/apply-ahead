@@ -5,19 +5,6 @@ import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchema
 const MAX_AD_CHARS = 2_500;
 const MAX_LINK_CHARS = 16_000; // an encoded prompt longer than this is too long for a link: it's copied to paste instead
 
-export interface PromptJob {
-  title: string;
-  company: string | null;
-  location: string | null; // "Sydney NSW"
-  ad: string | null;
-}
-
-// The signed-in user's name and email, from their session: never stored.
-export interface SessionUser {
-  name: string;
-  email: string;
-}
-
 // The instructions every tailored resume follows, whatever the job. Written for ChatGPT and Claude, which both read this
 // as the start of a new chat and can make a PDF with code. Based on what Australian graduate recruiters ask for: one
 // page for students and graduates, reverse-chronological, keyword-matched to the ad, ATS-safe (one column, standard
@@ -58,7 +45,15 @@ BEFORE YOU SEND IT, CHECK
 
 // The prompt "Tailor resume" opens ChatGPT or Claude with: the fixed instructions, then this job, this user and their
 // confirmed profile, then what to hand back.
-export function buildTailorPrompt({ job, user, profile }: { job: PromptJob; user: SessionUser; profile: ConfirmedProfile }): string {
+export function buildTailorPrompt({
+  job,
+  user,
+  profile,
+}: {
+  job: { title: string; company: string | null; location: string | null; ad: string | null };
+  user: { name: string; email: string };
+  profile: ConfirmedProfile;
+}) {
   const fileName = [user.name, job.company ?? "", "Resume"]
     .join(" ")
     .replace(/[^A-Za-z0-9]+/g, "_")
@@ -109,13 +104,13 @@ export function buildTailorPrompt({ job, user, profile }: { job: PromptJob; user
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // "Dec 2025 – Feb 2026", "Mar 2023 – Present", "2021"; null without a start or an end.
-function roleDates({ start, end }: { start: string | null; end: string | null }): string | null {
+function roleDates({ start, end }: { start: string | null; end: string | null }) {
   if (!start) return end && monthYear(end);
   return `${monthYear(start)} – ${end ? monthYear(end) : "Present"}`;
 }
 
 // "2025-12" -> "Dec 2025"; "2025" stays as it is.
-function monthYear(date: string): string {
+function monthYear(date: string) {
   const [year, month] = date.split("-");
   const name = MONTHS[Number(month) - 1];
   return month && name ? `${name} ${year}` : date;
@@ -123,7 +118,7 @@ function monthYear(date: string): string {
 
 // Links that open ChatGPT and Claude with the prompt typed in, or their plain pages when the prompt is too long for a
 // link (prefilled false): the dialog copies the prompt for pasting there.
-export function tailorLinks(prompt: string): { chatgpt: string; claude: string; prefilled: boolean } {
+export function tailorLinks(prompt: string) {
   const query = encodeURIComponent(prompt);
   const prefilled = query.length <= MAX_LINK_CHARS;
   return {
@@ -137,17 +132,12 @@ export function tailorLinks(prompt: string): { chatgpt: string; claude: string; 
 // its ad names as whole words; the adds are the asks the most recent role doesn't name, which a tailored resume brings
 // forward. The score rises by 15 times the share of asks that are adds (at least 1 when there are any), up to 99. Null
 // when the job has no saved score or the ad names none of the skills.
-export function tailoredScore(
-  score: number | null,
-  ad: string | null,
-  profile: Pick<ConfirmedProfile, "skills" | "experience">,
-): number | null {
+export function tailoredScore(score: number | null, ad: string | null, profile: ConfirmedProfile) {
   const asks = profile.skills.filter((skill) => skill && namesWord(ad ?? "", skill));
   if (score === null || asks.length === 0) return null;
-  const latest = profile.experience.reduce<ConfirmedProfile["experience"][number] | null>(
-    (latestSoFar, role) => (latestSoFar && recency(latestSoFar) >= recency(role) ? latestSoFar : role),
-    null,
-  );
+  const latest = profile.experience.length
+    ? profile.experience.reduce((latestSoFar, role) => (recency(latestSoFar) >= recency(role) ? latestSoFar : role))
+    : null;
   const latestText = latest ? [latest.title, ...latest.highlights].join("\n") : "";
   const adds = asks.filter((skill) => !namesWord(latestText, skill));
   const lift = adds.length ? Math.max(1, Math.round((15 * adds.length) / asks.length)) : 0;
@@ -155,7 +145,7 @@ export function tailoredScore(
 }
 
 // Whether the text names the word whole: Java in "Java and SQL", not in "JavaScript"; C in "C and Go", not in "C++".
-function namesWord(text: string, word: string): boolean {
+function namesWord(text: string, word: string) {
   const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   return new RegExp(`(?<![\\p{L}\\p{N}_+#])${escaped}(?![\\p{L}\\p{N}_+#])`, "iu").test(text);
 }
