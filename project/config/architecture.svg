@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="2453" height="3816" viewBox="0 0 2453 3816">
+<svg xmlns="http://www.w3.org/2000/svg" width="2453" height="3112" viewBox="0 0 2453 3112">
 <defs>
 <marker id="h" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5B5B5B"/></marker>
 <style>
@@ -570,97 +570,6 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="2302" y="2919" class="t">Build prompt</text>
 <text x="2302" y="2941" class="s">ad + profile · AI links</text>
 <path d="M2158,2924 L2207,2924" class="a"/>
-<text x="56" y="3040" class="h">SIGNED OUT</text>
-<rect x="56" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="151" y="3095" class="t">Open the site</text>
-<text x="151" y="3117" class="s">no account needed</text>
-<rect x="295" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="390" y="3095" class="t">Rate limit</text>
-<text x="390" y="3117" class="s">120 a minute per IP</text>
-<rect x="534" y="3062" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="629" y="3095" class="t">Job feed</text>
-<text x="629" y="3117" class="s">GET /jobs/more · keyword ?q=</text>
-<rect x="773" y="3062" width="190" height="76" rx="9" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
-<text x="868" y="3095" class="t">Public job list</text>
-<text x="868" y="3117" class="s">newest first · 30 a page</text>
-<rect x="1012" y="3062" width="190" height="76" rx="9" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="1107" y="3095" class="t">Stats</text>
-<text x="1107" y="3117" class="s">GET /stats · 60/min per IP</text>
-<path d="M246,3100 L295,3100" class="a"/>
-<path d="M485,3100 L534,3100" class="a"/>
-<path d="M724,3100 L773,3100" class="a"/>
-<text x="56" y="3216" class="h">BOARD REQUEST RULES</text>
-<rect x="56" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="151" y="3271" class="t">Board API timeout</text>
-<text x="151" y="3293" class="s">15 s a request</text>
-<rect x="295" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="390" y="3271" class="t">Busy board</text>
-<text x="390" y="3293" class="s">429/503: 2 s doubling · 5</text>
-<rect x="534" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="629" y="3271" class="t">Longest wait</text>
-<text x="629" y="3293" class="s">60 s, else next night</text>
-<rect x="773" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="868" y="3271" class="t">Pages</text>
-<text x="868" y="3293" class="s">1 s apart</text>
-<rect x="1012" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1107" y="3271" class="t">Company starts</text>
-<text x="1107" y="3293" class="s">1 s apart per board</text>
-<rect x="1251" y="3238" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1346" y="3271" class="t">Host lock</text>
-<text x="1346" y="3293" class="s">one company per host</text>
-<text x="56" y="3392" class="h">GEMINI LIMITS</text>
-<rect x="56" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="151" y="3447" class="t">Generate limit</text>
-<text x="151" y="3469" class="s">150 a minute · 60 at once</text>
-<rect x="295" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="390" y="3447" class="t">Embed limit</text>
-<text x="390" y="3469" class="s">1,000 texts/min · 12 at once</text>
-<rect x="534" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="629" y="3447" class="t">Refused (429 · 503)</text>
-<text x="629" y="3469" class="s">1 s, 2 s · 3 tries</text>
-<rect x="773" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="868" y="3447" class="t">Gemini’s wait</text>
-<text x="868" y="3469" class="s">retryDelay, at most 5 min</text>
-<rect x="1012" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1107" y="3447" class="t">Daily quota</text>
-<text x="1107" y="3469" class="s">model skipped for 1 h</text>
-<rect x="1251" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1346" y="3447" class="t">Waiting</text>
-<text x="1346" y="3469" class="s">woken when room frees up</text>
-<rect x="1490" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1585" y="3447" class="t">Embed request</text>
-<text x="1585" y="3469" class="s">100 texts · 768 dims</text>
-<rect x="1729" y="3414" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1824" y="3447" class="t">Request timeout</text>
-<text x="1824" y="3469" class="s">120 s</text>
-<text x="56" y="3568" class="h">WORKER PROCESS AND DATABASE CONNECTIONS</text>
-<rect x="56" y="3590" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="151" y="3623" class="t">One worker</text>
-<text x="151" y="3645" class="s">every queue · graceful stop</text>
-<rect x="295" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="390" y="3623" class="t">On start</text>
-<text x="390" y="3645" class="s">fill missing role summaries</text>
-<rect x="534" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="629" y="3623" class="t">Warm readers</text>
-<text x="629" y="3645" class="s">8 resume readers ready</text>
-<rect x="773" y="3590" width="190" height="76" rx="9" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="868" y="3623" class="t">Schedules</text>
-<text x="868" y="3645" class="s">always on · Sydney time</text>
-<rect x="1012" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1107" y="3623" class="t">Session pooler</text>
-<text x="1107" y="3645" class="s">15 clients in all</text>
-<rect x="1251" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1346" y="3623" class="t">Worker pg-boss</text>
-<text x="1346" y="3645" class="s">3 + 1 LISTEN connection</text>
-<rect x="1490" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1585" y="3623" class="t">Matching pool</text>
-<text x="1585" y="3645" class="s">6 connections</text>
-<rect x="1729" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="1824" y="3623" class="t">API pg-boss</text>
-<text x="1824" y="3645" class="s">2 · sends jobs only</text>
-<rect x="1968" y="3590" width="190" height="76" rx="9" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="2063" y="3623" class="t">Left for scripts</text>
-<text x="2063" y="3645" class="s">3 · migrations by hand</text>
 <path d="M2302,146 L2302,194 L28,194 L28,284 L56,284" class="a"/>
 <path d="M1346,322 L1346,370 L629,370 L629,422" class="a"/>
 <text x="987" y="363" class="l" style="text-anchor:middle">new companies join the next sync</text>
@@ -703,12 +612,12 @@ text { font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Helvet
 <text x="1824" y="2477" class="l" style="text-anchor:middle">if stale: changed jobs only</text>
 <path d="M2302,2610 L2302,2658 L28,2658 L28,2748 L56,2748" class="a"/>
 <path d="M868,2786 L868,2834 L28,2834 L28,2924 L56,2924" class="a"/>
-<rect x="56" y="3756" width="28" height="20" rx="5" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
-<text x="96" y="3771" class="l" style="text-anchor:start">What a user does</text>
-<rect x="416" y="3756" width="28" height="20" rx="5" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
-<text x="456" y="3771" class="l" style="text-anchor:start">Schedules, queues and workers</text>
-<rect x="776" y="3756" width="28" height="20" rx="5" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
-<text x="816" y="3771" class="l" style="text-anchor:start">Server steps and rules</text>
-<rect x="1136" y="3756" width="28" height="20" rx="5" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
-<text x="1176" y="3771" class="l" style="text-anchor:start">What users see</text>
+<rect x="56" y="3052" width="28" height="20" rx="5" fill="#EAF1FD" stroke="#8AB0EC" stroke-width="1.5"/>
+<text x="96" y="3067" class="l" style="text-anchor:start">What a user does</text>
+<rect x="416" y="3052" width="28" height="20" rx="5" fill="#EFECFC" stroke="#ABA0E6" stroke-width="1.5"/>
+<text x="456" y="3067" class="l" style="text-anchor:start">Schedules, queues and workers</text>
+<rect x="776" y="3052" width="28" height="20" rx="5" fill="#F4F4F2" stroke="#C8C8C3" stroke-width="1.5"/>
+<text x="816" y="3067" class="l" style="text-anchor:start">Server steps and rules</text>
+<rect x="1136" y="3052" width="28" height="20" rx="5" fill="#FDF4D3" stroke="#E7BE45" stroke-width="1.5"/>
+<text x="1176" y="3067" class="l" style="text-anchor:start">What users see</text>
 </svg>
