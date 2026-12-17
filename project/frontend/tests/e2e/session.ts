@@ -27,6 +27,20 @@ export const test = base.extend<{ stayLocal: null }>({
   ],
 });
 
+// A new e2e user, deleted (with any resume file) by deleteUser.
+export async function createUser(name: string): Promise<{ id: string; email: string }> {
+  const email = `e2e-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.com`;
+  const { data, error } = await admin.auth.admin.createUser({ email, email_confirm: true, user_metadata: { full_name: "Jack O'Brien" } });
+  if (error) throw error;
+  return { id: data.user.id, email };
+}
+
+export async function deleteUser(id: string): Promise<void> {
+  await admin.storage.from("resumes").remove([id]);
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error && !/not.?found/i.test(error.message)) throw error;
+}
+
 // A session for the user: the admin API mints a one-time token for them (nothing is sent to them), exchanged straight
 // away for a session.
 export async function sessionFor(email: string): Promise<Session> {
@@ -35,6 +49,12 @@ export async function sessionFor(email: string): Promise<Session> {
   const { data, error } = await anon.auth.verifyOtp({ token_hash: link.data.properties.hashed_token, type: "magiclink" });
   if (error || !data.session) throw error ?? new Error("No session for the e2e user.");
   return data.session;
+}
+
+// Opens every page of the test signed in: the session is stored where supabase-js keeps it before the app loads.
+export async function storeSession(page: Page, session: Session): Promise<void> {
+  const key = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
+  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [key, JSON.stringify(session)] as const);
 }
 
 // The API as the browser calls it, through the frontend's origin; with a token, as that user.
@@ -62,6 +82,37 @@ export async function scrollToEnd(page: Page, count: number): Promise<void> {
     await page.waitForTimeout(300);
   }
   await expect(cards).toHaveCount(count);
+}
+
+// The electrician the tests upload, as a confirmed profile: its roles are ones the local database has embedded already.
+export const PROFILE = {
+  wanted_roles: ["Electrician", "Leading Hand Electrician"],
+  level: "mid",
+  years_experience: 8,
+  skills: ["Switchboard installation", "Fault finding"],
+  education: [],
+  experience: [{ title: "Electrician", company: "Stowe Australia", start: "2021", end: null, highlights: ["Lead a crew of 4"] }],
+  projects: [],
+  contact: { name: "Jack O'Brien" },
+  achievements: [],
+  certifications: [],
+};
+
+// Confirms the profile and waits until its matches are prepared.
+export async function confirmProfile(token: string, profile: object = PROFILE): Promise<void> {
+  await callApi("/profile/confirm", {
+    token,
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(profile),
+  });
+  for (let i = 0; i < 240; i++) {
+    const yours = await callApi<{ preparing: boolean; failed: boolean }>("/jobs/yours", { token });
+    if (yours.failed) throw new Error("Preparing the e2e user's matches failed.");
+    if (!yours.preparing) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error("The e2e user's matches took over 2 minutes to prepare.");
 }
 
 // Signs in through the app's own Google or Microsoft button, with the provider skipped: the browser goes straight

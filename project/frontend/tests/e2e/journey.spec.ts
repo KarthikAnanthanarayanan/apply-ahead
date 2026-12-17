@@ -1,5 +1,17 @@
 import { expect, type Page } from "@playwright/test";
-import { admin, callApi, scrollToEnd, signInAs, tabCount, test } from "./session";
+import {
+  admin,
+  callApi,
+  confirmProfile,
+  createUser,
+  deleteUser,
+  scrollToEnd,
+  sessionFor,
+  signInAs,
+  storeSession,
+  tabCount,
+  test,
+} from "./session";
 
 // A made-up resume for the tests to upload and parse.
 const RESUME_TEXT = `Jack O'Brien
@@ -70,6 +82,7 @@ async function applyFirst(page: Page) {
     .getByRole("link", { name: /^Apply/ })
     .click();
   await (await opened).close();
+  await page.bringToFront(); // back on ApplyAhead, the card moves
 }
 
 // Against the real local API, worker, database and Gemini (the resume parse and the embeddings when the profile is
@@ -308,7 +321,8 @@ test("Apply opens the job and keeps it in Applied on this device, and Move back 
   await first.getByRole("link", { name: /^Apply/ }).click();
   const jobPage = await opened;
   expect(jobPage.url()).toBe(href);
-  await jobPage.close(); // back on ApplyAhead, the card moves
+  await jobPage.close();
+  await page.bringToFront(); // back on ApplyAhead, the card moves
   await expect(page.getByRole("status").filter({ hasText: "Saved to Applied." })).toBeVisible();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
   await expect.poll(() => tabCount(page, "clicked")).toBe(1);
@@ -329,4 +343,74 @@ test("Apply opens the job and keeps it in Applied on this device, and Move back 
   expect(await tabCount(page, "more")).toBe(more);
   await page.getByRole("tab", { name: /More roles/ }).click();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+});
+
+// Signed in with a confirmed profile, its matches prepared.
+
+const madeUsers: string[] = [];
+test.afterEach(async () => {
+  for (const id of madeUsers.splice(0)) await deleteUser(id);
+});
+
+// A new user with the electrician's profile confirmed and matched, signed in on the page; returns their token.
+async function matchedUser(page: Page): Promise<string> {
+  const user = await createUser("matched");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await storeSession(page, session);
+  return session.access_token;
+}
+
+// Every job id of a list, page by page from the API, as the app would show them all.
+async function everyId(path: string, token?: string): Promise<string[]> {
+  const ids: string[] = [];
+  for (let cursor: string | null = "", at = 0; cursor !== null && at < 20; at++) {
+    const page: { jobs?: { jobId: string }[]; matches?: { jobId: string }[]; nextCursor: string | null } = await callApi(
+      `${path}${path.includes("?") ? "&" : "?"}${cursor ? `cursor=${cursor}` : ""}`,
+      { token },
+    );
+    ids.push(...(page.jobs ?? page.matches ?? []).map((job) => job.jobId));
+    cursor = page.nextCursor;
+  }
+  return ids;
+}
+
+const shownIds = (page: Page) => page.locator("article.job").evaluateAll((cards) => cards.map((card) => card.getAttribute("data-id")));
+
+async function searchFor(page: Page, words: string) {
+  const search = page.getByRole("searchbox", { name: /Search by role or company/ });
+  await search.fill(words);
+  const answered = page.waitForResponse((response) => new URL(response.url()).searchParams.get("q") === words);
+  await search.press("Enter");
+  await answered;
+  await expect(page.locator("article.job h3").first()).toContainText(new RegExp(words, "i"));
+}
+
+test("Yours, More roles and Applied each page to the end with no repeats or gaps, and each tab counts its list", async ({ page }) => {
+  const token = await matchedUser(page);
+  const top = await everyId("/jobs/yours", token);
+  for (const jobId of top.slice(0, 2)) await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
+  const [yours, applied, more] = await Promise.all([
+    everyId("/jobs/yours", token),
+    everyId("/jobs/applied", token),
+    everyId("/jobs/more?q=electrician", token),
+  ]);
+  expect(applied).toEqual(top.slice(0, 2).reverse());
+
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: /Yours/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("article.job").first()).toBeVisible();
+  expect(await tabCount(page, "yours")).toBe(yours.length);
+  await scrollToEnd(page, yours.length);
+  expect(await shownIds(page)).toEqual(yours);
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await expect(page.locator("article.job")).toHaveCount(2);
+  expect(await shownIds(page)).toEqual(applied);
+  expect(await tabCount(page, "clicked")).toBe(2);
+  await page.getByRole("tab", { name: /More roles/ }).click();
+  await searchFor(page, "electrician");
+  await expect.poll(() => tabCount(page, "more")).toBe(more.length);
+  await scrollToEnd(page, more.length);
+  expect(await shownIds(page)).toEqual(more);
 });
