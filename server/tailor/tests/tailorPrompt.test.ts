@@ -134,15 +134,15 @@ describe("tailorLinks", () => {
   it("puts a prompt up to 16,000 encoded characters in the links", () => {
     const links = tailorLinks("Tailor my resume & more");
     assert.deepEqual(links, {
-      chatgpt: "https://chatgpt.com/?q=Tailor%20my%20resume%20%26%20more",
-      claude: "https://claude.ai/new?q=Tailor%20my%20resume%20%26%20more",
+      chatgpt: "https://chatgpt.com/?q=Tailor+my+resume+%26+more",
+      claude: "https://claude.ai/new?q=Tailor+my+resume+%26+more",
       prefilled: true,
     });
-    assert.equal(tailorLinks("x".repeat(16_000)).prefilled, true);
+    assert.equal(tailorLinks("x".repeat(15_999) + " ").prefilled, true);
   });
 
   it("gives the plain pages for a longer prompt, to paste it there", () => {
-    assert.deepEqual(tailorLinks("x".repeat(15_999) + " "), {
+    assert.deepEqual(tailorLinks("x".repeat(15_999) + "&"), {
       chatgpt: "https://chatgpt.com/",
       claude: "https://claude.ai/new",
       prefilled: false,

@@ -117,7 +117,7 @@ function monthYear(date: string) {
 }
 
 export function tailorLinks(prompt: string) {
-  const query = encodeURIComponent(prompt);
+  const query = encodeURIComponent(prompt).replace(/%20/g, "+"); // spaces as "+", which both sites read as a space, so longer prompts fit
   const prefilled = query.length <= 16_000;
   return {
     chatgpt: prefilled ? `https://chatgpt.com/?q=${query}` : "https://chatgpt.com/",
