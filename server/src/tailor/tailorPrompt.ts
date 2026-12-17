@@ -1,15 +1,5 @@
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 
-// Pure functions, no I/O: the Tailor resume prompt, and the links that open it in ChatGPT or Claude.
-
-const MAX_AD_CHARS = 2_500;
-const MAX_LINK_CHARS = 16_000; // an encoded prompt longer than this is too long for a link: it's copied to paste instead
-
-// The instructions every tailored resume follows, whatever the job. Written for ChatGPT and Claude, which both read this
-// as the start of a new chat and can make a PDF with code. Based on what Australian graduate recruiters ask for: one
-// page for students and graduates, reverse-chronological, keyword-matched to the ad, ATS-safe (one column, standard
-// headings, real text), bullets written as accomplished X as measured by Y by doing Z, and no photo, date of birth or
-// full address.
 const INSTRUCTIONS = `You are an expert Australian resume writer for students and graduates. Write me a resume tailored as closely as possible to the job below, and give it to me as a one-page PDF.
 
 HOW FAR TO TAILOR (this is the most important part)
@@ -43,8 +33,6 @@ BEFORE YOU SEND IT, CHECK
 - Every claim traces back to MY PROFILE.
 - No typos, consistent date formats and punctuation, and nothing in American spelling.`;
 
-// The prompt "Tailor resume" opens ChatGPT or Claude with: the fixed instructions, then this job, this user and their
-// confirmed profile, then what to hand back.
 export function buildTailorPrompt({
   job,
   user,
@@ -63,7 +51,7 @@ export function buildTailorPrompt({
     "",
     "THE JOB",
     [job.title, job.company && `at ${job.company}`].filter(Boolean).join(" "),
-    `Ad: ${(job.ad ?? "").slice(0, MAX_AD_CHARS)}`,
+    `Ad: ${(job.ad ?? "").slice(0, 2_500)}`,
     "",
     "MY PROFILE",
     `Name: ${user.name}`,
@@ -81,11 +69,15 @@ export function buildTailorPrompt({
       .join("; ")}`,
     `Skills: ${profile.skills.join(", ")}`,
     "Experience:",
-    ...profile.experience.map(
-      (role) =>
-        `- ${[role.title, role.company && `at ${role.company}`, roleDates(role) && `(${roleDates(role)})`].filter(Boolean).join(" ")}` +
-        role.highlights.map((highlight) => `\n  - ${highlight}`).join(""),
-    ),
+    ...profile.experience.map((role) => {
+      const dates = role.start
+        ? `${monthYear(role.start)} – ${role.end ? monthYear(role.end) : "Present"}`
+        : role.end && monthYear(role.end);
+      return (
+        `- ${[role.title, role.company && `at ${role.company}`, dates && `(${dates})`].filter(Boolean).join(" ")}` +
+        role.highlights.map((highlight) => `\n  - ${highlight}`).join("")
+      );
+    }),
     "Projects:",
     ...profile.projects.map(
       (project) =>
@@ -100,26 +92,15 @@ export function buildTailorPrompt({
   ].join("\n");
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-// "Dec 2025 – Feb 2026", "Mar 2023 – Present", "2021"; null without a start or an end.
-function roleDates({ start, end }: { start: string | null; end: string | null }) {
-  if (!start) return end && monthYear(end);
-  return `${monthYear(start)} – ${end ? monthYear(end) : "Present"}`;
-}
-
-// "2025-12" -> "Dec 2025"; "2025" stays as it is.
 function monthYear(date: string) {
   const [year, month] = date.split("-");
-  const name = MONTHS[Number(month) - 1];
-  return month && name ? `${name} ${year}` : date;
+  const name = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][Number(month) - 1];
+  return name ? `${name} ${year}` : date;
 }
 
-// Links that open ChatGPT and Claude with the prompt typed in, or their plain pages when the prompt is too long for a
-// link (prefilled false): the dialog copies the prompt for pasting there.
 export function tailorLinks(prompt: string) {
   const query = encodeURIComponent(prompt);
-  const prefilled = query.length <= MAX_LINK_CHARS;
+  const prefilled = query.length <= 16_000;
   return {
     chatgpt: prefilled ? `https://chatgpt.com/?q=${query}` : "https://chatgpt.com/",
     claude: prefilled ? `https://claude.ai/new?q=${query}` : "https://claude.ai/new",
