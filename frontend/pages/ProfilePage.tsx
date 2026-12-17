@@ -33,7 +33,7 @@ const SECTION_ICONS = {
     </>,
   ),
   Projects: icon(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />),
-  Achievements: icon(
+  "Achievements and Leadership": icon(
     <>
       <circle cx="12" cy="9" r="6" />
       <path d="M8.5 14L7 22l5-3 5 3-1.5-8" />
@@ -267,7 +267,7 @@ export function ProfilePage({
             + Add
           </button>
         </Section>
-        <Section title="Achievements">
+        <Section title="Achievements and Leadership">
           <label className="sr" htmlFor="p-ach">
             Awards, scholarships and leadership, one per line
           </label>
