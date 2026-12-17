@@ -146,7 +146,8 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
   );
 }
 
-// Institution on its own line, then degree and graduation year side by side; a year still to come means still studying.
+// Institution on its own line, then degree and graduation year side by side, then the grade; a year still to come means
+// still studying.
 export function EducationField({ prefix, draft, setDraft }: { prefix: string; draft: Draft; setDraft: SetDraft }) {
   return (
     <div className="field" role="group" aria-label="Education">
@@ -191,6 +192,18 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
               // A year later than this one means still studying.
               setDraft({ gradYear, completed: !Number(gradYear) || Number(gradYear) <= new Date().getFullYear() });
             }}
+          />
+        </div>
+        <div className="fl">
+          <label className="sr" htmlFor={`${prefix}-grade`}>
+            Grade
+          </label>
+          <input
+            className="input"
+            id={`${prefix}-grade`}
+            placeholder="WAM or GPA (optional)"
+            value={draft.grade}
+            onChange={(e) => setDraft({ grade: e.target.value })}
           />
         </div>
       </div>

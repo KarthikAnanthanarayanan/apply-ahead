@@ -1,5 +1,5 @@
 import { ApiError, request } from "./client";
-import type { Education, Level, ProfileProject, ProfileRole } from "./profile";
+import type { Contact, Education, Level, ProfileProject, ProfileRole } from "./profile";
 
 export interface ResumeProfile {
   level: Level;
@@ -9,6 +9,8 @@ export interface ResumeProfile {
   experience: ProfileRole[];
   education: Education[];
   projects: ProfileProject[];
+  contact?: Contact; // missing on a resume read before contact details were
+  achievements?: string[];
 }
 
 export interface ResumeStatus {

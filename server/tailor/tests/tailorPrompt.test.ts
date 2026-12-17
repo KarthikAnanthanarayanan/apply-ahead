@@ -13,6 +13,7 @@ const PROFILE: ConfirmedProfile = {
       institution: "University of New South Wales",
       graduation_year: 2027,
       completed: false,
+      grade: "WAM 84.5",
     },
   ],
   skills: ["TypeScript", "JavaScript", "React", "Node.js", "Python", "Java", "PostgreSQL", "Git"],
@@ -42,6 +43,16 @@ const PROFILE: ConfirmedProfile = {
       tools: ["Next.js", "Node.js", "PostgreSQL"],
     },
   ],
+  contact: {
+    name: "Liam Nguyen",
+    phone: "0412 345 678",
+    email: "liam.nguyen@example.com",
+    location: "Sydney NSW",
+    linkedin: "linkedin.com/in/liamnguyen",
+    github: null,
+    website: null,
+  },
+  achievements: ["Dean's List 2025", "President, UNSW Computing Society"],
 };
 
 const JOB = {
@@ -52,7 +63,7 @@ const JOB = {
 
 describe("buildTailorPrompt", () => {
   it("builds the instructions, then the job, the profile and what to give back", () => {
-    const prompt = buildTailorPrompt({ job: JOB, user: { name: "Liam Nguyen", email: "liam.nguyen@example.com" }, profile: PROFILE });
+    const prompt = buildTailorPrompt({ job: JOB, user: { name: "Liam N" }, profile: PROFILE });
     assert.ok(prompt.startsWith("You are an expert Australian resume writer for students and graduates."));
     assert.equal(
       prompt.slice(prompt.indexOf("\n\nTHE JOB\n") + 2),
@@ -63,8 +74,8 @@ describe("buildTailorPrompt", () => {
         "",
         "MY PROFILE",
         "Name: Liam Nguyen",
-        "Contact: liam.nguyen@example.com",
-        "Education: Bachelor of Computer Science, University of New South Wales, expected 2027",
+        "Contact: 0412 345 678 | liam.nguyen@example.com | Sydney NSW | linkedin.com/in/liamnguyen",
+        "Education: Bachelor of Computer Science, University of New South Wales, expected 2027, WAM 84.5",
         "Skills: TypeScript, JavaScript, React, Node.js, Python, Java, PostgreSQL, Git",
         "Experience:",
         "- Software Engineering Intern at Canva (Dec 2025 – Feb 2026)",
@@ -74,6 +85,9 @@ describe("buildTailorPrompt", () => {
         "  - Served 200+ customers a shift during peak times",
         "Projects:",
         "- UniEats: a meal deal finder for UNSW students. 1,100 monthly users. (Next.js, Node.js, PostgreSQL)",
+        "Achievements:",
+        "- Dean's List 2025",
+        "- President, UNSW Computing Society",
         "",
         "WHAT TO GIVE ME",
         "1. The PDF, made with code and checked to be one A4 page, named Liam_Nguyen_Harbourline_Payments_Resume.pdf. Do it now, without asking me questions.",
@@ -83,24 +97,29 @@ describe("buildTailorPrompt", () => {
     );
   });
 
-  it("cuts the ad to 2,500 characters and leaves out what it doesn't know", () => {
+  it("cuts the ad to 2,500 characters and leaves out what it doesn't know, never using the sign-in email", () => {
     const prompt = buildTailorPrompt({
       job: { title: "Analyst", company: null, ad: "x".repeat(3_000) },
-      user: { name: "", email: "sam@example.com" },
-      profile: { ...PROFILE, experience: [{ title: "Tutor", company: null, start: "2024", end: null, highlights: [] }] },
+      user: { name: "" },
+      profile: {
+        ...PROFILE,
+        experience: [{ title: "Tutor", company: null, start: "2024", end: null, highlights: [] }],
+        contact: {},
+        achievements: [],
+      },
     });
     const lines = prompt.split("\n");
     assert.ok(lines.includes("Analyst"));
     assert.ok(lines.includes(`Ad: ${"x".repeat(2_500)}`));
     assert.ok(lines.includes("- Tutor (2024 – Present)"));
     assert.ok(lines.some((line) => line.includes(" named Resume.pdf.")));
-    assert.ok(lines.includes("Contact: sam@example.com"));
+    assert.ok(!lines.some((line) => line.startsWith("Contact:") || line === "Achievements:"));
   });
 
   it("fits a full prompt in the links", () => {
     const prompt = buildTailorPrompt({
       job: { ...JOB, ad: "Build and test REST APIs. ".repeat(100) },
-      user: { name: "Liam Nguyen", email: "liam.nguyen@example.com" },
+      user: { name: "Liam Nguyen" },
       profile: PROFILE,
     });
     assert.equal(tailorLinks(prompt).prefilled, true);

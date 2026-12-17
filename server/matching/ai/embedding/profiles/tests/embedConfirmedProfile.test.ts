@@ -14,6 +14,8 @@ const PROFILE = {
   education: [{ qualification: "Bachelor of Nursing", institution: "Deakin University", graduation_year: 2025, completed: true }],
   experience: [],
   projects: [],
+  contact: {},
+  achievements: [],
 };
 
 // Gemini, answering each embedContent request with one embedding per text, and remembering the texts; or failing every

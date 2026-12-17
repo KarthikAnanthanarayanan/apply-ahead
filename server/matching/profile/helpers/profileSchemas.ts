@@ -17,11 +17,25 @@ const text = z
   .overwrite((value) => value.replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]+/gu, " "))
   .trim();
 
+// Text a resume may not give: null when it doesn't, missing in a profile saved before the field.
+const optionalText = text.nullish();
+
 const education = z.object({
   qualification: text,
   institution: text.nullable(),
   graduation_year: z.int().min(1950).max(2100).nullable().catch(null),
   completed: z.boolean(), // false while they're still studying, when graduation_year is the year they expect to finish
+  grade: optionalText, // as the resume writes it: "WAM 95.40", "GPA 6.5/7", "Distinction average"
+});
+// location is a city and state ("Sydney NSW"), never a street address.
+const contact = z.object({
+  name: optionalText,
+  phone: optionalText,
+  email: optionalText,
+  location: optionalText,
+  linkedin: optionalText,
+  github: optionalText,
+  website: optionalText,
 });
 const role = z.object({
   title: text,
@@ -49,12 +63,17 @@ export const ResumeProfileSchema = z.object({
   experience: upTo(role.extend({ highlights: upTo(text, 2) }), 8),
   education: upTo(education, 4),
   projects: upTo(project, 6),
+  contact,
+  achievements: upTo(text, 8),
 });
 export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
 
 // What the user confirms, saved to profiles.
 export const ConfirmedProfileSchema = z.object({
-  wanted_roles: upTo(text.transform((value) => value.slice(0, 100)), 5)
+  wanted_roles: upTo(
+    text.transform((value) => value.slice(0, 100)),
+    5,
+  )
     .transform((roles) => [...new Set(roles.filter(Boolean))])
     .check(z.minLength(1)),
   level: z.enum(LEVELS),
@@ -63,5 +82,7 @@ export const ConfirmedProfileSchema = z.object({
   education: z.array(education).default([]),
   experience: z.array(role).default([]),
   projects: z.array(project).default([]),
+  contact: contact.default({}),
+  achievements: upTo(text, 8).default([]),
 });
 export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;

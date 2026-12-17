@@ -5,7 +5,11 @@ export interface Education {
   institution: string | null;
   graduation_year: number | null;
   completed: boolean;
+  grade?: string | null; // "WAM 95.40"; missing on a profile saved before grades
 }
+
+export const CONTACT_FIELDS = ["name", "phone", "email", "location", "linkedin", "github", "website"] as const;
+export type Contact = Partial<Record<(typeof CONTACT_FIELDS)[number], string | null>>; // a field the resume didn't give is null or missing
 
 // start and end are "YYYY-MM" or "YYYY"; a null end is the current role.
 export interface ProfileRole {
@@ -30,6 +34,8 @@ export interface ConfirmedProfile {
   education: Education[];
   experience: ProfileRole[];
   projects: ProfileProject[];
+  contact: Contact;
+  achievements: string[];
 }
 
 export interface SavedProfile {

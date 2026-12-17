@@ -1,4 +1,12 @@
-import type { ConfirmedProfile, Education, Level, ProfileProject, ProfileRole } from "../../api/profile";
+import {
+  CONTACT_FIELDS,
+  type ConfirmedProfile,
+  type Contact,
+  type Education,
+  type Level,
+  type ProfileProject,
+  type ProfileRole,
+} from "../../api/profile";
 import type { ResumeProfile } from "../../api/resume";
 
 export const MAX_ROLES = 5;
@@ -30,9 +38,12 @@ export interface Draft {
   degree: string; // the qualification
   gradYear: string;
   completed: boolean; // false: the year is when they expect to finish
+  grade: string; // "WAM 95.40"
   moreEducation: Education[]; // entries after the first, kept as they are
   experience: RoleDraft[];
   projects: { name: string; desc: string; tools: string[] }[];
+  contact: Record<(typeof CONTACT_FIELDS)[number], string>;
+  achievements: string[]; // one per line as typed
 }
 
 export const blankDraft: Draft = {
@@ -44,19 +55,31 @@ export const blankDraft: Draft = {
   degree: "",
   gradYear: "",
   completed: true,
+  grade: "",
   moreEducation: [],
   experience: [],
   projects: [],
+  contact: { name: "", phone: "", email: "", location: "", linkedin: "", github: "", website: "" },
+  achievements: [],
 };
 
-function details(education: Education[], experience: ProfileRole[], projects: ProfileProject[]) {
+function details(
+  education: Education[],
+  experience: ProfileRole[],
+  projects: ProfileProject[],
+  contact: Contact = {},
+  achievements: string[] = [],
+) {
   const [first, ...more] = education;
   return {
     degree: first?.qualification ?? "",
     institution: first?.institution ?? "",
     gradYear: first?.graduation_year ? String(first.graduation_year) : "",
     completed: first?.completed ?? true,
+    grade: first?.grade ?? "",
     moreEducation: more,
+    contact: { ...blankDraft.contact, ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, contact[field] ?? ""])) },
+    achievements,
     experience: experience.map((role) => ({
       title: role.title,
       company: role.company ?? "",
@@ -87,7 +110,7 @@ export function draftFromProfile(profile: ConfirmedProfile): Draft {
     level: profile.level,
     yearsExperience: profile.years_experience,
     skills: profile.skills,
-    ...details(profile.education, profile.experience, profile.projects),
+    ...details(profile.education, profile.experience, profile.projects, profile.contact, profile.achievements),
   };
 }
 
@@ -97,7 +120,7 @@ export function draftFromResume(resume: ResumeProfile): Draft {
     level: resume.level,
     yearsExperience: resume.years_experience,
     skills: resume.skills,
-    ...details(resume.education, resume.experience, resume.projects),
+    ...details(resume.education, resume.experience, resume.projects, resume.contact, resume.achievements),
   };
 }
 
@@ -115,14 +138,23 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
   const qualification = draft.degree.trim();
   const institution = draft.institution.trim();
   const year = Number(draft.gradYear);
+  const grade = draft.grade.trim();
   return {
     wanted_roles: draft.roles,
     level: draft.level,
     years_experience: draft.yearsExperience,
     skills: draft.skills,
     education: [
-      ...(qualification || institution || year
-        ? [{ qualification, institution: institution || null, graduation_year: year || null, completed: draft.completed }]
+      ...(qualification || institution || year || grade
+        ? [
+            {
+              qualification,
+              institution: institution || null,
+              graduation_year: year || null,
+              completed: draft.completed,
+              grade: grade || null,
+            },
+          ]
         : []),
       ...draft.moreEducation,
     ],
@@ -146,6 +178,8 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
         return { name: lead ? lead[1]!.trim() : project.name, description, tools: project.tools };
       })
       .filter((project) => project.description),
+    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, draft.contact[field].trim() || null])),
+    achievements: draft.achievements.map((line) => line.trim()).filter(Boolean),
   };
 }
 

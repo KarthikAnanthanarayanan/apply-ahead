@@ -277,7 +277,10 @@ describe("GET /api/jobs/yours and /applied", () => {
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
     });
     for (const path of ["yours", "applied", "more"])
-      for (const [token, user] of [["alice-token", "alice"], ["bob-token", "bob"]] as const) {
+      for (const [token, user] of [
+        ["alice-token", "alice"],
+        ["bob-token", "bob"],
+      ] as const) {
         const body = (await (await api.request(`/api/jobs/${path}`, { headers: auth(token) })).json()) as object;
         assert.deepEqual({ ...preparation[user], ...body }, body, `${path} for ${user}`);
       }
@@ -395,6 +398,8 @@ describe("GET /profile", () => {
             education: [],
             experience: [],
             projects: [],
+            contact: {},
+            achievements: [],
           },
           matches: 4,
         };
@@ -410,6 +415,8 @@ describe("GET /profile", () => {
         education: [],
         experience: [],
         projects: [],
+        contact: {},
+        achievements: [],
       },
       matches: 4,
     });

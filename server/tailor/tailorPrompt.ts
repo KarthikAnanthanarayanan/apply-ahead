@@ -5,17 +5,19 @@ const INSTRUCTIONS = `You are an expert Australian resume writer for students an
 HOW FAR TO TAILOR (this is the most important part)
 - Tailor aggressively. Read the ad first and list to yourself the 10 to 15 things it asks for most (skills, tools, duties, qualities, keywords). Then rebuild my resume around them, so a recruiter skimming for 6 seconds sees those things first.
 - Mine everything in MY PROFILE. Re-angle every role, bullet and project to show what this job wants. Lead with the most relevant parts. A casual or unrelated job still shows teamwork, customers, pressure, reliability and communication: say so in the ad's own words.
-- Use the ad's exact wording wherever it is true for me ("stakeholder management", "data pipelines", "Agile"), and write each key term once in full with its acronym, e.g. "Amazon Web Services (AWS)", so both human and ATS searches find it.
+- Use the ad's exact wording wherever it is true for me ("stakeholder management", "data pipelines", "Agile").
+- Write each term the way the ad does. Use well-known acronyms as they are (API, SQL, AWS, UI, B2B), never spelled out. Only write an acronym in full if the ad itself spells it out.
 - You may state skills, methods and concepts my profile directly shows even when I haven't named them. A REST API built in Node.js shows HTTP, JSON and API design; a team project shows collaboration and version control; a dashboard shows data visualisation. Name them.
 - Hard line: never invent an employer, job title, date, qualification, tool, certification, number or result, and never claim a skill nothing in my profile shows. Every line must be something I could explain confidently in an interview. If the ad asks for something I don't have, leave it out (I'll see it listed at the end).
 
 STRUCTURE (top to bottom, single column, standard headings exactly as written)
 1. Header: my name, large, then my contact details on one line, separated by " | ". Use only the details given below; no photo, date of birth, gender, full street address or "Resume" title.
 2. Summary: 2 to 3 lines written for THIS job: what I am (e.g. "Second-year Information Technology student at UTS"), the role I'm targeting in the ad's words, my 2 or 3 strongest matches to it with a proof point, and when I graduate or am available if I'm studying. No "I", no clichés ("passionate", "hard-working", "team player") unless proven in the same sentence.
-3. Education first if I'm studying or graduated in the last two years, otherwise after Experience: qualification, institution, dates ("Feb 2026 – Nov 2029 (expected)"), plus WAM/GPA, scholarships, awards or coursework only if given below and relevant.
+3. Education first if I'm studying or graduated in the last two years, otherwise after Experience: qualification, institution, dates ("Feb 2026 – Nov 2029 (expected)"), plus my grade, scholarships, awards or coursework only if given below and relevant.
 4. Experience: reverse-chronological. Each role: title, employer, dates ("Jul 2026 – Dec 2026"), then 2 to 4 bullets, most relevant first. Give the most relevant role the most bullets.
 5. Projects: the most relevant first, 1 to 3 bullets each, naming the tools used. For a student, strong projects matter as much as jobs: give them room.
-6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows.
+6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows, and only ones that strengthen this application; leave out vague ones.
+7. Achievements and leadership, if my profile lists any that aren't already under Education: one line each, the most relevant first.
 
 BULLETS
 - Use Google's formula wherever my profile allows it: accomplished X, as measured by Y, by doing Z. Start with a strong past-tense action verb (present tense for a current role), say what I did and how (tools, methods), then the result or scale.
@@ -39,10 +41,15 @@ export function buildTailorPrompt({
   profile,
 }: {
   job: { title: string; company: string | null; ad: string | null };
-  user: { name: string; email: string };
-  profile: Pick<ConfirmedProfile, "education" | "skills" | "experience" | "projects">;
+  user: { name: string }; // the sign-in name, for a profile whose resume gave none
+  profile: Pick<ConfirmedProfile, "education" | "skills" | "experience" | "projects" | "contact" | "achievements">;
 }) {
-  const fileName = [user.name, job.company ?? "", "Resume"]
+  const { contact } = profile;
+  const name = contact.name || user.name;
+  const contactLine = [contact.phone, contact.email, contact.location, contact.linkedin, contact.github, contact.website]
+    .filter(Boolean)
+    .join(" | ");
+  const fileName = [name, job.company ?? "", "Resume"]
     .join(" ")
     .replace(/[^A-Za-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
@@ -54,14 +61,15 @@ export function buildTailorPrompt({
     `Ad: ${(job.ad ?? "").slice(0, 2_500)}`,
     "",
     "MY PROFILE",
-    `Name: ${user.name}`,
-    `Contact: ${user.email}`,
+    `Name: ${name}`,
+    ...(contactLine ? [`Contact: ${contactLine}`] : []),
     `Education: ${profile.education
       .map((school) =>
         [
           school.qualification,
           school.institution,
           school.graduation_year && `${school.completed ? "completed" : "expected"} ${school.graduation_year}`,
+          school.grade,
         ]
           .filter(Boolean)
           .join(", "),
@@ -84,6 +92,7 @@ export function buildTailorPrompt({
         `- ${project.description.startsWith(project.name) ? project.description : `${project.name}: ${project.description}`}` +
         (project.tools.length ? ` (${project.tools.join(", ")})` : ""),
     ),
+    ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
     "",
     "WHAT TO GIVE ME",
     `1. The PDF, made with code and checked to be one A4 page, named ${fileName}.pdf. Do it now, without asking me questions.`,

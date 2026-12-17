@@ -12,6 +12,8 @@ const PROFILE = {
     { title: "Software Engineering Intern", company: "Atlassian", start: "Nov 2025", end: "Feb 2026", highlights: ["Built a Jira plugin"] },
   ],
   projects: [{ name: "UniEats", description: "A food ordering app for campus cafes", tools: ["Next.js"] }],
+  contact: {},
+  achievements: [],
 };
 
 describe("profileText", () => {

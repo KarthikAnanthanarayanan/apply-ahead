@@ -1,6 +1,7 @@
 import { Fragment, useState, type ChangeEvent, type ReactNode } from "react";
 import type { ResumeStatus } from "../api/resume";
 import { BinIcon, lineIconProps, UploadIcon } from "../components/Icons";
+import { CONTACT_FIELDS } from "../api/profile";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../features/profile/fields";
 
@@ -32,6 +33,29 @@ const SECTION_ICONS = {
     </>,
   ),
   Projects: icon(<path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14" />),
+  Achievements: icon(
+    <>
+      <circle cx="12" cy="9" r="6" />
+      <path d="M8.5 14L7 22l5-3 5 3-1.5-8" />
+    </>,
+  ),
+  Contact: icon(
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 6 9-6" />
+    </>,
+  ),
+};
+
+// What each contact box asks for, in the order the resume's header gives them.
+const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
+  name: "Full name",
+  phone: "Phone",
+  email: "Personal email",
+  location: "City and state, e.g. Sydney NSW",
+  linkedin: "LinkedIn link",
+  github: "GitHub link",
+  website: "Website or portfolio",
 };
 
 const ROLE_INPUTS = [
@@ -79,6 +103,24 @@ export function ProfilePage({
         </label>
       </div>
       <div className="pgroup">
+        <Section title="Contact">
+          <div className="where">
+            {CONTACT_FIELDS.map((field) => (
+              <Fragment key={field}>
+                <label className="sr" htmlFor={`c-${field}`}>
+                  {CONTACT_LABELS[field]}
+                </label>
+                <input
+                  className="input"
+                  id={`c-${field}`}
+                  placeholder={CONTACT_LABELS[field]}
+                  value={draft.contact[field]}
+                  onChange={(e) => setDraft({ contact: { ...draft.contact, [field]: e.target.value } })}
+                />
+              </Fragment>
+            ))}
+          </div>
+        </Section>
         <Section title="Roles">
           <ChipsField id="p-role" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
           <LevelField draft={draft} setDraft={setDraft} />
@@ -218,6 +260,19 @@ export function ProfilePage({
           >
             + Add
           </button>
+        </Section>
+        <Section title="Achievements">
+          <label className="sr" htmlFor="p-ach">
+            Awards, scholarships and leadership, one per line
+          </label>
+          <textarea
+            className="input area"
+            id="p-ach"
+            rows={3}
+            placeholder="Awards, scholarships and leadership, one per line"
+            value={draft.achievements.join("\n")}
+            onChange={(e) => setDraft({ achievements: e.target.value.split("\n") })}
+          />
         </Section>
       </div>
       <div style={{ height: barShown ? 90 : 20 }} />

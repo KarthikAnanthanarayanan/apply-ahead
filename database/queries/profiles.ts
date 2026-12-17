@@ -27,7 +27,10 @@ export const saveScoredAt = (userId: string, at: string | null) =>
 
 // The profile the user confirmed, with wanted_roles in the order the user gave them.
 export const loadProfile = (userId: string) =>
-  selectProfile<ConfirmedProfile>(userId, "level, years_experience, skills, education, experience, projects, wanted_roles");
+  selectProfile<ConfirmedProfile>(
+    userId,
+    "level, years_experience, skills, education, experience, projects, contact, achievements, wanted_roles",
+  );
 
 // The profile with its roles' summaries and the hash of the profile whose embedding is saved.
 export const loadProfileForMatching = (userId: string) =>
@@ -45,12 +48,12 @@ async function selectProfile<Profile>(userId: string, columns: string): Promise<
 // Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
 // summaries, the profile's embedding and its hash are saved together by server/matching/ai/embedding/profiles/embedConfirmedProfile.ts.
 export async function saveProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
-  const { wanted_roles, level, years_experience, skills, education, experience, projects } = profile;
+  const { wanted_roles, level, years_experience, skills, education, experience, projects, contact, achievements } = profile;
   const role_summaries = wanted_roles.map(() => null);
   const { error } = await supabase
     .from("profiles")
     .upsert(
-      { id: userId, wanted_roles, role_summaries, level, years_experience, skills, education, experience, projects },
+      { id: userId, wanted_roles, role_summaries, level, years_experience, skills, education, experience, projects, contact, achievements },
       { onConflict: "id" },
     );
   if (error) throw new Error(`Could not save profile: ${error.message}`);

@@ -8,7 +8,13 @@ const saved: ConfirmedProfile = {
   years_experience: 2,
   skills: ["Wound care", "Medication administration"],
   education: [
-    { qualification: "Bachelor of Nursing", institution: "Western Sydney University", graduation_year: 2026, completed: false },
+    {
+      qualification: "Bachelor of Nursing",
+      institution: "Western Sydney University",
+      graduation_year: 2026,
+      completed: false,
+      grade: "Credit average",
+    },
     { qualification: "Basic Life Support certificate", institution: null, graduation_year: null, completed: true },
   ],
   experience: [
@@ -22,6 +28,16 @@ const saved: ConfirmedProfile = {
     { title: "Assistant in Nursing", company: "Bupa Aged Care Penrith", start: "2023-02", end: null, highlights: [] },
   ],
   projects: [{ name: "Falls prevention audit", description: "Reviewed falls risk checks on a 30-bed wing.", tools: ["Clinical audit"] }],
+  contact: {
+    name: "Priya Sharma",
+    phone: "0412 345 678",
+    email: null,
+    location: "Penrith NSW",
+    linkedin: null,
+    github: null,
+    website: null,
+  },
+  achievements: ["Dean's Merit List 2025"],
 };
 
 describe("profile draft", () => {
@@ -44,6 +60,7 @@ describe("profile draft", () => {
     expect([sent.years_experience, sent.skills]).toEqual([saved.years_experience, saved.skills]);
     expect(sent.education).toEqual(saved.education);
     expect(sent.experience).toEqual(saved.experience);
+    expect([sent.contact, sent.achievements]).toEqual([saved.contact, saved.achievements]);
     expect(sent.projects).toEqual([
       {
         name: "Falls prevention audit",
@@ -85,8 +102,9 @@ describe("education and dates", () => {
       institution: null,
       graduation_year: 2021,
       completed: true,
+      grade: "Credit average",
     });
-    expect(profileFromDraft({ ...draft, degree: "", institution: "", gradYear: "", moreEducation: [] }).education).toEqual([]);
+    expect(profileFromDraft({ ...draft, degree: "", institution: "", gradYear: "", grade: "", moreEducation: [] }).education).toEqual([]);
   });
 
   it("shows dates as month and year, with Present for the current role", () => {
