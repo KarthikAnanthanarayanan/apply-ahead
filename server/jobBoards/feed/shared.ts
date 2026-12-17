@@ -35,8 +35,8 @@ export interface FeedJob {
 // The search words and filters in the query, a value no filter has (state=XYZ) left out:
 // /jobs?q=Graduate C++&state=NSW&state=VIC&mode=hybrid
 //   in:  { q: ["Graduate C++"], state: ["NSW", "VIC"], mode: ["hybrid"], type: undefined }
-//   out: { p_words: ["(^|\\W)graduate", "(^|\\W)c\\+\\+"], p_states: ["New South Wales", "Victoria"], p_modes: ["hybrid"],
-//          p_types: null }
+//   out: { words: ["(^|\\W)graduate", "(^|\\W)c\\+\\+"], states: ["New South Wales", "Victoria"], modes: ["hybrid"],
+//          types: null }
 export function readJobFilters(query: Query): JobFilters {
   // Split on spaces and punctuation, keeping words like C#, C++, .NET and Node.js.
   const words = [
@@ -53,10 +53,10 @@ export function readJobFilters(query: Query): JobFilters {
   const types = known(query.type, TYPES);
   return {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
-    p_words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
-    p_states: states.length ? states.map((code) => STATE_NAMES[code]) : null,
-    p_modes: modes.length ? modes : null,
-    p_types: types.length ? types : null,
+    words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
+    states: states.length ? states.map((code) => STATE_NAMES[code]) : null,
+    modes: modes.length ? modes : null,
+    types: types.length ? types : null,
   };
 }
 

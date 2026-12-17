@@ -12,7 +12,7 @@ import { tailorResume } from "../tailor/tailor.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
-import { countActiveBoards, countJobs, loadJobKinds } from "../../database/queries/feed.js";
+import { loadStats } from "../../database/queries/feed.js";
 import { countMatches, setApplied } from "../../database/queries/matches.js";
 import { recordApply, recordJobsSeen } from "../../database/queries/feedback.js";
 import { loadProfile, areMatchesStale } from "../../database/queries/profiles.js";
@@ -66,11 +66,7 @@ const app = createApp(
     listFeed,
     loadStats: () => {
       if (!cachedStats || Date.now() - cachedStats.at > 24 * 60 * 60 * 1000) {
-        const counted = Promise.all([countJobs(), countActiveBoards(), loadJobKinds()]).then(([jobs, employers, kinds]) => ({
-          jobs,
-          employers,
-          ...kinds,
-        }));
+        const counted = loadStats();
         counted.catch(() => {
           cachedStats = null;
         });

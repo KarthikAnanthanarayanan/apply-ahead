@@ -15,7 +15,7 @@ const agency = `Pearl Recruitment ${tag}`; // a recruitment agency: its jobs are
 const user = randomUUID();
 const jobs: Record<string, string> = {};
 
-const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
+const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
 const feed = async (filters: Partial<JobFilters>, limit = 10) =>
   (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
@@ -92,26 +92,26 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
 
   it("lists matching jobs newest posted first, and pages without repeats", async () => {
     const all = [jobs.freshGrad, jobs.agencyGrad, jobs.freshGrad2, jobs.welder, jobs.grad, jobs.loose, jobs.remote, jobs.part];
-    assert.deepEqual(await feed({ p_words: [`(^|\\W)${tag}`] }), all);
+    assert.deepEqual(await feed({ words: [`(^|\\W)${tag}`] }), all);
     const paged: string[] = [];
     let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const result = await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${tag}`] }, 2, cursor, null, client);
+      const result = await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${tag}`] }, 2, cursor, null, client);
       paged.push(...result.map((r) => r.job_id));
       if (result.length === 0) break;
       cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
     }
     assert.deepEqual(paged, all);
-    assert.equal(await count({ p_words: [`(^|\\W)${tag}`] }), 8);
+    assert.equal(await count({ words: [`(^|\\W)${tag}`] }), 8);
   });
 
   it("shows a recruitment agency's job in every feed, the visitor's included, under the name it's attributed to", async () => {
     const words = [`(^|\\W)${tag}`];
     // The visitor feed, and its count, found by the agency's name as well as the title.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, p_words: words }, 10, null, null, client))?.company, agency);
-    assert.equal(await count({ p_words: ["(^|\\W)pearl recruitment", `(^|\\W)${tag}`] }), 1);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, null, client))?.company, agency);
+    assert.equal(await count({ words: ["(^|\\W)pearl recruitment", `(^|\\W)${tag}`] }), 1);
     // A signed-in user's More roles: the jobs not graded for them.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, p_words: words }, 10, null, user, client))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, user, client))?.company, agency);
     await client.query("savepoint agency");
     try {
       // Yours, then Applied, once it's matched.
@@ -138,36 +138,36 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   });
 
   it("needs every word in the title or company name", async () => {
-    assert.deepEqual(await feed({ p_words: ["(^|\\W)react", `(^|\\W)${tag}`] }), [jobs.remote, jobs.part]);
-    assert.deepEqual(await feed({ p_words: ["(^|\\W)acme", "(^|\\W)welder", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
+    assert.deepEqual(await feed({ words: ["(^|\\W)react", `(^|\\W)${tag}`] }), [jobs.remote, jobs.part]);
+    assert.deepEqual(await feed({ words: ["(^|\\W)acme", "(^|\\W)welder", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
     // A word matches from the start of a word only: "elder" isn't in "Welder".
-    assert.deepEqual(await feed({ p_words: ["(^|\\W)weld", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
-    assert.deepEqual(await feed({ p_words: ["(^|\\W)elder", `(^|\\W)${tag}`] }), []);
-    assert.equal(await count({ p_words: ["(^|\\W)tutor", `(^|\\W)${tag}`] }), 1);
+    assert.deepEqual(await feed({ words: ["(^|\\W)weld", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
+    assert.deepEqual(await feed({ words: ["(^|\\W)elder", `(^|\\W)${tag}`] }), []);
+    assert.equal(await count({ words: ["(^|\\W)tutor", `(^|\\W)${tag}`] }), 1);
   });
 
   it("filters a user's matches the same way, best score first", async () => {
     assert.deepEqual(await list({}), [jobs.welder, jobs.remote, jobs.part]);
-    assert.deepEqual(await list({ p_words: ["(^|\\W)react"] }), [jobs.remote, jobs.part]);
+    assert.deepEqual(await list({ words: ["(^|\\W)react"] }), [jobs.remote, jobs.part]);
   });
 
   it("filters by state, work mode and employment type: any value within one, every one across them, remote in every state", async () => {
     await client.query("update jobs set employment_type = 'internship' where id = any($1::uuid[])", [[jobs.loose, jobs.remote]]);
     const words = [`(^|\\W)${tag}`];
-    assert.deepEqual(await feed({ p_words: words, p_states: ["Victoria"] }), [jobs.welder, jobs.loose, jobs.remote, jobs.part]);
-    assert.deepEqual(await feed({ p_words: words, p_states: ["Queensland", "Tasmania"] }), [jobs.grad, jobs.remote]);
-    assert.deepEqual(await feed({ p_words: words, p_states: ["Victoria"], p_types: ["internship"] }), [jobs.loose, jobs.remote]);
-    assert.deepEqual(await feed({ p_words: words, p_modes: ["remote"], p_types: ["internship", "graduate"] }), [jobs.remote]);
-    assert.equal(await count({ p_words: words, p_states: ["Queensland"] }), 2);
-    assert.deepEqual(await list({ p_states: ["Queensland"] }), [jobs.remote]);
-    assert.deepEqual(await viewCounts({ p_types: ["internship"] }), { yours: 1, applied: 0 });
-    assert.deepEqual(await viewCounts({ p_states: ["Victoria"] }), { yours: 3, applied: 0 });
+    assert.deepEqual(await feed({ words: words, states: ["Victoria"] }), [jobs.welder, jobs.loose, jobs.remote, jobs.part]);
+    assert.deepEqual(await feed({ words: words, states: ["Queensland", "Tasmania"] }), [jobs.grad, jobs.remote]);
+    assert.deepEqual(await feed({ words: words, states: ["Victoria"], types: ["internship"] }), [jobs.loose, jobs.remote]);
+    assert.deepEqual(await feed({ words: words, modes: ["remote"], types: ["internship", "graduate"] }), [jobs.remote]);
+    assert.equal(await count({ words: words, states: ["Queensland"] }), 2);
+    assert.deepEqual(await list({ states: ["Queensland"] }), [jobs.remote]);
+    assert.deepEqual(await viewCounts({ types: ["internship"] }), { yours: 1, applied: 0 });
+    assert.deepEqual(await viewCounts({ states: ["Victoria"] }), { yours: 3, applied: 0 });
   });
 
   it("counts every tab with the search words as well as the filters", async () => {
     const words = [`(^|\\W)${tag}`];
-    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, p_words: words }, client), { yours: 3, more: 5, applied: 0 });
-    assert.deepEqual(await viewCounts({ p_words: ["(^|\\W)react"], p_states: ["Victoria"] }), { yours: 2, applied: 0 });
-    assert.deepEqual(await viewCounts({ p_words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
+    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, words: words }, client), { yours: 3, more: 5, applied: 0 });
+    assert.deepEqual(await viewCounts({ words: ["(^|\\W)react"], states: ["Victoria"] }), { yours: 2, applied: 0 });
+    assert.deepEqual(await viewCounts({ words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
   });
 });

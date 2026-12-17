@@ -15,7 +15,7 @@ const bob = randomUUID();
 const title = `test title ${alice}`;
 const jobs: Record<string, string> = {};
 let company: string;
-const NO_FILTERS: JobFilters = { p_words: null, p_states: null, p_modes: null, p_types: null };
+const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
 const list = (userId: string, limit: number, after: [number, string] | null = null) =>
   loadMatchRows({ userId, view: "yours", limit, after, filters: NO_FILTERS }, client);
@@ -33,7 +33,7 @@ async function viewIds(name: string) {
 
 // The test's jobs in the feed, leaving out those graded for userId.
 async function feedIds(userId: string | null) {
-  return (await loadFeedRows({ ...NO_FILTERS, p_words: [`(^|\\W)${title}`] }, 100000, null, userId, client)).map((r) => r.job_id).sort();
+  return (await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${title}`] }, 100000, null, userId, client)).map((r) => r.job_id).sort();
 }
 
 // Runs the match and feed queries against the database inside a transaction that is rolled back.

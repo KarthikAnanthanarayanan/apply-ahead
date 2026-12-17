@@ -57,10 +57,10 @@ export async function loadMatchRows(
       view === "yours" ? (after?.[0] ?? null) : null,
       view === "applied" ? (after?.[0] ?? null) : null,
       after?.[1] ?? null,
-      filters.p_words,
-      filters.p_states,
-      filters.p_modes,
-      filters.p_types,
+      filters.words,
+      filters.states,
+      filters.modes,
+      filters.types,
     ],
   );
   return rows;
@@ -119,7 +119,7 @@ export async function countMatchViews(
                and ($4::text[] is null or j.employment_type = any ($4)))
               - (select count(*) from mine) as more,
             (select count(*) from mine where applied_at is not null) as applied`,
-    [userId, filters?.p_states ?? null, filters?.p_modes ?? null, filters?.p_types ?? null, filters?.p_words ?? null],
+    [userId, filters?.states ?? null, filters?.modes ?? null, filters?.types ?? null, filters?.words ?? null],
   );
   const counts = rows[0]!;
   return { yours: Number(counts.yours), more: Number(counts.more), applied: Number(counts.applied) };
