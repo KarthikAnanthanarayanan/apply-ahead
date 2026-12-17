@@ -25,6 +25,8 @@ export interface SignedInServices {
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<string | null | undefined>;
   // Scores the user again, so Yours is back to its size rule after a job leaves or rejoins it.
   topUpYours: (userId: string) => Promise<unknown>;
+  // The job's score in Yours, or null when it's in More roles: where a job moved back from Applied has gone.
+  yoursScore: (userId: string, jobId: string) => Promise<number | null>;
   // What the user does with the jobs they're shown (job_matches' feedback), for retraining the match model.
   feedback: {
     seen: (userId: string, jobIds: string[]) => Promise<number>; // the number recorded: those in the top 20 of Yours
@@ -233,10 +235,13 @@ const appliedRoute = (services: SignedInServices, applied: boolean) => async (c:
   const userId = c.get("userId");
   const appliedAt = await services.setApplied(userId, parsedJobId.data, applied);
   if (appliedAt === undefined) return c.json({ error: "That job is no longer open." }, 404);
-  // Neither failure fails the move.
+  // None of these failures fails the move.
   await services.topUpYours(userId).catch(() => {});
   if (applied) await services.feedback.applied(userId, parsedJobId.data).catch(() => {});
-  return c.json({ jobId: parsedJobId.data, appliedAt });
+  // Moved back: its score in Yours once scored again, or null in More roles. Scoring again while it was in Applied can
+  // give it a place in Yours or take it away, so the client can't tell where it went.
+  const matchScore = applied ? undefined : await services.yoursScore(userId, parsedJobId.data).catch(() => undefined);
+  return c.json({ jobId: parsedJobId.data, appliedAt, matchScore });
 };
 
 function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {

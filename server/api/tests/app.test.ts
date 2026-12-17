@@ -24,6 +24,7 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       setApplied: async () => undefined,
       topUpYours: async () => {},
+      yoursScore: async () => null,
       feedback: { seen: async () => 0, applied: async () => {} },
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
@@ -298,9 +299,25 @@ describe("GET /api/jobs/yours and /applied", () => {
     const res = await api.request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
     assert.deepEqual([res.status, await res.json()], [200, { jobId: job, appliedAt: "2026-12-04T00:00:00+00:00" }]);
     const undo = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, appliedAt: null }]);
+    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, appliedAt: null, matchScore: null }]);
     for (const method of ["POST", "DELETE"])
       assert.equal((await api.request(`/api/jobs/${job}/applied`, { method, headers: auth("bob-token") })).status, 404);
+  });
+
+  it("says where a job moved back has gone, read once Yours is topped up: its score there, or null in More roles", async () => {
+    const job = "00000000-0000-4000-8000-000000000003";
+    const steps: string[] = [];
+    const api = app({
+      setApplied: async () => null,
+      topUpYours: async () => steps.push("top up"),
+      yoursScore: async (userId, jobId) => (steps.push(`score ${userId} ${jobId}`), 41),
+    });
+    const res = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
+    assert.deepEqual(await res.json(), { jobId: job, appliedAt: null, matchScore: 41 });
+    assert.deepEqual(steps, ["top up", `score alice ${job}`]);
+    const failing = app({ setApplied: async () => null, yoursScore: async () => Promise.reject(new Error("down")) });
+    const moved = await failing.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
+    assert.deepEqual([moved.status, await moved.json()], [200, { jobId: job, appliedAt: null }]);
   });
 
   it("needs a job id to mark a match", async () => {

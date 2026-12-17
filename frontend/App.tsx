@@ -242,7 +242,8 @@ function matchesSearch(job: Job, query: string): boolean {
     .every((word) => text.includes(word));
 }
 
-type SaveResult = { ok: true } | { ok: false; error: string };
+// matchScore: where a job moved back has gone, its score in Yours or null in More roles; missing when not known.
+type SaveResult = { ok: true; matchScore?: number | null } | { ok: false; error: string };
 
 // "Opened Acme’s job page": where Apply went, without naming any job site.
 function openedText(job: Job): string {
@@ -774,9 +775,14 @@ export default function App() {
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before
-        .then(() => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, { method: applied ? "POST" : "DELETE", token: readyToken }))
+        .then(() =>
+          request<{ matchScore?: number | null }>(`/jobs/${encodeURIComponent(job.jobId)}/applied`, {
+            method: applied ? "POST" : "DELETE",
+            token: readyToken,
+          }),
+        )
         .then(
-          (): SaveResult => ({ ok: true }),
+          (saved): SaveResult => ({ ok: true, matchScore: saved.matchScore }),
           (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
         );
       saveQueues.current.set(job.jobId, queued);
@@ -894,6 +900,13 @@ export default function App() {
       showToast("Moved back to your jobs.");
       const result = await saving;
       if (!result.ok) await rollBack(job, version, result.error, to, "clicked", appliedAt ?? isoNow());
+      // Scoring again while it was in Applied can give a job a place in Yours or take it away: it goes where the server put it.
+      else if (
+        result.matchScore !== undefined &&
+        (result.matchScore !== null) !== (to === "yours") &&
+        moveVersions.current.get(job.jobId) === version
+      )
+        moveJob({ ...job, matchScore: result.matchScore }, to, result.matchScore === null ? "more" : "yours");
     },
     [tab, leaving, saveApplied, moveJob, showToast, rollBack],
   );

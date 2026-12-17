@@ -415,6 +415,74 @@ test("Yours, More roles and Applied each page to the end with no repeats or gaps
   expect(await shownIds(page)).toEqual(more);
 });
 
+test("Apply and Undo move a job between Yours, More roles and Applied at once, the counts follow, and a failed save rolls back", async ({
+  page,
+}) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await searchFor(page, "electrician"); // every tab's count in full
+  const counts = async () => ({
+    yours: await tabCount(page, "yours"),
+    more: await tabCount(page, "more"),
+    applied: await tabCount(page, "clicked"),
+  });
+  const before = await counts();
+  const apply = async (moves = true) => {
+    const card = page.locator("article.job").first();
+    const jobId = (await card.getAttribute("data-id"))!;
+    const opened = page.context().waitForEvent("page");
+    await card.getByRole("link", { name: /^Apply/ }).click();
+    await (await opened).close();
+    await page.bringToFront();
+    if (moves) await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+    return jobId;
+  };
+
+  // From Yours, then undone.
+  let jobId = await apply();
+  expect(await counts()).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
+  await page.getByRole("status").filter({ hasText: "Saved to Applied." }).getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("article.job").first()).toHaveAttribute("data-id", jobId);
+  expect(await counts()).toEqual(before);
+
+  // Applied for good: the server agrees after a reload.
+  const saved = page.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "POST");
+  jobId = await apply();
+  await saved;
+  await page.reload();
+  await searchFor(page, "electrician");
+  await expect.poll(counts).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
+
+  // From More roles, and moved back from Applied.
+  await page.getByRole("tab", { name: /More roles/ }).click();
+  jobId = await apply();
+  expect(await counts()).toEqual({ ...before, yours: before.yours - 1, more: before.more - 1, applied: 2 });
+  await page.getByRole("tab", { name: /Applied/ }).click();
+  await page
+    .locator(`article.job[data-id="${jobId}"]`)
+    .getByRole("button", { name: /^Move back/ })
+    .click();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  await expect.poll(counts).toEqual({ ...before, yours: before.yours - 1, applied: 1 }); // back in More roles, where the server put it
+  await page.getByRole("tab", { name: /More roles/ }).click();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+
+  // The save fails: the job goes back to Yours and the toast says why.
+  await page.route("**/api/jobs/*/applied", (route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Something went wrong. Please try again." }),
+    }),
+  );
+  await page.getByRole("tab", { name: /Yours/ }).click();
+  const yoursNow = await counts();
+  jobId = await apply(false); // it leaves and comes straight back
+  await expect(page.getByRole("status").filter({ hasText: "Something went wrong. Please try again." })).toBeVisible();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  await expect.poll(counts).toEqual(yoursNow);
+});
+
 test("How's count of jobs shortlisted is the number in Yours, leaving out the jobs applied to", async ({ page }) => {
   const token = await matchedUser(page);
   const shortlisted = page.locator(".stat").filter({ hasText: "shortlisted for you" }).locator("b");

@@ -49,3 +49,12 @@ export async function clearApplied(userId: string, jobId: string): Promise<boole
   );
   return rowCount === 1;
 }
+
+// The job's score in the user's Yours, or null when it isn't there: where a job moved back from Applied has gone.
+export async function loadYoursScore(userId: string, jobId: string): Promise<number | null> {
+  const { rows } = await databasePool().query<{ match_score: number | null }>(
+    `select match_score from job_matches where user_id = $1 and job_id = $2 and applied_at is null`,
+    [userId, jobId],
+  );
+  return rows[0]?.match_score ?? null;
+}
