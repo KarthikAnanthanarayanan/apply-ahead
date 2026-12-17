@@ -66,11 +66,11 @@ export async function countFeed(filters: JobFilters, db: Database = databasePool
   return rows[0]!.n;
 }
 
-// The landing page's numbers: jobs listed, and employers whose board's last fetch worked (Prosple, a job site, isn't one).
+// The landing page's numbers: jobs listed, and the employers they come from.
 export async function loadStats(): Promise<{ jobs: number; employers: number }> {
   const { rows } = await databasePool().query<{ jobs: number; employers: number }>(
     `select (select count(*)::int from jobs) as jobs,
-            (select count(*)::int from companies where fetch_failures = 0 and job_board <> 'prosple') as employers`,
+            (select count(distinct company_name)::int from jobs) as employers`,
   );
   return rows[0]!;
 }
