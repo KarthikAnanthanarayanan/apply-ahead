@@ -27,16 +27,14 @@ export async function insertCompanies(companies: Omit<Company, "id" | "emptied_a
   );
 }
 
-export async function updateCompany(
-  companyId: string,
-  changes: { fetch_failures?: number; emptied_at?: string | null },
-  db: Database = databasePool(),
-): Promise<void> {
-  const columns = Object.keys(changes);
-  await db.query(`update companies set ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")} where id = $1`, [
-    companyId,
-    ...Object.values(changes),
-  ]);
+// A successful fetch: the company's fetch_failures go back to 0.
+export async function resetFetchFailures(companyId: string, db: Database = databasePool()): Promise<void> {
+  await db.query(`update companies set fetch_failures = 0 where id = $1`, [companyId]);
+}
+
+// The night the company's listing dropped, or null once it lists its jobs again.
+export async function setEmptiedAt(companyId: string, emptiedAt: string | null, db: Database = databasePool()): Promise<void> {
+  await db.query(`update companies set emptied_at = $2 where id = $1`, [companyId, emptiedAt]);
 }
 
 // The company's fetch_failures after adding one, or null when it's gone.

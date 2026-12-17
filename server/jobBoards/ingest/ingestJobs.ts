@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { recordFetchFailure, updateCompany } from "../../../database/queries/jobBoards/companies.js";
+import { recordFetchFailure, resetFetchFailures, setEmptiedAt } from "../../../database/queries/jobBoards/companies.js";
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
@@ -77,7 +77,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
   for (const row of rows) row.company_name ||= company.name; // company.name IS WHERE PROSPLE comes from as backup
 
-  const statusError = await updateCompany(company.id, { fetch_failures: 0 }).catch((err: Error) => err.message);
+  const statusError = await resetFetchFailures(company.id).catch((err: Error) => err.message);
   if (statusError) errors.push(`${label}: recording the fetch failed: ${statusError}`);
 
   // Fetch nested descriptions for any that don't have one yet
@@ -119,9 +119,9 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
-      await updateCompany(company.id, { emptied_at: ingestedAt });
+      await setEmptiedAt(company.id, ingestedAt);
     } else {
-      if (company.emptied_at) await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
+      if (company.emptied_at) await setEmptiedAt(company.id, null); // reset emptied_at
       await deleteCompanyJobsById(
         company.id,
         [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
