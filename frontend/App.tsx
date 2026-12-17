@@ -1232,8 +1232,6 @@ export default function App() {
     return () => observer.disconnect();
   }, [canLoadMore, view, tab, showingTabRows, searchWords, shownList.nextCursor, loadList]);
 
-  const items: (Job | Match)[] = shownList.items;
-
   // --- which of the top jobs in Yours the user looks at, for retraining the match model (no change on screen)
 
   // A card at least half on screen for 800ms counts as seen, once a session. Nothing here touches the cards or waits on
@@ -1280,7 +1278,7 @@ export default function App() {
   }, [watchingSeen]);
 
   // Watches the top cards while Yours is showing, again as they change.
-  const topIds = items
+  const topIds = shownList.items
     .slice(0, 20) // only the top of Yours counts
     .map((item) => item.jobId)
     .join(",");
@@ -1470,7 +1468,7 @@ export default function App() {
                 tab={tab}
                 onTab={setTab}
                 counts={tabCounts}
-                items={items}
+                items={shownList.items}
                 clickedAt={shownList.clickedAt}
                 matching={matchingHere}
                 run={{ running: preparing, failed: !!shownList.failed, retry: () => void prepareAgain() }}
