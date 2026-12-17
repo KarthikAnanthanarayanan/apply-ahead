@@ -4,6 +4,7 @@ export interface Education {
   qualification: string;
   institution: string | null;
   graduation_year: number | null;
+  graduation_month?: number | null; // 1-12; missing on a profile saved before months
   completed: boolean;
   grade?: string | null; // "WAM 95.40"; missing on a profile saved before grades
 }

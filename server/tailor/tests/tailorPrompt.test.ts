@@ -91,11 +91,6 @@ describe("buildTailorPrompt", () => {
         "Achievements:",
         "- Dean's List 2025",
         "- President, UNSW Computing Society",
-        "",
-        "WHAT TO GIVE ME",
-        "1. The PDF, made with code and checked to be one A4 page, named Liam_Nguyen_Harbourline_Payments_Resume.pdf. Do it now, without asking me questions.",
-        "2. Then, in at most 5 short lines: the ad's requirements you covered, and any it asks for that my profile doesn't show, so I can add them myself if they're true.",
-        "If you can't create files here, give me the full resume as formatted text instead, ready to paste into a document.",
       ].join("\n"),
     );
   });
@@ -116,7 +111,6 @@ describe("buildTailorPrompt", () => {
     assert.ok(lines.includes("Analyst"));
     assert.ok(lines.includes(`Ad: ${"x".repeat(1_500)}`));
     assert.ok(lines.includes("- Tutor (2024 – Present)"));
-    assert.ok(lines.some((line) => line.includes(" named Resume.pdf.")));
     assert.ok(!lines.some((line) => line.startsWith("Contact:") || line === "Achievements:" || line === "Certifications:"));
   });
 

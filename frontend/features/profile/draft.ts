@@ -37,6 +37,7 @@ export interface Draft {
   institution: string;
   degree: string; // the qualification
   gradYear: string;
+  gradMonth: number | null; // 1-12, kept from the resume as it is
   completed: boolean; // false: the year is when they expect to finish
   grade: string; // "WAM 95.40"
   moreEducation: Education[]; // entries after the first, kept as they are
@@ -55,6 +56,7 @@ export const blankDraft: Draft = {
   institution: "",
   degree: "",
   gradYear: "",
+  gradMonth: null,
   completed: true,
   grade: "",
   moreEducation: [],
@@ -78,6 +80,7 @@ function details(
     degree: first?.qualification ?? "",
     institution: first?.institution ?? "",
     gradYear: first?.graduation_year ? String(first.graduation_year) : "",
+    gradMonth: first?.graduation_month ?? null,
     completed: first?.completed ?? true,
     grade: first?.grade ?? "",
     moreEducation: more,
@@ -155,6 +158,7 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
               qualification,
               institution: institution || null,
               graduation_year: year || null,
+              ...(year && draft.gradMonth ? { graduation_month: draft.gradMonth } : {}),
               completed: draft.completed,
               grade: grade || null,
             },

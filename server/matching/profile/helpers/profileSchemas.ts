@@ -24,6 +24,7 @@ const education = z.object({
   qualification: text,
   institution: text.nullable(),
   graduation_year: z.int().min(1950).max(2100).nullable().catch(null),
+  graduation_month: z.int().min(1).max(12).nullish().catch(null), // 1-12 with graduation_year; null when the resume gives none, missing on older profiles
   completed: z.boolean(), // false while they're still studying, when graduation_year is the year they expect to finish
   grade: optionalText, // as the resume writes it: "WAM 95.40", "GPA 6.5/7", "Distinction average"
 });
