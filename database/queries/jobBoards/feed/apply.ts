@@ -24,7 +24,7 @@ export async function loadAppliedRows(
   return rows;
 }
 
-// Saves a job to Applied at this time; undefined when the job or the user's profile doesn't exist.
+// Saves a job to job_matches!
 export async function setApplied(userId: string, jobId: string, appliedAt: string, db: Database = databasePool()) {
   const { rows } = await db.query<{ applied_at: string }>(
     `insert into job_matches (user_id, job_id, applied_at)
@@ -36,13 +36,12 @@ export async function setApplied(userId: string, jobId: string, appliedAt: strin
   return rows[0]?.applied_at;
 }
 
-// Takes a job out of Applied; false when the user has no such match. A match with no score or feedback is deleted
-// instead, as job_matches_kept_for_something requires, so the job returns to More roles.
+// Delete job fromm apply if we didn't match it and user wrongly matched it
 export async function clearApplied(userId: string, jobId: string, db: Database = databasePool()) {
   const { rowCount } = await db.query(
-    `with removed as (
+    `with removed as ( -- if job was originally in more roles feed
        delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null returning 1
-     ), kept as (
+     ), kept as ( -- if job was originally in yours feed
        update job_matches set applied_at = null
        where user_id = $1 and job_id = $2 and (match_score is not null or feedback_at is not null) returning 1
      )
