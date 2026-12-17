@@ -5,6 +5,7 @@ import {
   confirmProfile,
   createUser,
   deleteUser,
+  PROFILE,
   scrollToEnd,
   sessionFor,
   signInAs,
@@ -490,4 +491,68 @@ test("How's count of jobs shortlisted is the number in Yours, leaving out the jo
   await callApi(`/jobs/${top[0]}/applied`, { token, method: "POST" });
   await page.goto("/#how");
   await expect(shortlisted).toHaveText((await everyId("/jobs/yours", token)).length.toLocaleString("en-AU"));
+});
+
+test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored after a reload", async ({ page }) => {
+  const token = await matchedUser(page);
+  await page.goto("/");
+  const card = page.locator("article.job").first();
+  const jobId = (await card.getAttribute("data-id"))!;
+  await card.getByRole("button", { name: /^Tailor your resume for/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  const { prompt } = await callApi<{ prompt: string }>(`/tailor/${jobId}`, { token });
+  for (const [ai, site] of [
+    ["ChatGPT", "https://chatgpt.com/?q="],
+    ["Claude", "https://claude.ai/new?q="],
+  ] as const) {
+    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai} , opens with your prompt`) }).getAttribute("href"))!;
+    expect(href.startsWith(site)).toBe(true);
+    expect(new URL(href).searchParams.get("q")).toBe(prompt);
+  }
+  await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
+  const opened = page.context().waitForEvent("page");
+  await dialog.getByRole("link", { name: /^Claude/ }).click();
+  expect((await opened).url()).toContain("https://claude.ai/new?q=");
+  await (await opened).close();
+  await page.bringToFront();
+  await expect(page.getByRole("status").filter({ hasText: "Opened Claude with your prompt." })).toBeVisible();
+  await expect(dialog.getByText("Opened in Claude")).toBeVisible();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(card.getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+
+  await page.reload();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`).getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+});
+
+test("a prompt too long for a link opens plain ChatGPT and Claude, to paste it in", async ({ page }) => {
+  const user = await createUser("long");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  const highlight =
+    "Ran the electrical fit-out of a commercial tower, from switchboards and LV distribution to emergency lighting and testing to AS/NZS 3000, with a crew of four. ";
+  await confirmProfile(session.access_token, {
+    ...PROFILE,
+    experience: Array.from({ length: 12 }, (_, at) => ({
+      ...PROFILE.experience[0],
+      start: String(2000 + at),
+      highlights: Array(6).fill(highlight),
+    })),
+  });
+  await storeSession(page, session);
+  await page.goto("/");
+  await page
+    .locator("article.job")
+    .first()
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  await expect(dialog.getByRole("link", { name: /^ChatGPT ?: your prompt is copied/ })).toHaveAttribute("href", "https://chatgpt.com/");
+  await expect(dialog.getByRole("link", { name: /^Claude ?: your prompt is copied/ })).toHaveAttribute("href", "https://claude.ai/new");
+  await expect(dialog.getByText(/^Then paste and (press Enter ⏎|tap Send)$/)).toBeVisible();
+  const opened = page.context().waitForEvent("page");
+  await dialog.getByRole("link", { name: /^ChatGPT/ }).click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect(page.getByRole("status").filter({ hasText: "Prompt copied. Paste it in ChatGPT." })).toBeVisible();
+  await expect(dialog.getByText(/^Paste, then (press Enter ⏎|tap Send) there$/)).toBeVisible();
 });
