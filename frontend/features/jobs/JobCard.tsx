@@ -115,7 +115,7 @@ export const JobCard = memo(function JobCard({
   const applied = appliedOn !== null;
   const tailorButton = useRef<HTMLButtonElement>(null);
   const [tailoring, setTailoring] = useState(false);
-  const [tailoredIn, setTailoredIn] = useState(() => tailoredJobs.get(job.jobId) ?? null);
+  const [tailoredIn, setTailoredIn] = useState(() => (tailor ? (tailoredJobs(tailor.userId)[job.jobId] ?? null) : null));
   const closeTailor = useCallback(() => {
     setTailoring(false);
     tailorButton.current?.focus();

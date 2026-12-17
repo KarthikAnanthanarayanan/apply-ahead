@@ -122,8 +122,8 @@ describe("JobCard's Tailor", () => {
   let answer: object;
 
   beforeEach(() => {
-    tailoredJobs.clear();
-    session = { token: "t", toast: vi.fn() };
+    localStorage.clear();
+    session = { token: "t", toast: vi.fn(), userId: "u1" };
     answer = { prompt: PROMPT, links: LINKS };
     vi.stubGlobal(
       "fetch",
@@ -170,8 +170,8 @@ describe("JobCard's Tailor", () => {
     expect(screen.getByRole("link", { name: /^Open again/ })).toBeTruthy();
   });
 
-  it("says Tailored for a job tailored this session", () => {
-    tailoredJobs.set(MATCH.jobId, "Claude");
+  it("says Tailored for a job this user tailored before, as kept in the browser", () => {
+    localStorage.setItem("tailored:u1", JSON.stringify({ [MATCH.jobId]: "Claude" }));
     renderCard(false, MATCH, null, session);
     const tailor = screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" });
     expect(tailor.className).toBe("tailor done");
@@ -197,7 +197,7 @@ describe("JobCard's Tailor", () => {
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
-    expect(tailoredJobs.get("j1")).toBe("ChatGPT");
+    expect(tailoredJobs("u1")).toEqual({ j1: "ChatGPT" });
 
     fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));
     expect(onApply).toHaveBeenCalledWith(MATCH, expect.anything());

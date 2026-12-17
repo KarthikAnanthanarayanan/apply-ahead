@@ -474,7 +474,10 @@ export default function App() {
     [hideToast],
   );
   // Signed in with a confirmed profile: the cards offer Tailor.
-  const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
+  const tailor = useMemo(
+    () => (readyToken && userId ? { token: readyToken, toast: showToast, userId } : null),
+    [readyToken, showToast, userId],
+  );
 
   useEffect(() => {
     request<Stats>("/stats").then(setStats, () => setStats(null));
