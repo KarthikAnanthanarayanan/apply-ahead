@@ -1,6 +1,6 @@
-import { supabase } from "../client.js";
+import { supabase } from "../../client.js";
 import { loadAllRows } from "./pages.js";
-import type { Company } from "../../server/jobBoards/ingest/ingestJobs.js";
+import type { Company } from "../../../server/jobBoards/ingest/ingestJobs.js";
 
 const UPSERT_BATCH_SIZE = 50;
 

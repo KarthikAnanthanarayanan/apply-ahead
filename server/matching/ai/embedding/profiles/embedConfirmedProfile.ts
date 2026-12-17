@@ -1,4 +1,4 @@
-import { saveRoleSummariesAndHash } from "../../../../../database/queries/profiles.js";
+import { saveRoleSummariesAndHash } from "../../../../../database/queries/matching/profile/profiles.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedProfile } from "./profileContents.js";
 import { embedRoleSummaries, roleSummaries } from "./profileSummaries.js";

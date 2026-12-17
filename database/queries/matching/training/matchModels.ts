@@ -1,5 +1,5 @@
-import { databasePool } from "../client.js";
-import type { Model } from "../../server/matching/matching/matchFormula.js";
+import { databasePool } from "../../../client.js";
+import type { Model } from "../../../../server/matching/matching/matchFormula.js";
 
 // Saves retrained weights as a new match_models version.
 export async function saveMatchModel(version: number, trainedAt: Date, model: Model): Promise<void> {

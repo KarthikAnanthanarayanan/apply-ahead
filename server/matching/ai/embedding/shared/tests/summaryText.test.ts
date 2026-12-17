@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { normaliseTitle } from "../../../../../../database/queries/titles.js";
+import { normaliseTitle } from "../../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 import { baseTitle } from "../../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../../profile/helpers/profileSchemas.js";
 import { roleSummaries } from "../../profiles/profileSummaries.js";

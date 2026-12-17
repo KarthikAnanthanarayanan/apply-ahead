@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { deleteFeedbackBefore, recordApply, recordJobsSeen } from "../../../../database/queries/feedback.js";
+import { deleteFeedbackBefore, recordApply, recordJobsSeen } from "../../../../database/queries/matching/training/feedback.js";
 
 const { DATABASE_URL } = process.env;
 

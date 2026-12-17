@@ -1,5 +1,5 @@
-import { loadUnembeddedRoleSummaries, saveRoleSummaryEmbeddings } from "../../../../../database/queries/profiles.js";
-import { normaliseTitle } from "../../../../../database/queries/titles.js";
+import { loadUnembeddedRoleSummaries, saveRoleSummaryEmbeddings } from "../../../../../database/queries/matching/profile/profiles.js";
+import { normaliseTitle } from "../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedContent } from "../shared/embedWithGemini.js";

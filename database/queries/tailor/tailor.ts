@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../client.js";
+import { type Database, databasePool } from "../../client.js";
 
 // The job the user is tailoring their resume for, or null when it doesn't exist: a closed job is deleted at its next sync.
 export async function loadTailorJob(jobId: string, db: Database = databasePool()) {

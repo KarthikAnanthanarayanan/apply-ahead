@@ -5,7 +5,7 @@ import {
   loadResume,
   markResumeFailed,
   saveParsedProfile,
-} from "../../../../database/queries/resumes.js";
+} from "../../../../database/queries/matching/profile/parsing/resumes.js";
 import { askGeminiForProfile } from "./askGeminiForProfile.js";
 import { detectFormat, readResumeText } from "./readResumeText.js";
 

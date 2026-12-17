@@ -11,7 +11,7 @@ import {
   replaceResume,
   saveParsedProfile,
   uploadResumeFile,
-} from "../../../../../database/queries/resumes.js";
+} from "../../../../../database/queries/matching/profile/parsing/resumes.js";
 
 const { DATABASE_URL } = process.env;
 

@@ -1,4 +1,4 @@
-import { saveProfileEmbedding } from "../../../../../database/queries/profiles.js";
+import { saveProfileEmbedding } from "../../../../../database/queries/matching/profile/profiles.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { personGrade } from "../../../profile/helpers/personStageAndGrade.js";
 import { embedContent } from "../shared/embedWithGemini.js";

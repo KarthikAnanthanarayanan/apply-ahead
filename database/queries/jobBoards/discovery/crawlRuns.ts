@@ -1,4 +1,4 @@
-import { supabase } from "../client.js";
+import { supabase } from "../../../client.js";
 
 // Whether weekly discovery has already finished searching this Common Crawl snapshot (crawl_runs).
 export async function isCrawlSearched(indexId: string): Promise<boolean> {

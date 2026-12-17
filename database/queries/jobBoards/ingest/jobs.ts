@@ -1,6 +1,6 @@
-import { type Database, databasePool, supabase } from "../client.js";
+import { type Database, databasePool, supabase } from "../../../client.js";
 import { quotedList, requestSizedBatches } from "./quotedList.js";
-import { loadAllRows } from "./pages.js";
+import { loadAllRows } from "../pages.js";
 
 export type StoredJobs = Map<
   string, // board_id

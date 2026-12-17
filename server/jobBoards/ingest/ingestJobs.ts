@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { loadFetchFailures, updateCompany } from "../../../database/queries/companies.js";
-import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobs.js";
+import { loadFetchFailures, updateCompany } from "../../../database/queries/jobBoards/companies.js";
+import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
 import { webUrlOrNull } from "../clients/common/http.js";

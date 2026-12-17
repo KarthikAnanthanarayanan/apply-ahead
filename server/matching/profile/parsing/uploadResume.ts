@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
-import { createProfileIfMissing } from "../../../../database/queries/profiles.js";
-import { loadResume, markResumeFailed, replaceResume, uploadResumeFile } from "../../../../database/queries/resumes.js";
+import { createProfileIfMissing } from "../../../../database/queries/matching/profile/profiles.js";
+import {
+  loadResume,
+  markResumeFailed,
+  replaceResume,
+  uploadResumeFile,
+} from "../../../../database/queries/matching/profile/parsing/resumes.js";
 import { detectFormat } from "./readResumeText.js";
 import { statusOf } from "./loadParsedResume.js";
 

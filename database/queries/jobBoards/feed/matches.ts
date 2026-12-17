@@ -1,4 +1,4 @@
-import { type Database, databasePool, supabase } from "../client.js";
+import { type Database, databasePool, supabase } from "../../../client.js";
 import type { FeedRow, JobFilters } from "./feed.js";
 
 const FOREIGN_KEY_VIOLATION = "23503";

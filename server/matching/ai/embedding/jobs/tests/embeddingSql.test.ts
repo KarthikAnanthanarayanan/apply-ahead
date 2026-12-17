@@ -8,8 +8,8 @@ import {
   loadUnembeddedJobSummaries,
   saveJobContentEmbeddings,
   saveJobSummaryEmbeddings,
-} from "../../../../../../database/queries/jobs.js";
-import { normaliseTitle } from "../../../../../../database/queries/titles.js";
+} from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
+import { normaliseTitle } from "../../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 
 const { DATABASE_URL } = process.env;
 

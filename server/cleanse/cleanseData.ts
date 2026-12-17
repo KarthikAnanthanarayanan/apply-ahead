@@ -1,5 +1,5 @@
-import { deleteCompaniesWithFetchFailures } from "../../database/queries/companies.js";
-import { deleteFeedbackBefore } from "../../database/queries/feedback.js";
+import { deleteCompaniesWithFetchFailures } from "../../database/queries/jobBoards/companies.js";
+import { deleteFeedbackBefore } from "../../database/queries/matching/training/feedback.js";
 
 // A company whose fetch failed this many nights in a row is deleted with its jobs
 const MAX_FETCH_FAILURES = 3;

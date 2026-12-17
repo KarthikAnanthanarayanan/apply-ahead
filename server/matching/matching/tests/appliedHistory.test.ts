@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { countMatchViews, setApplied } from "../../../../database/queries/matches.js";
+import { countMatchViews, setApplied } from "../../../../database/queries/jobBoards/feed/matches.js";
 
 const { DATABASE_URL } = process.env;
 

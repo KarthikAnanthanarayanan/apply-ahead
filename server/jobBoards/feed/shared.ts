@@ -1,6 +1,6 @@
 import type { z } from "zod";
-import type { FeedRow, JobFilters } from "../../../database/queries/feed.js";
-import type { MatchRow } from "../../../database/queries/matches.js";
+import type { FeedRow, JobFilters } from "../../../database/queries/jobBoards/feed/feed.js";
+import type { MatchRow } from "../../../database/queries/jobBoards/feed/matches.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
 
 // What the three feeds (listFeed.ts, matchFeed.ts, appliedFeed.ts) share: the page size, the filters and cursor in the

@@ -1,4 +1,4 @@
-import { loadUnembeddedJobContents, saveJobContentEmbeddings } from "../../../../../database/queries/jobs.js";
+import { loadUnembeddedJobContents, saveJobContentEmbeddings } from "../../../../../database/queries/jobBoards/ingest/jobs.js";
 import { embedByBatch } from "../shared/embedWithGemini.js";
 import { MAX_TEXTS_IN_FLIGHT } from "./batchEmbedLimiter.js";
 

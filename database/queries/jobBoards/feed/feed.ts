@@ -1,4 +1,4 @@
-import { type Database, databasePool } from "../client.js";
+import { type Database, databasePool } from "../../../client.js";
 
 // The search bar and filter chips, each null when off.
 export interface JobFilters {

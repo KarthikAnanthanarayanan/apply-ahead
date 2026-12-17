@@ -12,10 +12,10 @@ import { tailorResume } from "../tailor/tailor.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
-import { loadStats } from "../../database/queries/feed.js";
-import { countMatches, setApplied } from "../../database/queries/matches.js";
-import { recordApply, recordJobsSeen } from "../../database/queries/feedback.js";
-import { loadProfile, areMatchesStale } from "../../database/queries/profiles.js";
+import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
+import { countMatches, setApplied } from "../../database/queries/jobBoards/feed/matches.js";
+import { recordApply, recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
+import { loadProfile, areMatchesStale } from "../../database/queries/matching/profile/profiles.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
 // How many proxies in front of the API append to X-Forwarded-For, from TRUSTED_PROXY_HOPS (default 0, none).

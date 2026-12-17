@@ -1,5 +1,5 @@
-import { loadProfile } from "../../database/queries/profiles.js";
-import { loadTailorJob, markTailored } from "../../database/queries/tailor.js";
+import { loadProfile } from "../../database/queries/matching/profile/profiles.js";
+import { loadTailorJob, markTailored } from "../../database/queries/tailor/tailor.js";
 import { buildTailorPrompt, tailorLinks } from "./tailorPrompt.js";
 
 // returns prompt to put into the gpt and cluade buttons

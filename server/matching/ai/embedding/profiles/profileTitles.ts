@@ -1,5 +1,5 @@
-import { loadUnembeddedRoleTitles, saveRoleTitleEmbeddings } from "../../../../../database/queries/profiles.js";
-import { normaliseTitle } from "../../../../../database/queries/titles.js";
+import { loadUnembeddedRoleTitles, saveRoleTitleEmbeddings } from "../../../../../database/queries/matching/profile/profiles.js";
+import { normaliseTitle } from "../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 import { baseTitle } from "../../../../jobBoards/ingest/parse/levelAndPay.js";
 import type { ConfirmedProfile } from "../../../profile/helpers/profileSchemas.js";
 import { embedContent } from "../shared/embedWithGemini.js";

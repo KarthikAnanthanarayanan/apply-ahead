@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { countMatchViews, loadMatchRows } from "../../../database/queries/matches.js";
+import { countMatchViews, loadMatchRows } from "../../../database/queries/jobBoards/feed/matches.js";
 import { type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
 
 // The last row of a page: [match_score, job_id], best first, and this parses it

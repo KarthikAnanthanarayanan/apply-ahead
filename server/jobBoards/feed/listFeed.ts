@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { countFeed, loadFeedRows } from "../../../database/queries/feed.js";
-import { countMatchViews } from "../../../database/queries/matches.js";
+import { countFeed, loadFeedRows } from "../../../database/queries/jobBoards/feed/feed.js";
+import { countMatchViews } from "../../../database/queries/jobBoards/feed/matches.js";
 import {
   type FeedJob,
   type MatchCounts,

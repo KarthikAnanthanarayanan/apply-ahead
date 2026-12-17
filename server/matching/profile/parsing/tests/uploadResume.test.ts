@@ -4,7 +4,7 @@ import { after, afterEach, before, describe, it } from "node:test";
 import pg from "pg";
 import "../../../../../env/server.js";
 import { supabase } from "../../../../../database/client.js";
-import { downloadResumeFile } from "../../../../../database/queries/resumes.js";
+import { downloadResumeFile } from "../../../../../database/queries/matching/profile/parsing/resumes.js";
 import { uploadResume } from "../uploadResume.js";
 
 const { DATABASE_URL } = process.env;

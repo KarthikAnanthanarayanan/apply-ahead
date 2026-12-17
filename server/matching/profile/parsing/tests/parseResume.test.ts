@@ -5,7 +5,7 @@ import { deflateSync } from "node:zlib";
 import pg from "pg";
 import "../../../../../env/server.js";
 import { supabase } from "../../../../../database/client.js";
-import { downloadResumeFile, uploadResumeFile } from "../../../../../database/queries/resumes.js";
+import { downloadResumeFile, uploadResumeFile } from "../../../../../database/queries/matching/profile/parsing/resumes.js";
 import { parseResume } from "../parseResume.js";
 import { answerWith, gemini, pdfWith, PROFILE, RESUME_TEXT } from "./fakeResumeAndGemini.js";
 

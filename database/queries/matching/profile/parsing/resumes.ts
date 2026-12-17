@@ -1,4 +1,4 @@
-import { databasePool, supabase } from "../client.js";
+import { databasePool, supabase } from "../../../../client.js";
 
 const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 

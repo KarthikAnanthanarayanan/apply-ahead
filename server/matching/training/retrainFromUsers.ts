@@ -1,6 +1,6 @@
 import { databasePool } from "../../../database/client.js";
-import { saveMatchModel } from "../../../database/queries/matchModels.js";
-import { loadProfileForMatching } from "../../../database/queries/profiles.js";
+import { saveMatchModel } from "../../../database/queries/matching/training/matchModels.js";
+import { loadProfileForMatching } from "../../../database/queries/matching/profile/profiles.js";
 import { FEATURES, matchScore, type Model } from "../matching/matchFormula.js";
 import { modelInUse } from "../matching/modelInUse.js";
 import { featureArgs } from "../matching/scoreMatches.js";

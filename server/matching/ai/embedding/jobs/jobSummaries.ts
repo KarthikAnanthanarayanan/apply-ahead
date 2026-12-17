@@ -1,4 +1,4 @@
-import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../database/queries/jobs.js";
+import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../database/queries/jobBoards/ingest/jobs.js";
 import { embedByBatch } from "../shared/embedWithGemini.js";
 import { jobSummaryText, similarityText } from "../shared/summaryText.js";
 import { MAX_TEXTS_IN_FLIGHT } from "./batchEmbedLimiter.js";

@@ -2,7 +2,7 @@ import type { PgBoss } from "pg-boss";
 import type { JobBoard } from "../jobBoards/clients/common/types.js";
 import { syncConcurrency, withBoardTurn } from "../jobBoards/clients/common/concurrency.js";
 import { ingestCompany, type Company } from "../jobBoards/ingest/ingestJobs.js";
-import { loadCompanies } from "../../database/queries/companies.js";
+import { loadCompanies } from "../../database/queries/jobBoards/companies.js";
 import { embedJobs } from "../matching/ai/embedding/jobs/embedJobs.js";
 import { cleanseData } from "../cleanse/cleanseData.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";

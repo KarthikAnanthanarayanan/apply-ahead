@@ -1,4 +1,4 @@
-import { databasePool, supabase } from "../client.js";
+import { databasePool, supabase } from "../../../client.js";
 
 // What users do with the jobs they're shown, kept on their job_matches row (migration 0105) to retrain the match model
 // on: the best place it reached in Yours, sessions seen, and when (feedback_at). Whether they applied is applied_at.

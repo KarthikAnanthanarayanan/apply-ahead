@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { type JobFilters, loadFeedRows } from "../../../../database/queries/feed.js";
-import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/matches.js";
-import { areMatchesStale } from "../../../../database/queries/profiles.js";
+import { type JobFilters, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
+import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { areMatchesStale } from "../../../../database/queries/matching/profile/profiles.js";
 
 const { DATABASE_URL } = process.env;
 

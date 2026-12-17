@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
-import { loadProfile, loadProfileForMatching, areMatchesStale, saveProfile } from "../../../../../../database/queries/profiles.js";
+import {
+  loadProfile,
+  loadProfileForMatching,
+  areMatchesStale,
+  saveProfile,
+} from "../../../../../../database/queries/matching/profile/profiles.js";
 import { embedConfirmedProfile } from "../embedConfirmedProfile.js";
 
 const { DATABASE_URL } = process.env;
