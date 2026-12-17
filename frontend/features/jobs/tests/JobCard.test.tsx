@@ -49,7 +49,7 @@ function renderCard(
 }
 
 describe("JobCard's facts", () => {
-  it("shows the pay, type and mode, the company's initial, and the places", () => {
+  it("shows the pay, type and mode, and the places", () => {
     const { container } = renderCard(false);
     expect(container.querySelector(".pay-t")!.textContent).toBe("Pay: $78k–$85k");
     expect([...container.querySelectorAll(".mc")].map((tag) => [tag.getAttribute("data-c"), tag.textContent])).toEqual([
@@ -57,7 +57,6 @@ describe("JobCard's facts", () => {
       ["teal", "Hybrid"],
       ["green", "Posted Today"],
     ]);
-    expect(container.querySelector(".logo")!.textContent).toBe("A");
     expect(screen.getByText("Sydney NSW")).toBeTruthy();
   });
 
@@ -81,7 +80,6 @@ describe("JobCard's facts", () => {
     const { container } = renderCard(false, { ...JOB, pay: null, workMode: null, employmentType: null, company: null });
     expect(container.querySelector(".pay-t")).toBeNull();
     expect([...container.querySelectorAll(".mc")].map((tag) => tag.getAttribute("data-c"))).toEqual(["green"]);
-    expect(container.querySelector(".logo")).toBeNull();
   });
 });
 

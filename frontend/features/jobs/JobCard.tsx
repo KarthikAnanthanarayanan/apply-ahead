@@ -156,11 +156,6 @@ export const JobCard = memo(function JobCard({
           </div>
           {(company || job.location) && (
             <p className="co">
-              {company && (
-                <span className="logo logo-none" aria-hidden="true">
-                  {company.charAt(0).toUpperCase()}
-                </span>
-              )}
               <span className="co-t">
                 {company && <b title={company}>{company}</b>}
                 {company && job.location && <span className="sr">, </span>}

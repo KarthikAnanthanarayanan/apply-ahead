@@ -431,13 +431,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* employer and location always share one line: the name keeps its room, the location gives way first */
 .co-t{display:flex;align-items:baseline;gap:8px;min-width:0;white-space:nowrap}
 .loc{flex:0 1000 auto;min-width:7ch;overflow:hidden;text-overflow:ellipsis}
-/* employer logos: every logo sits in the same rounded frame, so rows stay even whatever the brand looks like.
-   The logo always sits beside the company name. */
-.logo{display:inline-block;overflow:hidden;box-shadow:0 0 0 1px color-mix(in srgb, var(--navy) 7%, transparent)}
-.logo svg{display:block;width:100%;height:100%}
-.logo-none{display:inline-flex;align-items:center;justify-content:center;background:var(--wash);color:var(--slate);font:700 12px var(--display)}
-.co .logo{flex:none;width:32px;height:32px;border-radius:9px}
-.co .logo-none{font-size:14px}
 /* visitors: the score's place holds the ring with a question mark, labelled "See score"; one button to Add your profile */
 .tease{flex:0 0 auto;min-width:52px;margin-top:2px;padding:0;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:7px;color:var(--brand);cursor:pointer;transition:transform var(--t-press) var(--ease)}
 .tease:active{transform:scale(.96)}
@@ -798,7 +791,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 @keyframes chipIn{from{opacity:0;transform:translateY(6px) scale(.94)}}
 /* things lean in when you point at them */
 .brand svg{transition:transform 320ms var(--spring)}
-.co .logo,.tile .ring,.tease .ring,.apply svg,.ask svg,.search>svg,.how-btn .star,.avatar span,.pbtn .chev{transition:transform 220ms var(--ease)}
+.tile .ring,.tease .ring,.apply svg,.ask svg,.search>svg,.how-btn .star,.avatar span,.pbtn .chev{transition:transform 220ms var(--ease)}
 .search:focus-within>svg{transform:scale(1.14)}
 /* the artwork drifts a few pixels towards your pointer */
 .art svg{transform:translate3d(var(--px, 0px), var(--py, 0px), 0);transition:transform 360ms var(--ease)}
