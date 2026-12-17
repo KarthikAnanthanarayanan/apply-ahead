@@ -4,6 +4,7 @@ import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
 import { listYours } from "../../jobBoards/feed/matchFeed.js";
 import type { ResumeStatus } from "../../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
+import { jobNotFound } from "../../../database/queries/jobBoards/feed/apply.js";
 import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
 
@@ -18,14 +19,14 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
     {
       userIdFromToken: async (token) => TOKENS[token] ?? null,
       loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
-      uploadResume: async () => ({ ok: true, resumeId: "r-new", status: "parsing" }),
+      uploadResume: async () => ({ ok: true, status: "parsing" }),
       confirmProfile: async () => ({ ok: true }),
       listYours: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
-      setApplied: async () => undefined,
+      setApplied: async () => {},
       topUpYours: async () => {},
       yoursScore: async () => null,
-      feedback: { seen: async () => 0, applied: async () => {} },
+      feedback: { seen: async () => {} },
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
       prepareMatchesAgain: async () => false,
@@ -147,7 +148,7 @@ describe("POST /api/resume", () => {
       {
         uploadResume: async () => {
           called = true;
-          return { ok: true, resumeId: "r", status: "parsing" };
+          return { ok: true, status: "parsing" };
         },
       },
       new Uint8Array(11 * 1024 * 1024),
@@ -173,13 +174,13 @@ describe("POST /api/resume", () => {
       {
         uploadResume: async (userId, bytes) => {
           calls.push([userId, bytes.byteLength]);
-          return { ok: true, resumeId: "r-1", status: "ready" };
+          return { ok: true, status: "ready" };
         },
       },
       "%PDF-1.7 resume",
     );
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { resumeId: "r-1", status: "ready" });
+    assert.deepEqual(await res.json(), { status: "ready" });
     assert.deepEqual(calls, [["alice", 15]]);
   });
 });
@@ -293,13 +294,14 @@ describe("GET /api/jobs/yours and /applied", () => {
   it("marks the user's own match applied and moves it back on undo, and no one else's", async () => {
     const job = "00000000-0000-4000-8000-000000000003";
     const api = app({
-      setApplied: async (userId, jobId, applied) =>
-        userId === "alice" && jobId === job ? (applied ? "2026-12-04T00:00:00+00:00" : null) : undefined,
+      setApplied: async (userId, jobId) => {
+        if (userId !== "alice" || jobId !== job) throw jobNotFound;
+      },
     });
     const res = await api.request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
-    assert.deepEqual([res.status, await res.json()], [200, { jobId: job, appliedAt: "2026-12-04T00:00:00+00:00" }]);
+    assert.deepEqual([res.status, await res.json()], [200, { jobId: job }]);
     const undo = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, appliedAt: null, matchScore: null }]);
+    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, matchScore: null }]);
     for (const method of ["POST", "DELETE"])
       assert.equal((await api.request(`/api/jobs/${job}/applied`, { method, headers: auth("bob-token") })).status, 404);
   });
@@ -308,16 +310,15 @@ describe("GET /api/jobs/yours and /applied", () => {
     const job = "00000000-0000-4000-8000-000000000003";
     const steps: string[] = [];
     const api = app({
-      setApplied: async () => null,
       topUpYours: async () => steps.push("top up"),
       yoursScore: async (userId, jobId) => (steps.push(`score ${userId} ${jobId}`), 41),
     });
     const res = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual(await res.json(), { jobId: job, appliedAt: null, matchScore: 41 });
+    assert.deepEqual(await res.json(), { jobId: job, matchScore: 41 });
     assert.deepEqual(steps, ["top up", `score alice ${job}`]);
-    const failing = app({ setApplied: async () => null, yoursScore: async () => Promise.reject(new Error("down")) });
+    const failing = app({ yoursScore: async () => Promise.reject(new Error("down")) });
     const moved = await failing.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual([moved.status, await moved.json()], [200, { jobId: job, appliedAt: null }]);
+    assert.deepEqual([moved.status, await moved.json()], [200, { jobId: job }]);
   });
 
   it("needs a job id to mark a match", async () => {
@@ -549,13 +550,9 @@ describe("GET /api/jobs/more", () => {
 });
 
 function recorder() {
-  const outcomes: [string, string][] = [];
   const seen: [string, string[]][] = [];
-  const feedback = {
-    seen: async (userId: string, jobIds: string[]) => (seen.push([userId, jobIds]), jobIds.length),
-    applied: async (userId: string, jobId: string) => void outcomes.push([userId, jobId]),
-  };
-  return { outcomes, seen, feedback };
+  const feedback = { seen: async (userId: string, jobIds: string[]) => void seen.push([userId, jobIds]) };
+  return { seen, feedback };
 }
 
 function postSeen(feedback: SignedInServices["feedback"], body: unknown) {
@@ -569,47 +566,23 @@ function postSeen(feedback: SignedInServices["feedback"], body: unknown) {
 describe("feedback for retraining", () => {
   const JOB = "00000000-0000-4000-8000-000000000001";
 
-  it("records an Apply for the signed-in user, and nothing for Undo or Move back", async () => {
-    const { outcomes, feedback } = recorder();
-    const api = app({ setApplied: async (_, __, applied) => (applied ? "2026-12-05T00:00:00Z" : null), feedback });
-    await api.request(`/api/jobs/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
-    await api.request(`/api/jobs/${JOB}/applied`, { method: "DELETE", headers: { ...auth("alice-token"), "x-user-id": "bob" } });
-    assert.deepEqual(outcomes, [["alice", JOB]]);
-  });
-
   it("tops Yours up after Apply, Undo and Move back by matching the signed-in user again", async () => {
     const queued: string[] = [];
-    const api = app({
-      setApplied: async (_, __, applied) => (applied ? "2026-12-05T00:00:00Z" : null),
-      topUpYours: async (userId) => void queued.push(userId),
-    });
+    const api = app({ topUpYours: async (userId) => void queued.push(userId) });
     await api.request(`/api/jobs/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
     await api.request(`/api/jobs/${JOB}/applied`, { method: "DELETE", headers: auth("alice-token") });
     assert.deepEqual(queued, ["alice", "alice"]);
   });
 
-  it("tops nothing up and records nothing for a job that isn't open", async () => {
+  it("tops nothing up for a job that isn't open", async () => {
     const queued: string[] = [];
-    const { outcomes, feedback } = recorder();
-    await app({ setApplied: async () => undefined, topUpYours: async (userId) => void queued.push(userId), feedback }).request(
-      `/api/jobs/${JOB}/applied`,
-      { method: "POST", headers: auth("alice-token") },
-    );
-    assert.deepEqual([queued, outcomes], [[], []]);
-  });
-
-  it("never fails the move when recording the apply fails", async () => {
-    const failing = {
-      seen: async () => 0,
-      applied: async () => {
-        throw new Error("db down");
+    const res = await app({
+      setApplied: async () => {
+        throw jobNotFound;
       },
-    };
-    const res = await app({ setApplied: async () => "2026-12-05T00:00:00Z", feedback: failing }).request(`/api/jobs/${JOB}/applied`, {
-      method: "POST",
-      headers: auth("alice-token"),
-    });
-    assert.equal(res.status, 200);
+      topUpYours: async (userId) => void queued.push(userId),
+    }).request(`/api/jobs/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
+    assert.deepEqual([res.status, queued], [404, []]);
   });
 
   it("takes seen jobs in one batch for the signed-in user, each id once", async () => {
@@ -617,7 +590,7 @@ describe("feedback for retraining", () => {
     const other = "00000000-0000-4000-8000-000000000002";
     const res = await postSeen(feedback, { jobIds: [JOB, other, JOB], userId: "bob" });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { recorded: 2 });
+    assert.deepEqual(await res.json(), { ok: true });
     assert.deepEqual(seen, [["alice", [JOB, other]]]);
   });
 
@@ -627,13 +600,13 @@ describe("feedback for retraining", () => {
     assert.equal((await postSeen(feedback, {})).status, 400);
     assert.deepEqual(seen, []);
     const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    assert.deepEqual(await (await postSeen(feedback, { jobIds: many })).json(), { recorded: 50 });
+    assert.equal((await postSeen(feedback, { jobIds: many })).status, 200);
     assert.deepEqual(seen, [["alice", many.slice(0, 50)]]);
   });
 
-  it("takes an empty seen batch, recording nothing", async () => {
+  it("takes an empty seen batch", async () => {
     const { feedback } = recorder();
-    assert.deepEqual(await (await postSeen(feedback, { jobIds: [] })).json(), { recorded: 0 });
+    assert.deepEqual(await (await postSeen(feedback, { jobIds: [] })).json(), { ok: true });
   });
 });
 

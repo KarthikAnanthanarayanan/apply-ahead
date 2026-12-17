@@ -39,13 +39,9 @@ export async function setEmptiedAt(companyId: string, emptiedAt: string | null):
   await databasePool().query(`update companies set emptied_at = $2 where id = $1`, [companyId, emptiedAt]);
 }
 
-// The company's fetch_failures after adding one, or null when it's gone.
-export async function recordFetchFailure(companyId: string): Promise<number | null> {
-  const { rows } = await databasePool().query<{ fetch_failures: number }>(
-    `update companies set fetch_failures = fetch_failures + 1 where id = $1 returning fetch_failures`,
-    [companyId],
-  );
-  return rows[0]?.fetch_failures ?? null;
+// Adds one to the company's fetch_failures (nothing when it's gone).
+export async function recordFetchFailure(companyId: string): Promise<void> {
+  await databasePool().query(`update companies set fetch_failures = fetch_failures + 1 where id = $1`, [companyId]);
 }
 
 // Prosple is never deleted: it's a default board (added by a migration), not one discovery finds, so it wouldn't come back.

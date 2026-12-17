@@ -11,6 +11,7 @@ import type { MatchPage } from "../jobBoards/feed/shared.js";
 import type { FeedPage } from "../jobBoards/feed/listFeed.js";
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 import type { tailorResume } from "../tailor/tailor.js";
+import { jobNotFound } from "../../database/queries/jobBoards/feed/apply.js";
 import { rateLimit, tokenClaims } from "./middleware.js";
 
 // Everything the routes need, passed in so tests can run the app without Supabase or pg-boss.
@@ -21,16 +22,15 @@ export interface SignedInServices {
   confirmProfile: (userId: string, body: unknown) => Promise<ConfirmResult>;
   listYours: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
   listApplied: (userId: string, query: Record<string, string[] | undefined>) => Promise<MatchPage>;
-  // The applied_at after the change (null once moved back), or undefined when the job doesn't exist.
-  setApplied: (userId: string, jobId: string, applied: boolean) => Promise<string | null | undefined>;
+  // Applies or moves back; throws jobNotFound when the job doesn't exist.
+  setApplied: (userId: string, jobId: string, applied: boolean) => Promise<void>;
   // Scores the user again, so Yours is back to its size rule after a job leaves or rejoins it.
   topUpYours: (userId: string) => Promise<unknown>;
   // The job's score in Yours, or null when it's in More roles: where a job moved back from Applied has gone.
   yoursScore: (userId: string, jobId: string) => Promise<number | null>;
   // What the user does with the jobs they're shown (job_matches' feedback), for retraining the match model.
   feedback: {
-    seen: (userId: string, jobIds: string[]) => Promise<number>; // the number recorded: those in the top 20 of Yours
-    applied: (userId: string, jobId: string) => Promise<void>; // the best place the job reached in Yours
+    seen: (userId: string, jobIds: string[]) => Promise<void>; // records those in the top 20 of Yours
   };
   // matches: the jobs in Yours
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>;
@@ -189,7 +189,7 @@ function resumeRoutes(services: SignedInServices): Hono<ApiEnv> {
     const bytes = new Uint8Array(await upload.data.file.arrayBuffer());
     const result = await services.uploadResume(c.get("userId"), bytes);
     if (!result.ok) return c.json({ error: result.reason }, 400);
-    return c.json({ resumeId: result.resumeId, status: result.status });
+    return c.json({ status: result.status });
   });
 
   return routes;
@@ -233,15 +233,18 @@ const appliedRoute = (services: SignedInServices, applied: boolean) => async (c:
   const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
   if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
   const userId = c.get("userId");
-  const appliedAt = await services.setApplied(userId, parsedJobId.data, applied);
-  if (appliedAt === undefined) return c.json({ error: "That job is no longer open." }, 404);
+  try {
+    await services.setApplied(userId, parsedJobId.data, applied);
+  } catch (err) {
+    if (err === jobNotFound) return c.json({ error: jobNotFound.message }, 404);
+    throw err;
+  }
   // None of these failures fails the move.
   await services.topUpYours(userId).catch(() => {});
-  if (applied) await services.feedback.applied(userId, parsedJobId.data).catch(() => {});
   // Moved back: its score in Yours once scored again, or null in More roles. Scoring again while it was in Applied can
   // give it a place in Yours or take it away, so the client can't tell where it went.
   const matchScore = applied ? undefined : await services.yoursScore(userId, parsedJobId.data).catch(() => undefined);
-  return c.json({ jobId: parsedJobId.data, appliedAt, matchScore });
+  return c.json({ jobId: parsedJobId.data, matchScore });
 };
 
 function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
@@ -275,8 +278,8 @@ function jobsRoutes(services: SignedInServices): Hono<ApiEnv> {
   routes.post("/jobs/seen", seenRate, seenSizeLimit, async (c) => {
     const parsedBody = SeenSchema.safeParse(await c.req.json().catch(() => null));
     if (!parsedBody.success) return c.json({ error: z.prettifyError(parsedBody.error) }, 400);
-    const recorded = await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
-    return c.json({ recorded });
+    await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
+    return c.json({ ok: true });
   });
 
   return routes;

@@ -99,7 +99,7 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     await q("update jobs set clean_title = $2 where id = $1", [first, cleanTitle]);
     assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10), [{ clean_title: cleanTitle, level: null }]);
     const embedding = `[${Array.from({ length: 128 }, (_, k) => (k === 0 ? 1 : 0)).join(",")}]`;
-    assert.equal(await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }]), 1);
+    await saveJobSummaryEmbeddings([{ clean_title: cleanTitle, level: null, embedding }]);
     assert.deepEqual(await loadUnembeddedJobSummaries([cleanTitle], null, 10), []);
     assert.equal(await summaryOf(first), embedding);
 

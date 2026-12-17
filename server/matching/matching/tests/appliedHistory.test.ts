@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { clearApplied, setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { clearApplied, jobNotFound, setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews } from "../../../../database/queries/jobBoards/feed/matches.js";
 
 const { DATABASE_URL } = process.env;
@@ -49,25 +49,25 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   });
 
   it("marks and unmarks only the user's own match", async () => {
-    const at = await setApplied(other, jobs[1]!, "2026-12-04T01:02:03.000Z");
-    assert.equal(new Date(at!).toISOString(), "2026-12-04T01:02:03.000Z");
-    assert.equal(await clearApplied(other, jobs[1]!), true);
+    await setApplied(other, jobs[1]!);
+    assert.deepEqual(await views(other), { yours: 0, applied: 1 });
+    await clearApplied(other, jobs[1]!);
+    assert.deepEqual(await views(other), { yours: 1, applied: 0 });
     const mine = await client.query("select applied_at from job_matches where user_id = $1 and job_id = $2", [user, jobs[0]]);
     assert.notEqual(mine.rows[0].applied_at, null);
   });
 
   it("saves a job the user has no match for to Applied without a score, and moving it back takes it out of Applied", async () => {
-    const at = await setApplied(other, jobs[0]!, "2026-12-05T01:02:03.000Z");
-    assert.equal(new Date(at!).toISOString(), "2026-12-05T01:02:03.000Z");
+    await setApplied(other, jobs[0]!);
     const saved = await client.query("select match_score from job_matches where user_id = $1 and job_id = $2", [other, jobs[0]]);
     assert.equal(saved.rows[0].match_score, null);
     assert.deepEqual(await views(other), { yours: 1, applied: 1 });
-    assert.equal(await clearApplied(other, jobs[0]!), true);
+    await clearApplied(other, jobs[0]!);
     assert.deepEqual(await views(other), { yours: 1, applied: 0 });
   });
 
   it("doesn't save or clear a job that doesn't exist", async () => {
-    assert.equal(await setApplied(other, randomUUID(), new Date().toISOString()), undefined);
-    assert.equal(await clearApplied(other, randomUUID()), false);
+    await assert.rejects(setApplied(other, randomUUID()), jobNotFound);
+    await assert.rejects(clearApplied(other, randomUUID()), jobNotFound);
   });
 });

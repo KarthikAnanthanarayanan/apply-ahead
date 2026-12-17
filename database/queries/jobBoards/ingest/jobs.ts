@@ -93,21 +93,16 @@ export async function loadUnembeddedJobContents(
   return rows;
 }
 
-// Gives every job without a content embedding whose content key is one of these its embedding. How many jobs got one.
-export async function saveJobContentEmbeddings(rows: { content_key: string; embedding: string }[]): Promise<number> {
-  const { rows: saved } = await databasePool().query<{ jobs: number }>(
-    `with saved as (
-       update jobs j
-       set content_embedding = e.embedding::extensions.vector
-       from unnest($1::text[], $2::text[]) as e (content_key, embedding)
-       where j.content_key = e.content_key
-         and j.content_embedding is null
-       returning 1
-     )
-     select count(*)::int as jobs from saved`,
+// Gives every job without a content embedding whose content key is one of these its embedding.
+export async function saveJobContentEmbeddings(rows: { content_key: string; embedding: string }[]): Promise<void> {
+  await databasePool().query(
+    `update jobs j
+     set content_embedding = e.embedding::extensions.vector
+     from unnest($1::text[], $2::text[]) as e (content_key, embedding)
+     where j.content_key = e.content_key
+       and j.content_embedding is null`,
     [rows.map((row) => row.content_key), rows.map((row) => row.embedding)],
   );
-  return saved[0]!.jobs;
 }
 
 // One row for each clean title and level without a summary embedding (of these clean titles, or any), after after
@@ -133,21 +128,16 @@ export async function loadUnembeddedJobSummaries(
 }
 
 // Puts embeddign for every job without a summary embedding alike in clean title and level to one of these its embedding
-export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<number> {
-  const { rows: saved } = await databasePool().query<{ jobs: number }>(
-    `with saved as (
-       update jobs j
-       set summary_embedding = e.embedding::extensions.halfvec
-       from unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
-       where j.clean_title = e.clean_title
-         and j.level is not distinct from e.level
-         and j.summary_embedding is null
-       returning 1
-     )
-     select count(*)::int as jobs from saved`,
+export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<void> {
+  await databasePool().query(
+    `update jobs j
+     set summary_embedding = e.embedding::extensions.halfvec
+     from unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
+     where j.clean_title = e.clean_title
+       and j.level is not distinct from e.level
+       and j.summary_embedding is null`,
     [rows.map((row) => row.clean_title), rows.map((row) => row.level), rows.map((row) => row.embedding)],
   );
-  return saved[0]!.jobs;
 }
 
 // Get clean titles that aren't embedded (again cache logic)

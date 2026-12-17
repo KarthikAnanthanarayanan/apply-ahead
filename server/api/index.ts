@@ -16,7 +16,7 @@ import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
 import { clearApplied, loadYoursScore, setApplied } from "../../database/queries/jobBoards/feed/apply.js";
 import { countMatches } from "../../database/queries/jobBoards/feed/matches.js";
-import { recordApply, recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
+import { recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
 import { loadProfile, areMatchesStale } from "../../database/queries/matching/profile/profiles.js";
 
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
@@ -44,11 +44,10 @@ const app = createApp(
     confirmProfile: (userId, body) => confirmProfile((userId) => queueForUser(boss, PREPARE_MATCHES, userId), userId, body),
     listYours,
     listApplied,
-    setApplied: async (userId, jobId, applied) =>
-      applied ? setApplied(userId, jobId, new Date().toISOString()) : (await clearApplied(userId, jobId)) ? null : undefined,
+    setApplied: (userId, jobId, applied) => (applied ? setApplied(userId, jobId) : clearApplied(userId, jobId)),
     topUpYours: (userId) => scoreMatches(userId),
     yoursScore: loadYoursScore,
-    feedback: { seen: recordJobsSeen, applied: recordApply },
+    feedback: { seen: recordJobsSeen },
     // Opening the app: a user whose matches are stale is scored first.
     loadProfile: async (userId) => {
       if (await areMatchesStale(userId)) await scoreMatches(userId);

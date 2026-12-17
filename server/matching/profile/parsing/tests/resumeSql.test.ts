@@ -5,6 +5,7 @@ import "../../../../../env/server.js";
 import pg from "pg";
 import { supabase } from "../../../../../database/client.js";
 import {
+  dailyParsesUsedUp,
   deleteResumeFile,
   downloadResumeFile,
   markResumeFailed,
@@ -53,10 +54,9 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
 
   it("keeps one row a user: a new upload replaces it, parsing, without the parse before it", async () => {
     const user = await newUser();
-    const first = await replaceResume(user, "a", 5);
+    await replaceResume(user, "a", 5);
     await client.query(`update resumes set parse_status = 'ready', gemini_profile = '{"level": "mid"}' where user_id = $1`, [user]);
-    const second = await replaceResume(user, "b", 5);
-    assert.equal(second?.id, first?.id);
+    await replaceResume(user, "b", 5);
     assert.deepEqual(
       (await rows(user)).map((r) => [r.file_hash, r.parse_status, r.gemini_profile, r.parses_today]),
       [["b", "parsing", null, 2]],
@@ -65,24 +65,23 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
 
   it("refuses a parse past the day's limit, changing nothing, and starts a new day 24 hours after the first", async () => {
     const user = await newUser();
-    for (const hash of ["a", "b", "c", "d", "e"]) assert.ok(await replaceResume(user, hash, 5));
-    assert.equal(await replaceResume(user, "f", 5), null, "a sixth");
+    for (const hash of ["a", "b", "c", "d", "e"]) await replaceResume(user, hash, 5);
+    await assert.rejects(replaceResume(user, "f", 5), dailyParsesUsedUp, "a sixth");
     assert.deepEqual(
       (await rows(user)).map((r) => [r.file_hash, r.parses_today]),
       [["e", 5]],
     );
     await client.query("update resumes set parse_window_started_at = now() - interval '25 hours' where user_id = $1", [user]);
-    assert.equal((await replaceResume(user, "f", 5))?.file_hash, "f");
+    await replaceResume(user, "f", 5);
     assert.deepEqual(
-      (await rows(user)).map((r) => r.parses_today),
-      [1],
+      (await rows(user)).map((r) => [r.file_hash, r.parses_today]),
+      [["f", 1]],
     );
   });
 
   it("replaces the row once each for two uploads at once", async () => {
     const user = await newUser();
-    const [first, second] = await Promise.all([replaceResume(user, "a", 5), replaceResume(user, "b", 5)]);
-    assert.equal(first?.id, second?.id);
+    await Promise.all([replaceResume(user, "a", 5), replaceResume(user, "b", 5)]);
     assert.deepEqual(
       (await rows(user)).map((r) => r.parses_today),
       [2],
@@ -93,13 +92,13 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     const user = await newUser();
     await replaceResume(user, "a", 5);
     await replaceResume(user, "b", 5);
-    assert.equal(await saveParsedProfile(user, "a", { ...PROFILE, level: "entry" }), false, "a was replaced");
+    await saveParsedProfile(user, "a", { ...PROFILE, level: "entry" }); // a was replaced: nothing saved
     await markResumeFailed(user, "a");
     assert.deepEqual(
       (await rows(user)).map((r) => r.parse_status),
       ["parsing"],
     );
-    assert.equal(await saveParsedProfile(user, "b", PROFILE), true);
+    await saveParsedProfile(user, "b", PROFILE);
     assert.deepEqual(
       (await rows(user)).map((r) => [r.parse_status, r.gemini_profile]),
       [["ready", PROFILE]],

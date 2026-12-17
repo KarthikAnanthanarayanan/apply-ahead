@@ -2,6 +2,9 @@ import { databasePool } from "../../../client.js";
 import { type JobFilters, PASSES_FILTERS } from "./feed.js";
 import { CARD_COLUMNS, type MatchRow } from "./matches.js";
 
+// Thrown by setApplied and clearApplied when the job doesn't exist.
+export const jobNotFound = new Error("That job is no longer open.");
+
 // A page of Applied, most recently applied first, after the cursor [applied_at, job_id].
 export async function loadAppliedRows(
   filters: JobFilters,
@@ -23,20 +26,19 @@ export async function loadAppliedRows(
   return rows;
 }
 
-// Saves a job to job_matches!
-export async function setApplied(userId: string, jobId: string, appliedAt: string): Promise<string | undefined> {
-  const { rows } = await databasePool().query<{ applied_at: string }>(
-    `insert into job_matches (user_id, job_id, applied_at)
-     select p.id, j.id, $3::timestamptz from profiles p, jobs j where p.id = $1 and j.id = $2
-     on conflict (user_id, job_id) do update set applied_at = excluded.applied_at
-     returning to_json(applied_at) #>> '{}' as applied_at`,
-    [userId, jobId, appliedAt],
+// Saves a job to Applied, marking it as feedback for retraining; throws jobNotFound when the job or the user's profile doesn't exist.
+export async function setApplied(userId: string, jobId: string): Promise<void> {
+  const { rowCount } = await databasePool().query(
+    `insert into job_matches (user_id, job_id, applied_at, feedback_at)
+     select p.id, j.id, now(), now() from profiles p, jobs j where p.id = $1 and j.id = $2
+     on conflict (user_id, job_id) do update set applied_at = excluded.applied_at, feedback_at = now()`,
+    [userId, jobId],
   );
-  return rows[0]?.applied_at;
+  if (rowCount === 0) throw jobNotFound;
 }
 
 // Delete job fromm apply if we didn't match it and user wrongly matched it
-export async function clearApplied(userId: string, jobId: string): Promise<boolean> {
+export async function clearApplied(userId: string, jobId: string): Promise<void> {
   const { rowCount } = await databasePool().query(
     `with removed as ( -- if job was originally in more roles feed
        delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null returning 1
@@ -47,7 +49,7 @@ export async function clearApplied(userId: string, jobId: string): Promise<boole
      select 1 from removed union all select 1 from kept`,
     [userId, jobId],
   );
-  return rowCount === 1;
+  if (rowCount === 0) throw jobNotFound;
 }
 
 // The job's score in the user's Yours, or null when it isn't there: where a job moved back from Applied has gone.

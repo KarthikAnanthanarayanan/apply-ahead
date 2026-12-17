@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { deleteFeedbackBefore, recordApply, recordJobsSeen } from "../../../../database/queries/matching/training/feedback.js";
+import { clearApplied, jobNotFound, setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { deleteFeedbackBefore, recordJobsSeen } from "../../../../database/queries/matching/training/feedback.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -52,9 +53,9 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   });
 
   it("keeps one row per user and job however many times it's seen, at its best place, only in the top 20", async () => {
-    assert.equal(await recordJobsSeen(user, jobs), 20); // the 5 below the top 20 aren't recorded
+    await recordJobsSeen(user, jobs); // the 5 below the top 20 aren't recorded
     await client.query("update job_matches set match_score = 50 where user_id = $1 and job_id = $2", [user, jobs[2]]); // drops to last
-    assert.equal(await recordJobsSeen(user, jobs.slice(0, 5)), 4); // jobs[2] is 25th now
+    await recordJobsSeen(user, jobs.slice(0, 5)); // jobs[2] is 25th now, so not recorded
     await recordJobsSeen(user, [jobs[0]!]);
     const all = await rows();
     assert.equal(all.length, 20);
@@ -63,14 +64,13 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     assert.equal(await rowOf(jobs[22]!), undefined);
   });
 
-  it("records an Apply at its place in Yours, and an Undo leaves the row as only seen", async () => {
+  it("records an Apply as feedback, and an Undo keeps the row as feedback, not applied", async () => {
     const job = jobs[21]!; // 22nd, never seen
-    await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, job]);
-    await recordApply(user, job);
-    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 1 }); // jobs[2] moved below it
-    await client.query("update job_matches set applied_at = null where user_id = $1 and job_id = $2", [user, job]);
-    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 0 });
-    await recordApply(user, randomUUID()); // no such job: nothing
+    await setApplied(user, job);
+    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: null, seen_count: 0, outcome: 1 });
+    await clearApplied(user, job);
+    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: null, seen_count: 0, outcome: 0 });
+    await assert.rejects(setApplied(user, randomUUID()), jobNotFound); // no such job: nothing
     assert.equal((await rows()).length, 21);
   });
 
@@ -80,8 +80,7 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
       jobs.slice(0, 3),
     ]);
     await client.query("update job_matches set match_score = null where user_id = $1 and job_id = $2", [user, jobs[0]]);
-    const forgotten = await deleteFeedbackBefore(new Date(Date.now() - 90 * 24 * 60 * 60_000).toISOString());
-    assert.ok(forgotten >= 3);
+    await deleteFeedbackBefore(new Date(Date.now() - 90 * 24 * 60 * 60_000).toISOString());
     assert.equal((await rows()).length, 18);
     const left = await client.query("select job_id, seen_count, best_pos from job_matches where user_id = $1 and job_id = any ($2)", [
       user,

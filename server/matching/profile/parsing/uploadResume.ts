@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { createProfileIfMissing } from "../../../../database/queries/matching/profile/profiles.js";
 import {
+  dailyParsesUsedUp,
   loadResume,
   markResumeFailed,
   replaceResume,
@@ -18,7 +19,7 @@ export const DAILY_LIMIT = "You've uploaded 5 resumes in the last 24 hours. Uplo
 
 export const DAILY_PARSES = process.env.APP_ENV === "local" ? 1_000_000 : 5; // local testing vs prod
 
-export type UploadResult = { ok: true; resumeId: string; status: "parsing" | "ready" } | { ok: false; reason: string }; // parsing | ready | error
+export type UploadResult = { ok: true; status: "parsing" | "ready" } | { ok: false; reason: string }; // parsing | ready | error
 
 export async function uploadResume(
   queueParse: (userId: string) => Promise<void>,
@@ -35,13 +36,16 @@ export async function uploadResume(
   // The same file again, parsed or still parsing then use that as it will be inefficient to parse again
   if (current?.file_hash === fileHash) {
     const status = statusOf(current);
-    if (status !== "failed") return { ok: true, resumeId: current.id, status };
+    if (status !== "failed") return { ok: true, status };
   }
 
   await createProfileIfMissing(userId); // create profile before connecting resume to it
-  const row = await replaceResume(userId, fileHash, DAILY_PARSES);
-
-  if (!row) return { ok: false, reason: DAILY_LIMIT }; // only way row is null is if daily_limit (5) is hit as if its db error, error's thrown
+  try {
+    await replaceResume(userId, fileHash, DAILY_PARSES);
+  } catch (err) {
+    if (err === dailyParsesUsedUp) return { ok: false, reason: DAILY_LIMIT };
+    throw err;
+  }
   try {
     await uploadResumeFile(userId, bytes, format.mime);
   } catch (err) {
@@ -51,5 +55,5 @@ export async function uploadResume(
 
   // Queue parsing for gemini by putting message in PARSE_RESUME
   await queueParse(userId);
-  return { ok: true, resumeId: row.id, status: "parsing" };
+  return { ok: true, status: "parsing" };
 }

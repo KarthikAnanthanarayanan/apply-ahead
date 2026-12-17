@@ -5,6 +5,9 @@ const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 
 export type ParseStatus = "parsing" | "ready" | "failed";
 
+// Thrown by replaceResume when the user has used up the day's parses.
+export const dailyParsesUsedUp = new Error("The day's resume parses are used up");
+
 export interface ResumeRow {
   id: string;
   user_id: string;
@@ -26,8 +29,8 @@ export async function loadResume(userId: string): Promise<ResumeRow | null> {
 }
 
 // just resets everything
-export async function replaceResume(userId: string, fileHash: string, limit: number): Promise<ResumeRow | null> {
-  const { rows } = await databasePool().query<ResumeRow>(
+export async function replaceResume(userId: string, fileHash: string, limit: number): Promise<void> {
+  const { rowCount } = await databasePool().query(
     `insert into resumes as r (user_id, file_hash, parses_today, parse_window_started_at)
      values ($1, $2, 1, now())
      on conflict (user_id) do update set
@@ -38,11 +41,10 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
        parses_today = case when r.parse_window_started_at > now() - interval '24 hours' then r.parses_today + 1 else 1 end,
        parse_window_started_at =
          case when r.parse_window_started_at > now() - interval '24 hours' then r.parse_window_started_at else now() end
-     where r.parse_window_started_at is null or r.parse_window_started_at <= now() - interval '24 hours' or r.parses_today < $3
-     returning id, user_id, file_hash, parse_status, gemini_profile, to_json(uploaded_at) #>> '{}' as uploaded_at`,
+     where r.parse_window_started_at is null or r.parse_window_started_at <= now() - interval '24 hours' or r.parses_today < $3`,
     [userId, fileHash, limit],
   );
-  return rows[0] ?? null;
+  if (rowCount === 0) throw dailyParsesUsedUp;
 }
 
 // Deletes the user's resume file once its parse is over, keeping the row
@@ -57,14 +59,13 @@ export async function deleteResumeFile(userId: string): Promise<void> {
   if (storageError) throw new Error(`Could not delete resume file: ${storageError.message}`);
 }
 
-// False when the upload was replaced or deleted, or is no longer parsing.
-export async function saveParsedProfile(userId: string, fileHash: string, profile: ResumeProfile): Promise<boolean> {
-  const { rowCount } = await databasePool().query(
+// Saves nothing when the upload was replaced or deleted, or is no longer parsing.
+export async function saveParsedProfile(userId: string, fileHash: string, profile: ResumeProfile): Promise<void> {
+  await databasePool().query(
     `update resumes set gemini_profile = $3::jsonb, parse_status = 'ready'
      where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,
     [userId, fileHash, JSON.stringify(profile)],
   );
-  return rowCount! > 0;
 }
 
 // on last try
