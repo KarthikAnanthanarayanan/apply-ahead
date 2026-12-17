@@ -19,7 +19,7 @@ export async function loadSavedBoardKeys(): Promise<Set<string>> {
   return new Set(rows.map((row) => `${row.job_board}:${row.company_board_id.toLowerCase()}`));
 }
 
-// update or insert companies during verification
+// update or insert companies after verifying
 export async function upsertCompanies(companies: object[]): Promise<void> {
   for (let start = 0; start < companies.length; start += UPSERT_BATCH_SIZE) {
     const { error } = await supabase
