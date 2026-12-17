@@ -31,7 +31,7 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       tailor: async () => ({ ok: false, missing: "job" }),
       recordTailored: async () => {},
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
-      loadStats: async () => ({ jobs: 3, employers: 2, workModes: [], employmentTypes: [] }),
+      loadStats: async () => ({ jobs: 3, employers: 2 }),
       clientAddress: clientAddressReader(2),
       ...overrides,
     },

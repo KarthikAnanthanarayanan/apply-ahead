@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
-import type { EmploymentType, Job, Stats, WorkMode } from "../api/jobs";
+import type { EmploymentType, Job, WorkMode } from "../api/jobs";
 import type { Match } from "../api/matches";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
 import { TypingHeadline } from "../features/jobs/TypingHeadline";
@@ -33,7 +33,7 @@ export function JobsPage(props: {
   search: Search;
   filters: Filters;
   onFilters: (filters: Filters) => void;
-  kinds: Stats | null;
+  totalJobs: number | null; // open jobs, from /stats
   tab: Tab;
   onTab: (tab: Tab) => void;
   counts: Record<Tab, number> | null;
@@ -54,7 +54,7 @@ export function JobsPage(props: {
   goHow: () => void;
 }) {
   const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, run } = props;
-  const { filters, kinds, onFilters: setFilters } = props;
+  const { filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
   useEffect(() => {
@@ -86,7 +86,6 @@ export function JobsPage(props: {
       setFiltered(true);
       setFilters(next);
     },
-    kinds,
     button: filterButton,
     status,
   };
@@ -108,7 +107,7 @@ export function JobsPage(props: {
     return () => follow.disconnect();
   }, []);
 
-  const lines = headlineLines({ ready, matching: run.running, totalJobs: kinds?.jobs ?? null });
+  const lines = headlineLines({ ready, matching: run.running, totalJobs });
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
   const lineState = !ready ? "visitor" : run.running ? "matching" : "ready";
 
@@ -372,7 +371,6 @@ function SearchBox({
   box: {
     filters: Filters;
     onFilters: (filters: Filters) => void;
-    kinds: Stats | null; // the work modes and employment types some job has; null while unknown, which offers them all
     button: RefObject<HTMLButtonElement | null>;
     status: string;
   };
@@ -382,14 +380,9 @@ function SearchBox({
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const open = filterPanel === "opening" || filterPanel === "open";
-  const { filters, onFilters, kinds } = box;
+  const { filters, onFilters } = box;
   const n = filterCount(filters);
-  // Location always offers every state; work mode and job type only what some job has.
-  const options: Record<keyof Filters, readonly string[]> = {
-    where: STATE_CODES,
-    mode: kinds ? WORK_MODES.filter((mode) => kinds.workModes.includes(mode)) : WORK_MODES,
-    type: kinds ? EMPLOYMENT_TYPES.filter((type) => kinds.employmentTypes.includes(type)) : EMPLOYMENT_TYPES,
-  };
+  const options: Record<keyof Filters, readonly string[]> = { where: STATE_CODES, mode: WORK_MODES, type: EMPLOYMENT_TYPES };
   return (
     <div
       className="sf"

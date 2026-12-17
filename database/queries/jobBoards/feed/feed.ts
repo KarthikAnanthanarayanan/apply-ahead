@@ -66,14 +66,11 @@ export async function countFeed(filters: JobFilters, db: Database = databasePool
   return rows[0]!.n;
 }
 
-// The landing page's numbers: jobs listed, employers whose board's last fetch worked (Prosple, a job site, isn't one),
-// and the work modes and employment types some job has.
-export async function loadStats(): Promise<{ jobs: number; employers: number; workModes: string[]; employmentTypes: string[] }> {
-  const { rows } = await databasePool().query<{ jobs: number; employers: number; workModes: string[]; employmentTypes: string[] }>(
+// The landing page's numbers: jobs listed, and employers whose board's last fetch worked (Prosple, a job site, isn't one).
+export async function loadStats(): Promise<{ jobs: number; employers: number }> {
+  const { rows } = await databasePool().query<{ jobs: number; employers: number }>(
     `select (select count(*)::int from jobs) as jobs,
-            (select count(*)::int from companies where fetch_failures = 0 and job_board <> 'prosple') as employers,
-            array(select distinct work_mode from jobs where work_mode is not null) as "workModes",
-            array(select distinct employment_type from jobs where employment_type is not null) as "employmentTypes"`,
+            (select count(*)::int from companies where fetch_failures = 0 and job_board <> 'prosple') as employers`,
   );
   return rows[0]!;
 }

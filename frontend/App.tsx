@@ -1453,7 +1453,7 @@ export default function App() {
                 search={search}
                 filters={filters}
                 onFilters={setFilters}
-                kinds={stats}
+                totalJobs={stats?.jobs ?? null}
                 tab={tab}
                 onTab={setTab}
                 counts={tabCounts}
