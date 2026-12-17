@@ -19,6 +19,7 @@ export interface FeedRow {
   employment_type: string | null;
   posted_at: string;
   pay: string | null;
+  tailored_in: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
 }
 
 // $1-$4 are the filters, in JobFilters' order. A remote job passes every state.
@@ -40,7 +41,8 @@ export async function loadFeedRows(
 ): Promise<FeedRow[]> {
   const { rows } = await db.query<FeedRow>(
     `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url, j.work_mode, j.employment_type,
-            to_json(j.posted_at) #>> '{}' as posted_at, j.pay
+            to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
+            (select t.ai from tailored_jobs t where t.user_id = $5 and t.job_id = j.id) as tailored_in
      ${FILTERED_JOBS}
        and ($5::uuid is null
             or not exists (select 1 from job_matches m where m.user_id = $5 and m.job_id = j.id

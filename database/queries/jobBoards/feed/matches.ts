@@ -33,7 +33,8 @@ export async function loadMatchRows(
   const { rows } = await db.query<MatchRow>(
     `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url,
             m.match_score, to_json(m.applied_at) #>> '{}' as applied_at,
-            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay
+            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
+            (select t.ai from tailored_jobs t where t.user_id = m.user_id and t.job_id = m.job_id) as tailored_in
      from job_matches m
      join jobs j on j.id = m.job_id
      where m.user_id = $1
@@ -71,7 +72,8 @@ export async function loadMatchCards(userId: string, jobIds: string[], db: Datab
   const { rows } = await db.query<MatchRow>(
     `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url,
             m.match_score, to_json(m.applied_at) #>> '{}' as applied_at,
-            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay
+            j.work_mode, j.employment_type, to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
+            (select t.ai from tailored_jobs t where t.user_id = m.user_id and t.job_id = m.job_id) as tailored_in
      from job_matches m
      join jobs j on j.id = m.job_id
      where m.user_id = $1 and m.job_id = any ($2::uuid[])

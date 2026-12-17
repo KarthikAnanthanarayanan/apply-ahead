@@ -66,7 +66,7 @@ describe("readJobFilters", () => {
 
 describe("toMatch", () => {
   const row = { job_id: "j", title: "Nurse", company: "Acme", apply_url: null, work_mode: null, employment_type: null };
-  const at = { posted_at: "2026-11-28T00:00:00+00:00", pay: null, match_score: 90, applied_at: null };
+  const at = { posted_at: "2026-11-28T00:00:00+00:00", pay: null, match_score: 90, applied_at: null, tailored_in: null };
 
   it("returns camelCase fields", () => {
     assert.deepEqual(Object.keys(toMatch({ ...row, ...at, city: "Sydney", state: "New South Wales" })).sort(), [
@@ -79,6 +79,7 @@ describe("toMatch", () => {
       "matchScore",
       "pay",
       "postedAt",
+      "tailoredIn",
       "title",
       "workMode",
     ]);
@@ -163,6 +164,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
       workMode: null,
       employmentType: "internship",
       postedAt: "2020-11-21T00:00:00+00:00",
+      tailoredIn: null,
     });
     assert.deepEqual([page.jobs[1]!.location, page.jobs[1]!.pay], ["Remote (Australia)", null]);
     assert.deepEqual(

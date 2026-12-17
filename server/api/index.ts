@@ -9,6 +9,7 @@ import { startBoss, stopOnSignals } from "../worker/boss.js";
 import { queueForUser } from "../worker/userJobs.js";
 import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { tailorResume } from "../tailor/tailor.js";
+import { recordTailored } from "../../database/queries/tailor/tailor.js";
 import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
@@ -63,6 +64,7 @@ const app = createApp(
       return true;
     },
     tailor: tailorResume,
+    recordTailored,
     listFeed,
     loadStats: () => {
       if (!cachedStats || Date.now() - cachedStats.at > 24 * 60 * 60 * 1000) {

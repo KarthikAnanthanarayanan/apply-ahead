@@ -38,6 +38,7 @@ export interface SignedInServices {
   prepareMatchesAgain: (userId: string) => Promise<boolean>;
   // The Tailor resume dialog's prompt, links and scores; claims: the request's verified token's, for the name and email.
   tailor: (userId: string, jobId: string, claims: Record<string, unknown>) => ReturnType<typeof tailorResume>;
+  recordTailored: (userId: string, jobId: string, ai: "claude" | "chatgpt") => Promise<void>;
 }
 
 export interface JobStats {
@@ -292,6 +293,14 @@ function tailorRoutes(services: SignedInServices): Hono<ApiEnv> {
     if (!tailored.ok && tailored.missing === "job") return c.json({ error: "That job is no longer open." }, 404);
     if (!tailored.ok) return c.json({ error: "Add your profile to tailor your resume." }, 409);
     return c.json({ prompt: tailored.prompt, links: tailored.links });
+  });
+
+  // The AI the user opened the job's prompt in: their lists show the job Tailored.
+  routes.post("/tailor/:jobId/:ai", readRate, async (c) => {
+    const parsed = z.object({ jobId: z.uuid(), ai: z.enum(["claude", "chatgpt"]) }).safeParse(c.req.param());
+    if (!parsed.success) return c.json({ error: z.prettifyError(parsed.error) }, 400);
+    await services.recordTailored(c.get("userId"), parsed.data.jobId, parsed.data.ai);
+    return c.body(null, 204);
   });
 
   return routes;

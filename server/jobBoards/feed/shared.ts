@@ -30,6 +30,7 @@ export interface FeedJob {
   workMode: string | null;
   employmentType: string | null;
   postedAt: string | null;
+  tailoredIn: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
 }
 
 // The search words and filters in the query, a value no filter has (state=XYZ) left out:
@@ -113,5 +114,6 @@ export function toFeedJob(row: FeedRow): FeedJob {
     workMode: row.work_mode,
     employmentType: row.employment_type,
     postedAt: row.posted_at,
+    tailoredIn: row.tailored_in,
   };
 }

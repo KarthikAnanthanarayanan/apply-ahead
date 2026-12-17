@@ -12,6 +12,7 @@ export interface Job {
   workMode: WorkMode | null;
   employmentType: EmploymentType | null;
   postedAt: string;
+  tailoredIn?: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
 }
 
 export interface Stats {

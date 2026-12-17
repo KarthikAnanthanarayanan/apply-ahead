@@ -4,13 +4,11 @@ import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
-import { readStored, writeStored } from "../../lib/storage";
 
-// What the card needs to tailor: the signed-in user's token and id, and the app's toast.
+// What the card needs to tailor: the signed-in user's token and the app's toast.
 export interface TailorSession {
   token: string;
   toast: (text: string) => void;
-  userId: string; // whose tailored jobs this browser keeps
 }
 
 // GET /api/tailor/:jobId
@@ -20,6 +18,9 @@ interface Tailored {
 }
 
 type Ai = "ChatGPT" | "Claude";
+
+// The jobs tailored this session and the AI each was opened in, over the lists loaded before (saved on the server).
+export const tailoredJobs = new Map<string, Ai>();
 
 // Jobs whose picture has played: it plays on the dialog's first opening only.
 const playedJobs = new Set<string>();
@@ -46,7 +47,7 @@ export function TailorDialog({
   const box = useRef<HTMLDivElement>(null);
   const [tailored, setTailored] = useState<Tailored | null>(null);
   const [error, setError] = useState("");
-  const [sentTo, setSentTo] = useState<Ai | null>(() => tailoredJobs(session.userId)[job.jobId] ?? null);
+  const [sentTo, setSentTo] = useState<Ai | null>(() => tailoredAi(job));
   const [picking, setPicking] = useState(false); // Change: the AIs again
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -80,10 +81,11 @@ export function TailorDialog({
   const pick = (ai: Ai) => {
     if (!tailored) return;
     copyNow(tailored.prompt);
+    void request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, { method: "POST", token: session.token }).catch(() => {});
     session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
     timers.current.push(
       setTimeout(() => {
-        writeStored("local", `tailored:${session.userId}`, JSON.stringify({ ...tailoredJobs(session.userId), [job.jobId]: ai }));
+        tailoredJobs.set(job.jobId, ai);
         setSentTo(ai);
         setPicking(false);
         onSent(ai);
@@ -186,14 +188,9 @@ export function TailorDialog({
   );
 }
 
-// The jobs the user has tailored and the AI each was opened in ({ "<job id>": "Claude" }), kept in this browser for each
-// user so Tailored survives a reload. Never sent to the server.
-export function tailoredJobs(userId: string): Record<string, Ai> {
-  try {
-    return JSON.parse(readStored("local", `tailored:${userId}`) ?? "{}");
-  } catch {
-    return {};
-  }
+// The AI the job's prompt was opened in: this session's pick, else the one saved.
+export function tailoredAi(job: Job): Ai | null {
+  return tailoredJobs.get(job.jobId) ?? (job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null);
 }
 
 // The score now and tailored, side by side. On the dialog's first opening for the job the tailored ring sweeps from the

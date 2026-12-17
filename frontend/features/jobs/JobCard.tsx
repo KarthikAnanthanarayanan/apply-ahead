@@ -5,7 +5,7 @@ import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./jobLabels";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
-import { TailorDialog, tailoredJobs, type TailorSession } from "./TailorDialog";
+import { TailorDialog, tailoredAi, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;
 
@@ -115,7 +115,7 @@ export const JobCard = memo(function JobCard({
   const applied = appliedOn !== null;
   const tailorButton = useRef<HTMLButtonElement>(null);
   const [tailoring, setTailoring] = useState(false);
-  const [tailoredIn, setTailoredIn] = useState(() => (tailor ? (tailoredJobs(tailor.userId)[job.jobId] ?? null) : null));
+  const [tailoredIn, setTailoredIn] = useState(() => tailoredAi(job));
   const closeTailor = useCallback(() => {
     setTailoring(false);
     tailorButton.current?.focus();

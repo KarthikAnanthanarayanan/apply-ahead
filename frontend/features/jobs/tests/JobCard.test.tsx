@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Job } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
@@ -122,8 +122,8 @@ describe("JobCard's Tailor", () => {
   let answer: object;
 
   beforeEach(() => {
-    localStorage.clear();
-    session = { token: "t", toast: vi.fn(), userId: "u1" };
+    tailoredJobs.clear();
+    session = { token: "t", toast: vi.fn() };
     answer = { prompt: PROMPT, links: LINKS };
     vi.stubGlobal(
       "fetch",
@@ -170,9 +170,13 @@ describe("JobCard's Tailor", () => {
     expect(screen.getByRole("link", { name: /^Open again/ })).toBeTruthy();
   });
 
-  it("says Tailored for a job this user tailored before, as kept in the browser", () => {
-    localStorage.setItem("tailored:u1", JSON.stringify({ [MATCH.jobId]: "Claude" }));
+  it("says Tailored for a job tailored this session or saved as tailored", () => {
+    tailoredJobs.set(MATCH.jobId, "Claude");
     renderCard(false, MATCH, null, session);
+    expect(screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" }).className).toBe("tailor done");
+    cleanup();
+    tailoredJobs.clear();
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
     const tailor = screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" });
     expect(tailor.className).toBe("tailor done");
   });
@@ -197,7 +201,8 @@ describe("JobCard's Tailor", () => {
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
-    expect(tailoredJobs("u1")).toEqual({ j1: "ChatGPT" });
+    expect(tailoredJobs.get("j1")).toBe("ChatGPT");
+    expect(fetch).toHaveBeenCalledWith("/api/tailor/j1/chatgpt", expect.objectContaining({ method: "POST" }));
 
     fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));
     expect(onApply).toHaveBeenCalledWith(MATCH, expect.anything());
