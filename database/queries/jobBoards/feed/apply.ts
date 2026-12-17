@@ -24,25 +24,30 @@ export async function loadAppliedRows(
   return rows;
 }
 
-// The job's applied_at as saved ("2026-12-04T01:02:03+00:00", or null once un-applied), or undefined when the user
-// has no profile or no such job (un-applying: no such match). A More roles job gets a match with no score; un-applying
-// deletes such a match unless it holds feedback, so the job returns to More roles.
-export async function setApplied(userId: string, jobId: string, appliedAt: string | null): Promise<string | null | undefined> {
-  const { rows } = await databasePool().query<{ applied_at: string | null }>(
-    appliedAt
-      ? `insert into job_matches (user_id, job_id, applied_at) select p.id, j.id, $3::timestamptz from profiles p, jobs j where p.id = $1 and j.id = $2
-         on conflict (user_id, job_id) do update set applied_at = excluded.applied_at
-         returning to_json(applied_at) #>> '{}' as applied_at`
-      : `with removed as (
-           delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null
-           returning null::text as applied_at
-         ), kept as (
-           update job_matches set applied_at = null
-           where user_id = $1 and job_id = $2 and (match_score is not null or feedback_at is not null)
-           returning null::text as applied_at
-         )
-         select applied_at from removed union all select applied_at from kept`,
-    appliedAt ? [userId, jobId, appliedAt] : [userId, jobId],
+// Saves a job to Applied at this time; undefined when the job or the user's profile doesn't exist.
+export async function setApplied(userId: string, jobId: string, appliedAt: string, db: Database = databasePool()) {
+  const { rows } = await db.query<{ applied_at: string }>(
+    `insert into job_matches (user_id, job_id, applied_at)
+     select p.id, j.id, $3::timestamptz from profiles p, jobs j where p.id = $1 and j.id = $2
+     on conflict (user_id, job_id) do update set applied_at = excluded.applied_at
+     returning to_json(applied_at) #>> '{}' as applied_at`,
+    [userId, jobId, appliedAt],
   );
   return rows[0]?.applied_at;
+}
+
+// Takes a job out of Applied; false when the user has no such match. A match with no score or feedback is deleted
+// instead, as job_matches_kept_for_something requires, so the job returns to More roles.
+export async function clearApplied(userId: string, jobId: string, db: Database = databasePool()) {
+  const { rowCount } = await db.query(
+    `with removed as (
+       delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null returning 1
+     ), kept as (
+       update job_matches set applied_at = null
+       where user_id = $1 and job_id = $2 and (match_score is not null or feedback_at is not null) returning 1
+     )
+     select 1 from removed union all select 1 from kept`,
+    [userId, jobId],
+  );
+  return rowCount === 1;
 }
