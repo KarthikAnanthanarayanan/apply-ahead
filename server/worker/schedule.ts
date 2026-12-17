@@ -28,7 +28,7 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
 
   // Triggered by the message in this DISPATCH_JOBN_SYNCS queue for triggering the dispatching of each company in board-specific queue
   await boss.work(DISPATCH_JOB_SYNCS, async () => {
-    const companies = await loadCompanies<Company>();
+    const companies = await loadCompanies();
     let queued = 0;
     for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
       for (let start = 0; start < boardCompanies.length; start += settings.syncInsertBatchSize) {

@@ -1,13 +1,13 @@
 import { supabase } from "../client.js";
 import { loadAllRows } from "./pages.js";
+import type { Company } from "../../server/jobBoards/ingest/ingestJobs.js";
 
 const UPSERT_BATCH_SIZE = 50;
 
-export async function loadCompanies<T>(): Promise<T[]> {
-  const rows = await loadAllRows("companies", (from, to) =>
+export async function loadCompanies(): Promise<Company[]> {
+  return loadAllRows("companies", (from, to) =>
     supabase.from("companies").select("id, name, job_board, company_board_id, emptied_at").order("id").range(from, to),
   );
-  return rows as T[];
 }
 
 // "job_board:company_board_id" of every saved company, so discovery doesn't verify them again.
