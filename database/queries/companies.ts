@@ -19,20 +19,14 @@ export async function loadSavedBoardKeys(): Promise<Set<string>> {
   return new Set(rows.map((row) => `${row.job_board}:${row.company_board_id.toLowerCase()}`));
 }
 
-// update or insert companies after verifying
+// update or insert companies: discovery's verified ones, and the nightly sync's changes to one (whole rows, as name is required)
 export async function upsertCompanies(companies: object[]): Promise<void> {
   for (let start = 0; start < companies.length; start += UPSERT_BATCH_SIZE) {
     const { error } = await supabase
       .from("companies")
-      .upsert(companies.slice(start, start + UPSERT_BATCH_SIZE), { onConflict: "job_board,company_board_id", ignoreDuplicates: true });
+      .upsert(companies.slice(start, start + UPSERT_BATCH_SIZE), { onConflict: "job_board,company_board_id" });
     if (error) throw new Error(`Could not save companies: ${error.message}`);
   }
-}
-
-// The error's message, or null when it saved.
-export async function updateCompany(companyId: string, changes: Record<string, unknown>): Promise<string | null> {
-  const { error } = await supabase.from("companies").update(changes).eq("id", companyId);
-  return error ? error.message : null;
 }
 
 // The company's fetch_failures, or null when it's gone; error is the message when it couldn't be read.

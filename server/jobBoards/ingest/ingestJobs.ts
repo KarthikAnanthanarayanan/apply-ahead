@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { loadFetchFailures, updateCompany } from "../../../database/queries/companies.js";
+import { loadFetchFailures, upsertCompanies } from "../../../database/queries/companies.js";
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
@@ -65,7 +65,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   if (!fetched.ok) {
     const fetchError = `${label}: fetch failed: ${fetched.reason}`;
     if (!lastAttempt) return [fetchError];
-    const countError = await addFetchFailure(company.id); // again if it fails on last attempt, we count as a fetchError
+    const countError = await addFetchFailure(company); // again if it fails on last attempt, we count as a fetchError
     return countError ? [fetchError, `${label}: counting the failure failed: ${countError}`] : [fetchError];
   }
 
@@ -73,7 +73,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
   for (const row of rows) row.company_name ||= company.name; // company.name IS WHERE PROSPLE comes from as backup
 
-  const statusError = await updateCompany(company.id, { fetch_failures: 0 }).catch((err: Error) => err.message);
+  const statusError = await upsertCompanies([{ ...company, fetch_failures: 0 }]).catch((err: Error) => err.message);
   if (statusError) errors.push(`${label}: recording the fetch failed: ${statusError}`);
 
   // Fetch nested descriptions for any that don't have one yet
@@ -115,14 +115,13 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
-      deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
+      await upsertCompanies([{ ...company, emptied_at: ingestedAt }]);
     } else {
-      if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
-      if (!deleteError)
-        await deleteCompanyJobsById(
-          company.id,
-          [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
-        );
+      if (company.emptied_at) await upsertCompanies([{ ...company, emptied_at: null }]); // reset emptied_at
+      await deleteCompanyJobsById(
+        company.id,
+        [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
+      );
     }
   } catch (err) {
     deleteError = (err as Error).message;
@@ -133,12 +132,13 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
 }
 
 // fetch_failures counts nights, not attempts: only a night's last attempt adds one.
-async function addFetchFailure(companyId: string): Promise<string | null> {
+async function addFetchFailure(company: Company): Promise<string | null> {
   try {
-    const { failures, error } = await loadFetchFailures(companyId);
+    const { failures, error } = await loadFetchFailures(company.id);
     if (error) return error;
     if (failures === null) return null; // deleted since it was queued
-    return await updateCompany(companyId, { fetch_failures: failures + 1 });
+    await upsertCompanies([{ ...company, fetch_failures: failures + 1 }]);
+    return null;
   } catch (err) {
     return (err as Error).message;
   }
