@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
+import { databasePool } from "../../../../database/client.js";
 import { ingestCompany, type Company } from "../ingestJobs.js";
 
 const { DATABASE_URL } = process.env;
@@ -12,6 +13,8 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
   const run = randomUUID().slice(0, 8);
   const company: Company = { id: "", name: `Stored Jobs Test ${run}`, job_board: "greenhouse", company_board_id: `test-stored-${run}` };
   const realFetch = globalThis.fetch;
+  const pool = databasePool();
+  const realQuery = pool.query.bind(pool);
 
   before(async () => {
     await client.connect();
@@ -22,6 +25,10 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
         company.company_board_id,
       ])
     ).rows[0]!.id;
+    pool.query = ((text: string, values?: unknown[]) =>
+      text.startsWith("select board_job_id")
+        ? Promise.reject(new Error("canceling statement due to statement timeout"))
+        : realQuery(text, values)) as typeof pool.query;
     globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
       const url = String(input instanceof Request ? input.url : input);
       if (url.startsWith("https://boards-api.greenhouse.io/")) {
@@ -37,22 +44,20 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
           ],
         });
       }
-      if (url.includes("/rest/v1/jobs?") && url.includes("select=board_job_id") && (init?.method ?? "GET") === "GET") {
-        return Response.json({ message: "canceling statement due to statement timeout" }, { status: 500 });
-      }
       return realFetch(input, init);
     }) as typeof fetch;
   });
 
   after(async () => {
     globalThis.fetch = realFetch;
+    pool.query = realQuery;
     await client.query("delete from companies where id = $1", [company.id]);
     await client.end();
   });
 
   it("stops with an error for pg-boss to retry, instead of saving every job as if none were stored", async () => {
     const errors = await ingestCompany(company, true);
-    assert.match(errors.join("\n"), /Could not load stored jobs/);
+    assert.match(errors.join("\n"), /canceling statement due to statement timeout/);
     const { rows } = await client.query("select id from jobs where company_id = $1", [company.id]);
     assert.equal(rows.length, 0);
   });

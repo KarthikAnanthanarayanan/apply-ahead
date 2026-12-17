@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { gunzipSync } from "node:zlib";
-import { loadSavedBoardKeys, upsertCompanies } from "../../../database/queries/jobBoards/companies.js";
+import { insertCompanies, loadSavedBoardKeys } from "../../../database/queries/jobBoards/companies.js";
 import { isCrawlSearched, saveCrawlRun } from "../../../database/queries/jobBoards/discovery/crawlRuns.js";
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
@@ -164,7 +164,7 @@ export async function discoverCompanies(): Promise<void> {
     if (!candidates.has(key) && !saved.has(key)) candidates.set(key, { job_board: jobBoard, company_board_id: boardId });
   }
   const { kept } = await verifyCandidates([...candidates.values()]);
-  await upsertCompanies(kept);
+  await insertCompanies(kept);
 
   await saveCrawlRun(indexId);
 }

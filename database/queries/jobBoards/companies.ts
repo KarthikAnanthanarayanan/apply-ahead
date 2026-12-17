@@ -1,49 +1,54 @@
-import { supabase } from "../../client.js";
-import { loadAllRows } from "./pages.js";
+import { type Database, databasePool } from "../../client.js";
 import type { Company } from "../../../server/jobBoards/ingest/ingestJobs.js";
 
-const UPSERT_BATCH_SIZE = 50;
-
 // loads company data for sending to the board specific queues
-export async function loadCompanies(): Promise<Company[]> {
-  return loadAllRows("companies", (from, to) =>
-    supabase.from("companies").select("id, name, job_board, company_board_id, emptied_at").order("id").range(from, to),
-  );
+export async function loadCompanies(db: Database = databasePool()): Promise<Company[]> {
+  const { rows } = await db.query<Company>(`select id, name, job_board, company_board_id, emptied_at from companies order by id`);
+  return rows;
 }
 
 // "job_board:company_board_id" is the unique key to identify every single company per board
-export async function loadSavedBoardKeys(): Promise<Set<string>> {
-  const rows = await loadAllRows("companies", (from, to) =>
-    supabase.from("companies").select("job_board, company_board_id").order("id").range(from, to),
+export async function loadSavedBoardKeys(db: Database = databasePool()): Promise<Set<string>> {
+  const { rows } = await db.query<{ key: string }>(`select job_board || ':' || lower(company_board_id) as key from companies`);
+  return new Set(rows.map((row) => row.key));
+}
+
+// insert companies after verifying
+export async function insertCompanies(companies: Omit<Company, "id" | "emptied_at">[], db: Database = databasePool()): Promise<void> {
+  await db.query(
+    `insert into companies (name, job_board, company_board_id)
+     select * from unnest($1::text[], $2::text[], $3::text[])
+     on conflict (job_board, company_board_id) do nothing`,
+    [
+      companies.map((company) => company.name),
+      companies.map((company) => company.job_board),
+      companies.map((company) => company.company_board_id),
+    ],
   );
-  return new Set(rows.map((row) => `${row.job_board}:${row.company_board_id.toLowerCase()}`));
 }
 
-// update or insert companies after verifying
-export async function upsertCompanies(companies: object[]): Promise<void> {
-  for (let start = 0; start < companies.length; start += UPSERT_BATCH_SIZE) {
-    const { error } = await supabase
-      .from("companies")
-      .upsert(companies.slice(start, start + UPSERT_BATCH_SIZE), { onConflict: "job_board,company_board_id", ignoreDuplicates: true });
-    if (error) throw new Error(`Could not save companies: ${error.message}`);
-  }
+export async function updateCompany(
+  companyId: string,
+  changes: { fetch_failures?: number; emptied_at?: string | null },
+  db: Database = databasePool(),
+): Promise<void> {
+  const columns = Object.keys(changes);
+  await db.query(`update companies set ${columns.map((column, i) => `${column} = $${i + 2}`).join(", ")} where id = $1`, [
+    companyId,
+    ...Object.values(changes),
+  ]);
 }
 
-// The error's message, or null when it saved.
-export async function updateCompany(companyId: string, changes: Record<string, unknown>): Promise<string | null> {
-  const { error } = await supabase.from("companies").update(changes).eq("id", companyId);
-  return error ? error.message : null;
-}
-
-// The company's fetch_failures, or null when it's gone; error is the message when it couldn't be read.
-export async function loadFetchFailures(companyId: string): Promise<{ failures: number | null; error: string | null }> {
-  const { data, error } = await supabase.from("companies").select("fetch_failures").eq("id", companyId).maybeSingle();
-  if (error) return { failures: null, error: error.message };
-  return { failures: data ? data.fetch_failures : null, error: null };
+// The company's fetch_failures after adding one, or null when it's gone.
+export async function recordFetchFailure(companyId: string, db: Database = databasePool()): Promise<number | null> {
+  const { rows } = await db.query<{ fetch_failures: number }>(
+    `update companies set fetch_failures = fetch_failures + 1 where id = $1 returning fetch_failures`,
+    [companyId],
+  );
+  return rows[0]?.fetch_failures ?? null;
 }
 
 // Prosple is never deleted: it's a default board (added by a migration), not one discovery finds, so it wouldn't come back.
-export async function deleteCompaniesWithFetchFailures(minFailures: number): Promise<void> {
-  const { error } = await supabase.from("companies").delete().gte("fetch_failures", minFailures).neq("job_board", "prosple");
-  if (error) throw new Error(`Could not delete companies: ${error.message}`);
+export async function deleteCompaniesWithFetchFailures(minFailures: number, db: Database = databasePool()): Promise<void> {
+  await db.query(`delete from companies where fetch_failures >= $1 and job_board <> 'prosple'`, [minFailures]);
 }

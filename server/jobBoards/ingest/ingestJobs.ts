@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { loadFetchFailures, updateCompany } from "../../../database/queries/jobBoards/companies.js";
+import { recordFetchFailure, updateCompany } from "../../../database/queries/jobBoards/companies.js";
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
@@ -65,7 +65,11 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   if (!fetched.ok) {
     const fetchError = `${label}: fetch failed: ${fetched.reason}`;
     if (!lastAttempt) return [fetchError];
-    const countError = await addFetchFailure(company.id); // again if it fails on last attempt, we count as a fetchError
+    // fetch_failures counts nights, not attempts: only a night's last attempt adds one (none when the company is gone since)
+    const countError = await recordFetchFailure(company.id).then(
+      () => null,
+      (err: Error) => err.message,
+    );
     return countError ? [fetchError, `${label}: counting the failure failed: ${countError}`] : [fetchError];
   }
 
@@ -115,14 +119,13 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
-      deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
+      await updateCompany(company.id, { emptied_at: ingestedAt });
     } else {
-      if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
-      if (!deleteError)
-        await deleteCompanyJobsById(
-          company.id,
-          [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
-        );
+      if (company.emptied_at) await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
+      await deleteCompanyJobsById(
+        company.id,
+        [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
+      );
     }
   } catch (err) {
     deleteError = (err as Error).message;
@@ -130,18 +133,6 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   if (deleteError) errors.push(`${label}: deleting closed jobs failed: ${deleteError}`);
 
   return errors;
-}
-
-// fetch_failures counts nights, not attempts: only a night's last attempt adds one.
-async function addFetchFailure(companyId: string): Promise<string | null> {
-  try {
-    const { failures, error } = await loadFetchFailures(companyId);
-    if (error) return error;
-    if (failures === null) return null; // deleted since it was queued
-    return await updateCompany(companyId, { fetch_failures: failures + 1 });
-  } catch (err) {
-    return (err as Error).message;
-  }
 }
 
 const MAX_LIMITED_IN_A_ROW = 5;

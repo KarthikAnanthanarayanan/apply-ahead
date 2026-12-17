@@ -1,5 +1,4 @@
-import { type Database, databasePool, supabase } from "../../../client.js";
-import { loadAllRows } from "../pages.js";
+import { type Database, databasePool } from "../../../client.js";
 import type { JobRow } from "../../../../server/jobBoards/ingest/ingestJobs.js";
 
 export type StoredJobs = Map<
@@ -12,16 +11,19 @@ export type StoredJobs = Map<
 >;
 
 // for deduping (withDescriptions for the nested descriptions board so we parse that descirption -> ad right after ingestion)
-export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
-  const columns = `board_job_id, posted_at, content_hash${withDescriptions ? ", description" : ""}`;
-  const rows = await loadAllRows("stored jobs", (from, to) =>
-    supabase.from("jobs").select(columns).eq("company_id", companyId).order("board_job_id").range(from, to),
+export async function loadStoredJobs(companyId: string, withDescriptions = false, db: Database = databasePool()): Promise<StoredJobs> {
+  // posted_at as PostgREST wrote it ("2026-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
+  const { rows } = await db.query<{ board_job_id: string; posted_at: string; content_hash: string | null; description?: string | null }>(
+    `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
+     from jobs
+     where company_id = $1`,
+    [companyId],
   );
   return new Map(
-    (rows as unknown as Record<string, string | null>[]).map((row) => [
-      row.board_job_id!,
+    rows.map((row) => [
+      row.board_job_id,
       {
-        postedAt: row.posted_at!,
+        postedAt: row.posted_at,
         description: row.description,
         contentHash: row.content_hash,
       },
@@ -29,10 +31,37 @@ export async function loadStoredJobs(companyId: string, withDescriptions = false
   );
 }
 
-// The error's message, or null when they saved.
-export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<string | null> {
-  const { error } = await supabase.from("jobs").upsert(rows, { onConflict: "company_id,board_job_id" });
-  return error ? error.message : null;
+export async function upsertJobRows(rows: Omit<JobRow, "raw">[], db: Database = databasePool()): Promise<void> {
+  await db.query(
+    `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url, description, ad, level, content_key,
+                       clean_title, work_mode, employment_type, posted_at, pay, content_hash)
+     select * from unnest($1::uuid[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], $9::text[],
+                          $10::text[], $11::text[], $12::text[], $13::text[], $14::text[], $15::timestamptz[], $16::text[], $17::text[])
+     on conflict (company_id, board_job_id) do update set
+       company_name = excluded.company_name, title = excluded.title, city = excluded.city, state = excluded.state,
+       apply_url = excluded.apply_url, description = excluded.description, ad = excluded.ad, level = excluded.level,
+       content_key = excluded.content_key, clean_title = excluded.clean_title, work_mode = excluded.work_mode,
+       employment_type = excluded.employment_type, posted_at = excluded.posted_at, pay = excluded.pay, content_hash = excluded.content_hash`,
+    [
+      rows.map((row) => row.company_id),
+      rows.map((row) => row.company_name),
+      rows.map((row) => row.board_job_id),
+      rows.map((row) => row.title),
+      rows.map((row) => row.city),
+      rows.map((row) => row.state),
+      rows.map((row) => row.apply_url),
+      rows.map((row) => row.description),
+      rows.map((row) => row.ad),
+      rows.map((row) => row.level),
+      rows.map((row) => row.content_key),
+      rows.map((row) => row.clean_title),
+      rows.map((row) => row.work_mode),
+      rows.map((row) => row.employment_type),
+      rows.map((row) => row.posted_at),
+      rows.map((row) => row.pay),
+      rows.map((row) => row.content_hash),
+    ],
+  );
 }
 
 // Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
