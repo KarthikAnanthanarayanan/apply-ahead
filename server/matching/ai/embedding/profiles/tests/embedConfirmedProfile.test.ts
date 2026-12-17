@@ -158,7 +158,7 @@ describe("profiles' roles", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
     assert.deepEqual(profile.role_summaries, [null, null]);
     assert.equal(await areMatchesStale(user), true, "a user with a level and roles, never scored, is scored");
     await client.query("update profiles set wanted_roles = '{}', role_summaries = '{}' where id = $1", [user]);
-    assert.deepEqual((await loadProfile(user))!.wanted_roles, []);
+    assert.equal(await loadProfile(user), null, "a profile without roles isn't confirmed");
     assert.equal(await areMatchesStale(user), false, "not one without roles");
   });
 

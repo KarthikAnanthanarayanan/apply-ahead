@@ -3,8 +3,8 @@ import * as chrono from "chrono-node";
 import type { JobBoard } from "../../clients/common/types.js";
 import { isRecord, latestDate, records, stringOrNull } from "../../clients/common/http.js";
 
-type WorkMode = "on_site" | "hybrid" | "remote";
-type EmploymentType = "internship" | "graduate" | "full_time" | "part_time" | "contract" | "casual";
+export type WorkMode = "on_site" | "hybrid" | "remote";
+export type EmploymentType = "internship" | "graduate" | "full_time" | "part_time" | "contract" | "casual";
 
 export interface JobMetadata {
   workMode: WorkMode | null;

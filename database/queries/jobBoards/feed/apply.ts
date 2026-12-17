@@ -24,7 +24,7 @@ export async function loadAppliedRows(
 }
 
 // Saves a job to job_matches!
-export async function setApplied(userId: string, jobId: string, appliedAt: string) {
+export async function setApplied(userId: string, jobId: string, appliedAt: string): Promise<string | undefined> {
   const { rows } = await databasePool().query<{ applied_at: string }>(
     `insert into job_matches (user_id, job_id, applied_at)
      select p.id, j.id, $3::timestamptz from profiles p, jobs j where p.id = $1 and j.id = $2
@@ -36,7 +36,7 @@ export async function setApplied(userId: string, jobId: string, appliedAt: strin
 }
 
 // Delete job fromm apply if we didn't match it and user wrongly matched it
-export async function clearApplied(userId: string, jobId: string) {
+export async function clearApplied(userId: string, jobId: string): Promise<boolean> {
   const { rowCount } = await databasePool().query(
     `with removed as ( -- if job was originally in more roles feed
        delete from job_matches where user_id = $1 and job_id = $2 and match_score is null and feedback_at is null returning 1

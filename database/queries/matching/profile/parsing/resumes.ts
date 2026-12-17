@@ -1,4 +1,5 @@
 import { databasePool, supabase } from "../../../../client.js";
+import type { ResumeProfile } from "../../../../../server/matching/profile/helpers/profileSchemas.js";
 
 const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 
@@ -10,10 +11,10 @@ export interface ResumeRow {
   file_hash: string;
   uploaded_at: string;
   parse_status: ParseStatus;
-  gemini_profile: unknown; // Gemini's reading once it's parsed; a new upload clears it
+  gemini_profile: ResumeProfile | null; // Gemini's reading once it's parsed; a new upload clears it
 }
 
-// The user's one, latest resume
+// The user's one, latest resume (resume is loaded initially before conifrm then profile is loaded containing user edits)
 export async function loadResume(userId: string): Promise<ResumeRow | null> {
   const { rows } = await databasePool().query<ResumeRow>(
     `select id, user_id, file_hash, to_json(uploaded_at) #>> '{}' as uploaded_at, parse_status, gemini_profile
@@ -24,9 +25,7 @@ export async function loadResume(userId: string): Promise<ResumeRow | null> {
   return rows[0] ?? null;
 }
 
-// Makes this upload the user's one resume, parsing: their earlier upload and its parse are replaced, and the parse is
-// counted toward the day's. A day's window starts at its first parse and ends 24 hours later. Null, changing nothing,
-// when limit parses have started in the window.
+// just resets everything
 export async function replaceResume(userId: string, fileHash: string, limit: number): Promise<ResumeRow | null> {
   const { rows } = await databasePool().query<ResumeRow>(
     `insert into resumes as r (user_id, file_hash, parses_today, parse_window_started_at)
@@ -46,20 +45,20 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
   return rows[0] ?? null;
 }
 
-// Deletes the user's resume file once its parse is over, keeping the row, unless a newer upload, still parsing, has
-// replaced the file.
+// Deletes the user's resume file once its parse is over, keeping the row
 export async function deleteResumeFile(userId: string): Promise<void> {
   const { rows } = await databasePool().query<{ parsing: boolean }>(
     `select exists (select 1 from resumes where user_id = $1 and parse_status = 'parsing') as parsing`,
     [userId],
   );
-  if (rows[0]!.parsing) return;
+
+  if (rows[0]!.parsing) return; // a newer upload has replaced the file and is still being read
   const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove([userId]);
   if (storageError) throw new Error(`Could not delete resume file: ${storageError.message}`);
 }
 
 // False when the upload was replaced or deleted, or is no longer parsing.
-export async function saveParsedProfile(userId: string, fileHash: string, profile: unknown): Promise<boolean> {
+export async function saveParsedProfile(userId: string, fileHash: string, profile: ResumeProfile): Promise<boolean> {
   const { rowCount } = await databasePool().query(
     `update resumes set gemini_profile = $3::jsonb, parse_status = 'ready'
      where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,
@@ -68,8 +67,7 @@ export async function saveParsedProfile(userId: string, fileHash: string, profil
   return rowCount! > 0;
 }
 
-// The user is asked to upload a resume again, whatever the reason. An upload that has
-// since replaced this one is left parsing.
+// on last try
 export async function markResumeFailed(userId: string, fileHash: string): Promise<void> {
   await databasePool().query(
     `update resumes set parse_status = 'failed' where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,

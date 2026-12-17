@@ -3,6 +3,8 @@ import { recordFetchFailure, resetFetchFailures, setEmptiedAt } from "../../../d
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
+import type { EmploymentType, WorkMode } from "./parse/workModeJobTypeAndDate.js";
+import type { Level } from "../../matching/profile/helpers/profileSchemas.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
 import { jobDescription } from "./parse/descriptionText.js";
@@ -31,12 +33,12 @@ export interface JobRow {
   // Read from raw before saving (jobDataToSave)
   description?: string | null; // only for boards whose listing has none (Workday, BambooHR...): "<p>Build APIs...</p>"
   ad?: string | null; // "Build APIs in TypeScript..."
-  level?: string | null; // "entry"
+  level?: Level | null; // "entry"
   content_key?: string | null; // "a3f9..."
   clean_title?: string; // "software engineer"
 
-  work_mode: string | null;
-  employment_type: string | null;
+  work_mode: WorkMode | null;
+  employment_type: EmploymentType | null;
   posted_at: string;
   pay?: string | null; // "$90,000 - $110,000 + super", "$45/hr": as the board's API states it, else as the ad writes it
   content_hash?: string; // has this job's description changed since last time?

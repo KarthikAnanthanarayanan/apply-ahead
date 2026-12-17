@@ -52,8 +52,7 @@ const app = createApp(
     loadProfile: async (userId) => {
       if (await areMatchesStale(userId)) await scoreMatches(userId);
       const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
-      // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
-      return { profile: profile?.level && profile.wanted_roles.length > 0 ? profile : null, matches };
+      return { profile, matches };
     },
     matchesPreparation: async (userId) => {
       const state = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1)?.state;

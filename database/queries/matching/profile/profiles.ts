@@ -22,27 +22,40 @@ export async function areMatchesStale(userId: string): Promise<boolean> {
 }
 
 // When the user's last matching run read the jobs, or null while one is under way or after one failed.
-export const saveScoredAt = (userId: string, at: string | null) =>
-  databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
+export async function saveScoredAt(userId: string, at: string | null): Promise<void> {
+  await databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
+}
 
-// The profile the user confirmed, with wanted_roles in the order the user gave them.
-export const loadProfile = (userId: string) =>
-  selectProfile<ConfirmedProfile>(
-    userId,
-    "level, years_experience, skills, education, experience, projects, contact, achievements, certifications, wanted_roles",
+// The profile the user confirmed, with wanted_roles in the order the user gave them. Null until they confirm one: uploading a
+// resume first makes the row without a level or roles.
+export async function loadProfile(userId: string): Promise<ConfirmedProfile | null> {
+  const { rows } = await databasePool().query<ConfirmedProfile>(
+    `select level, years_experience, skills, education, experience, projects, contact, achievements, certifications, wanted_roles
+     from profiles
+     where id = $1 and level is not null and wanted_roles <> '{}'`,
+    [userId],
   );
+  return rows[0] ?? null;
+}
 
-// The profile with its roles' summaries and the hash of the profile whose embedding is saved.
-export const loadProfileForMatching = (userId: string) =>
-  selectProfile<ConfirmedProfile & { profile_hash: string | null; role_summaries: (string | null)[] }>(
-    userId,
-    "level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries",
+// The confirmed profile with its roles' summaries and the hash of the profile whose embedding is saved.
+type MatchingProfile = Pick<
+  ConfirmedProfile,
+  "level" | "years_experience" | "skills" | "education" | "experience" | "projects" | "wanted_roles"
+> & {
+  profile_hash: string | null;
+  role_summaries: (string | null)[];
+};
+
+// Null as loadProfile.
+export async function loadProfileForMatching(userId: string): Promise<MatchingProfile | null> {
+  const { rows } = await databasePool().query<MatchingProfile>(
+    `select level, years_experience, skills, education, experience, projects, profile_hash, wanted_roles, role_summaries
+     from profiles
+     where id = $1 and level is not null and wanted_roles <> '{}'`,
+    [userId],
   );
-
-async function selectProfile<Profile>(userId: string, columns: string): Promise<Profile | null> {
-  const { data, error } = await supabase.from("profiles").select(columns).eq("id", userId).maybeSingle<Profile>();
-  if (error) throw new Error(`Could not load profile: ${error.message}`);
-  return data;
+  return rows[0] ?? null;
 }
 
 // Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The

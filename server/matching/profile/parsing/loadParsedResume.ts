@@ -14,7 +14,7 @@ export async function loadResumeStatus(userId: string): Promise<ResumeStatus | n
   const resume = await loadResume(userId);
   if (!resume) return null;
   // Gemini's reading of the resume, once it's parsed.
-  const profile = resume.parse_status === "ready" ? (resume.gemini_profile as ResumeProfile) : null;
+  const profile = resume.parse_status === "ready" ? resume.gemini_profile : null;
   return { resumeId: resume.id, status: statusOf(resume), profile };
 }
 

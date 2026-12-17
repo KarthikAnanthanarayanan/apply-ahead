@@ -44,9 +44,9 @@ export async function scoreMatches(userId: string) {
 //     ["data analyst", "software engineer"],              // $5 titles
 //   ]
 //
-// or null: no profile, no level, no wanted roles, or nothing embedded yet
+// or null: no confirmed profile, or nothing embedded yet
 export function featureArgs(userId: string, profile: Awaited<ReturnType<typeof loadProfileForMatching>>, now: Date) {
-  if (!profile?.level || profile.wanted_roles.length === 0 || profile.profile_hash === null) return null;
+  if (!profile || profile.profile_hash === null) return null;
   const summaryOf = new Map<string, string | null>();
   profile.wanted_roles.forEach((role, i) => {
     const title = normaliseTitle(role);

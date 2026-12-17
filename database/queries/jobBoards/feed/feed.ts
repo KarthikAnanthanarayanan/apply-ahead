@@ -1,11 +1,13 @@
 import { databasePool } from "../../../client.js";
+import type { STATE_NAMES } from "../../../../server/jobBoards/ingest/parse/australianLocation.js";
+import type { EmploymentType, WorkMode } from "../../../../server/jobBoards/ingest/parse/workModeJobTypeAndDate.js";
 
 // The search bar and filter chips, each null when off.
 export interface JobFilters {
   words: string[] | null; // word-start regular expressions a job's title or company must all match: ["(^|\\W)react"]
-  states: string[] | null; // full names: ["New South Wales", "Victoria"]
-  modes: string[] | null; // work modes: ["remote", "hybrid"]
-  types: string[] | null; // employment types: ["internship", "graduate"]
+  states: (typeof STATE_NAMES)[keyof typeof STATE_NAMES][] | null; // full names: ["New South Wales", "Victoria"]
+  modes: WorkMode[] | null; // work modes: ["remote", "hybrid"]
+  types: EmploymentType[] | null; // employment types: ["internship", "graduate"]
 }
 
 export interface FeedRow {
@@ -15,8 +17,8 @@ export interface FeedRow {
   city: string | null;
   state: string | null;
   apply_url: string | null;
-  work_mode: string | null;
-  employment_type: string | null;
+  work_mode: WorkMode | null;
+  employment_type: EmploymentType | null;
   posted_at: string;
   pay: string | null;
   tailored_in: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in

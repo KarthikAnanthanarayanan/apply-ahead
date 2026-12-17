@@ -12,11 +12,24 @@ import {
   saveParsedProfile,
   uploadResumeFile,
 } from "../../../../../database/queries/matching/profile/parsing/resumes.js";
+import type { ResumeProfile } from "../../helpers/profileSchemas.js";
 
 const { DATABASE_URL } = process.env;
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const users: string[] = [];
+const PROFILE: ResumeProfile = {
+  level: "mid",
+  years_experience: null,
+  suggested_roles: [],
+  skills: [],
+  experience: [],
+  education: [],
+  projects: [],
+  contact: {},
+  achievements: [],
+  certifications: [],
+};
 
 const newUser = async () => {
   const user = randomUUID();
@@ -80,16 +93,16 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     const user = await newUser();
     await replaceResume(user, "a", 5);
     await replaceResume(user, "b", 5);
-    assert.equal(await saveParsedProfile(user, "a", { level: "entry" }), false, "a was replaced");
+    assert.equal(await saveParsedProfile(user, "a", { ...PROFILE, level: "entry" }), false, "a was replaced");
     await markResumeFailed(user, "a");
     assert.deepEqual(
       (await rows(user)).map((r) => r.parse_status),
       ["parsing"],
     );
-    assert.equal(await saveParsedProfile(user, "b", { level: "mid" }), true);
+    assert.equal(await saveParsedProfile(user, "b", PROFILE), true);
     assert.deepEqual(
       (await rows(user)).map((r) => [r.parse_status, r.gemini_profile]),
-      [["ready", { level: "mid" }]],
+      [["ready", PROFILE]],
     );
   });
 

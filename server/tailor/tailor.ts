@@ -12,7 +12,7 @@ export async function tailorResume(userId: string, jobId: string, claims: Record
   if (!job) return { ok: false, missing: "job" } as const;
 
   // A profile is confirmed once it has a level and roles FOR THE OTHERS JOB FEED
-  if (!profile?.level || profile.wanted_roles.length === 0) return { ok: false, missing: "profile" } as const;
+  if (!profile) return { ok: false, missing: "profile" } as const;
   // validate user
   const metadata = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const name = [metadata.full_name, metadata.name].find((value): value is string => typeof value === "string") ?? "";
