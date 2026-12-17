@@ -1,5 +1,4 @@
 import { type Database, databasePool, supabase } from "../../../client.js";
-import { quotedList, requestSizedBatches } from "./quotedList.js";
 import { loadAllRows } from "../pages.js";
 import type { JobRow } from "../../../../server/jobBoards/ingest/ingestJobs.js";
 
@@ -36,12 +35,9 @@ export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<string
   return error ? error.message : null;
 }
 
-// Deletes stale jobs for a company (i.e. those that weren't in ingestion today)
-export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
-  for (const batch of requestSizedBatches(boardJobIds)) {
-    const { error } = await supabase.from("jobs").delete().eq("company_id", companyId).filter("board_job_id", "in", quotedList(batch));
-    if (error) throw new Error(`Could not delete closed jobs: ${error.message}`);
-  }
+// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
+export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[], db: Database = databasePool()): Promise<void> {
+  await db.query(`delete from jobs where company_id = $1 and board_job_id = any ($2::text[])`, [companyId, boardJobIds]);
 }
 
 // finds jobs with no content embedding yet and uses cache logic
