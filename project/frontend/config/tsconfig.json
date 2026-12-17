@@ -17,5 +17,5 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["../../../frontend/src", "../tests", "."]
+  "include": ["../../../frontend", "../tests", "."]
 }

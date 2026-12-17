@@ -1,13 +1,13 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../frontend/src/site/siteFiles.ts";
+import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../frontend/site/siteFiles.ts";
 import { assertLocalUrls } from "../../../env/frontend.ts";
 
 // project/frontend: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
-// frontend/src, which index.html's /src/main.tsx names. Its .env files are in the repo's env/frontend.
+// frontend/, which index.html's /frontend/main.tsx names. Its .env files are in the repo's env/frontend.
 const root = fileURLToPath(new URL("..", import.meta.url));
-const src = fileURLToPath(new URL("../../../frontend/src/", import.meta.url));
+const frontend = fileURLToPath(new URL("../../../frontend/", import.meta.url));
 const envDir = fileURLToPath(new URL("../../../env/frontend", import.meta.url));
 
 export default defineConfig(({ mode }) => {
@@ -31,7 +31,7 @@ export default defineConfig(({ mode }) => {
     root,
     cacheDir: fileURLToPath(new URL("../../node_modules/.vite", import.meta.url)), // with the packages, not under root
     envDir,
-    resolve: { alias: [{ find: /^\/src\//, replacement: src }] },
+    resolve: { alias: [{ find: /^\/frontend\//, replacement: frontend }] },
     plugins: [
       react(),
       {
@@ -60,13 +60,13 @@ export default defineConfig(({ mode }) => {
       },
       { name: "feed-preload", transformIndexHtml: (html) => html.replace("<!-- feed-preload -->", feedPreload) },
     ],
-    server: { port: 5173, proxy, fs: { allow: [fileURLToPath(new URL("../..", import.meta.url)), src] } }, // project/ (root and the packages) and the code
+    server: { port: 5173, proxy, fs: { allow: [fileURLToPath(new URL("../..", import.meta.url)), frontend] } }, // project/ (root and the packages) and the code
     preview: { port: 4173, proxy },
     test: {
       environment: "jsdom",
       globals: true,
       setupFiles: ["tests/setup.ts"],
-      dir: src,
+      dir: frontend,
       include: ["**/*.test.{ts,tsx}"],
     },
   };

@@ -1,5 +1,5 @@
 import { type Database, databasePool, supabase } from "../client.js";
-import type { ConfirmedProfile } from "../../server/src/matching/profile/helpers/profileSchemas.js";
+import type { ConfirmedProfile } from "../../server/matching/profile/helpers/profileSchemas.js";
 
 // resumes.user_id references profiles, so create profile first.
 export async function createProfileIfMissing(userId: string): Promise<void> {
@@ -43,7 +43,7 @@ async function selectProfile<Profile>(userId: string, columns: string): Promise<
 }
 
 // Saves the profile's level, details and roles, each role without a summary until the prepare-matches job embeds it. The
-// summaries, the profile's embedding and its hash are saved together by server/src/matching/ai/embedding/profiles/embedConfirmedProfile.ts.
+// summaries, the profile's embedding and its hash are saved together by server/matching/ai/embedding/profiles/embedConfirmedProfile.ts.
 export async function saveProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const { wanted_roles, level, years_experience, skills, education, experience, projects } = profile;
   const role_summaries = wanted_roles.map(() => null);
