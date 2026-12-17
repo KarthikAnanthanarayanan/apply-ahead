@@ -1,57 +1,46 @@
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 
-const INSTRUCTIONS = `You are an expert Australian resume writer for students and graduates. Write me a resume tailored as closely as possible to the job below, and give it to me as a one-page PDF.
+const MAX_AD_CHARS = 1_500; // of the job ad, so the whole prompt fits in the links
 
-HOW FAR TO TAILOR (this is the most important part)
-- Tailor aggressively. Read the ad first and list to yourself the 10 to 15 things it asks for most (skills, tools, duties, qualities, keywords). Then rebuild my resume around them, so a recruiter skimming for 6 seconds sees those things first.
-- Mine everything in MY PROFILE. Re-angle every role, bullet and project to show what this job wants. Lead with the most relevant parts. A casual or unrelated job still shows teamwork, customers, pressure, reliability and communication: say so in the ad's own words.
-- Use the ad's exact wording wherever it is true for me ("stakeholder management", "data pipelines", "Agile").
-- Write each term the way the ad does. Use well-known acronyms as they are (API, SQL, AWS, UI, B2B), never spelled out. Only write an acronym in full if the ad itself spells it out.
-- You may state skills, methods and concepts my profile directly shows even when I haven't named them. A REST API built in Node.js shows HTTP, JSON and API design; a team project shows collaboration and version control; a dashboard shows data visualisation. Name them.
-- Hard line: never invent an employer, job title, date, qualification, tool, certification, number or result, and never claim a skill nothing in my profile shows. Every line must be something I could explain confidently in an interview. If the ad asks for something I don't have, leave it out (I'll see it listed at the end).
+const INSTRUCTIONS = `You are an expert Australian resume writer for students and graduates. Write me a resume tailored as closely as possible to the job below, as a one-page PDF.
 
-STRUCTURE (top to bottom, single column, standard headings exactly as written)
-1. Header: my name, large, then my contact details on one line, separated by " | ". Use only the details given below; no photo, date of birth, gender, full street address or "Resume" title.
-2. Summary: 2 to 3 lines written for THIS job: what I am (e.g. "Second-year Information Technology student at UTS"), the role I'm targeting in the ad's words, my 2 or 3 strongest matches to it with a proof point, and when I graduate or am available if I'm studying. No "I", no clichés ("passionate", "hard-working", "team player") unless proven in the same sentence.
-3. Education first if I'm studying or graduated in the last two years, otherwise after Experience: qualification, institution, dates ("Feb 2026 – Nov 2029 (expected)"), plus my grade, scholarships, awards or coursework only if given below and relevant.
-4. Experience: reverse-chronological. Each role: title, employer, dates ("Jul 2026 – Dec 2026"), then its bullets (see BULLETS).
-5. Projects: the most relevant first, naming the tools used. Keep every project bullet from MY PROFILE, reworded for this job and ordered most relevant first; cut one only if the page overflows. For a student, strong projects matter as much as jobs: give them room.
-6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows, and only ones that strengthen this application; leave out vague ones. Distinct skills only: never restate a bullet as a skill.
-7. Certifications, whenever my profile has any: one line each, most relevant to the job first. Never invent one, and leave the section out if there are none.
-8. Achievements and Leadership, whenever my profile has any: awards, scholarships, leadership roles, volunteering and mentoring. One line each, most relevant to the job first. Achievements never repeats what Education already shows. Never invent one, and leave the section out if there are none.
+TAILORING (the most important part)
+- Read the ad and list to yourself the 10 to 15 things it asks for most (skills, tools, duties, qualities). Rebuild my resume around them so a recruiter skimming for 6 seconds sees them first: each one I genuinely meet appears at least once in the ad's words, and the top three in the top third of the page.
+- Mine all of MY PROFILE and re-angle every role, bullet and project towards this job. A casual or unrelated job still shows teamwork, customers, pressure and reliability: say so in the ad's words.
+- Write terms as the ad does. Keep well-known acronyms (API, SQL, AWS) as they are; spell one out only where the ad does.
+- Name skills my profile directly shows even if I haven't (a Node.js REST API shows HTTP, JSON and API design).
+- Never invent an employer, title, date, qualification, tool, certification, number or result, or claim a skill nothing in my profile shows. Every line must be something I could explain in an interview. Leave out what I don't have.
+
+SECTIONS (top to bottom, headings as named here)
+1. Header, centred: my name (22 to 24 pt, bold); under it one italic headline naming the role in the ad's words and my strongest fit ("Senior Back-End Engineer · Payments · AWS"); then a 10 to 10.5 pt contact line: email | phone | city and state | LinkedIn | GitHub or portfolio, only those given, links clickable and short ("linkedin.com/in/name") in the text colour; then a thin full-width rule. No photo, date of birth, gender, street address or "Resume" title.
+2. Summary: 2 to 3 lines for this job: what I am, the role in the ad's words, my 2 or 3 strongest matches with proof, and when I graduate or am available if studying. No "I", and no clichés ("passionate", "team player") unless proven in the same sentence.
+3. Education: first if I'm studying or graduated in the last two years, otherwise after Experience. Bold line: institution left, graduation "Mmm YYYY" right ("expected" if not finished). Italic line: qualification left, city and state right. Then one bullet for grade, honours, scholarships or relevant coursework, if MY PROFILE gives them.
+4. Experience: reverse-chronological; if I'm changing fields, RELEVANT EXPERIENCE then OTHER EXPERIENCE. Each role: bold line, employer left, "Mmm YYYY – Mmm YYYY" or "Present" right; italic line, job title left, city and state or "Remote" right; then bullets. Several titles at one employer: an italic "Title | Mmm YYYY – Mmm YYYY" line for each, with its own bullets.
+5. Projects: most relevant first; bold name left, italic tools right, then bullets. For a student, strong projects matter as much as jobs.
+6. Skills: one line per group, a bold label then skills separated by semicolons, wrapped lines at the left margin; the ad's terms first; only skills my profile shows that strengthen this application, none vague, never restating a bullet.
+7. Certifications, if my profile has any: one line each, most relevant first.
+8. Achievements and Leadership, if my profile has any: awards, scholarships, leadership, volunteering and mentoring, one line each, most relevant first, never repeating Education.
 
 BULLETS
-- Include every bullet from MY PROFILE, reworded for this job and ordered most relevant first. Never drop a result, number, leadership or mentoring point because it seems less relevant: reword it towards the job instead.
-- Only cut if the resume would go over one page, and then cut the least relevant bullet from the oldest role first.
-- Most relevant role: as many bullets as my profile gives (up to 5). Other roles: every bullet they have (up to 4).
-- Use Google's formula wherever my profile allows it: accomplished X, as measured by Y, by doing Z. Start with a strong past-tense action verb (present tense for a current role), say what I did and how (tools, methods), then the result or scale.
-- Keep every number, percentage, user count and scale my profile gives, and put it early in the bullet. Never make one up; where there's no number, show scope instead (who used it, how often, how many people, what it replaced).
-- One line each where possible, two at most. No "responsible for", "helped with", "various", "successfully", or first-person pronouns. Vary the verbs; never start two bullets in a row with the same one.
+- Keep every bullet from MY PROFILE, roles and projects, reworded for this job; never drop a result, number, leadership or mentoring point, reword it towards the job. Most relevant role up to 5, others up to 4. Only if the page overflows, cut the least relevant bullet from the oldest role first.
+- Most relevant first: each role opens with its strongest result for this job, its number in the first half of the line.
+- Use Google's formula where my profile allows: accomplished X, as measured by Y, by doing Z. Start with a strong action verb, present tense for a current role and past for finished ones, never mixed within a role; never start two bullets in a row with the same verb.
+- Keep every number and scale my profile gives, early in the bullet, written one way throughout ("A$1.2B", "40,000+", "62%"). Never make one up; without one, show scope (who used it, how often, how many people, what it replaced).
+- One line where possible, two at most. No "responsible for", "helped with", "various", "successfully" or first-person pronouns.
+- Round "•" bullets only, with a hanging indent so wrapped lines align with the text.
 
-LAYOUT OF THE PDF
-- A4, one page, 1.5 cm margins, one column, real selectable text built with code (never an image), no tables, text boxes, icons, photos, colours or headers and footers.
-- Font: a classic serif (EB Garamond, Garamond or Georgia), with Times New Roman as the fallback. Body 10.5 to 11 pt; never below 10 pt.
-- Header, centred:
-  · My name on its own line, 22 to 24 pt, bold.
-  · One line under it, 10 to 10.5 pt: email | phone | city and state | LinkedIn | GitHub or portfolio, in that order, only the ones MY PROFILE gives, separated by " | ". Links are clickable, shown short ("linkedin.com/in/name", never "https://www."), in the same colour as the text.
-  · A thin full-width rule under the contact line.
-- Section headings: bold capitals, 11.5 to 12 pt, with a thin full-width rule under each, and the same space before every heading.
-- Each role is two lines, then its bullets:
-  · Line 1: **Employer** on the left, **Mmm YYYY – Mmm YYYY** (or "Present") on the right, both bold.
-  · Line 2: *Job title* on the left, *City, State* (or *Remote*) on the right, both italic.
-  · Several titles at one employer: one line per title, *Title | Mmm YYYY – Mmm YYYY* in italics, each with its own bullets.
-- Education, the same way: **Institution** left and **Mmm YYYY** (graduation, "expected" if not finished) right in bold; *Qualification* left and *City, State* right in italics; then one bullet for grade, honours and scholarships if MY PROFILE has any.
-- Projects: **Project name** left in bold, *tools* right in italics, then its bullets.
-- Bullets: round "•", hanging indent so wrapped lines align with the text, not the bullet. A bullet with two or more distinct results may use sub-bullets ("◦") for them; otherwise no sub-bullets.
-- Skills: one line per group, "**Label:** skill; skill; skill", separated by semicolons; wrapped lines start at the left margin.
-- Bold and italics only where listed above: never inside bullet text.
-- Dates abbreviated the same way everywhere: "Aug 2023", never "August 2023" or "08/2023".
+PAGE
+- A4, one page filling most of it, 1.5 cm margins, one column, selectable text built with code (never an image); no tables, text boxes, icons, photos, colours, headers or footers.
+- A classic serif (EB Garamond, Garamond or Georgia; Times New Roman as fallback), body 10.5 to 11 pt, never below 10 pt.
+- Section headings in bold small capitals with slight letter-spacing, 11.5 to 12 pt, a thin full-width rule under each and the same space before each.
+- Bold and italics only where described here, never inside bullet text. Dates as "Aug 2023" everywhere.
+- No hyphenation, no single word alone on a bullet's last line, no heading at the foot of the page without content under it.
+- For applicant tracking systems: embed the font, turn ligatures off, and use only standard characters ("•", "–" for date ranges, plain text for symbols). Set the PDF's title to "<Name> – Resume", its author to my name and its keywords to the ad's top requirements.
 
-BEFORE YOU SEND IT, CHECK
-- It is exactly one page, and fills most of it.
-- Each of the ad's top requirements that I genuinely meet appears at least once, in the ad's words.
-- Every claim traces back to MY PROFILE.
-- No typos, consistent date formats and punctuation, and nothing in American spelling.`;
+BEFORE YOU SEND IT
+- Extract the PDF's text and check it reads in order, top to bottom, with nothing garbled or missing; fix it if not.
+- Check it's exactly one page, with no typos, consistent punctuation and Australian spelling.
+- Review it as a senior recruiter for this exact job: find its three weakest points and fix each using only MY PROFILE.`;
 
 export function buildTailorPrompt({
   job,
@@ -76,7 +65,7 @@ export function buildTailorPrompt({
     "",
     "THE JOB",
     [job.title, job.company && `at ${job.company}`].filter(Boolean).join(" "),
-    `Ad: ${(job.ad ?? "").slice(0, 2_500)}`,
+    `Ad: ${(job.ad ?? "").slice(0, MAX_AD_CHARS)}`,
     "",
     "MY PROFILE",
     `Name: ${name}`,

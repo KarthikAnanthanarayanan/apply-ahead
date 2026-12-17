@@ -100,7 +100,7 @@ describe("buildTailorPrompt", () => {
     );
   });
 
-  it("cuts the ad to 2,500 characters and leaves out what it doesn't know, never using the sign-in email", () => {
+  it("cuts the ad to 1,500 characters and leaves out what it doesn't know, never using the sign-in email", () => {
     const prompt = buildTailorPrompt({
       job: { title: "Analyst", company: null, ad: "x".repeat(3_000) },
       user: { name: "" },
@@ -114,7 +114,7 @@ describe("buildTailorPrompt", () => {
     });
     const lines = prompt.split("\n");
     assert.ok(lines.includes("Analyst"));
-    assert.ok(lines.includes(`Ad: ${"x".repeat(2_500)}`));
+    assert.ok(lines.includes(`Ad: ${"x".repeat(1_500)}`));
     assert.ok(lines.includes("- Tutor (2024 – Present)"));
     assert.ok(lines.some((line) => line.includes(" named Resume.pdf.")));
     assert.ok(!lines.some((line) => line.startsWith("Contact:") || line === "Achievements:" || line === "Certifications:"));
