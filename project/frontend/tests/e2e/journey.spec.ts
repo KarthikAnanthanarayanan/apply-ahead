@@ -1,3 +1,4 @@
+import { deflateRawSync } from "node:zlib";
 import { expect, type Page } from "@playwright/test";
 import {
   admin,
@@ -555,4 +556,111 @@ test("a prompt too long for a link opens plain ChatGPT and Claude, to paste it i
   await page.bringToFront();
   await expect(page.getByRole("status").filter({ hasText: "Prompt copied. Paste it in ChatGPT." })).toBeVisible();
   await expect(dialog.getByText(/^Paste, then (press Enter ⏎|tap Send) there$/)).toBeVisible();
+});
+
+// Signed in, adding a resume.
+
+// A Word (.docx) file of the given lines: a zip whose word/document.xml holds a paragraph for each.
+function docxOf(lines: string[]): Buffer {
+  const name = Buffer.from("word/document.xml");
+  const paragraphs = lines.map(
+    (line) => `<w:p><w:r><w:t xml:space="preserve">${line.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</w:t></w:r></w:p>`,
+  );
+  const content = Buffer.from(
+    `<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.join("")}</w:body></w:document>`,
+  );
+  const data = deflateRawSync(content);
+  const local = Buffer.alloc(30);
+  local.writeUInt32LE(0x04034b50, 0);
+  local.writeUInt16LE(8, 8);
+  local.writeUInt32LE(data.length, 18);
+  local.writeUInt32LE(content.length, 22);
+  local.writeUInt16LE(name.length, 26);
+  const entry = Buffer.alloc(46);
+  entry.writeUInt32LE(0x02014b50, 0);
+  entry.writeUInt16LE(8, 10);
+  entry.writeUInt32LE(data.length, 20);
+  entry.writeUInt32LE(content.length, 24);
+  entry.writeUInt16LE(name.length, 28);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(1, 8);
+  end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(entry.length + name.length, 12);
+  end.writeUInt32LE(local.length + name.length + data.length, 16);
+  return Buffer.concat([local, name, data, entry, name, end]);
+}
+
+// Signed in with no profile yet, on Create profile.
+async function onAddProfile(page: Page) {
+  const user = await createUser("upload");
+  madeUsers.push(user.id);
+  await storeSession(page, await sessionFor(user.email));
+  await page.goto("/#profile");
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+}
+
+const upload = (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) =>
+  page.locator('input[type="file"]').first().setInputFiles(file);
+
+test("a Word resume is read while the user waits and opens for review; the same file again opens at once, without reading it again", async ({
+  page,
+}) => {
+  await onAddProfile(page);
+  const file = {
+    name: "jack-obrien.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: docxOf(RESUME_TEXT.split("\n")),
+  };
+  const sent = page.waitForResponse((response) => response.url().endsWith("/api/resume") && response.request().method() === "POST");
+  await upload(page, file);
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  expect(await (await sent).json()).toMatchObject({ status: "parsing" });
+  await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Jack O'Brien" })).toBeVisible();
+
+  await page.goto("/#profile");
+  const again = page.waitForResponse((response) => response.url().endsWith("/api/resume") && response.request().method() === "POST");
+  await upload(page, file);
+  expect(await (await again).json()).toMatchObject({ status: "ready" });
+  await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 10_000 });
+});
+
+test("a file that isn't a resume is tried again, then the user is told it couldn't be read", async ({ page }) => {
+  await onAddProfile(page);
+  const writer = await page.context().newPage();
+  await writer.setContent("<p>Shopping list: milk, eggs, bread.</p>");
+  const pdf = await writer.pdf({ format: "A4" });
+  await writer.close();
+  await upload(page, { name: "shopping.pdf", mimeType: "application/pdf", buffer: pdf });
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "We couldn’t read that resume. Try another file." })).toBeVisible({
+    timeout: 3 * 60 * 1000,
+  });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+});
+
+test("a sixth resume in a day is refused with the reason, and the page stays ready for another try", async ({ page }) => {
+  await onAddProfile(page);
+  // Locally the limit is lifted, so the API's answer at the limit stands in.
+  await page.route("**/api/resume", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "You've uploaded 5 resumes in the last 24 hours. Upload this one again tomorrow." }),
+        })
+      : route.fallback(),
+  );
+  await upload(page, {
+    name: "jack-obrien.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: docxOf(RESUME_TEXT.split("\n")),
+  });
+  await expect(
+    page.getByRole("status").filter({ hasText: "You've uploaded 5 resumes in the last 24 hours. Upload this one again tomorrow." }),
+  ).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
 });
