@@ -49,15 +49,20 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   // Starts each of the board-specific queues to work (in the middle pipeline steps, we just put message into next qyeye after done)
   for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, string][]) {
     const options = { includeMetadata: true, localConcurrency: syncConcurrency(board) } as const; // used to limit requests per board and take concurrent boards into account (synconcurrency
-    await boss.work<Company, void, { includeMetadata: true }>(queue, options, ([job]) =>
-      runStep(
-        job!,
-        async () => {
-          const errors = await withBoardTurn(board, () => ingestCompany(job!.data, isLastAttempt(job!)));
-          if (errors.length > 0) throw new Error(errors.join("\n"));
-        },
-        (error) => queueEmbeddingIfSyncsDone(boss, job!, error), // only publish embedding message when every single company is processed
-      ),
+    await boss.work<Company, void, { includeMetadata: true }>(
+      queue,
+      options,
+      (
+        [job], // includeMetadata is the worker option
+      ) =>
+        runStep(
+          job!,
+          async () => {
+            const errors = await withBoardTurn(board, () => ingestCompany(job!.data, isLastAttempt(job!)));
+            if (errors.length > 0) throw new Error(errors.join("\n"));
+          },
+          (error) => queueEmbeddingIfSyncsDone(boss, job!, error), // only publish embedding message when every single company is processed
+        ),
     );
   }
 
