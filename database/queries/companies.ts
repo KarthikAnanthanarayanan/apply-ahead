@@ -4,6 +4,7 @@ import type { Company } from "../../server/jobBoards/ingest/ingestJobs.js";
 
 const UPSERT_BATCH_SIZE = 50;
 
+// loads company data for sending to the board specific queues
 export async function loadCompanies(): Promise<Company[]> {
   return loadAllRows("companies", (from, to) =>
     supabase.from("companies").select("id, name, job_board, company_board_id, emptied_at").order("id").range(from, to),
