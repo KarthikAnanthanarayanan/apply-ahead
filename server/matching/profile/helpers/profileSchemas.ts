@@ -60,7 +60,7 @@ export const ResumeProfileSchema = z.object({
     .transform((roles) => roles.filter(Boolean))
     .meta({ minItems: 3 }),
   skills: upTo(text, 30),
-  experience: upTo(role.extend({ highlights: upTo(text, 2) }), 8),
+  experience: upTo(role.extend({ highlights: upTo(text, 6) }), 8),
   education: upTo(education, 4),
   projects: upTo(project, 6),
   contact,
