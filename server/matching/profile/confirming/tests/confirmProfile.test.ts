@@ -202,7 +202,10 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.deepEqual((await saved()).wanted_roles, [auditor]);
     const summary = (await summaries(user))[0]!;
     assert.match(summary, new RegExp(`^Role: ${auditor.toLowerCase()}\\.`));
-    assert.ok(asked.some((text) => text.includes(summary)), "the new role's summary embedded");
+    assert.ok(
+      asked.some((text) => text.includes(summary)),
+      "the new role's summary embedded",
+    );
   });
 
   it("embeds again a role saved without a summary", async () => {
@@ -223,7 +226,9 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
 });
 
 function hashOf(profile: unknown) {
-  return createHash("sha256").update(JSON.stringify(ConfirmedProfileSchema.parse(profile))).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify(ConfirmedProfileSchema.parse(profile)))
+    .digest("hex");
 }
 
 function parseWith(overrides: object) {
