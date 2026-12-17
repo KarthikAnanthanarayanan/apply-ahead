@@ -383,6 +383,7 @@ async function everyId(path: string, token?: string): Promise<string[]> {
 const shownIds = (page: Page) => page.locator("article.job").evaluateAll((cards) => cards.map((card) => card.getAttribute("data-id")));
 
 async function searchFor(page: Page, words: string) {
+  await expect(page.locator("article.job").first()).toBeVisible(); // signed in by now: the box isn't swapped as it's typed in
   const search = page.getByRole("searchbox", { name: /Search by role or company/ });
   await search.fill(words);
   const answered = page.waitForResponse((response) => new URL(response.url()).searchParams.get("q") === words);
