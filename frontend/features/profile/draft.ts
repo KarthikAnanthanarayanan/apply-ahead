@@ -131,14 +131,9 @@ export function draftFromResume(resume: ResumeProfile): Draft {
   };
 }
 
+// Compares what each would save, so blank rows and spacing don't count as a change.
 export function draftChanged(draft: Draft, original: Draft): boolean {
-  return saved(draft) !== saved(original);
-}
-
-// What the profile would save, so blank rows and spacing don't count as a change.
-function saved(draft: Draft): string {
-  const profile = profileFromDraft(draft);
-  return JSON.stringify(profile);
+  return JSON.stringify(profileFromDraft(draft)) !== JSON.stringify(profileFromDraft(original));
 }
 
 export function profileFromDraft(draft: Draft): ConfirmedProfile {
