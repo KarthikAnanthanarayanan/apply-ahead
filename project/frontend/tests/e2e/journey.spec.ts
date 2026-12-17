@@ -1,5 +1,5 @@
 import { deflateRawSync } from "node:zlib";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import pg from "pg";
 import { serverEnv } from "./env";
 import {
@@ -701,6 +701,108 @@ test("when preparing the matches fails the banner says so, and Try again prepare
     timeout: 2 * 60 * 1000,
   });
   await expect(failed).toHaveCount(0);
+});
+
+// When things go wrong.
+
+test("a session that expired and can't be renewed opens as a visitor, ready to log in again", async ({ page }) => {
+  const user = await createUser("expired");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await storeSession(page, { ...session, expires_at: Math.floor(Date.now() / 1000) - 3600, refresh_token: "revoked" });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1, name: "Your next role starts here" })).toBeVisible();
+  await expect(page.locator("article.job").first()).toBeVisible();
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Log in" })).toBeVisible();
+});
+
+test("when the API fails or can't be reached the list says why, and Try again loads it", async ({ page }) => {
+  const failing = (route: Route) =>
+    route.fulfill({
+      status: 500,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "Something went wrong. Please try again." }),
+    });
+  await page.route("**/api/jobs/more*", failing);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "We couldn’t load these jobs" })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText("Something went wrong. Please try again.");
+  await page.unroute("**/api/jobs/more*", failing);
+  await page.route("**/api/jobs/more*", (route) => route.abort("internetdisconnected"));
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("alert")).toHaveText("We couldn’t reach ApplyAhead. Check your connection and try again.");
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("article.job").first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "We couldn’t load these jobs" })).toHaveCount(0);
+});
+
+test("a next page that fails keeps the jobs loaded, with Try again under them", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("article.job")).toHaveCount(30);
+  await page.route(/\/api\/jobs\/more\?.*cursor=/, (route) => route.abort("internetdisconnected"));
+  await page.locator("article.job").last().scrollIntoViewIfNeeded();
+  const retry = page.locator(".list-end").getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.locator("article.job")).toHaveCount(30);
+  await page.unrouteAll();
+  await retry.click();
+  await expect(page.locator("article.job")).toHaveCount(60);
+});
+
+test("on a slow connection the list shows placeholders, and a search made meanwhile isn't replaced by the slower first page", async ({
+  page,
+}) => {
+  await page.route("**/api/jobs/more*", async (route) => {
+    if (!new URL(route.request().url()).searchParams.get("q")) await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fallback();
+  });
+  const firstPage = page.waitForResponse(
+    (response) => response.url().includes("/api/jobs/more") && !new URL(response.url()).searchParams.get("q"),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "true");
+  const search = page.getByRole("searchbox", { name: /Search by role or company/ });
+  await search.fill("electrician");
+  await search.press("Enter");
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  const searchCount = await tabCount(page, "more");
+  await firstPage;
+  await page.waitForTimeout(500); // time for the slower page to be (wrongly) shown
+  await expect(page.locator("article.job h3").first()).toContainText(/electrician/i);
+  expect(await tabCount(page, "more")).toBe(searchCount);
+});
+
+test("with no jobs at all the list says new ones land every night", async ({ page }) => {
+  await page.route("**/api/jobs/more*", (route) =>
+    route.fulfill({ contentType: "application/json", body: JSON.stringify({ jobs: [], nextCursor: null, total: 0 }) }),
+  );
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Nothing here yet" })).toBeVisible();
+  await expect(page.getByText("No open roles right now. New ones land every night.")).toBeVisible();
+});
+
+test("a job applied to in one tab is in Applied in another once it reloads", async ({ page }) => {
+  await matchedUser(page);
+  const other = await page.context().newPage();
+  await page.goto("/");
+  await other.goto("/");
+  const card = page.locator("article.job").first();
+  const jobId = (await card.getAttribute("data-id"))!;
+  const saved = page.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "POST");
+  const opened = page.context().waitForEvent("page");
+  await card.getByRole("link", { name: /^Apply/ }).click();
+  await (await opened).close();
+  await page.bringToFront();
+  await saved;
+  await other.bringToFront();
+  await other.reload();
+  await expect(other.getByRole("tab", { name: /Yours/ })).toHaveAttribute("aria-selected", "true"); // Jobs opens on Yours once signed in
+  await expect(other.locator("article.job").first()).toBeVisible();
+  await expect(other.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  await other.getByRole("tab", { name: /Applied/ }).click();
+  await expect(other.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
 });
 
 test("an edited profile can be discarded, or saved to score Yours again, and How counts the new Yours", async ({ page }) => {
