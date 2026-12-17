@@ -71,10 +71,9 @@ export async function saveParsedProfile(userId: string, fileHash: string, profil
   return data.length > 0;
 }
 
-// Why it failed is only logged: the user is asked to upload a resume again, whatever the reason. An upload that has
+// The user is asked to upload a resume again, whatever the reason. An upload that has
 // since replaced this one is left parsing.
-export async function markResumeFailed(userId: string, fileHash: string, reason: string): Promise<void> {
-  console.log(`user ${userId}: resume failed: ${reason}`);
+export async function markResumeFailed(userId: string, fileHash: string): Promise<void> {
   const { error } = await supabase
     .from("resumes")
     .update({ parse_status: "failed" })

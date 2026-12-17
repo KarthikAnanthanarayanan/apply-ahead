@@ -25,7 +25,6 @@ export async function withRetries<T>(model: string, send: () => Promise<T>): Pro
       if (!(err instanceof ApiError) || (err.status !== 429 && err.status !== 503)) throw err;
       if (err.status === 429 && err.message.includes("PerDay")) {
         skippedUntil.set(model, Date.now() + DAILY_QUOTA_SKIP_MS);
-        console.warn(`Gemini's daily quota for ${model} is used up: skipping it for an hour`);
       } else if (attempt === MAX_ATTEMPTS) {
         throw new Error(`Gemini refused the request on ${model}: ${err.message}`); // withRetries → generateStructured → askGeminiForProfile → parseResume → pg-boss retries the parse, or on its last attempt the resume is marked failed
       } else {

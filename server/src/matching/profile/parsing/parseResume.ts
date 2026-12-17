@@ -28,9 +28,9 @@ export async function parseResume(userId: string, lastAttempt: boolean): Promise
     await retrySave(() => saveParsedProfile(userId, file_hash, profile));
   } catch (err) {
     if (!lastAttempt) throw err;
-    await markResumeFailed(userId, file_hash, (err as Error).message);
+    await markResumeFailed(userId, file_hash);
   }
-  await retrySave(() => deleteResumeFile(userId)).catch(console.error); // delete to free up space for privacy
+  await retrySave(() => deleteResumeFile(userId)).catch(() => {}); // delete to free up space for privacy
 }
 
 const RESUME_SECTIONS: RegExp[] = [

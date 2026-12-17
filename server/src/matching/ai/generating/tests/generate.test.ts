@@ -29,15 +29,6 @@ const byModel = (answers: Record<string, () => Response>) => {
   }) as typeof fetch;
   return models;
 };
-const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
-  const warn = console.warn;
-  console.warn = () => {};
-  try {
-    return await run();
-  } finally {
-    console.warn = warn;
-  }
-};
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -84,18 +75,12 @@ describe("generateStructured", () => {
 describe("daily quota", () => {
   it("stops generation after a daily 429, without retrying, and tries again an hour later", async () => {
     const models = byModel({ "primary-model": () => tooMany(PER_DAY) });
-    await assert.rejects(
-      quietly(() => ask("hi")),
-      dailyQuotaUsedUp,
-    );
+    await assert.rejects(ask("hi"), dailyQuotaUsedUp);
     await assert.rejects(ask("again"), dailyQuotaUsedUp);
     assert.deepEqual(models, ["primary-model"]);
     const now = Date.now();
     mock.method(Date, "now", () => now + 60 * 60_000 + 1);
-    await assert.rejects(
-      quietly(() => ask("an hour later")),
-      dailyQuotaUsedUp,
-    );
+    await assert.rejects(ask("an hour later"), dailyQuotaUsedUp);
     assert.deepEqual(models, ["primary-model", "primary-model"]);
   });
 });

@@ -27,13 +27,7 @@ describe("daily quota", () => {
       const quotaId = "EmbedContentRequestsPerDayPerUserPerProjectPerModel-FreeTier";
       return Response.json({ error: { code: 429, details: [{ violations: [{ quotaId }] }] } }, { status: 429 });
     }) as typeof fetch;
-    const warn = console.warn;
-    console.warn = () => {};
-    try {
-      await assert.rejects(embedContent(["nurse"]), dailyQuotaUsedUp);
-    } finally {
-      console.warn = warn;
-    }
+    await assert.rejects(embedContent(["nurse"]), dailyQuotaUsedUp);
     assert.equal(embedCalls, 1);
     await assert.rejects(embedContent(["doctor"]), dailyQuotaUsedUp);
     assert.equal(embedCalls, 1); // the second call never reached Gemini

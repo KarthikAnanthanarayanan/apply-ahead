@@ -40,7 +40,7 @@ export async function uploadResume(
   try {
     await uploadResumeFile(userId, bytes, format.mime);
   } catch (err) {
-    await markResumeFailed(userId, fileHash, "its file couldn't be stored").catch(() => {});
+    await markResumeFailed(userId, fileHash).catch(() => {});
     throw err;
   }
 

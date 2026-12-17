@@ -63,15 +63,6 @@ export const gemini = (answer: () => Response | Promise<Response>) => {
 };
 export const answerWith = (profile: unknown) =>
   Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(profile) }] } }] });
-export const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
-  const { log, warn } = console;
-  console.log = console.warn = () => {};
-  try {
-    return await run();
-  } finally {
-    Object.assign(console, { log, warn });
-  }
-};
 
 export const PROFILE = {
   level: "mid",

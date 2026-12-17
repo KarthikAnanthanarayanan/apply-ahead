@@ -238,7 +238,6 @@ describe("POST /api/profile/confirm", () => {
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { error: "The request body is too large." });
   });
-
 });
 
 describe("POST /api/profile/prepare", () => {
@@ -579,19 +578,11 @@ describe("feedback for retraining", () => {
         throw new Error("db down");
       },
     };
-    const errors: unknown[] = [];
-    const log = console.error;
-    console.error = (...args: unknown[]) => void errors.push(args);
-    try {
-      const res = await app({ setApplied: async () => "2026-12-05T00:00:00Z", feedback: failing }).request(`/api/jobs/${JOB}/applied`, {
-        method: "POST",
-        headers: auth("alice-token"),
-      });
-      assert.equal(res.status, 200);
-      assert.equal(errors.length, 1);
-    } finally {
-      console.error = log;
-    }
+    const res = await app({ setApplied: async () => "2026-12-05T00:00:00Z", feedback: failing }).request(`/api/jobs/${JOB}/applied`, {
+      method: "POST",
+      headers: auth("alice-token"),
+    });
+    assert.equal(res.status, 200);
   });
 
   it("takes seen jobs in one batch for the signed-in user, each id once", async () => {

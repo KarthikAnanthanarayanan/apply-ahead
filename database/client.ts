@@ -27,7 +27,7 @@ export function databasePool(): pg.Pool {
     pool = new pg.Pool({ connectionString: requireEnv("DATABASE_URL")[0], max: DATABASE_CONNECTIONS, allowExitOnIdle: true });
     // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
     // has already let that connection go; the next query opens another.
-    pool.on("error", (err) => console.error(`Database connection lost: ${err.message}`));
+    pool.on("error", () => {});
   }
   return pool;
 }

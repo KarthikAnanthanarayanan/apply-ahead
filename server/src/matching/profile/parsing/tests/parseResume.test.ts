@@ -7,7 +7,7 @@ import "../../../../../../env/server.js";
 import { supabase } from "../../../../../../database/client.js";
 import { downloadResumeFile, uploadResumeFile } from "../../../../../../database/queries/resumes.js";
 import { parseResume } from "../parseResume.js";
-import { answerWith, gemini, pdfWith, PROFILE, quietly, RESUME_TEXT } from "./fakeResumeAndGemini.js";
+import { answerWith, gemini, pdfWith, PROFILE, RESUME_TEXT } from "./fakeResumeAndGemini.js";
 
 const { DATABASE_URL } = process.env;
 const realFetch = globalThis.fetch;
@@ -43,7 +43,7 @@ const resume = async (file: Uint8Array | null) => {
 };
 const status = async () =>
   (await client.query<{ parse_status: string }>("select parse_status from resumes where user_id = $1", [user])).rows[0]?.parse_status;
-const parse = (lastAttempt = false) => quietly(() => parseResume(user, lastAttempt));
+const parse = (lastAttempt = false) => parseResume(user, lastAttempt);
 
 // Against the database and Storage: a user's resumes, each with its file stored, parsed with Gemini's answers stubbed.
 describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {

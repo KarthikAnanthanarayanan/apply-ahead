@@ -9,19 +9,7 @@ const envFile = path.resolve(import.meta.dirname, `../env/server/.env.${appEnv}`
 
 dotenv.config({ path: envFile, quiet: true });
 
-if (appEnv === "production") {
-  console.warn(
-    [
-      "",
-      "################################################################",
-      "##                                                            ##",
-      "##   PRODUCTION  ·  APP_ENV=production  ·  PRODUCTION DATA    ##",
-      "##                                                            ##",
-      "################################################################",
-      "",
-    ].join("\n"),
-  );
-} else {
+if (appEnv !== "production") {
   // Outside production every connection goes to the local Supabase: a stray production URL, from the env file or the
   // shell, stops the process here, before anything connects. A URL counts as local when every host it can send pg or fetch
   // to is 127.0.0.1 or localhost: a postgres URL's ?host= overrides the authority, and one without a host falls back to

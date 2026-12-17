@@ -32,7 +32,6 @@ export async function upsertCompanies(companies: object[]) {
     if (error) {
       failedBatches++;
       failedRows += batch.length;
-      console.error(`Upsert rows ${start + 1}-${start + batch.length} failed: ${error.message}`);
     } else inserted += data.length;
   }
   return { inserted, failedBatches, failedRows };

@@ -117,8 +117,7 @@ export function createApp(
   app.route(API_PREFIX, signedInRoutes);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));
-  app.onError((err, c) => {
-    console.error(`${c.req.method} ${c.req.path}:`, err);
+  app.onError((_err, c) => {
     return c.json({ error: "Something went wrong. Please try again." }, 500);
   });
 
@@ -235,10 +234,9 @@ const appliedRoute = (services: SignedInServices, applied: boolean) => async (c:
   const userId = c.get("userId");
   const appliedAt = await services.setApplied(userId, parsedJobId.data, applied);
   if (appliedAt === undefined) return c.json({ error: "That job is no longer open." }, 404);
-  // Neither failure fails the move: each is only logged.
-  await services.topUpYours(userId).catch((err: unknown) => console.error("Topping up Yours failed:", err));
-  if (applied)
-    await services.feedback.applied(userId, parsedJobId.data).catch((err: unknown) => console.error("Recording an apply failed:", err));
+  // Neither failure fails the move.
+  await services.topUpYours(userId).catch(() => {});
+  if (applied) await services.feedback.applied(userId, parsedJobId.data).catch(() => {});
   return c.json({ jobId: parsedJobId.data, appliedAt });
 };
 

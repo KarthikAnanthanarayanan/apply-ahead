@@ -27,15 +27,6 @@ const newUser = async () => {
 };
 const rows = async (user: string) =>
   (await client.query("select id, file_hash, parse_status, gemini_profile, parses_today from resumes where user_id = $1", [user])).rows;
-const quietly = async (run: () => Promise<void>) => {
-  const log = console.log;
-  console.log = () => {};
-  try {
-    await run();
-  } finally {
-    console.log = log;
-  }
-};
 
 // The resume queries against the database and Storage, each test with a user of its own, deleted after with their files.
 describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
@@ -90,7 +81,7 @@ describe("resume SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =
     await replaceResume(user, "a", 5);
     await replaceResume(user, "b", 5);
     assert.equal(await saveParsedProfile(user, "a", { level: "entry" }), false, "a was replaced");
-    await quietly(() => markResumeFailed(user, "a", "replaced"));
+    await markResumeFailed(user, "a");
     assert.deepEqual(
       (await rows(user)).map((r) => r.parse_status),
       ["parsing"],

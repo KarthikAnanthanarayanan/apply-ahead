@@ -144,15 +144,12 @@ function rowsOf(n: number) {
 describe("fillDescriptions", () => {
   const company = { id: "c1", job_board: "workday", company_board_id: "acme.wd3/careers", name: "Acme" } as Company;
   const realFetch = globalThis.fetch;
-  const quiet = [console.log, console.warn];
   const saved = [settings.syncStartIntervalMs, settings.boardRequestRetries];
   before(() => {
     [settings.syncStartIntervalMs, settings.boardRequestRetries] = [0, 0];
-    console.log = console.warn = () => {};
   });
   after(() => {
     [settings.syncStartIntervalMs, settings.boardRequestRetries] = saved as [number, number];
-    [console.log, console.warn] = quiet;
   });
   afterEach(() => {
     globalThis.fetch = realFetch;

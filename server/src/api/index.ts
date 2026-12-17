@@ -83,6 +83,6 @@ const app = createApp(
   { corsOrigins },
 );
 
-const server = serve({ fetch: app.fetch, port }, () => console.log(`API listening on http://localhost:${port}${API_PREFIX}`));
+const server = serve({ fetch: app.fetch, port });
 
-stopOnSignals(boss, "the API", { before: () => server.close() });
+stopOnSignals(boss, { before: () => server.close() });

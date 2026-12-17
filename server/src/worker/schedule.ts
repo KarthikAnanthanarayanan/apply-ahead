@@ -17,7 +17,7 @@ import {
   SCHEDULE_TIME_ZONE,
   SYNC_JOBS_QUEUES,
 } from "./queues.js";
-import { isLastAttempt, logFailure, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
+import { isLastAttempt, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
 import { settings } from "../../../env/server.js";
 
 // The work that runs on a schedule: the nightly chain, recalibration and discovery.
@@ -27,27 +27,24 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
     await boss.schedule(queue, cron, {}, { tz: SCHEDULE_TIME_ZONE, singletonKey: queue });
 
   // Triggered by the message in this DISPATCH_JOBN_SYNCS queue for triggering the dispatching of each company in board-specific queue
-  await boss.work(DISPATCH_JOB_SYNCS, () =>
-    logFailure(DISPATCH_JOB_SYNCS, async () => {
-      const companies = await loadCompanies<Company>();
-      let queued = 0;
-      for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
-        for (let start = 0; start < boardCompanies.length; start += settings.syncInsertBatchSize) {
-          const ids = await boss.insert(
-            // insert company specific messages in each job_board
-            SYNC_JOBS_QUEUES[board],
-            boardCompanies
-              .slice(start, start + settings.syncInsertBatchSize)
-              .map((company) => ({ data: company, singletonKey: `company:${company.id}` })),
-            { returnId: true }, // without it insert resolves to null and queued stays 0.
-          );
-          queued += ids?.length ?? 0; // pg-bosses own id for a queue job, not stored in the core db
-        }
+  await boss.work(DISPATCH_JOB_SYNCS, async () => {
+    const companies = await loadCompanies<Company>();
+    let queued = 0;
+    for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
+      for (let start = 0; start < boardCompanies.length; start += settings.syncInsertBatchSize) {
+        const ids = await boss.insert(
+          // insert company specific messages in each job_board
+          SYNC_JOBS_QUEUES[board],
+          boardCompanies
+            .slice(start, start + settings.syncInsertBatchSize)
+            .map((company) => ({ data: company, singletonKey: `company:${company.id}` })),
+          { returnId: true }, // without it insert resolves to null and queued stays 0.
+        );
+        queued += ids?.length ?? 0; // pg-bosses own id for a queue job, not stored in the core db
       }
-      console.log(`Queued ${queued}/${companies.length} companies to sync`);
-      if (queued === 0) await queueNext(boss, EMBED_JOBS);
-    }),
-  );
+    }
+    if (queued === 0) await queueNext(boss, EMBED_JOBS);
+  });
 
   // Starts each of the board-specific queues to work (in the middle pipeline steps, we just put message into next qyeye after done)
   for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, string][]) {
@@ -74,13 +71,13 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   );
 
   // Start processing once cleanse data message is gotten!
-  await boss.work(CLEANSE_DATA, () => logFailure(CLEANSE_DATA, cleanseData));
+  await boss.work(CLEANSE_DATA, () => cleanseData());
 
   // OUTSIDE OF THE PIPELINE
 
   // When scheduler puts in the weekly message to discover companies
-  await boss.work(DISCOVER_COMPANIES, () => logFailure(DISCOVER_COMPANIES, discoverCompanies));
+  await boss.work(DISCOVER_COMPANIES, () => discoverCompanies());
 
   // When scheduler puts in nightly message to retrain weights
-  await boss.work(RECALIBRATE_MATCHING, () => logFailure(RECALIBRATE_MATCHING, () => retrainFromUsers()));
+  await boss.work(RECALIBRATE_MATCHING, () => retrainFromUsers());
 }

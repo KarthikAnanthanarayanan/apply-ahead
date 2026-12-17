@@ -115,7 +115,6 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
-      console.warn(`${label}: listed ${liveIds.size} of its ${storedJobs.size} stored jobs, keeping them until the next night`);
       deleteError = await updateCompany(company.id, { emptied_at: ingestedAt });
     } else {
       if (company.emptied_at) deleteError = await updateCompany(company.id, { emptied_at: null }); // reset emptied_at
@@ -149,34 +148,18 @@ const MAX_LIMITED_IN_A_ROW = 5;
 
 // Nested fetch for descrption
 export async function fillDescriptions(company: Company, jobBoard: DescriptionBoard, rows: JobRow[]): Promise<void> {
-  const label = `${company.job_board}/${company.company_board_id}`;
   const rowsWithoutDescription = rows.filter((row) => typeof row.raw.description !== "string"); // see if the description is missing
   if (rowsWithoutDescription.length === 0) return;
 
-  let fetchedCount = 0;
   let limitedInARow = 0;
-  const failures: string[] = [];
-  for (const [i, row] of rowsWithoutDescription.entries()) {
+  for (const row of rowsWithoutDescription) {
     await waitForBoardSlot(paceKey(jobBoard, company.company_board_id));
     const fetchedDescription = await DESCRIPTION_FETCHERS[jobBoard](company.company_board_id, row.board_job_id);
-    if (!fetchedDescription.ok) failures.push(`${row.board_job_id}: ${fetchedDescription.reason}`);
-    else if (!fetchedDescription.description) failures.push(`${row.board_job_id}: detail has no description`);
-    else {
-      row.raw = { ...row.raw, description: fetchedDescription.description };
-      fetchedCount++;
-    }
+    if (fetchedDescription.ok && fetchedDescription.description) row.raw = { ...row.raw, description: fetchedDescription.description };
     limitedInARow =
       !fetchedDescription.ok && (fetchedDescription.status === 429 || fetchedDescription.status === 503) ? limitedInARow + 1 : 0;
-    if (limitedInARow >= MAX_LIMITED_IN_A_ROW) {
-      failures.push(`stopped after ${MAX_LIMITED_IN_A_ROW} refused in a row, ${rowsWithoutDescription.length - i - 1} left`);
-      break;
-    }
+    if (limitedInARow >= MAX_LIMITED_IN_A_ROW) break;
   }
-  console.log(`${label}: fetched ${fetchedCount}/${rowsWithoutDescription.length} missing descriptions`);
-  if (failures.length > 0)
-    console.warn(
-      `${label}: descriptions not fetched, tried again next night: ${failures.slice(0, 5).join("; ")}${failures.length > 5 ? ` and ${failures.length - 5} more` : ""}`,
-    );
 }
 
 export function australianJobRows(companyId: string, jobs: FetchedJob[], now: number, storedJobs: StoredJobs = new Map()): JobRow[] {

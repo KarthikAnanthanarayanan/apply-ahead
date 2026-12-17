@@ -105,7 +105,6 @@ export async function discoverCompanies(): Promise<void> {
   if (!indexId) throw new Error(`No CC-MAIN-YYYY-WW index ids found in ${indexesUrl}`);
   if (await isCrawlSearched(indexId)) {
     // avoids wasted http calls
-    console.log(`${indexId}: already searched, waiting for a newer snapshot`);
     return;
   }
   const saved = await loadSavedBoardKeys();
@@ -164,13 +163,11 @@ export async function discoverCompanies(): Promise<void> {
     const key = `${jobBoard}:${boardId.toLowerCase()}`;
     if (!candidates.has(key) && !saved.has(key)) candidates.set(key, { job_board: jobBoard, company_board_id: boardId });
   }
-  console.log(`${indexId}: ${candidates.size} boards not in companies yet, verifying`);
-  const { kept, skipped } = await verifyCandidates([...candidates.values()]);
-  const { inserted, failedBatches, failedRows } = await upsertCompanies(kept);
+  const { kept } = await verifyCandidates([...candidates.values()]);
+  const { failedBatches, failedRows } = await upsertCompanies(kept);
   if (failedBatches > 0) throw new Error(`${indexId}: ${failedRows} of ${kept.length} verified boards failed to save`);
 
   await saveCrawlRun(indexId);
-  console.log(`${indexId}: ${candidates.size} discovered, ${kept.length} with an Australian job, ${skipped} skipped, ${inserted} new`);
 }
 
 // Verify every candidate board (job_board, company_board_id).
@@ -208,17 +205,13 @@ export async function readBlock(
     `${CC_INDEXES_URL}/${indexId}/indexes/${block.file}`,
     `${block.offset}-${block.offset + block.length - 1}`,
   );
-  if (!res.ok) {
-    console.warn(`${indexId} ${block.file}@${block.offset}: ${res.reason}, skipped`);
-    return null;
-  }
+  if (!res.ok) return null;
 
   // Converts URLs from bytes to strings
   let lines: string[];
   try {
     lines = gunzipSync(res.body).toString().split("\n");
-  } catch (err) {
-    console.warn(`${indexId} ${block.file}@${block.offset}: ${(err as Error).message}, skipped`);
+  } catch {
     return null;
   }
 
@@ -243,7 +236,6 @@ async function commonCrawlGet(url: string, range?: string): Promise<{ ok: true; 
   let reason = "not tried";
   for (let attempt = 1; attempt <= 5; attempt++) {
     if (attempt > 1) {
-      console.warn(`Common Crawl ${reason}, retrying: ${url}`);
       await sleep(5_000 * 2 ** (attempt - 2)); // expo backoff in case it takes too long (latency not an issue here)
     }
     const wait = lastCcRequestEndedAt + 1_000 - Date.now();

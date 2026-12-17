@@ -112,16 +112,10 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
         String(input instanceof Request ? input.url : input).includes("/storage/v1/object/resumes/")
           ? Response.json({ statusCode: "500", error: "Internal", message: "storage is down" }, { status: 500 })
           : realFetch(input, init)) as typeof fetch;
-      const log = console.log;
-      console.log = () => {};
-      try {
-        await assert.rejects(
-          uploadResume(async () => assert.fail("nothing is queued"), user, PDF),
-          /storage is down/,
-        );
-      } finally {
-        console.log = log;
-      }
+      await assert.rejects(
+        uploadResume(async () => assert.fail("nothing is queued"), user, PDF),
+        /storage is down/,
+      );
       assert.deepEqual(
         (await rows(user)).map((r) => r.parse_status),
         ["failed"],

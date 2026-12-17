@@ -189,16 +189,6 @@ function attempt(retryCount: number) {
   return { name: "embed-jobs", retryCount, retryLimit: 1 } as JobWithMetadata<unknown>;
 }
 
-async function quietly(run: () => Promise<void>) {
-  const error = console.error;
-  console.error = () => {};
-  try {
-    await run();
-  } finally {
-    console.error = error;
-  }
-}
-
 describe("runStep", () => {
   it("queues the next step after the step succeeds", async () => {
     const queued: unknown[] = [];
@@ -212,48 +202,42 @@ describe("runStep", () => {
 
   it("rethrows a failure with a retry left, so pg-boss retries it, and queues nothing", async () => {
     const queued: unknown[] = [];
-    await quietly(() =>
-      assert.rejects(
-        runStep(
-          attempt(0),
-          async () => {
-            throw new Error("Gemini 503");
-          },
-          async (error) => queued.push(error),
-        ),
-        /Gemini 503/,
+    await assert.rejects(
+      runStep(
+        attempt(0),
+        async () => {
+          throw new Error("Gemini 503");
+        },
+        async (error) => queued.push(error),
       ),
+      /Gemini 503/,
     );
     assert.deepEqual(queued, []);
   });
 
   it("queues the next step with the error when the last attempt fails, and still rethrows it", async () => {
     const queued: unknown[] = [];
-    await quietly(() =>
-      assert.rejects(
-        runStep(
-          attempt(1),
-          async () => {
-            throw new Error("Gemini 503");
-          },
-          async (error) => queued.push(error),
-        ),
-        /Gemini 503/,
+    await assert.rejects(
+      runStep(
+        attempt(1),
+        async () => {
+          throw new Error("Gemini 503");
+        },
+        async (error) => queued.push(error),
       ),
+      /Gemini 503/,
     );
     assert.equal(queued.length, 1);
     assert.match(String(queued[0]), /Gemini 503/);
   });
 
   it("finishes the step when the next one can't be queued", async () => {
-    await quietly(() =>
-      runStep(
-        attempt(0),
-        async () => {},
-        async () => {
-          throw new Error("database down");
-        },
-      ),
+    await runStep(
+      attempt(0),
+      async () => {},
+      async () => {
+        throw new Error("database down");
+      },
     );
   });
 });
