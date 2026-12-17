@@ -1,5 +1,7 @@
 import { deflateRawSync } from "node:zlib";
 import { expect, type Page } from "@playwright/test";
+import pg from "pg";
+import { serverEnv } from "./env";
 import {
   admin,
   callApi,
@@ -663,4 +665,71 @@ test("a sixth resume in a day is refused with the reason, and the page stays rea
   ).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+});
+
+test("a signed-in user with no resume fills in the basics, and their matches are prepared", async ({ page }) => {
+  const user = await createUser("basics");
+  madeUsers.push(user.id);
+  await storeSession(page, await sessionFor(user.email));
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "No resume handy? Fill in the basics" }).click();
+  const role = page.locator("#b-role");
+  await role.fill("Electrician");
+  await role.press("Enter");
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await expect(page.getByRole("img", { name: /Match score \d+ out of 100/ }).first()).toBeVisible({ timeout: 2 * 60 * 1000 });
+  await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible();
+});
+
+test("when preparing the matches fails the banner says so, and Try again prepares them", async ({ page }) => {
+  await matchedUser(page);
+  const db = new pg.Client({ connectionString: serverEnv.DATABASE_URL });
+  await db.connect();
+  try {
+    await db.query("update pgboss.job set state = 'failed' where name = 'prepare-matches' and singleton_key = $1", [
+      `user:${madeUsers.at(-1)}`,
+    ]);
+  } finally {
+    await db.end();
+  }
+  await page.goto("/");
+  const failed = page.locator(".scan[data-state=failed]");
+  await expect(failed).toContainText("We couldn’t prepare your matches. Your profile is saved.");
+  await failed.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Your shortlist is ready, best match first" })).toBeVisible({
+    timeout: 2 * 60 * 1000,
+  });
+  await expect(failed).toHaveCount(0);
+});
+
+test("an edited profile can be discarded, or saved to score Yours again, and How counts the new Yours", async ({ page }) => {
+  const token = await matchedUser(page);
+  await page.goto("/#profile");
+  const roles = page.getByRole("button", { name: /^Remove / });
+  await expect(roles).toHaveCount(PROFILE.wanted_roles.length + PROFILE.skills.length);
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  const bar = page.getByRole("region", { name: "Actions" });
+  await expect(bar).toContainText("You have unsaved changes");
+  await bar.getByRole("button", { name: "Discard" }).click();
+  await expect(bar).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  await page.getByRole("button", { name: "Add a role" }).click();
+  const role = page.locator("#p-role");
+  await role.fill("Solar Installer");
+  await role.press("Enter");
+  await bar.getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await expect(page.getByRole("tab", { name: /Yours/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("status").filter({ hasText: "Your shortlist is ready, best match first" })).toBeVisible({
+    timeout: 2 * 60 * 1000,
+  });
+  const saved = await callApi<{ profile: { wanted_roles: string[] } }>("/profile", { token });
+  expect(saved.profile.wanted_roles).toEqual(["Electrician", "Solar Installer"]);
+  const yours = await tabCount(page, "yours");
+  expect(yours).toBe((await everyId("/jobs/yours", token)).length);
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Why you’re ahead" }).click();
+  await expect(page.locator(".stat").filter({ hasText: "shortlisted for you" }).locator("b")).toHaveText(yours.toLocaleString("en-AU"));
 });
