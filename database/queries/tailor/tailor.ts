@@ -9,8 +9,3 @@ export async function loadTailorJob(jobId: string, db: Database = databasePool()
   }>(`select title, company_name, ad from jobs where id = $1`, [jobId]);
   return rows[0] ?? null;
 }
-
-// Marks the user's match of the job tailored now. A job they have no match for (one from More roles) has no row to mark.
-export async function markTailored(userId: string, jobId: string, db: Database = databasePool()) {
-  await db.query(`update job_matches set tailored_at = now() where user_id = $1 and job_id = $2`, [userId, jobId]);
-}

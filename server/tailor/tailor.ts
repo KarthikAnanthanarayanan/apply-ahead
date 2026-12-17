@@ -1,5 +1,5 @@
 import { loadProfile } from "../../database/queries/matching/profile/profiles.js";
-import { loadTailorJob, markTailored } from "../../database/queries/tailor/tailor.js";
+import { loadTailorJob } from "../../database/queries/tailor/tailor.js";
 import { buildTailorPrompt, tailorLinks } from "./tailorPrompt.js";
 
 // returns prompt to put into the gpt and cluade buttons
@@ -17,7 +17,5 @@ export async function tailorResume(userId: string, jobId: string, claims: Record
   const metadata = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const name = [metadata.full_name, metadata.name].find((value): value is string => typeof value === "string") ?? "";
   const prompt = buildTailorPrompt({ job: { title: job.title, company: job.company_name, ad: job.ad }, user: { name }, profile });
-
-  await markTailored(userId, jobId);
   return { ok: true as const, prompt, links: tailorLinks(prompt) };
 }
