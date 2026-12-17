@@ -2,15 +2,21 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { useReducer } from "react";
 import { describe, expect, it } from "vitest";
 import { blankDraft, type Draft } from "../draft";
-import { EducationField, LevelField, RolesField } from "../fields";
+import { ChipsField, EducationField, LevelField } from "../fields";
 
 function Harness({ start, field }: { start: Partial<Draft>; field: "level" | "roles" | "education" }) {
   const [draft, setDraft] = useReducer((d: Draft, patch: Partial<Draft>) => ({ ...d, ...patch }), { ...blankDraft, ...start });
-  if (field === "education") return <EducationField prefix="e" draft={draft} setDraft={setDraft} label />;
+  if (field === "education")
+    return (
+      <>
+        <EducationField prefix="e" draft={draft} setDraft={setDraft} />
+        <output>{draft.completed ? "completed" : "studying"}</output>
+      </>
+    );
   return field === "level" ? (
     <LevelField draft={draft} setDraft={setDraft} />
   ) : (
-    <RolesField id="r" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
+    <ChipsField id="r" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
   );
 }
 
@@ -32,7 +38,7 @@ describe("LevelField", () => {
   });
 });
 
-describe("RolesField on the profile", () => {
+describe("ChipsField for roles on the profile", () => {
   it("shows the roles as chips and opens the field from + Add; Escape closes it and focus goes back", () => {
     render(<Harness start={{ roles: ["Software Engineer"] }} field="roles" />);
     expect(screen.queryByLabelText("Roles")).toBeNull();
@@ -69,8 +75,8 @@ describe("EducationField", () => {
     render(<Harness start={{}} field="education" />);
     const year = screen.getByLabelText("Graduation year");
     fireEvent.change(year, { target: { value: String(new Date().getFullYear() + 1) } });
-    expect(screen.getByText(`Expected ${new Date().getFullYear() + 1}`)).toBeTruthy();
+    expect(screen.getByRole("status")).toHaveTextContent("studying");
     fireEvent.change(year, { target: { value: String(new Date().getFullYear()) } });
-    expect(screen.queryByText(/^Expected/)).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("completed");
   });
 });

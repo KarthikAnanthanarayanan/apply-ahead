@@ -378,6 +378,23 @@ export default function App() {
   const viewNow = useRef(view);
   viewNow.current = view;
 
+  // A press on a main button sends a soft ripple out from where it was touched; with a fine pointer, the artwork drifts a
+  // few pixels towards it.
+  useEffect(() => {
+    const art = hero.current;
+    document.addEventListener("pointerdown", rippleOnPress, { passive: true });
+    const drifts = !!art && !!window.matchMedia?.("(hover:hover) and (pointer:fine)").matches;
+    if (drifts) {
+      art.addEventListener("pointermove", driftArt, { passive: true });
+      art.addEventListener("pointerleave", settleArt);
+    }
+    return () => {
+      document.removeEventListener("pointerdown", rippleOnPress);
+      art?.removeEventListener("pointermove", driftArt);
+      art?.removeEventListener("pointerleave", settleArt);
+    };
+  }, []);
+
   useEffect(() => {
     const el = hero.current;
     if (!el || view === "privacy") return;
@@ -1335,6 +1352,17 @@ export default function App() {
 
   return (
     <>
+      <button
+        type="button"
+        className="skip"
+        onClick={() => {
+          const page = document.getElementById("view")!;
+          page.focus({ preventScroll: true });
+          page.scrollIntoView({ block: "start" });
+        }}
+      >
+        Skip to content
+      </button>
       <header className="hdr">
         <div className="top">
           <a
@@ -1416,7 +1444,7 @@ export default function App() {
           data-view={view === "privacy" ? "doc" : view === "how" ? "how" : view === "profile" ? "profile" : "main"}
           dangerouslySetInnerHTML={{ __html: HERO_ART }}
         />
-        <div id="view">
+        <div id="view" tabIndex={-1}>
           <Suspense fallback={null}>
             {view === "jobs" && (
               <JobsPage
@@ -1637,4 +1665,38 @@ export default function App() {
       )}
     </>
   );
+}
+
+function rippleOnPress(event: PointerEvent) {
+  const button = (event.target as Element | null)?.closest?.<HTMLElement>(".choose, .apply, .cta");
+  if (!button || button.classList.contains("is-busy") || prefersReducedMotion()) return;
+  const box = button.getBoundingClientRect();
+  const size = Math.max(box.width, box.height) * 2.2;
+  const dot = document.createElement("span");
+  dot.className = "ripple";
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
+  button.appendChild(dot);
+  setTimeout(() => dot.remove(), 700);
+}
+
+let driftFrame = 0;
+
+function driftArt(event: PointerEvent) {
+  const art = event.currentTarget as HTMLElement;
+  if (driftFrame || prefersReducedMotion()) return;
+  const box = art.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width - 0.5;
+  const y = (event.clientY - box.top) / box.height - 0.5;
+  driftFrame = requestAnimationFrame(() => {
+    driftFrame = 0;
+    art.style.setProperty("--px", `${(x * 16).toFixed(1)}px`);
+    art.style.setProperty("--py", `${(y * 8).toFixed(1)}px`);
+  });
+}
+
+function settleArt(event: PointerEvent) {
+  const art = event.currentTarget as HTMLElement;
+  art.style.setProperty("--px", "0px");
+  art.style.setProperty("--py", "0px");
 }

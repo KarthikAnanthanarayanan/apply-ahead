@@ -116,7 +116,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
 
   await expect(dialog.getByRole("heading", { name: "Reading your resume" })).toBeVisible();
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
-  await expect(page.getByText("Your resume", { exact: true })).toBeVisible();
+  await expect(page.locator(".phead").getByText("Replace", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Find my matches" }).click();
   await expect(page).toHaveURL(/#jobs$/);

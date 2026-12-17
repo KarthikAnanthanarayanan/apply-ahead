@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../components/Icons";
 import { blankDraft, draftChanged, RESUME_ACCEPT, type Draft } from "../features/profile/draft";
-import { EducationField, LevelField, RolesField } from "../features/profile/fields";
+import { ChipsField, EducationField, LevelField } from "../features/profile/fields";
 import { prefersReducedMotion } from "../lib/reducedMotion";
 
 // The basics start open when there's a draft already, e.g. back from signing in, and only opening them by hand moves
@@ -84,9 +84,9 @@ export function AddProfilePage({
       </div>
       {open && (
         <section ref={basics} className={`pcard basics${closing ? " closing" : ""}`} id="basics" aria-label="The basics">
-          <RolesField id="b-role" draft={draft} setDraft={setDraft} placeholder="e.g. Software Engineer, then Enter" />
+          <ChipsField id="b-role" field="roles" draft={draft} setDraft={setDraft} placeholder="e.g. Software Engineer, then Enter" />
           <LevelField draft={draft} setDraft={setDraft} />
-          <EducationField prefix="b" draft={draft} setDraft={setDraft} label />
+          <EducationField prefix="b" draft={draft} setDraft={setDraft} />
           <div className="saverow">
             {error && (
               <p role="alert" className="err">

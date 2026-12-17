@@ -20,8 +20,12 @@ const JOB: Job = {
 const MATCH: Match = { ...JOB, matchScore: 82, appliedAt: null };
 
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000 - 60_000).toISOString();
-const posted = (postedAt: string) =>
-  renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelector('.mc[data-c="slate"]')?.textContent ?? null;
+const postedChip = (postedAt: string) =>
+  [...renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelectorAll(".mc")].find((tag) =>
+    tag.textContent!.startsWith("Posted"),
+  );
+const posted = (postedAt: string) => postedChip(postedAt)?.textContent ?? null;
+const postedColour = (postedAt: string) => postedChip(postedAt)!.getAttribute("data-c");
 
 function renderCard(
   locked: boolean,
@@ -51,7 +55,7 @@ describe("JobCard's facts", () => {
     expect([...container.querySelectorAll(".mc")].map((tag) => [tag.getAttribute("data-c"), tag.textContent])).toEqual([
       ["blue", "Fixed-term"],
       ["teal", "Hybrid"],
-      ["slate", "Posted Today"],
+      ["green", "Posted Today"],
     ]);
     expect(container.querySelector(".logo")!.textContent).toBe("A");
     expect(screen.getByText("Sydney NSW")).toBeTruthy();
@@ -68,10 +72,15 @@ describe("JobCard's facts", () => {
     expect(posted("not a date")).toBeNull();
   });
 
+  it("colours the posted chip green for three days, then sand", () => {
+    expect(postedColour(ago(3))).toBe("green");
+    expect(postedColour(ago(4))).toBe("slate");
+  });
+
   it("leaves out what it doesn't know", () => {
     const { container } = renderCard(false, { ...JOB, pay: null, workMode: null, employmentType: null, company: null });
     expect(container.querySelector(".pay-t")).toBeNull();
-    expect([...container.querySelectorAll(".mc")].map((tag) => tag.getAttribute("data-c"))).toEqual(["slate"]);
+    expect([...container.querySelectorAll(".mc")].map((tag) => tag.getAttribute("data-c"))).toEqual(["green"]);
     expect(container.querySelector(".logo")).toBeNull();
   });
 });
@@ -132,14 +141,32 @@ describe("JobCard's Tailor", () => {
 
   it("joins Tailor to Apply for a signed-in user's job not applied to", () => {
     const { container } = renderCard(false, MATCH, null, session);
-    const tailor = screen.getByRole("button", { name: /^Tailor\s*your resume for Data Analyst$/ });
+    const tailor = screen.getByRole("button", { name: "Tailor your resume for Data Analyst at Acme" });
     expect(tailor.getAttribute("aria-haspopup")).toBe("dialog");
     expect(container.querySelector(".pair")!.contains(screen.getByRole("link", { name: /^Apply/ }))).toBe(true);
   });
 
-  it("leaves Tailor out for a visitor and on an applied job", () => {
-    renderCard(true);
-    expect(screen.queryByRole("button", { name: /Tailor/ })).toBeNull();
+  it("gives a visitor Tailor, which opens Add your profile", () => {
+    const onAddProfile = vi.fn();
+    render(
+      <JobCard
+        job={JOB}
+        appliedOn={null}
+        leaving={false}
+        onApply={vi.fn()}
+        onMoveBack={vi.fn()}
+        onAddProfile={onAddProfile}
+        locked
+        tailor={null}
+      />,
+    );
+    const tailor = screen.getByRole("button", { name: /^Tailor your resume/ });
+    expect(tailor.getAttribute("aria-haspopup")).toBeNull();
+    fireEvent.click(tailor);
+    expect(onAddProfile).toHaveBeenCalledOnce();
+  });
+
+  it("leaves Tailor out on an applied job", () => {
     renderCard(false, MATCH, "4 Dec", session);
     expect(screen.queryByRole("button", { name: /Tailor/ })).toBeNull();
     expect(screen.getByRole("link", { name: /^Open again/ })).toBeTruthy();
@@ -148,7 +175,7 @@ describe("JobCard's Tailor", () => {
   it("says Tailored for a job tailored this session", () => {
     tailoredJobs.set(MATCH.jobId, "Claude");
     renderCard(false, MATCH, null, session);
-    const tailor = screen.getByRole("button", { name: /^Tailored\s*your resume/ });
+    const tailor = screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" });
     expect(tailor.className).toBe("tailor done");
   });
 
@@ -157,7 +184,7 @@ describe("JobCard's Tailor", () => {
     renderCard(false, MATCH, null, session, onApply);
     fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
     expect(screen.getByRole("dialog", { name: "Tailor your resume" })).toBeTruthy();
-    expect(screen.getByRole("status")).toHaveTextContent("Writing your prompt");
+    expect(screen.getByRole("group", { name: "Open with" })).toHaveAttribute("aria-busy", "true");
     const chatgpt = await screen.findByRole("link", { name: "ChatGPT, opens with your prompt in a new tab" });
     expect(fetch).toHaveBeenCalledWith("/api/tailor/j1", expect.objectContaining({ headers: { authorization: "Bearer t" } }));
     expect(chatgpt.getAttribute("href")).toBe(LINKS.chatgpt);
@@ -171,7 +198,7 @@ describe("JobCard's Tailor", () => {
     expect(document.execCommand).toHaveBeenCalledWith("copy");
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Tailored/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
     expect(tailoredJobs.get("j1")).toBe("ChatGPT");
 
     fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));

@@ -97,8 +97,8 @@ export const JobCard = memo(function JobCard({
   const company = job.company?.trim() ?? "";
   const type = job.employmentType && EMPLOYMENT_TYPE_LABELS[job.employmentType];
   const mode = job.workMode && WORK_MODE_LABELS[job.workMode];
-  // The posted chip: "Today", "1 day ago", "12 days ago" up to 20 days, then weeks up to 8, then "2+ months ago".
-  // Screen readers hear "Posted" before it.
+  // The posted chip: "Today", "1 day ago", "12 days ago" up to 20 days, then weeks up to 8, then "2+ months ago"; green
+  // for three days. Screen readers hear "Posted" before it.
   const postedAt = Date.parse(job.postedAt);
   const days = Math.max(0, Math.floor((Date.now() - postedAt) / (24 * 60 * 60 * 1000)));
   const posted = Number.isNaN(postedAt)
@@ -157,7 +157,7 @@ export const JobCard = memo(function JobCard({
           {(company || job.location) && (
             <p className="co">
               {company && (
-                <span className="logo" aria-hidden="true">
+                <span className="logo logo-none" aria-hidden="true">
                   {company.charAt(0).toUpperCase()}
                 </span>
               )}
@@ -191,7 +191,7 @@ export const JobCard = memo(function JobCard({
                 </span>
               )}
               {posted && (
-                <span className="mc" data-c="slate">
+                <span className="mc" data-c={days <= 3 ? "green" : "slate"}>
                   <span className="sr">Posted </span>
                   {posted}
                 </span>
@@ -200,19 +200,25 @@ export const JobCard = memo(function JobCard({
           )}
         </div>
         <div className="act">
-          {/* Tailoring and applying are one control, read left to right: tailor, then apply. */}
-          {tailor && !applied ? (
+          {/* Tailoring and applying are one control, read left to right: tailor, then apply. A visitor's Tailor leads to
+              Add your profile, as "See score" does. */}
+          {(tailor || locked) && !applied ? (
             <div className="pair">
               <button
                 ref={tailorButton}
                 type="button"
                 className={`tailor${tailoredIn ? " done" : ""}`}
-                aria-haspopup="dialog"
-                onClick={() => setTailoring(true)}
+                title={locked ? "Add your resume to tailor it" : tailoredIn ? "Tailored" : "Tailor your resume"}
+                aria-haspopup={locked ? undefined : "dialog"}
+                onClick={() => (locked ? onAddProfile() : setTailoring(true))}
               >
                 {tailoredIn ? <TickIcon /> : <SparkIcon />}
-                {tailoredIn ? "Tailored" : "Tailor"}
-                <span className="sr"> your resume for {job.title}</span>
+                <span aria-hidden="true">{tailoredIn ? "Tailored" : "Tailor"}</span>
+                <span className="sr">
+                  {tailoredIn
+                    ? `Resume tailored for ${job.title}, open again`
+                    : `Tailor your resume for ${job.title}${company && ` at ${company}`}`}
+                </span>
               </button>
               {applyLink}
             </div>

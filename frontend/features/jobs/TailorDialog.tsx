@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
-import { CrossIcon, LiftArrowIcon, OutIcon, TickIcon } from "../../components/Icons";
+import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
@@ -22,14 +22,15 @@ type Ai = "ChatGPT" | "Claude";
 // The jobs tailored this session and the AI each was opened in. Kept until the page reloads, never saved.
 export const tailoredJobs = new Map<string, Ai>();
 
-// Jobs whose lift has played: it plays on the dialog's first opening only.
-const liftedJobs = new Set<string>();
+// Jobs whose picture has played: it plays on the dialog's first opening only.
+const playedJobs = new Set<string>();
 
 const CIRCUMFERENCE = 188.5;
 
-// Tailor your resume: the score now and tailored (when tailoring lifts it), and the AIs to open the prompt in. A
-// picked AI's link opens it in a new tab (a real link, so it's never blocked) and copies the prompt as a spare; half a
-// second later the dialog says where it opened, with Apply under it.
+// Tailor your resume: a picture (the score now and tailored when tailoring lifts it, the resume being rewritten when
+// there's no score), and the AIs to open the prompt in. A picked AI's link opens it in a new tab (a real link, so it's
+// never blocked) and copies the prompt as a spare; half a second later the dialog says where it opened, with Apply under
+// it.
 export function TailorDialog({
   job,
   session,
@@ -93,80 +94,93 @@ export function TailorDialog({
 
   // A resume written for the job is assumed to lift its match by 6, up to 99: a modest estimate, the same for every job.
   const score = isMatch(job) ? job.matchScore : null;
+  const tailoredScore = score === null ? null : Math.min(99, score + 6);
+  const [still] = useState(() => !!sentTo || playedJobs.has(job.jobId) || prefersReducedMotion()); // the picture plays once
+  useEffect(() => {
+    playedJobs.add(job.jobId);
+  }, [job.jobId]);
+  // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone), or paste first when the prompt was too long
+  // for the link.
+  const prefilled = tailored?.links.prefilled ?? true;
+  const key = window.matchMedia?.("(pointer:coarse)").matches ? (
+    <>
+      tap <kbd>Send</kbd>
+    </>
+  ) : (
+    <>
+      press <kbd>Enter ⏎</kbd>
+    </>
+  );
   return (
-    <div className="modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={box} className="dialog tl-dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1}>
-        <div className="tl-head">
-          <h2 id="tl-h">Tailor your resume</h2>
-          <button type="button" className="tl-x" aria-label="Close" onClick={onClose}>
+    <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <div ref={box} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1}>
+        <div id="modal-body">
+          <button type="button" className="ibtn tl-x" aria-label="Close" onClick={onClose}>
             <CrossIcon />
           </button>
-        </div>
-        <div className="tl-stack">
-          {!tailored && !error && (
-            <div className="tl-loading" role="status">
-              <span className="sr">Writing your prompt</span>
-              <i />
-            </div>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {score !== null && score < 99 && <Lift jobId={job.jobId} score={score} tailored={Math.min(99, score + 6)} />}
-          {tailored &&
-            (sentTo && !picking ? (
-              <div className="tl-sent">
-                <p className="tl-sent-row">
-                  <TickIcon />
-                  <span>Opened in {sentTo}</span>
-                  <button type="button" className="tl-again" onClick={() => setPicking(true)}>
-                    Change
-                  </button>
-                </p>
-                {job.applyUrl && (
-                  <a
-                    className="apply tl-full"
-                    href={job.applyUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(event) => {
-                      onApply(job, event);
-                      onClose();
-                    }}
-                  >
-                    Apply
-                    <OutIcon />
-                    <span className="sr"> (opens the employer’s site in a new tab)</span>
-                  </a>
-                )}
-              </div>
+          <div className="tl-hero">
+            {score !== null && tailoredScore! > score ? (
+              <Lift score={score} tailored={tailoredScore!} still={still} />
             ) : (
-              <>
-                <p className="tl-k">Get your PDF from</p>
-                <div className="tl-ai">
-                  {(["ChatGPT", "Claude"] as const).map((ai) => (
-                    <a
-                      key={ai}
-                      className="apply"
-                      href={ai === "ChatGPT" ? tailored.links.chatgpt : tailored.links.claude}
-                      target="_blank"
-                      rel="noopener"
-                      onClick={() => pick(ai)}
-                    >
-                      {ai}
-                      {!tailored.links.prefilled && (
-                        <span className="tl-paste" aria-hidden="true">
-                          paste
-                        </span>
-                      )}
-                      <span className="sr">
-                        {tailored.links.prefilled
-                          ? ", opens with your prompt in a new tab"
-                          : ": your prompt is copied, paste it in the new tab"}
-                      </span>
-                    </a>
-                  ))}
-                </div>
-              </>
-            ))}
+              <ResumePicture still={still} />
+            )}
+          </div>
+          <div className="tl-head">
+            <h2 id="tl-h">Tailor your resume</h2>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {sentTo && !picking ? (
+            <div className="tl-sent">
+              <div className="tl-sent-row">
+                <TickIcon />
+                <span>
+                  <b>Opened in {sentTo}</b>
+                  {!prefilled && <i>Paste, then {key} there</i>}
+                </span>
+                <button type="button" className="tl-again" onClick={() => setPicking(true)}>
+                  Change
+                </button>
+              </div>
+              {job.applyUrl && (
+                <a
+                  className="choose tl-apply"
+                  href={job.applyUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={(event) => {
+                    onApply(job, event);
+                    onClose();
+                  }}
+                >
+                  Apply
+                  <OutIcon />
+                  <span className="sr"> (opens the employer’s site in a new tab)</span>
+                </a>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="tl-ai" role="group" aria-label="Open with" aria-busy={!tailored}>
+                {(["ChatGPT", "Claude"] as const).map((ai) => (
+                  <a
+                    key={ai}
+                    className={tailored ? undefined : "is-busy"}
+                    href={tailored ? (ai === "ChatGPT" ? tailored.links.chatgpt : tailored.links.claude) : undefined}
+                    target="_blank"
+                    rel="noopener"
+                    onClick={() => pick(ai)}
+                  >
+                    {ai}
+                    <OutIcon />
+                    <span className="sr">
+                      {prefilled ? ", opens with your prompt in a new tab" : ": your prompt is copied, paste it in the new tab"}
+                    </span>
+                  </a>
+                ))}
+              </div>
+              <p className="tl-hint">{prefilled ? <>Then {key}</> : <>Then paste and {key}</>}</p>
+            </>
+          )}
         </div>
       </div>
     </div>
@@ -174,29 +188,29 @@ export function TailorDialog({
 }
 
 // The score now and tailored, side by side. On the dialog's first opening for the job the tailored ring sweeps from the
-// score to its own (1100ms after 200ms) while its number counts up with it, then the gain pops in; with reduced motion,
-// or opened again, it's still.
-function Lift({ jobId, score, tailored }: { jobId: string; score: number; tailored: number }) {
-  const [animate] = useState(() => !liftedJobs.has(jobId) && !prefersReducedMotion());
-  const [shown, setShown] = useState(animate ? score : tailored);
+// score to its own (1100ms after 200ms) while its number counts up with it, then three sparkles burst from it; with
+// reduced motion, or opened again, it's still.
+function Lift({ score, tailored, still }: { score: number; tailored: number; still: boolean }) {
+  const [shown, setShown] = useState(still ? tailored : score);
   useEffect(() => {
-    liftedJobs.add(jobId);
-    if (!animate) return;
+    if (still) return;
     const raf = { id: 0 };
     const start = performance.now();
     raf.id = requestAnimationFrame((now) => countLift(now, start, score, tailored, setShown, raf));
     return () => cancelAnimationFrame(raf.id);
-  }, [animate, jobId, score, tailored]);
+  }, [still, score, tailored]);
   return (
-    <div className={`tl-lift${animate ? "" : " still"}`} role="img" aria-label={`Tailoring lifts this match from ${score} to ${tailored}`}>
+    <div className={`tl-lift${still ? " still" : ""}`} role="img" aria-label={`Tailoring lifts this match from ${score} to ${tailored}`}>
       <span className="tl-step">
-        <Ring shown={score} style={{ strokeDashoffset: offset(score) }} />
+        <Ring className="tl-r-now" shown={score} style={{ strokeDashoffset: offset(score) }} />
         <i>now</i>
       </span>
       <LiftArrowIcon />
       <span className="tl-step">
-        <Ring shown={shown} style={{ "--to": offset(tailored) } as CSSProperties} isNew>
-          <span className="tl-gain">+{tailored - score}</span>
+        <Ring className="tl-r-new" shown={shown} style={{ "--to": offset(tailored) } as CSSProperties}>
+          <i className="tl-spark" aria-hidden="true" />
+          <i className="tl-spark" aria-hidden="true" />
+          <i className="tl-spark" aria-hidden="true" />
         </Ring>
         <i>tailored</i>
       </span>
@@ -212,13 +226,13 @@ function countLift(now: number, start: number, from: number, to: number, setShow
 
 const offset = (score: number) => (CIRCUMFERENCE * (1 - score / 100)).toFixed(1);
 
-function Ring({ shown, style, isNew, children }: { shown: number; style: CSSProperties; isNew?: boolean; children?: ReactNode }) {
+function Ring({ className, shown, style, children }: { className: string; shown: number; style: CSSProperties; children?: ReactNode }) {
   return (
-    <span className={`tl-big${isNew ? " new" : ""}`}>
+    <span className={`tl-ring ${className}`}>
       <svg viewBox="0 0 72 72" aria-hidden="true">
         <circle cx="36" cy="36" r="30" fill="none" strokeWidth="7" />
         <circle
-          className="arc"
+          className="tl-arc"
           cx="36"
           cy="36"
           r="30"
@@ -233,6 +247,36 @@ function Ring({ shown, style, isNew, children }: { shown: number; style: CSSProp
       <b>{shown}</b>
       {children}
     </span>
+  );
+}
+
+// A job with no score to lift (More roles): the resume itself, plain before and written for this job after.
+function ResumePicture({ still }: { still: boolean }) {
+  return (
+    <div className={`tl-doc${still ? " still" : ""}`} aria-hidden="true">
+      <span className="tl-pg tl-old">
+        <span className="tl-sheet">
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+          <i />
+        </span>
+      </span>
+      <LiftArrowIcon />
+      <span className="tl-pg tl-new">
+        <span className="tl-sheet">
+          <i />
+          <i />
+          <i className="hl" />
+          <i />
+          <i className="hl" />
+          <i className="hl" />
+        </span>
+        <SparkIcon />
+      </span>
+    </div>
   );
 }
 

@@ -1,8 +1,8 @@
 import { Fragment, useState, type ChangeEvent, type ReactNode } from "react";
 import type { ResumeStatus } from "../api/resume";
-import { BinIcon, EditIcon, lineIconProps, UploadIcon } from "../components/Icons";
+import { BinIcon, lineIconProps, UploadIcon } from "../components/Icons";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
-import { EducationField, LevelField, RolesField } from "../features/profile/fields";
+import { ChipsField, EducationField, LevelField } from "../features/profile/fields";
 
 const icon = (children: ReactNode) => (
   <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
@@ -11,12 +11,6 @@ const icon = (children: ReactNode) => (
 );
 
 const SECTION_ICONS = {
-  Resume: icon(
-    <>
-      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-      <path d="M14 3v5h5M9 13h6M9 17h4" />
-    </>,
-  ),
   Roles: icon(
     <>
       <circle cx="12" cy="12" r="8" />
@@ -24,6 +18,7 @@ const SECTION_ICONS = {
       <circle cx="12" cy="12" r=".6" fill="currentColor" />
     </>,
   ),
+  Skills: icon(<path d="M13 2L4 14h7l-1 8 9-12h-7z" />),
   Education: icon(
     <>
       <path d="M2 9l10-5 10 5-10 5z" />
@@ -77,46 +72,27 @@ export function ProfilePage({
             {name || "Your profile"}
           </h1>
         </div>
+        <label className="ghost refile">
+          <UploadIcon />
+          {resume ? "Replace" : "Add resume"}
+          <input type="file" className="sr" accept={RESUME_ACCEPT} onChange={onFile} />
+        </label>
       </div>
       <div className="pgroup">
-        <Section title="Resume">
-          {resume ? (
-            <div className="file">
-              <div>
-                <strong>Your resume</strong>
-              </div>
-              <label className="ghost">
-                <UploadIcon />
-                Replace
-                <input type="file" className="sr" accept={RESUME_ACCEPT} onChange={onFile} />
-              </label>
-            </div>
-          ) : (
-            <div className="file file-empty">
-              <p>
-                <strong>Add your resume for sharper matches.</strong>
-              </p>
-              <label className="choose sm">
-                <UploadIcon />
-                Choose your resume
-                <input type="file" className="sr" accept={RESUME_ACCEPT} onChange={onFile} />
-              </label>
-            </div>
-          )}
-        </Section>
         <Section title="Roles">
-          <RolesField id="p-role" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
+          <ChipsField id="p-role" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
           <LevelField draft={draft} setDraft={setDraft} />
         </Section>
-        <Section title="Education">
-          <EducationField prefix="p" draft={draft} setDraft={setDraft} label={false} />
+        <Section title="Skills">
+          <ChipsField id="p-skill" field="skills" draft={draft} setDraft={setDraft} placeholder="Skill" onProfile />
         </Section>
-        <Section title="Experience">
-          <ol className="items tl">
-            {roles.length === 0 && <li className="muted">None yet</li>}
-            {roles.map((role, i) => {
-              const points = role.points.filter((point) => point.trim());
-              return editingRole === i ? (
+        <Section title="Education">
+          <EducationField prefix="p" draft={draft} setDraft={setDraft} />
+        </Section>
+        <Section title="Experience" list>
+          <ol className="items">
+            {roles.map((role, i) =>
+              editingRole === i ? (
                 <li key={i} className="item">
                   <div className="where">
                     {ROLE_INPUTS.map(({ key, id, label, placeholder }) => (
@@ -152,68 +128,60 @@ export function ProfilePage({
                 </li>
               ) : (
                 <li key={i} className="item">
-                  <div className="row">
-                    <div>
-                      <strong>{role.title || "Untitled role"}</strong>{" "}
-                      {role.company.trim() && (
-                        <span className="muted at">
-                          <span className="dot">·&nbsp;</span>
-                          {role.company}
-                        </span>
-                      )}
-                      {role.dates.trim() && <div className="muted small">{role.dates}</div>}
-                    </div>
-                    <RowButtons
-                      label={role.title || "role"}
-                      onEdit={() => setEditingRole(i)}
-                      onRemove={() => removeItem("experience", draft, setDraft, setEditingRole, i)}
-                    />
-                  </div>
-                  {points.length > 0 && (
-                    <ul>
-                      {points.map((point, j) => (
-                        <li key={j}>{point}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <button type="button" className="rowbtn" aria-label={`Edit ${role.title || "role"}`} onClick={() => setEditingRole(i)}>
+                    <span>
+                      <strong>{role.title || "Untitled role"}</strong>
+                      {role.company.trim() && <span className="muted"> · {role.company}</span>}
+                    </span>
+                    <span className="when">{role.dates}</span>
+                  </button>
                 </li>
-              );
-            })}
+              ),
+            )}
           </ol>
-          <div>
-            <button
-              type="button"
-              className="addlink"
-              aria-label="Add experience"
-              onClick={() => {
-                setDraft({ experience: [...roles, { title: "", company: "", dates: "", points: [] }] });
-                setEditingRole(roles.length);
-                focusSoon(`e${roles.length}t`);
-              }}
-            >
-              + Add
-            </button>
-          </div>
+          <button
+            type="button"
+            className="addlink"
+            aria-label="Add experience"
+            onClick={() => {
+              setDraft({ experience: [...roles, { title: "", company: "", dates: "", points: [] }] });
+              setEditingRole(roles.length);
+              focusSoon(`e${roles.length}t`);
+            }}
+          >
+            + Add
+          </button>
         </Section>
-        <Section title="Projects">
-          <ol className="items pj">
-            {projects.length === 0 && <li className="muted">None yet</li>}
+        <Section title="Projects" list>
+          <ol className="items">
             {projects.map((project, i) => {
-              // A project's text, its name (the part before the first colon) as its title: "Name: what it does", as a
-              // resume's projects are read.
-              const titled = /^([^:]{2,60}):\s*(.+)$/s.exec(project.desc);
+              // A project is kept as "Title: description", as a resume's projects are read; the two are edited apart.
+              const [title, body] = projectParts(project.desc);
               return editingProject === i ? (
                 <li key={i} className="item">
-                  <label className="sr" htmlFor={`p${i}`}>
-                    Describe the project
+                  <div className="where">
+                    <label className="sr" htmlFor={`p${i}`}>
+                      Project title
+                    </label>
+                    <input
+                      className="input"
+                      id={`p${i}`}
+                      maxLength={60}
+                      placeholder="Project title"
+                      value={title}
+                      onChange={(e) => changeProject(projects, setDraft, i, e.target.value, body)}
+                    />
+                  </div>
+                  <label className="sr" htmlFor={`p${i}d`}>
+                    Description
                   </label>
                   <textarea
                     className="input area"
-                    id={`p${i}`}
+                    id={`p${i}d`}
                     rows={3}
-                    placeholder="Describe the project"
-                    value={project.desc}
-                    onChange={(e) => setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc: e.target.value } : p)) })}
+                    placeholder="Description"
+                    value={body}
+                    onChange={(e) => changeProject(projects, setDraft, i, title, e.target.value)}
                   />
                   <DoneRow
                     onRemove={() => removeItem("projects", draft, setDraft, setEditingProject, i)}
@@ -222,41 +190,34 @@ export function ProfilePage({
                 </li>
               ) : (
                 <li key={i} className="item">
-                  <div className="row">
-                    <p className="pj-p">
-                      {titled ? (
+                  <button type="button" className="rowbtn" aria-label={`Edit project ${i + 1}`} onClick={() => setEditingProject(i)}>
+                    <span>
+                      {title ? (
                         <>
-                          <strong className="pj-t">{titled[1]}</strong>
-                          <span className="pj-d">{titled[2]!.charAt(0).toUpperCase() + titled[2]!.slice(1)}</span>
+                          <strong>{title}</strong>
+                          {body.trim() && <span className="muted"> · {body}</span>}
                         </>
                       ) : (
-                        <span className="pj-d">{project.desc || "Empty project"}</span>
+                        body || "Untitled project"
                       )}
-                    </p>
-                    <RowButtons
-                      label={`project ${i + 1}`}
-                      onEdit={() => setEditingProject(i)}
-                      onRemove={() => removeItem("projects", draft, setDraft, setEditingProject, i)}
-                    />
-                  </div>
+                    </span>
+                  </button>
                 </li>
               );
             })}
           </ol>
-          <div>
-            <button
-              type="button"
-              className="addlink"
-              aria-label="Add project"
-              onClick={() => {
-                setDraft({ projects: [...projects, { name: "", desc: "", tools: [] }] });
-                setEditingProject(projects.length);
-                focusSoon(`p${projects.length}`);
-              }}
-            >
-              + Add
-            </button>
-          </div>
+          <button
+            type="button"
+            className="addlink"
+            aria-label="Add project"
+            onClick={() => {
+              setDraft({ projects: [...projects, { name: "", desc: "", tools: [] }] });
+              setEditingProject(projects.length);
+              focusSoon(`p${projects.length}`);
+            }}
+          >
+            + Add
+          </button>
         </Section>
       </div>
       <div style={{ height: barShown ? 90 : 20 }} />
@@ -268,8 +229,9 @@ function focusSoon(id: string) {
   setTimeout(() => document.getElementById(id)?.focus(), 20);
 }
 
-// One section of the profile: its name and icon on the left, its content on the right.
-function Section({ title, children }: { title: keyof typeof SECTION_ICONS; children: ReactNode }) {
+// One section of the profile: its name and icon on the left, its content on the right (a list of one-line rows, with
+// "+ Add" under them, for Experience and Projects).
+function Section({ title, list, children }: { title: keyof typeof SECTION_ICONS; list?: boolean; children: ReactNode }) {
   return (
     <section className="pcard">
       <h2>
@@ -278,22 +240,8 @@ function Section({ title, children }: { title: keyof typeof SECTION_ICONS; child
         </span>
         {title}
       </h2>
-      <div className="sec-b">{children}</div>
+      <div className={list ? "sec-b mn" : "sec-b"}>{children}</div>
     </section>
-  );
-}
-
-// A closed item's buttons: open it, or remove it.
-function RowButtons({ label, onEdit, onRemove }: { label: string; onEdit: () => void; onRemove: () => void }) {
-  return (
-    <div className="row-btns">
-      <button type="button" className="ibtn" aria-label={`Edit ${label}`} onClick={onEdit}>
-        <EditIcon />
-      </button>
-      <button type="button" className="ibtn" aria-label={`Remove ${label}`} onClick={onRemove}>
-        <BinIcon />
-      </button>
-    </div>
   );
 }
 
@@ -321,6 +269,18 @@ function removeItem(
 ) {
   setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
   setEditing(null);
+}
+
+// A project's title (the part before its first colon) and description.
+function projectParts(desc: string): [string, string] {
+  const titled = /^([^:]{1,60}):\s*(.*)$/s.exec(desc);
+  return titled ? [titled[1]!.trim(), titled[2]!] : ["", desc];
+}
+
+function changeProject(projects: Draft["projects"], setDraft: (patch: Partial<Draft>) => void, i: number, title: string, body: string) {
+  const tidyTitle = title.replace(/:/g, " ").trim(); // a colon would end the title early
+  const desc = tidyTitle ? `${tidyTitle}: ${body}` : body;
+  setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc } : p)) });
 }
 
 function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, i: number, patch: Partial<RoleDraft>) {

@@ -113,7 +113,7 @@ export function JobsPage(props: {
   const lineState = !ready ? "visitor" : run.running ? "matching" : "ready";
 
   const waitingForRows = matching && tab !== "clicked"; // an empty list fills once the jobs are scored
-  const showSkeleton = loading && items.length === 0 && !waitingForRows;
+  const showSkeleton = items.length === 0 && (waitingForRows || loading);
   return (
     <>
       {/* The headline card: a user's typed headline, the matching banner and the search; a visitor's pitch. */}
@@ -121,7 +121,7 @@ export function JobsPage(props: {
         <section className="narrow" aria-labelledby="jobs-h">
           <div className="card jobs-card">
             <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!run.running} />
-            <MatchingBanner run={run} />
+            <MatchingBanner run={run} yours={counts?.yours ?? null} />
             <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>
@@ -198,23 +198,28 @@ export function JobsPage(props: {
         </div>
         <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={showSkeleton} className="list" ref={tabPanel}>
           <h2 className="sr">{{ yours: "Your jobs", more: "More roles", clicked: "Applied jobs" }[tab]}</h2>
-          {/* Rows held in place while the first page loads, so the list doesn't jump when the jobs arrive. */}
+          {/* Three placeholder rows in the shape of a job while the first page loads or the matches are prepared, so the
+              list never looks empty. */}
           {showSkeleton && (
             <>
-              <p className="sr" role="status">
-                Loading jobs
-              </p>
-              {Array.from({ length: 4 }, (_, i) => (
-                <div key={i} className="skel" aria-hidden="true">
-                  <span className="sk-tile" />
-                  <span className="sk-body">
-                    <i className="sk-t" />
-                    <i className="sk-c" />
-                    <i className="sk-m" />
-                  </span>
-                  <span className="sk-btn" />
-                </div>
-              ))}
+              {!waitingForRows && (
+                <p className="sr" role="status">
+                  Loading jobs
+                </p>
+              )}
+              <div aria-hidden="true">
+                {Array.from({ length: 3 }, (_, i) => (
+                  <div key={i} className="skel">
+                    <i className="sk-ring" />
+                    <div className="sk-lines">
+                      <i className="sk-a" />
+                      <i className="sk-b" />
+                      <i className="sk-c" />
+                    </div>
+                    <i className="sk-btn" />
+                  </div>
+                ))}
+              </div>
             </>
           )}
           {!loading &&
@@ -266,16 +271,18 @@ export function JobsPage(props: {
                   Clear search
                 </button>
               </div>
+            ) : tab === "yours" ? (
+              <div className="notice">
+                <h3>No strong matches yet</h3>
+                <p>Add roles or skills to your profile and we’ll score again.</p>
+                <button type="button" className="choose" onClick={props.goProfile}>
+                  Edit profile
+                </button>
+              </div>
             ) : (
               <div className="notice">
                 <h3>Nothing here yet</h3>
-                <p>
-                  {tab === "yours"
-                    ? "No strong matches today. Check More roles, or widen the roles on your profile."
-                    : ready
-                      ? "Every job scored is in Yours."
-                      : "No open roles right now. New ones land every night."}
-                </p>
+                <p>{ready ? "Every job that fits you is already in Yours." : "No open roles right now. New ones land every night."}</p>
               </div>
             ))}
           {items.map((job) => (
