@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { countMatchViews, loadMatchRows } from "../../../database/queries/jobBoards/feed/matches.js";
+import { loadAppliedRows } from "../../../database/queries/jobBoards/feed/apply.js";
+import { countMatchViews } from "../../../database/queries/jobBoards/feed/matches.js";
 import { type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
 
 // The last row of a page: [applied_at, job_id], most recently applied first, and this parses it
@@ -12,7 +13,7 @@ export async function listApplied(userId: string, query: Query): Promise<MatchPa
   if (!cursor.ok) return cursor;
 
   const [rows, counts] = await Promise.all([
-    loadMatchRows({ userId, view: "applied", limit: PAGE_SIZE + 1, after: cursor.after, filters }),
+    loadAppliedRows(filters, PAGE_SIZE + 1, cursor.after, userId),
     countMatchViews(userId, filters),
   ]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [last.applied_at, last.job_id]);

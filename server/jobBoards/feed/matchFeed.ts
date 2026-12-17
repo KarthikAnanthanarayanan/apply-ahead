@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { countMatchViews, loadMatchRows } from "../../../database/queries/jobBoards/feed/matches.js";
+import { countMatchViews, loadYoursRows } from "../../../database/queries/jobBoards/feed/matches.js";
 import { type MatchPage, PAGE_SIZE, type Query, pageAndNextCursor, readCursor, readJobFilters, toMatch } from "./shared.js";
 
 // The last row of a page: [match_score, job_id], best first, and this parses it
@@ -11,10 +11,7 @@ export async function listYours(userId: string, query: Query): Promise<MatchPage
   const cursor = readCursor(query, CursorSchema);
   if (!cursor.ok) return cursor;
 
-  const [rows, counts] = await Promise.all([
-    loadMatchRows({ userId, view: "yours", limit: PAGE_SIZE + 1, after: cursor.after, filters }),
-    countMatchViews(userId, filters),
-  ]);
+  const [rows, counts] = await Promise.all([loadYoursRows(filters, PAGE_SIZE + 1, cursor.after, userId), countMatchViews(userId, filters)]);
   const { page, nextCursor } = pageAndNextCursor(rows, (last) => [last.match_score, last.job_id]);
   return { ok: true, matches: page.map(toMatch), nextCursor, counts };
 }

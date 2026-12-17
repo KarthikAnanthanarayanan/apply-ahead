@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
 import { type JobFilters, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
-import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
 import { areMatchesStale } from "../../../../database/queries/matching/profile/profiles.js";
 
 const { DATABASE_URL } = process.env;
@@ -18,17 +19,16 @@ let company: string;
 const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
 const list = (userId: string, limit: number, after: [number, string] | null = null) =>
-  loadMatchRows({ userId, view: "yours", limit, after, filters: NO_FILTERS }, client);
+  loadYoursRows(NO_FILTERS, limit, after, userId, client);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
-// Alice's matches in a view, applied ones paged by date. name may be no view at all.
-const appliedView = (name: string, limit = 10, after: [string, string] | null = null) =>
-  loadMatchRows({ userId: alice, view: name as "applied", limit, after, filters: NO_FILTERS }, client);
+// Alice's Applied, paged by date.
+const appliedView = (limit = 10, after: [string, string] | null = null) => loadAppliedRows(NO_FILTERS, limit, after, alice, client);
 
 // The job ids of Alice's matches in a view.
-async function viewIds(name: string) {
-  return (await appliedView(name)).map((r) => r.job_id);
+async function viewIds(name: "yours" | "applied") {
+  return (await (name === "yours" ? list(alice, 10) : appliedView())).map((r) => r.job_id);
 }
 
 // The test's jobs in the feed, leaving out those graded for userId.
@@ -104,19 +104,18 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.inState, "2026-12-01"]);
       await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.remote, "2026-12-02"]);
       assert.deepEqual(
-        (await appliedView("yours")).map((r) => r.job_id),
+        (await list(alice, 10)).map((r) => r.job_id),
         [jobs.unknown],
       );
       assert.deepEqual(
-        (await appliedView("applied")).map((r) => r.job_id),
+        (await appliedView()).map((r) => r.job_id),
         [jobs.remote, jobs.inState],
       );
-      const [first] = await appliedView("applied", 1);
+      const [first] = await appliedView(1);
       assert.deepEqual(
-        (await appliedView("applied", 10, [first!.applied_at!, first!.job_id])).map((r) => r.job_id),
+        (await appliedView(10, [first!.applied_at!, first!.job_id])).map((r) => r.job_id),
         [jobs.inState],
       );
-      assert.deepEqual(await appliedView("anything else"), []);
     } finally {
       await client.query("rollback to savepoint views");
     }
@@ -132,13 +131,12 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       assert.ok(!(await viewIds("yours")).includes(jobs.unknown!));
       assert.ok(!(await viewIds("applied")).includes(jobs.unknown!));
       const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, undefined, client), { yours: 2, more: all - 2, applied: 0 });
+      assert.deepEqual(await countMatchViews(alice, NO_FILTERS, client), { yours: 2, more: all - 2, applied: 0 });
       const more = await loadFeedRows(NO_FILTERS, 100000, null, alice, client);
       assert.ok(
         more.some((row) => row.job_id === jobs.unknown),
         "its job is in More roles",
       );
-      assert.deepEqual(await loadMatchCards(alice, [jobs.unknown!], client), []);
     } finally {
       await client.query("rollback to savepoint feedback");
     }
@@ -150,7 +148,6 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       await client.query("update job_matches set match_score = 12 where user_id = $1 and job_id = $2", [alice, jobs.unknown]);
       await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [alice, jobs.remote]);
       assert.deepEqual(await viewIds("yours"), [jobs.inState, jobs.unknown]);
-      assert.deepEqual(await viewIds("more"), []);
       assert.deepEqual(await viewIds("applied"), [jobs.remote]);
       const others = (
         await client.query<{ n: number }>(
@@ -158,7 +155,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
           [alice],
         )
       ).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, undefined, client), { yours: 2, more: others, applied: 1 });
+      assert.deepEqual(await countMatchViews(alice, NO_FILTERS, client), { yours: 2, more: others, applied: 1 });
     } finally {
       await client.query("rollback to savepoint bands");
     }

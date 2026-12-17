@@ -3,13 +3,14 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import { countMatchViews, setApplied } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { countMatchViews } from "../../../../database/queries/jobBoards/feed/matches.js";
 
 const { DATABASE_URL } = process.env;
 
 // A user's Yours and Applied counts.
 async function views(id: string) {
-  const { yours, applied } = await countMatchViews(id);
+  const { yours, applied } = await countMatchViews(id, { words: null, states: null, modes: null, types: null });
   return { yours, applied };
 }
 

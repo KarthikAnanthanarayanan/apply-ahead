@@ -4,7 +4,8 @@ import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
-import { countMatchViews, loadMatchCards, loadMatchRows } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -21,7 +22,7 @@ const feed = async (filters: Partial<JobFilters>, limit = 10) =>
   (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null, client)).map((r) => r.job_id);
 const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters }, client);
 const matches = (view: "yours" | "applied", filters: Partial<JobFilters> = {}) =>
-  loadMatchRows({ userId: user, view, limit: 10, after: null, filters: { ...NO_FILTERS, ...filters } }, client);
+  (view === "yours" ? loadYoursRows : loadAppliedRows)({ ...NO_FILTERS, ...filters }, 10, null, user, client);
 const list = async (filters: Partial<JobFilters>) => (await matches("yours", filters)).map((r) => r.job_id);
 
 const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
@@ -117,7 +118,6 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
       // Yours, then Applied, once it's matched.
       await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, 85)", [user, jobs.agencyGrad]);
       assert.equal(agencyCard(await matches("yours"))?.company, agency);
-      assert.equal(agencyCard(await loadMatchCards(user, [jobs.agencyGrad!], client))?.company, agency);
       await client.query("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, jobs.agencyGrad]);
       assert.equal(agencyCard(await matches("applied"))?.company, agency);
     } finally {

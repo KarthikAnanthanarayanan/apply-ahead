@@ -1498,7 +1498,7 @@ export default function App() {
                 goHow={() => go("how")}
               />
             )}
-            {view === "how" && <HowPage stats={stats} scored={ready ? (savedProfile?.matches ?? 0) : null} />}
+            {view === "how" && <HowPage stats={stats} shortlisted={ready ? (savedProfile?.matches ?? 0) : null} />}
             {view === "profile" && !hasProfile && (
               <AddProfilePage
                 key={restores}

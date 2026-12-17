@@ -14,7 +14,8 @@ import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js"
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
-import { countMatches, setApplied } from "../../database/queries/jobBoards/feed/matches.js";
+import { setApplied } from "../../database/queries/jobBoards/feed/apply.js";
+import { countMatches } from "../../database/queries/jobBoards/feed/matches.js";
 import { recordApply, recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
 import { loadProfile, areMatchesStale } from "../../database/queries/matching/profile/profiles.js";
 

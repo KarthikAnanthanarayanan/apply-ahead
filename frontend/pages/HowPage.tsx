@@ -20,10 +20,10 @@ const STEP_ICONS = [
 // lights up each step in turn and plays its icon, once, then the page rests. Nothing moves with reduced motion.
 export function HowPage({
   stats,
-  scored,
+  shortlisted,
 }: {
   stats: Stats | null;
-  scored: number | null; // the user's matches, once they have a confirmed profile
+  shortlisted: number | null; // the jobs in Yours, once they have a confirmed profile
 }) {
   const [play] = useState(() => !prefersReducedMotion());
   const [touring, setTouring] = useState(false);
@@ -97,10 +97,10 @@ export function HowPage({
             <CountUp to={stats?.employers ?? null} delay={210} />
             <span>employer sites</span>
           </div>
-          {scored !== null && (
+          {shortlisted !== null && (
             <div className="stat">
-              <CountUp to={scored} delay={300} />
-              <span>scored for you</span>
+              <CountUp to={shortlisted} delay={300} />
+              <span>shortlisted for you</span>
             </div>
           )}
         </div>

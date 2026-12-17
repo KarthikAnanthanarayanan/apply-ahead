@@ -30,7 +30,7 @@ export interface SignedInServices {
     seen: (userId: string, jobIds: string[]) => Promise<number>; // the number recorded: those in the top 20 of Yours
     applied: (userId: string, jobId: string) => Promise<void>; // the best place the job reached in Yours
   };
-  // matches: graded so far
+  // matches: the jobs in Yours
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>;
   // preparing: the user's prepare-matches job isn't finished; failed: their newest one failed on its last attempt.
   matchesPreparation: (userId: string) => Promise<{ preparing: boolean; failed: boolean }>;

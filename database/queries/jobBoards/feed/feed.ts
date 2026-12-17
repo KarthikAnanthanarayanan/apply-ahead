@@ -22,16 +22,14 @@ export interface FeedRow {
   tailored_in: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
 }
 
-// $1-$4 are the filters, in JobFilters' order. A remote job passes every state.
-const FILTERED_JOBS = `from jobs j
-     where ($1::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($1))
+// $1-$4 are the filters, in JobFilters' order. A remote job passes every state
+// NULL handled at the start + title, location, work_mode, employment_type
+export const PASSES_FILTERS = `($1::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($1))
        and ($2::text[] is null or j.work_mode = 'remote' or j.state = any ($2))
        and ($3::text[] is null or j.work_mode = any ($3))
        and ($4::text[] is null or j.employment_type = any ($4))`;
 
-// Newest posted first. after: the last row of the page before, as [posted_at, job_id]. userId: a signed-in user, whose
-// graded jobs are left out; null for a visitor. posted_at comes back as ISO 8601 text to the microsecond (a Date keeps
-// milliseconds), so a cursor finds its row again.
+// loads rows based on filters
 export async function loadFeedRows(
   filters: JobFilters,
   limit: number,
@@ -43,7 +41,8 @@ export async function loadFeedRows(
     `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url, j.work_mode, j.employment_type,
             to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
             (select t.ai from tailored_jobs t where t.user_id = $5 and t.job_id = j.id) as tailored_in
-     ${FILTERED_JOBS}
+     from jobs j
+     where ${PASSES_FILTERS}
        and ($5::uuid is null
             or not exists (select 1 from job_matches m where m.user_id = $5 and m.job_id = j.id
                              and (m.match_score is not null or m.applied_at is not null)))
@@ -55,9 +54,9 @@ export async function loadFeedRows(
   return rows;
 }
 
-// The jobs loadFeedRows filters to, for every user: none left out.
+// Total number of jobs in others feed as per these filters (signed out)
 export async function countFeed(filters: JobFilters, db: Database = databasePool()): Promise<number> {
-  const { rows } = await db.query<{ n: number }>(`select count(*)::int as n ${FILTERED_JOBS}`, [
+  const { rows } = await db.query<{ n: number }>(`select count(*)::int as n from jobs j where ${PASSES_FILTERS}`, [
     filters.words,
     filters.states,
     filters.modes,
@@ -66,7 +65,7 @@ export async function countFeed(filters: JobFilters, db: Database = databasePool
   return rows[0]!.n;
 }
 
-// The landing page's numbers: jobs listed, and the employers they come from.
+// The landing page's stats like jobs and boards,
 export async function loadStats(): Promise<{ jobs: number; employers: number }> {
   const { rows } = await databasePool().query<{ jobs: number; employers: number }>(
     `select (select count(*)::int from jobs) as jobs,
