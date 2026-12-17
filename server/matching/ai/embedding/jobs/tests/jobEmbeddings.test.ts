@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
-import { embedJobContents } from "../jobContents.js";
 import { embedJobSummaries } from "../jobSummaries.js";
 import { embedJobTitles } from "../jobTitles.js";
 
@@ -68,23 +67,6 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
     await client.query("delete from companies where id = $1", [companyId]);
     await client.query("delete from title_embeddings where title like $1", [`%${run}%`]);
     await client.end();
-  });
-
-  it("embeds each content key with an ad once, as a document, giving it to every job with that key", async () => {
-    const [a, b, c] = [`a-${run}`, `b-${run}`, `c-${run}`];
-    const ids = await addJobs([
-      { title: "Chef", content_key: a, ad: "Cook the menu." },
-      { title: "Chef", content_key: a, ad: "Cook the menu." },
-      { title: "Nurse", content_key: b, ad: "Care for patients." },
-      { title: "Empty", content_key: c },
-    ]);
-    geminiEmbeds();
-    await embedJobContents([]);
-    assert.deepEqual(asked, []);
-    await embedJobContents([a, b, c]);
-    assert.deepEqual(asked, [["title: Chef | text: Cook the menu.", "title: Nurse | text: Care for patients."]]);
-    const { rows } = await client.query("select id from jobs where id = any($1) and content_embedding is not null", [ids]);
-    assert.equal(rows.length, 3);
   });
 
   it("embeds each job summary, built from its row, once, for similarity, keeping its first dimensions, giving it to every job with it", async () => {

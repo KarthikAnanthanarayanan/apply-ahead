@@ -1,6 +1,7 @@
 import { type Database, databasePool, supabase } from "../../../client.js";
 import { quotedList, requestSizedBatches } from "./quotedList.js";
 import { loadAllRows } from "../pages.js";
+import type { JobRow } from "../../../../server/jobBoards/ingest/ingestJobs.js";
 
 export type StoredJobs = Map<
   string, // board_id
@@ -11,6 +12,7 @@ export type StoredJobs = Map<
   }
 >;
 
+// for deduping (withDescriptions for the nested descriptions board so we parse that descirption -> ad right after ingestion)
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
   const columns = `board_job_id, posted_at, content_hash${withDescriptions ? ", description" : ""}`;
   const rows = await loadAllRows("stored jobs", (from, to) =>
@@ -29,11 +31,12 @@ export async function loadStoredJobs(companyId: string, withDescriptions = false
 }
 
 // The error's message, or null when they saved.
-export async function upsertJobRows(rows: object[]): Promise<string | null> {
+export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<string | null> {
   const { error } = await supabase.from("jobs").upsert(rows, { onConflict: "company_id,board_job_id" });
   return error ? error.message : null;
 }
 
+// Deletes stale jobs for a company (i.e. those that weren't in ingestion today)
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
   for (const batch of requestSizedBatches(boardJobIds)) {
     const { error } = await supabase.from("jobs").delete().eq("company_id", companyId).filter("board_job_id", "in", quotedList(batch));
@@ -41,10 +44,8 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
   }
 }
 
-// One job with an ad for each content key without a content embedding (of these keys, or any), after the key after in
-// key order, at most limit, with its title and ad: what its content text is made from.
+// finds jobs with no content embedding yet and uses cache logic
 export async function loadUnembeddedJobContents(
-  keys: string[] | null,
   after: string | null,
   limit: number,
   db: Database = databasePool(),
@@ -55,11 +56,10 @@ export async function loadUnembeddedJobContents(
      where j.content_embedding is null
        and j.content_key is not null
        and j.ad is not null
-       and ($1::text[] is null or j.content_key = any ($1))
-       and ($2::text is null or j.content_key > $2)
+       and ($1::text is null or j.content_key > $1)
      order by j.content_key, j.id
-     limit $3`,
-    [keys, after, limit],
+     limit $2`,
+    [after, limit],
   );
   return rows;
 }
@@ -107,8 +107,7 @@ export async function loadUnembeddedJobSummaries(
   return rows;
 }
 
-// Gives every job without a summary embedding alike in clean title and level to one of these its embedding. How many jobs
-// got one.
+// Puts embeddign for every job without a summary embedding alike in clean title and level to one of these its embedding
 export async function saveJobSummaryEmbeddings(
   rows: { clean_title: string; level: string | null; embedding: string }[],
   db: Database = databasePool(),
@@ -129,8 +128,7 @@ export async function saveJobSummaryEmbeddings(
   return saved[0]!.jobs;
 }
 
-// Each clean title of jobs title_embeddings doesn't have (of these, or any), after the clean title after in order, at most
-// limit.
+// Get clean titles that aren't embedded (again cache logic)
 export async function loadUnembeddedJobTitles(
   cleanTitles: string[] | null,
   after: string | null,
@@ -151,7 +149,7 @@ export async function loadUnembeddedJobTitles(
   return rows;
 }
 
-// Saves these clean titles' embeddings in title_embeddings, which every job with that clean title reads.
+// Saves these clean titles' embeddings in title_embeddings (cache logic again)
 export async function saveJobTitleEmbeddings(
   rows: { clean_title: string; embedding: string }[],
   db: Database = databasePool(),

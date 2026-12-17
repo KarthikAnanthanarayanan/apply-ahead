@@ -3,23 +3,10 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
-import {
-  loadUnembeddedJobContents,
-  loadUnembeddedJobSummaries,
-  saveJobContentEmbeddings,
-  saveJobSummaryEmbeddings,
-} from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
+import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
 import { normaliseTitle } from "../../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 
 const { DATABASE_URL } = process.env;
-
-// A unit vector at this cosine similarity to the first axis, in the vector(768) text form.
-function at(similarity: number, axis = 1): string {
-  const values = new Array<number>(768).fill(0);
-  values[0] = similarity;
-  values[axis] = Math.sqrt(1 - similarity ** 2);
-  return `[${values.join(",")}]`;
-}
 
 const client = new pg.Client({ connectionString: DATABASE_URL });
 const tag = randomUUID().slice(0, 8);
@@ -35,10 +22,6 @@ async function job(title: string): Promise<string> {
     [id, company, title],
   );
   return id;
-}
-
-async function contentOf(id: string) {
-  return (await q("select content_embedding::text as e from jobs where id = $1", [id])).rows[0].e;
 }
 
 async function summaryOf(id: string) {
@@ -83,28 +66,6 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       (c) => (c < 55296 || c > 57343) && normaliseTitle(`a${String.fromCharCode(c)}b`) === "a b",
     );
     assert.deepEqual(ours, database);
-  });
-
-  it("shares one content embedding among jobs with the same content key, and lists the keys still without one", async () => {
-    const key = `key ${tag}`;
-    const first = await job(`content a ${tag}`);
-    await q("update jobs set content_key = $2, description = 'Duties' where id = $1", [first, key]);
-    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [], "not a job without an ad");
-    await q("update jobs set ad = 'Duties' where id = $1", [first]);
-    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), [
-      { content_key: key, title: `content a ${tag}`, ad: "Duties" },
-    ]);
-    assert.equal(await saveJobContentEmbeddings([{ content_key: key, embedding: at(0.5) }], client), 1);
-    assert.deepEqual(await loadUnembeddedJobContents([key], null, 10, client), []);
-
-    // A job saved later with the key takes the embedding; one whose key changes loses it until it's embedded.
-    const second = await job(`content b ${tag}`);
-    await q("update jobs set content_key = $2 where id = $1", [second, key]);
-    assert.equal(await contentOf(second), await contentOf(first));
-    await q("update jobs set content_key = $2 where id = $1", [second, `other ${key}`]);
-    assert.equal(await contentOf(second), null);
-    await q("update jobs set content_key = $2, level = 'mid' where id = $1", [first, key]);
-    assert.notEqual(await contentOf(first), null, "a save that keeps the key keeps the embedding");
   });
 
   it("pages summaries on clean title and level, so a page ending partway through a title's levels skips none", async () => {

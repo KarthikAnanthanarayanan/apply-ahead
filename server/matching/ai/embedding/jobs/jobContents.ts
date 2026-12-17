@@ -4,10 +4,10 @@ import { MAX_TEXTS_IN_FLIGHT } from "./batchEmbedLimiter.js";
 
 // Embeds the ads ("title: Graduate Data Analyst | text: About the role ...") of content keys without a content embedding,
 // saved to every job with that key.
-export async function embedJobContents(contentKeys: string[] | null = null): Promise<void> {
+export async function embedJobContents(): Promise<void> {
   let after: string | null = null; // the last content_key done: the next page starts after it
   while (true) {
-    const rows = await loadUnembeddedJobContents(contentKeys, after, MAX_TEXTS_IN_FLIGHT); // one batch
+    const rows = await loadUnembeddedJobContents(after, MAX_TEXTS_IN_FLIGHT); // one batch
 
     if (rows.length === 0) return;
     after = rows.at(-1)!.content_key;
