@@ -64,7 +64,7 @@ export const ResumeProfileSchema = z.object({
   education: upTo(education, 4),
   projects: upTo(project, 6),
   contact,
-  achievements: upTo(text, 8),
+  achievements: upTo(text, 12),
   certifications: upTo(text, 8),
 });
 export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
@@ -84,7 +84,7 @@ export const ConfirmedProfileSchema = z.object({
   experience: z.array(role).default([]),
   projects: z.array(project).default([]),
   contact: contact.default({}),
-  achievements: upTo(text, 8).default([]),
+  achievements: upTo(text, 12).default([]),
   certifications: upTo(text, 8).default([]),
 });
 export type ConfirmedProfile = z.infer<typeof ConfirmedProfileSchema>;
