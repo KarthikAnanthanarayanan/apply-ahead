@@ -11,7 +11,7 @@ export async function loadCompanies(): Promise<Company[]> {
   );
 }
 
-// "job_board:company_board_id" of every saved company, so discovery doesn't verify them again.
+// "job_board:company_board_id" is the unique key to identify every single company per board
 export async function loadSavedBoardKeys(): Promise<Set<string>> {
   const rows = await loadAllRows("companies", (from, to) =>
     supabase.from("companies").select("job_board, company_board_id").order("id").range(from, to),
@@ -19,21 +19,14 @@ export async function loadSavedBoardKeys(): Promise<Set<string>> {
   return new Set(rows.map((row) => `${row.job_board}:${row.company_board_id.toLowerCase()}`));
 }
 
-export async function upsertCompanies(companies: object[]) {
-  let failedBatches = 0;
-  let failedRows = 0;
+// update or insert companies during verification
+export async function upsertCompanies(companies: object[]): Promise<void> {
   for (let start = 0; start < companies.length; start += UPSERT_BATCH_SIZE) {
-    const batch = companies.slice(start, start + UPSERT_BATCH_SIZE);
     const { error } = await supabase
       .from("companies")
-      .upsert(batch, { onConflict: "job_board,company_board_id", ignoreDuplicates: true })
-      .select("id");
-    if (error) {
-      failedBatches++;
-      failedRows += batch.length;
-    }
+      .upsert(companies.slice(start, start + UPSERT_BATCH_SIZE), { onConflict: "job_board,company_board_id", ignoreDuplicates: true });
+    if (error) throw new Error(`Could not save companies: ${error.message}`);
   }
-  return { failedBatches, failedRows };
 }
 
 // The error's message, or null when it saved.

@@ -164,8 +164,7 @@ export async function discoverCompanies(): Promise<void> {
     if (!candidates.has(key) && !saved.has(key)) candidates.set(key, { job_board: jobBoard, company_board_id: boardId });
   }
   const { kept } = await verifyCandidates([...candidates.values()]);
-  const { failedBatches, failedRows } = await upsertCompanies(kept);
-  if (failedBatches > 0) throw new Error(`${indexId}: ${failedRows} of ${kept.length} verified boards failed to save`);
+  await upsertCompanies(kept);
 
   await saveCrawlRun(indexId);
 }
