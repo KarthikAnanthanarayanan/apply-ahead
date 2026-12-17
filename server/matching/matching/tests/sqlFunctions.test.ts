@@ -40,7 +40,7 @@ async function feedIds(userId: string | null) {
 describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
-    await client.query("begin");
+    await client.query("begin isolation level repeatable read"); // one snapshot: test files running alongside add and drop jobs
     for (const id of [alice, bob]) {
       await client.query("insert into auth.users (id, email) values ($1, $2)", [id, `${id}@example.test`]);
       await client.query("insert into profiles (id) values ($1)", [id]);
