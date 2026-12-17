@@ -42,7 +42,8 @@ export async function loadFetchFailures(companyId: string): Promise<{ failures: 
   return { failures: data ? data.fetch_failures : null, error: null };
 }
 
+// Prosple isn't deleted for failing: discovery never adds it back, and deleting it would take every job with it.
 export async function deleteCompaniesWithFetchFailures(minFailures: number): Promise<void> {
-  const { error } = await supabase.from("companies").delete().gte("fetch_failures", minFailures);
+  const { error } = await supabase.from("companies").delete().gte("fetch_failures", minFailures).neq("job_board", "prosple");
   if (error) throw new Error(`Could not delete companies: ${error.message}`);
 }
