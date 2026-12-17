@@ -1,4 +1,4 @@
-import { databasePool, supabase } from "../../../../client.js";
+import { type Database, databasePool, supabase } from "../../../../client.js";
 
 const RESUME_BUCKET = "resumes"; // each user's file is stored at their user id
 
@@ -13,13 +13,15 @@ export interface ResumeRow {
   gemini_profile: unknown; // Gemini's reading once it's parsed; a new upload clears it
 }
 
-const RESUME_COLUMNS = "id, user_id, file_hash, uploaded_at, parse_status, gemini_profile";
-
 // The user's one resume.
-export async function loadResume(userId: string): Promise<ResumeRow | null> {
-  const { data, error } = await supabase.from("resumes").select(RESUME_COLUMNS).eq("user_id", userId).maybeSingle();
-  if (error) throw new Error(`Could not load resume: ${error.message}`);
-  return data;
+export async function loadResume(userId: string, db: Database = databasePool()): Promise<ResumeRow | null> {
+  const { rows } = await db.query<ResumeRow>(
+    `select id, user_id, file_hash, to_json(uploaded_at) #>> '{}' as uploaded_at, parse_status, gemini_profile
+     from resumes
+     where user_id = $1`,
+    [userId],
+  );
+  return rows[0] ?? null;
 }
 
 // Makes this upload the user's one resume, parsing: their earlier upload and its parse are replaced, and the parse is
@@ -46,41 +48,38 @@ export async function replaceResume(userId: string, fileHash: string, limit: num
 
 // Deletes the user's resume file once its parse is over, keeping the row, unless a newer upload, still parsing, has
 // replaced the file.
-export async function deleteResumeFile(userId: string): Promise<void> {
-  const { count, error } = await supabase
-    .from("resumes")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .eq("parse_status", "parsing");
-  if (error) throw new Error(`Could not check resume file: ${error.message}`);
-  if (count) return;
+export async function deleteResumeFile(userId: string, db: Database = databasePool()): Promise<void> {
+  const { rows } = await db.query<{ parsing: boolean }>(
+    `select exists (select 1 from resumes where user_id = $1 and parse_status = 'parsing') as parsing`,
+    [userId],
+  );
+  if (rows[0]!.parsing) return;
   const { error: storageError } = await supabase.storage.from(RESUME_BUCKET).remove([userId]);
   if (storageError) throw new Error(`Could not delete resume file: ${storageError.message}`);
 }
 
 // False when the upload was replaced or deleted, or is no longer parsing.
-export async function saveParsedProfile(userId: string, fileHash: string, profile: unknown): Promise<boolean> {
-  const { data, error } = await supabase
-    .from("resumes")
-    .update({ gemini_profile: profile, parse_status: "ready" })
-    .eq("user_id", userId)
-    .eq("file_hash", fileHash)
-    .eq("parse_status", "parsing")
-    .select("id");
-  if (error) throw new Error(`Could not save parsed resume: ${error.message}`);
-  return data.length > 0;
+export async function saveParsedProfile(
+  userId: string,
+  fileHash: string,
+  profile: unknown,
+  db: Database = databasePool(),
+): Promise<boolean> {
+  const { rowCount } = await db.query(
+    `update resumes set gemini_profile = $3::jsonb, parse_status = 'ready'
+     where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`,
+    [userId, fileHash, JSON.stringify(profile)],
+  );
+  return rowCount! > 0;
 }
 
 // The user is asked to upload a resume again, whatever the reason. An upload that has
 // since replaced this one is left parsing.
-export async function markResumeFailed(userId: string, fileHash: string): Promise<void> {
-  const { error } = await supabase
-    .from("resumes")
-    .update({ parse_status: "failed" })
-    .eq("user_id", userId)
-    .eq("file_hash", fileHash)
-    .eq("parse_status", "parsing");
-  if (error) throw new Error(`Could not mark resume failed: ${error.message}`);
+export async function markResumeFailed(userId: string, fileHash: string, db: Database = databasePool()): Promise<void> {
+  await db.query(`update resumes set parse_status = 'failed' where user_id = $1 and file_hash = $2 and parse_status = 'parsing'`, [
+    userId,
+    fileHash,
+  ]);
 }
 
 export async function uploadResumeFile(userId: string, bytes: Uint8Array, contentType: string): Promise<void> {
