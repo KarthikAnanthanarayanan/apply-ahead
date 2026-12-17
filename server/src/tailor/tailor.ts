@@ -1,26 +1,23 @@
 import { loadProfile } from "../../../database/queries/profiles.js";
 import { loadTailorJob } from "../../../database/queries/tailor.js";
-import { jobLocation } from "../jobBoards/ingest/parse/australianLocation.js";
-import { buildTailorPrompt, tailoredScore, tailorLinks } from "./tailorPrompt.js";
+import { buildTailorPrompt, tailorLinks } from "./tailorPrompt.js";
 
-// The Tailor resume dialog's prompt, links and scores for the user and job. The name and email come from the claims of
-// the user's verified access token (their session), so they're never stored: the email, and the name Google or
-// Microsoft gave in user_metadata.
+// returns prompt to put into the gpt and cluade buttons
 export async function tailorResume(userId: string, jobId: string, claims: Record<string, unknown>) {
-  const [job, profile] = await Promise.all([loadTailorJob(userId, jobId), loadProfile(userId)]);
+  // [
+  //   { title: "Winter Software Engineering Intern 2027", company_name: "Harbourline Payments", ad: "Join our payments..." },  → job
+  //   { level: "entry", skills: ["Java", "PostgreSQL", ...], experience: [...], projects: [...] },                                       → profile
+  // ]
+  const [job, profile] = await Promise.all([loadTailorJob(jobId), loadProfile(userId)]);
   if (!job) return { ok: false, missing: "job" } as const;
-  // A profile is confirmed once it has a level and roles: uploading a resume first makes it without them.
+
+  // A profile is confirmed once it has a level and roles FOR THE OTHERS JOB FEED
   if (!profile?.level || profile.wanted_roles.length === 0) return { ok: false, missing: "profile" } as const;
+  // validate user
   const metadata = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const name = [metadata.full_name, metadata.name].find((value): value is string => typeof value === "string") ?? "";
   const user = { name, email: typeof claims.email === "string" ? claims.email : "" };
-  const location = jobLocation(job.city, job.state, job.work_mode === "remote");
-  const prompt = buildTailorPrompt({ job: { title: job.title, company: job.company_name, location, ad: job.ad }, user, profile });
-  return {
-    ok: true as const,
-    prompt,
-    links: tailorLinks(prompt),
-    score: job.match_score, // the user's saved match score for the job
-    tailoredScore: tailoredScore(job.match_score, job.ad, profile),
-  };
+  const prompt = buildTailorPrompt({ job: { title: job.title, company: job.company_name, ad: job.ad }, user, profile });
+
+  return { ok: true as const, prompt, links: tailorLinks(prompt) };
 }

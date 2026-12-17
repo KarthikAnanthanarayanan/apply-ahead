@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { ConfirmedProfile } from "../../matching/profile/helpers/profileSchemas.js";
-import { buildTailorPrompt, tailoredScore, tailorLinks } from "../tailorPrompt.js";
+import { buildTailorPrompt, tailorLinks } from "../tailorPrompt.js";
 
 const PROFILE: ConfirmedProfile = {
   wanted_roles: ["Software Engineer"],
@@ -47,7 +47,6 @@ const PROFILE: ConfirmedProfile = {
 const JOB = {
   title: "Winter Software Engineering Intern 2027",
   company: "Harbourline Payments",
-  location: "Sydney NSW",
   ad: "Join our payments platform team for 12 weeks. You will build and test REST APIs in Java, work with PostgreSQL, and ship to production with code review in Git.",
 };
 
@@ -59,13 +58,12 @@ describe("buildTailorPrompt", () => {
       prompt.slice(prompt.indexOf("\n\nTHE JOB\n") + 2),
       [
         "THE JOB",
-        "Winter Software Engineering Intern 2027 at Harbourline Payments (Sydney NSW)",
+        "Winter Software Engineering Intern 2027 at Harbourline Payments",
         `Ad: ${JOB.ad}`,
         "",
         "MY PROFILE",
         "Name: Liam Nguyen",
         "Contact: liam.nguyen@example.com",
-        "Level: entry",
         "Education: Bachelor of Computer Science, University of New South Wales, expected 2027",
         "Skills: TypeScript, JavaScript, React, Node.js, Python, Java, PostgreSQL, Git",
         "Experience:",
@@ -87,7 +85,7 @@ describe("buildTailorPrompt", () => {
 
   it("cuts the ad to 2,500 characters and leaves out what it doesn't know", () => {
     const prompt = buildTailorPrompt({
-      job: { title: "Analyst", company: null, location: null, ad: "x".repeat(3_000) },
+      job: { title: "Analyst", company: null, ad: "x".repeat(3_000) },
       user: { name: "", email: "sam@example.com" },
       profile: { ...PROFILE, experience: [{ title: "Tutor", company: null, start: "2024", end: null, highlights: [] }] },
     });
@@ -126,39 +124,5 @@ describe("tailorLinks", () => {
       claude: "https://claude.ai/new",
       prefilled: false,
     });
-  });
-});
-
-describe("tailoredScore", () => {
-  it("counts the skills the ad names as whole words: Java isn't in JavaScript", () => {
-    // Asks: Java, PostgreSQL, Git; the most recent role (Canva) names none of them: 15 * 3/3 = +15.
-    assert.equal(tailoredScore(80, JOB.ad, PROFILE), 95);
-    // JavaScript alone names no ask.
-    assert.equal(tailoredScore(80, "We use JavaScript and Typescripting.", { ...PROFILE, skills: ["Java", "TypeScript"] }), null);
-  });
-
-  it("adds nothing for asks the most recent role already names, and at least 1 when any is new", () => {
-    const profile = { ...PROFILE, skills: ["React", "TypeScript", "Git"] };
-    assert.equal(tailoredScore(70, "React and TypeScript", profile), 70); // both in the Canva role
-    // 15 * 1/40 rounds to 0, so 1.
-    const many = { ...PROFILE, skills: [...Array.from({ length: 39 }, (_, i) => `Skill${i}`), "Go"] };
-    const latest = { ...many.experience[0]!, highlights: many.skills.slice(0, 39) };
-    assert.equal(tailoredScore(70, many.skills.join(" "), { ...many, experience: [latest] }), 71);
-  });
-
-  it("takes the current role as the most recent, whatever its place in the list", () => {
-    const experience = [PROFILE.experience[0]!, { title: "Java Developer", company: "Acme", start: "2026-03", end: null, highlights: [] }];
-    assert.equal(tailoredScore(80, "Java", { ...PROFILE, skills: ["Java"], experience }), 80);
-  });
-
-  it("caps at 99, and is null without a saved score", () => {
-    assert.equal(tailoredScore(95, JOB.ad, PROFILE), 99);
-    assert.equal(tailoredScore(null, JOB.ad, PROFILE), null);
-  });
-
-  it("matches skills with symbols whole: C++ and C# aren't C", () => {
-    const profile = { ...PROFILE, skills: ["C"] };
-    assert.equal(tailoredScore(50, "C++ and C# developers", profile), null);
-    assert.equal(tailoredScore(50, "Embedded C developers", profile), 65);
   });
 });

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
-import type { Match } from "../../api/matches";
+import { isMatch, type Match } from "../../api/matches";
 import { CrossIcon, LiftArrowIcon, OutIcon, TickIcon } from "../../components/Icons";
 import { prefersReducedMotion } from "../../lib/reducedMotion";
 
@@ -15,8 +15,6 @@ export interface TailorSession {
 interface Tailored {
   prompt: string;
   links: { chatgpt: string; claude: string; prefilled: boolean }; // prefilled false: plain pages, the prompt is pasted
-  score: number | null;
-  tailoredScore: number | null; // an estimate
 }
 
 type Ai = "ChatGPT" | "Claude";
@@ -93,8 +91,8 @@ export function TailorDialog({
     );
   };
 
-  const { score, tailoredScore } = tailored ?? { score: null, tailoredScore: null };
-  const showLift = score !== null && tailoredScore !== null && tailoredScore > score;
+  // A resume written for the job is assumed to lift its match by 6, up to 99: a modest estimate, the same for every job.
+  const score = isMatch(job) ? job.matchScore : null;
   return (
     <div className="modal" onClick={(event) => event.target === event.currentTarget && onClose()}>
       <div ref={box} className="dialog tl-dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1}>
@@ -112,7 +110,7 @@ export function TailorDialog({
             </div>
           )}
           {error && <p role="alert">{error}</p>}
-          {showLift && <Lift jobId={job.jobId} score={score} tailored={tailoredScore} />}
+          {score !== null && score < 99 && <Lift jobId={job.jobId} score={score} tailored={Math.min(99, score + 6)} />}
           {tailored &&
             (sentTo && !picking ? (
               <div className="tl-sent">

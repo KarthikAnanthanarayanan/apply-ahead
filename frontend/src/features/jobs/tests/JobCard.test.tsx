@@ -117,7 +117,7 @@ describe("JobCard's Tailor", () => {
   beforeEach(() => {
     tailoredJobs.clear();
     session = { token: "t", toast: vi.fn() };
-    answer = { prompt: PROMPT, links: LINKS, score: 82, tailoredScore: 90 };
+    answer = { prompt: PROMPT, links: LINKS };
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 })),
@@ -164,7 +164,7 @@ describe("JobCard's Tailor", () => {
     expect(chatgpt.getAttribute("target")).toBe("_blank");
     expect(chatgpt.getAttribute("rel")).toBe("noopener");
     expect(screen.getByRole("link", { name: "Claude, opens with your prompt in a new tab" }).getAttribute("href")).toBe(LINKS.claude);
-    expect(screen.getByRole("img", { name: "Tailoring lifts this match from 82 to 90" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Tailoring lifts this match from 82 to 88" })).toBeTruthy();
     expect(document.querySelector("pre")).toBeNull(); // the prompt isn't shown, only opened
 
     fireEvent.click(chatgpt);
@@ -183,10 +183,8 @@ describe("JobCard's Tailor", () => {
     answer = {
       prompt: PROMPT,
       links: { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", prefilled: false },
-      score: 82,
-      tailoredScore: 82,
     };
-    renderCard(false, MATCH, null, session);
+    renderCard(false, { ...MATCH, matchScore: 99 }, null, session);
     fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
     const claude = await screen.findByRole("link", { name: "Claude: your prompt is copied, paste it in the new tab" });
     expect(screen.queryByRole("img", { name: /Tailoring lifts/ })).toBeNull();

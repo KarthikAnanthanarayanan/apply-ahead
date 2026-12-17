@@ -1,6 +1,6 @@
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 
-// Pure functions, no I/O: the Tailor resume prompt, the links that open it in ChatGPT or Claude, and the score estimate.
+// Pure functions, no I/O: the Tailor resume prompt, and the links that open it in ChatGPT or Claude.
 
 const MAX_AD_CHARS = 2_500;
 const MAX_LINK_CHARS = 16_000; // an encoded prompt longer than this is too long for a link: it's copied to paste instead
@@ -23,7 +23,7 @@ STRUCTURE (top to bottom, single column, standard headings exactly as written)
 1. Header: my name, large, then my contact details on one line, separated by " | ". Use only the details given below; no photo, date of birth, gender, full street address or "Resume" title.
 2. Summary: 2 to 3 lines written for THIS job: what I am (e.g. "Second-year Information Technology student at UTS"), the role I'm targeting in the ad's words, my 2 or 3 strongest matches to it with a proof point, and when I graduate or am available if I'm studying. No "I", no clichés ("passionate", "hard-working", "team player") unless proven in the same sentence.
 3. Education first if I'm studying or graduated in the last two years, otherwise after Experience: qualification, institution, dates ("Feb 2026 – Nov 2029 (expected)"), plus WAM/GPA, scholarships, awards or coursework only if given below and relevant.
-4. Experience: reverse-chronological. Each role: title, employer, location if known, dates ("Jul 2026 – Dec 2026"), then 2 to 4 bullets, most relevant first. Give the most relevant role the most bullets.
+4. Experience: reverse-chronological. Each role: title, employer, dates ("Jul 2026 – Dec 2026"), then 2 to 4 bullets, most relevant first. Give the most relevant role the most bullets.
 5. Projects: the most relevant first, 1 to 3 bullets each, naming the tools used. For a student, strong projects matter as much as jobs: give them room.
 6. Skills: grouped on labelled lines (e.g. "Languages:", "Frameworks and tools:", "Data:", "Professional:"), the ad's terms first, comma separated. Only skills my profile shows.
 
@@ -50,9 +50,9 @@ export function buildTailorPrompt({
   user,
   profile,
 }: {
-  job: { title: string; company: string | null; location: string | null; ad: string | null };
+  job: { title: string; company: string | null; ad: string | null };
   user: { name: string; email: string };
-  profile: ConfirmedProfile;
+  profile: Pick<ConfirmedProfile, "education" | "skills" | "experience" | "projects">;
 }) {
   const fileName = [user.name, job.company ?? "", "Resume"]
     .join(" ")
@@ -62,13 +62,12 @@ export function buildTailorPrompt({
     INSTRUCTIONS,
     "",
     "THE JOB",
-    [job.title, job.company && `at ${job.company}`, job.location && `(${job.location})`].filter(Boolean).join(" "),
+    [job.title, job.company && `at ${job.company}`].filter(Boolean).join(" "),
     `Ad: ${(job.ad ?? "").slice(0, MAX_AD_CHARS)}`,
     "",
     "MY PROFILE",
     `Name: ${user.name}`,
     `Contact: ${user.email}`,
-    `Level: ${profile.level}`,
     `Education: ${profile.education
       .map((school) =>
         [
@@ -127,28 +126,3 @@ export function tailorLinks(prompt: string) {
     prefilled,
   };
 }
-
-// An ESTIMATE of the score after tailoring, not a score the match model gave. The job's asks are the profile's skills
-// its ad names as whole words; the adds are the asks the most recent role doesn't name, which a tailored resume brings
-// forward. The score rises by 15 times the share of asks that are adds (at least 1 when there are any), up to 99. Null
-// when the job has no saved score or the ad names none of the skills.
-export function tailoredScore(score: number | null, ad: string | null, profile: ConfirmedProfile) {
-  const asks = profile.skills.filter((skill) => skill && namesWord(ad ?? "", skill));
-  if (score === null || asks.length === 0) return null;
-  const latest = profile.experience.length
-    ? profile.experience.reduce((latestSoFar, role) => (recency(latestSoFar) >= recency(role) ? latestSoFar : role))
-    : null;
-  const latestText = latest ? [latest.title, ...latest.highlights].join("\n") : "";
-  const adds = asks.filter((skill) => !namesWord(latestText, skill));
-  const lift = adds.length ? Math.max(1, Math.round((15 * adds.length) / asks.length)) : 0;
-  return Math.min(99, score + lift);
-}
-
-// Whether the text names the word whole: Java in "Java and SQL", not in "JavaScript"; C in "C and Go", not in "C++".
-function namesWord(text: string, word: string) {
-  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?<![\\p{L}\\p{N}_+#])${escaped}(?![\\p{L}\\p{N}_+#])`, "iu").test(text);
-}
-
-// A role's place in time, latest last: a current role (no end) is the latest; then by end, then by start.
-const recency = (role: { start: string | null; end: string | null }) => `${role.end ?? "9999"}|${role.start ?? ""}`;

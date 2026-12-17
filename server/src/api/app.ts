@@ -293,7 +293,7 @@ function tailorRoutes(services: SignedInServices): Hono<ApiEnv> {
     const tailored = await services.tailor(c.get("userId"), parsedJobId.data, claims);
     if (!tailored.ok && tailored.missing === "job") return c.json({ error: "That job is no longer open." }, 404);
     if (!tailored.ok) return c.json({ error: "Add your profile to tailor your resume." }, 409);
-    return c.json({ prompt: tailored.prompt, links: tailored.links, score: tailored.score, tailoredScore: tailored.tailoredScore });
+    return c.json({ prompt: tailored.prompt, links: tailored.links });
   });
 
   return routes;
