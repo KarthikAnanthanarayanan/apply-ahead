@@ -1,4 +1,4 @@
-import { databasePool, supabase } from "../../../client.js";
+import { databasePool } from "../../../client.js";
 
 // If any of the jobIds are in teh top pos, increase seen and update top-pos
 export async function recordJobsSeen(userId: string, jobIds: string[]): Promise<void> {
@@ -15,13 +15,11 @@ export async function recordJobsSeen(userId: string, jobIds: string[]): Promise<
   );
 }
 
-// Deletes feedback for
+// Forgets feedback older than before: rows held only for feedback are deleted, the rest keep their place but lose their feedback.
 export async function deleteFeedbackBefore(before: string): Promise<void> {
   // delete jobs in "more feed"
-  const deleted = await supabase.from("job_matches").delete().lt("feedback_at", before).is("match_score", null).is("applied_at", null);
-  if (deleted.error) throw new Error(`Could not delete old feedback: ${deleted.error.message}`);
+  await databasePool().query(`delete from job_matches where feedback_at < $1 and match_score is null and applied_at is null`, [before]);
 
   // reset jobs in "yours OR applied feed"
-  const cleared = await supabase.from("job_matches").update({ best_pos: null, seen_count: 0, feedback_at: null }).lt("feedback_at", before);
-  if (cleared.error) throw new Error(`Could not delete old feedback: ${cleared.error.message}`);
+  await databasePool().query(`update job_matches set best_pos = null, seen_count = 0, feedback_at = null where feedback_at < $1`, [before]);
 }
