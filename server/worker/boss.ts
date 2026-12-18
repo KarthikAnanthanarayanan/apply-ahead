@@ -1,5 +1,5 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
-import { requireEnv } from "../../env/server.js";
+import { requireEnv } from "../../project/env/server.js";
 import { EMBED_JOBS, QUEUE_SETTINGS, SYNC_JOBS_QUEUES } from "./queues.js";
 
 export async function startBoss(options: Omit<ConstructorOptions, "connectionString">): Promise<PgBoss> {

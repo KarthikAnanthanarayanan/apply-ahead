@@ -2,7 +2,7 @@ import { ThinkingLevel } from "@google/genai";
 import { z } from "zod";
 import { gemini, withRetries } from "../setup/geminiClient.js";
 import { withGenerationLimit } from "./generationLimiter.js";
-import { settings } from "../../../../env/server.js";
+import { settings } from "../../../../project/env/server.js";
 
 // Asks GEMINI_MODEL for JSON matching the schema; Gemini keeps to it, so the answer isn't checked again.
 export async function generateStructured<T extends z.ZodType>(schema: T, systemInstruction: string, contents: string): Promise<z.infer<T>> {

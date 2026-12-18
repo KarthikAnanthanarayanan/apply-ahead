@@ -1,5 +1,5 @@
 // Outside --mode production the frontend, and the e2e tests that drive it, may only talk to the local Supabase and the
-// local API. The Vite config and the e2e setup call this before anything connects; it mirrors env/server.ts.
+// local API. The Vite config and the e2e setup call this before anything connects; it mirrors project/env/server.ts.
 
 // Names each setting that's set and not local, plus any in `required` that's unset, and throws naming them all.
 export function assertLocalUrls(

@@ -3,7 +3,7 @@ import { isRecord, latestDate, records, request, stringOrNull, validIdAndTitle }
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
 import { withMetadata } from "../../ingest/parse/workModeJobTypeAndDate.js";
 import { placeJob } from "../../ingest/parse/australianLocation.js";
-import { settings } from "../../../../env/server.js";
+import { settings } from "../../../../project/env/server.js";
 
 const API = "https://gateway.prosple.com/graphql";
 const ORIGIN = "https://au.prosple.com"; // detail page paths are relative to this

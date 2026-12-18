@@ -11,7 +11,7 @@ import { jobDescription } from "./parse/descriptionText.js";
 import { repeatedParagraphs } from "./parse/adWithoutBoilerplate.js";
 import { jobDataToSave } from "./parse/savedJobData.js";
 import { jobFacts, readPay } from "./parse/levelAndPay.js";
-import { settings } from "../../../env/server.js";
+import { settings } from "../../../project/env/server.js";
 
 export interface Company {
   id: string;

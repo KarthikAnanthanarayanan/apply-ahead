@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fetchJobs } from "../teamtailor.js";
-import { settings } from "../../../../../env/server.js";
+import { settings } from "../../../../../project/env/server.js";
 
 const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;

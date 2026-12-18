@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import "../../../../../env/server.js";
+import "../../../../../project/env/server.js";
 import pg from "pg";
 import { confirmProfile, prepareMatches } from "../confirmProfile.js";
 import { ConfirmedProfileSchema } from "../../helpers/profileSchemas.js";

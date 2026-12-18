@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
-import "../../../../env/server.js";
+import "../../../../project/env/server.js";
 import pg from "pg";
 import { FEATURES, type Feature, type Model } from "../../matching/matchFormula.js";
 import { retrainFromUsers } from "../retrainFromUsers.js";

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
-import "../../../../env/server.js";
+import "../../../../project/env/server.js";
 import pg from "pg";
 import { useDatabaseForTests } from "../../../../database/client.js";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";

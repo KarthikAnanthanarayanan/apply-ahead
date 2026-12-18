@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
-import "../../../../../../env/server.js";
+import "../../../../../../project/env/server.js";
 import pg from "pg";
 import { embedJobSummaries } from "../jobSummaries.js";
 import { embedJobTitles } from "../jobTitles.js";

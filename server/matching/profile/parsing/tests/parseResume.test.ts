@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import { deflateSync } from "node:zlib";
 import pg from "pg";
-import "../../../../../env/server.js";
+import "../../../../../project/env/server.js";
 import { supabase } from "../../../../../database/client.js";
 import { downloadResumeFile, uploadResumeFile } from "../../../../../database/queries/matching/profile/parsing/resumes.js";
 import { parseResume } from "../parseResume.js";

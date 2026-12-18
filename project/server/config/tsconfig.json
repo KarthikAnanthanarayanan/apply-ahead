@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["../../../server", "../../../database/tests", "../../../env"]
+  "include": ["../../../server", "../../../database/tests", "../../env"]
 }

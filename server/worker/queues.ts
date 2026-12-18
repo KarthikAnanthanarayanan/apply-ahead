@@ -1,6 +1,6 @@
 import type { Queue } from "pg-boss";
 import type { JobBoard } from "../jobBoards/clients/common/types.js";
-import { settings } from "../../env/server.js";
+import { settings } from "../../project/env/server.js";
 
 // Nightly: dispatch-job-syncs (3am) -> sync-{board}-jobs -> embed-jobs -> cleanse-data, each queued by the one before.
 export const DISPATCH_JOB_SYNCS = "dispatch-job-syncs";

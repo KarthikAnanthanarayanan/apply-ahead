@@ -6,7 +6,7 @@ import { listApplied } from "../appliedFeed.js";
 import { listFeed } from "../listFeed.js";
 import { listYours } from "../matchFeed.js";
 import { readJobFilters, toMatch } from "../shared.js";
-import "../../../../env/server.js";
+import "../../../../project/env/server.js";
 
 describe("readJobFilters", () => {
   it("passes no filter when the query has none", () => {

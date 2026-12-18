@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { requireEnv } from "../env/server.js";
+import { requireEnv } from "../project/env/server.js";
 import { createClient } from "@supabase/supabase-js";
 import pg from "pg";
 

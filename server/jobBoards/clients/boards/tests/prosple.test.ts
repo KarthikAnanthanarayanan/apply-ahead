@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { after, afterEach, before, describe, it } from "node:test";
 import { fetchJobs, opportunityToJob } from "../prosple.js";
 import { australianJobRows } from "../../../ingest/ingestJobs.js";
-import { settings } from "../../../../../env/server.js";
+import { settings } from "../../../../../project/env/server.js";
 
 // Shaped as Prosple's docs describe opportunitiesSearch's answer (their example blocks weren't readable).
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`./fixtures/prosple/${name}.json`, import.meta.url), "utf8"));

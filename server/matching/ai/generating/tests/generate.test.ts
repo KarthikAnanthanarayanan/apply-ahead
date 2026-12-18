@@ -5,7 +5,7 @@ import { z } from "zod";
 process.env.GEMINI_REQUEST_TIMEOUT_MS = "50"; // read once, when the client is made, so set before importing it
 const { generateStructured } = await import("../generate.js");
 const { dailyQuotaUsedUp } = await import("../../setup/geminiClient.js");
-const { settings } = await import("../../../../../env/server.js");
+const { settings } = await import("../../../../../project/env/server.js");
 
 settings.geminiModel = "primary-model";
 const ask = (contents: string) => generateStructured(z.array(z.number()), "Answer with numbers.", contents);
