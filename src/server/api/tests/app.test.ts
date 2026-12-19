@@ -1,48 +1,23 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
+import {
+  app,
+  claimsOf,
+  confirmProfile,
+  type Fakes,
+  jobNotFound,
+  listApplied,
+  listYours,
+  RESUMES,
+  signToken,
+  uploadResume,
+} from "./fakes.js";
 import { MIN_YOURS } from "../../matching/matching/matchingSql.js";
-import { listYours } from "../../jobBoards/feed/matchFeed.js";
-import type { ResumeStatus } from "../../matching/profile/parsing/loadParsedResume.js";
-import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
-import { jobNotFound } from "../../../database/queries/jobBoards/feed/apply.js";
-import { createApp, readCorsOrigins } from "../app.js";
-import { clientAddressReader } from "../middleware.js";
-import type { Services } from "../services.js";
 
-const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
-const RESUMES: Record<string, ResumeStatus> = {
-  alice: { resumeId: "r-alice", status: "ready", profile: null },
-  bob: { resumeId: "r-bob", status: "failed", profile: null },
-};
+const { readCorsOrigins } = await import("../app.js");
 
-function app(overrides: Partial<Services> = {}, corsOrigins: string[] = []) {
-  return createApp(
-    {
-      userIdFromToken: async (token) => TOKENS[token] ?? null,
-      loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
-      uploadResume: async () => ({ ok: true }),
-      confirmProfile: async () => ({ ok: true }),
-      listYours: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
-      listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
-      setApplied: async () => {},
-      countYours: async () => MIN_YOURS,
-      topUpYours: async () => {},
-      recordJobsSeen: async () => {},
-      loadProfile: async () => ({ profile: null, matches: 0 }),
-      areMatchesLoading: async () => false,
-      tailor: async () => ({ ok: false, missing: "job" }),
-      recordTailored: async () => {},
-      listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
-      loadStats: async () => ({ jobs: 3, employers: 2 }),
-      clientAddress: clientAddressReader(2),
-      ...overrides,
-    },
-    corsOrigins,
-  );
-}
-
-const auth = (token: string) => ({ authorization: `Bearer ${token}` });
+const TOKENS: Record<string, string> = { "alice-token": signToken(claimsOf("alice")), "bob-token": signToken(claimsOf("bob")) };
+const auth = (token: string) => ({ authorization: `Bearer ${TOKENS[token] ?? token}` });
 
 describe("API auth", () => {
   for (const [method, path] of [
@@ -118,7 +93,7 @@ describe("GET /api/resume", () => {
   });
 });
 
-function upload(deps: Partial<Services>, bytes: Uint8Array | string, name = "resume.pdf") {
+function upload(deps: Partial<Fakes>, bytes: Uint8Array | string, name = "resume.pdf") {
   const form = new FormData();
   form.set("file", new File([bytes as BlobPart], name));
   return app(deps).request("/api/resume", { method: "POST", headers: auth("alice-token"), body: form });
@@ -126,9 +101,7 @@ function upload(deps: Partial<Services>, bytes: Uint8Array | string, name = "res
 
 describe("POST /api/resume", () => {
   // The real uploadResume: an unusable file is rejected before it touches storage, the database or pg-boss.
-  const realUpload: Partial<Services> = {
-    uploadResume: (userId, bytes) => uploadResume(undefined as never, userId, bytes),
-  };
+  const realUpload: Partial<Fakes> = { uploadResume };
 
   it("rejects a file that isn't a PDF or .docx, whatever its name says", async () => {
     const res = await upload(realUpload, "just some text", "resume.pdf");
@@ -174,7 +147,7 @@ describe("POST /api/resume", () => {
     const calls: [string, number][] = [];
     const res = await upload(
       {
-        uploadResume: async (userId, bytes) => {
+        uploadResume: async (_queue, userId, bytes) => {
           calls.push([userId, bytes.byteLength]);
           return { ok: true };
         },
@@ -188,10 +161,9 @@ describe("POST /api/resume", () => {
 
 describe("POST /api/profile/confirm", () => {
   it("returns 400 with the validation message for invalid input", async () => {
-    const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
     const res = await app({
       // The real validation runs first and returns before touching the database.
-      confirmProfile: (userId, body) => confirmProfile(async () => {}, userId, body),
+      confirmProfile,
     }).request("/api/profile/confirm", {
       method: "POST",
       headers: { ...auth("alice-token"), "content-type": "application/json" },
@@ -203,9 +175,8 @@ describe("POST /api/profile/confirm", () => {
   });
 
   it("returns 400 for a body that isn't JSON", async () => {
-    const { confirmProfile } = await import("../../matching/profile/confirming/confirmProfile.js");
     const res = await app({
-      confirmProfile: (userId, body) => confirmProfile(async () => {}, userId, body),
+      confirmProfile,
     }).request("/api/profile/confirm", {
       method: "POST",
       headers: { ...auth("alice-token"), "content-type": "application/json" },
@@ -219,7 +190,7 @@ describe("POST /api/profile/confirm", () => {
     const calls: [string, unknown][] = [];
     const body = { wanted_roles: ["Nurse"], level: "mid", userId: "bob" };
     const res = await app({
-      confirmProfile: async (userId, input) => {
+      confirmProfile: async (_queue, userId, input) => {
         calls.push([userId, input]);
         return { ok: true };
       },
@@ -264,11 +235,10 @@ describe("GET /api/jobs/yours and /applied", () => {
 
   it("marks the user's own match applied and moves it back on undo, and no one else's", async () => {
     const job = "00000000-0000-4000-8000-000000000003";
-    const api = app({
-      setApplied: async (userId, jobId) => {
-        if (userId !== "alice" || jobId !== job) throw jobNotFound;
-      },
-    });
+    const onlyAlices = async (userId: string, jobId: string) => {
+      if (userId !== "alice" || jobId !== job) throw jobNotFound;
+    };
+    const api = app({ setApplied: onlyAlices, clearApplied: onlyAlices });
     const res = await api.request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
     assert.deepEqual([res.status, await res.text()], [204, ""]);
     const undo = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
@@ -365,21 +335,19 @@ describe("GET /profile", () => {
       loadProfile: async (userId) => {
         seen.push(userId);
         return {
-          profile: {
-            wanted_roles: ["Electrician"],
-            level: "mid" as const,
-            years_experience: 4,
-            skills: ["Wiring"],
-            education: [],
-            experience: [],
-            projects: [],
-            contact: {},
-            achievements: [],
-            certifications: [],
-          },
-          matches: 4,
+          wanted_roles: ["Electrician"],
+          level: "mid" as const,
+          years_experience: 4,
+          skills: ["Wiring"],
+          education: [],
+          experience: [],
+          projects: [],
+          contact: {},
+          achievements: [],
+          certifications: [],
         };
       },
+      countMatches: async () => 4,
     }).request("/api/profile", { headers: auth("bob-token") });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), {
@@ -398,6 +366,17 @@ describe("GET /profile", () => {
       matches: 4,
     });
     assert.deepEqual(seen, ["bob"]);
+  });
+
+  it("scores stale matches before counting them", async () => {
+    const calls: string[] = [];
+    const api = app({
+      areMatchesStale: async (userId) => userId === "alice",
+      scoreMatches: async (userId) => void calls.push(`score ${userId}`),
+      countMatches: async (userId) => (calls.push(`count ${userId}`), 1),
+    });
+    for (const user of ["alice", "bob"]) await api.request("/api/profile", { headers: auth(`${user}-token`) });
+    assert.deepEqual(calls, ["score alice", "count alice", "count bob"]);
   });
 });
 
@@ -466,23 +445,17 @@ describe("hardening", () => {
   });
 
   it("limits requests per address before checking tokens", async () => {
-    let checked = 0;
-    const api = app({
-      userIdFromToken: async () => {
-        checked++;
-        return null;
-      },
-    });
+    const api = app();
     const junk = { authorization: "Bearer junk", "x-forwarded-for": "6.6.6.6, 10.0.0.1" };
     for (let i = 0; i < 600; i++) assert.equal((await api.request("/api/profile", { headers: junk })).status, 401);
     assert.equal((await api.request("/api/profile", { headers: junk })).status, 429);
-    assert.equal(checked, 600);
   });
 });
 
 describe("GET /api/jobs/loading", () => {
   it("says whether the token's user's matches are still loading", async () => {
-    const api = app({ areMatchesLoading: async (userId) => userId === "alice" });
+    const states: Record<string, string[]> = { "user:alice": ["completed", "active"], "user:bob": ["completed"] };
+    const api = app({ findJobs: async (_queue, { key }) => (states[key] ?? []).map((state) => ({ state })) });
     for (const user of ["alice", "bob"] as const) {
       const res = await api.request("/api/jobs/loading?userId=carol", { headers: auth(`${user}-token`) });
       assert.equal(res.status, 200);
@@ -522,7 +495,7 @@ function recorder() {
   return { seen, recordJobsSeen };
 }
 
-function postSeen(recordJobsSeen: Services["recordJobsSeen"], body: unknown) {
+function postSeen(recordJobsSeen: Fakes["recordJobsSeen"], body: unknown) {
   return app({ recordJobsSeen }).request("/api/jobs/seen", {
     method: "POST",
     headers: { ...auth("alice-token"), "content-type": "application/json" },
@@ -540,7 +513,7 @@ describe("feedback for retraining", () => {
   it("doesn't top Yours up when applying leaves it at its minimum or more", async () => {
     for (const yours of [MIN_YOURS, MIN_YOURS + 1]) {
       const toppedUp: string[] = [];
-      const api = app({ countYours: async () => yours, topUpYours: async (userId) => void toppedUp.push(userId) });
+      const api = app({ countMatches: async () => yours, scoreMatches: async (userId) => void toppedUp.push(userId) });
       assert.equal((await move(api, "POST")).status, 204);
       await background();
       assert.deepEqual(toppedUp, []);
@@ -550,8 +523,8 @@ describe("feedback for retraining", () => {
   it("tops Yours up once when applying leaves it under its minimum, without the answer waiting for it", async () => {
     const toppedUp: string[] = [];
     const api = app({
-      countYours: async () => MIN_YOURS - 1,
-      topUpYours: (userId) => {
+      countMatches: async () => MIN_YOURS - 1,
+      scoreMatches: (userId) => {
         toppedUp.push(userId);
         return new Promise(() => {}); // never finishes: an answer that waited for it would never come
       },
@@ -565,8 +538,8 @@ describe("feedback for retraining", () => {
   it("doesn't top Yours up, or count it, when a job is moved back", async () => {
     const asked: string[] = [];
     const api = app({
-      countYours: async () => (asked.push("count"), 0),
-      topUpYours: async () => void asked.push("top up"),
+      countMatches: async () => (asked.push("count"), 0),
+      scoreMatches: async () => void asked.push("top up"),
     });
     const res = await move(api, "DELETE");
     assert.deepEqual([res.status, await res.text()], [204, ""]);
@@ -578,8 +551,8 @@ describe("feedback for retraining", () => {
     const logged = t.mock.method(console, "error", () => {});
     const down = new Error("down");
     for (const failing of [
-      { countYours: async () => 0, topUpYours: async () => Promise.reject(down) },
-      { countYours: async () => Promise.reject(down) },
+      { countMatches: async () => 0, scoreMatches: async () => Promise.reject(down) },
+      { countMatches: async () => Promise.reject(down) },
     ]) {
       logged.mock.resetCalls();
       const res = await move(app(failing), "POST");
@@ -598,8 +571,8 @@ describe("feedback for retraining", () => {
       setApplied: async () => {
         throw jobNotFound;
       },
-      countYours: async () => 0,
-      topUpYours: async (userId) => void queued.push(userId),
+      countMatches: async () => 0,
+      scoreMatches: async (userId) => void queued.push(userId),
     });
     const res = await move(api, "POST");
     await background();
@@ -645,11 +618,9 @@ describe("POST /api/tailor/:jobId/:ai", () => {
 
 describe("GET /api/tailor/:jobId", () => {
   const JOB_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
-  const claims = { sub: "alice", email: "alice@example.com", user_metadata: { full_name: "Alice Ng" } };
-  // A token as the verified one would be (userIdFromToken is stubbed, so unsigned here).
-  const tokenPart = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-  const token = `${tokenPart({ alg: "ES256", typ: "JWT" })}.${tokenPart(claims)}.signature`;
-  const tailorApp = (tailor: Services["tailor"]) => app({ userIdFromToken: async (sent) => (sent === token ? "alice" : null), tailor });
+  const claims = { ...claimsOf("alice"), email: "alice@example.com", user_metadata: { full_name: "Alice Ng" } };
+  const token = signToken(claims);
+  const tailorApp = (tailorResume: Fakes["tailorResume"]) => app({ tailorResume });
 
   it("returns the prompt and links for the token's user, with the token's claims", async () => {
     const asked: unknown[] = [];

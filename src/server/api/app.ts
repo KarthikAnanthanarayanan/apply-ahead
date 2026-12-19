@@ -3,6 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
+import type { PgBoss } from "pg-boss";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES } from "../matching/profile/parsing/uploadResume.js";
 import { getApplied } from "./jobs/functions/applied.js";
 import { saveApplied } from "./jobs/functions/apply.js";
@@ -10,12 +11,11 @@ import { getLoading } from "./jobs/functions/loading.js";
 import { getMore } from "./jobs/functions/more.js";
 import { postSeen } from "./jobs/functions/seen.js";
 import { getYours } from "./jobs/functions/yours.js";
-import { jsonSizeLimit, rateLimit, requireSignIn } from "./middleware.js";
+import { clientAddress, jsonSizeLimit, rateLimit, requireSignIn, type ApiEnv } from "./middleware.js";
 import { postConfirm } from "./profile/functions/confirm.js";
 import { getProfile } from "./profile/functions/profile.js";
 import { getResumeStatus } from "./resume/functions/status.js";
 import { postResume } from "./resume/functions/upload.js";
-import type { ApiEnv, Services } from "./services.js";
 import { getStats } from "./stats/functions/stats.js";
 import { postOpened } from "./tailor/functions/opened.js";
 import { getPrompt } from "./tailor/functions/prompt.js";
@@ -44,7 +44,7 @@ export function readCorsOrigins(corsOriginsSetting: string | undefined): string[
   return origins;
 }
 
-export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEnv> {
+export function createApp(boss: PgBoss, corsOrigins: string[]): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
   app.use("/api/*", compress()); // zips the data for lower CPU usage
@@ -72,15 +72,15 @@ export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEn
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: MINUTE, key: services.clientAddress });
-  const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: MINUTE, key: services.clientAddress });
+  const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: MINUTE, key: clientAddress });
+  const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: MINUTE, key: clientAddress });
 
-  app.get("/api/jobs/more", feedRate, getMore(services));
-  app.get("/api/stats", statsRate, getStats(services));
+  app.get("/api/jobs/more", feedRate, getMore);
+  app.get("/api/stats", statsRate, getStats);
 
   // 2. SIGN-IN CHECK: runs for every route below. The limit per address comes first, so bad tokens are limited too.
-  app.use("/api/*", rateLimit({ name: "API", limit: 600, windowMs: MINUTE, key: services.clientAddress }));
-  app.use("/api/*", requireSignIn(services));
+  app.use("/api/*", rateLimit({ name: "API", limit: 600, windowMs: MINUTE, key: clientAddress }));
+  app.use("/api/*", requireSignIn);
 
   // 3. SIGNED-IN ROUTES: each limit is per user, and routes given the same one share it.
   // Resume
@@ -90,32 +90,32 @@ export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEn
     maxSize: MAX_FILE_BYTES + 64 * 1024, // the form's own bytes around the file
     onError: (c) => c.json({ error: FILE_TOO_LARGE }, 400),
   });
-  app.get("/api/resume", statusRate, getResumeStatus(services));
-  app.post("/api/resume", uploadRate, uploadSizeLimit, postResume(services));
+  app.get("/api/resume", statusRate, getResumeStatus);
+  app.post("/api/resume", uploadRate, uploadSizeLimit, postResume(boss));
 
   // Profile
   const profileRate = rateLimit({ name: "profile", limit: 120, windowMs: MINUTE });
   // Each confirmation can embed new role summaries and the profile, and scores every open job.
   const confirmRate = rateLimit({ name: "confirm", limit: 20, windowMs: HOUR });
-  app.get("/api/profile", profileRate, getProfile(services));
-  app.post("/api/profile/confirm", confirmRate, jsonSizeLimit(64 * 1024), postConfirm(services));
+  app.get("/api/profile", profileRate, getProfile);
+  app.post("/api/profile/confirm", confirmRate, jsonSizeLimit(64 * 1024), postConfirm(boss));
 
   // Jobs
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: MINUTE });
   const loadingRate = rateLimit({ name: "loading", limit: 120, windowMs: MINUTE });
   const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: MINUTE });
   const seenRate = rateLimit({ name: "seen", limit: 30, windowMs: MINUTE });
-  app.get("/api/jobs/yours", listRate, getYours(services));
-  app.get("/api/jobs/applied", listRate, getApplied(services));
-  app.get("/api/jobs/loading", loadingRate, getLoading(services));
-  app.post("/api/jobs/:jobId/applied", appliedRate, saveApplied(services, true));
-  app.delete("/api/jobs/:jobId/applied", appliedRate, saveApplied(services, false));
-  app.post("/api/jobs/seen", seenRate, jsonSizeLimit(8 * 1024), postSeen(services));
+  app.get("/api/jobs/yours", listRate, getYours);
+  app.get("/api/jobs/applied", listRate, getApplied);
+  app.get("/api/jobs/loading", loadingRate, getLoading(boss));
+  app.post("/api/jobs/:jobId/applied", appliedRate, saveApplied(true));
+  app.delete("/api/jobs/:jobId/applied", appliedRate, saveApplied(false));
+  app.post("/api/jobs/seen", seenRate, jsonSizeLimit(8 * 1024), postSeen);
 
   // Tailor
   const tailorRate = rateLimit({ name: "tailor", limit: 120, windowMs: MINUTE });
-  app.get("/api/tailor/:jobId", tailorRate, getPrompt(services));
-  app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened(services));
+  app.get("/api/tailor/:jobId", tailorRate, getPrompt);
+  app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404)); // route not found, has a callback functions for each request to handle errors appropriately
   app.onError((_err, c) => c.json({ error: "Something went wrong. Please try again." }, 500)); // catch all for db, gemini issues etc.

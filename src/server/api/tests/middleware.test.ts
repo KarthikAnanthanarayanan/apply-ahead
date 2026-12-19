@@ -1,44 +1,40 @@
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { generateKeyPairSync } from "node:crypto";
 import { describe, it } from "node:test";
-import { clientAddressReader, readPublicKeys, userIdFromToken, rateLimit } from "../middleware.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Hono } from "hono";
-import type { ApiEnv } from "../services.js";
+import { claimsOf, signToken } from "./fakes.js";
+import type { ApiEnv } from "../middleware.js";
+
+const { clientAddress, rateLimit, userIdFromToken } = await import("../middleware.js");
 
 const NOW = Date.now();
-const pair = () => generateKeyPairSync("ec", { namedCurve: "P-256" });
-const ours = pair();
-const theirs = pair();
-const keys = readPublicKeys(JSON.stringify({ keys: [{ ...ours.publicKey.export({ format: "jwk" }), kid: "k1", alg: "ES256" }] }));
-
-const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-function token(claims: object, { kid = "k1", key = ours.privateKey, alg = "ES256" } = {}): string {
-  const signed = `${part({ alg, kid, typ: "JWT" })}.${part(claims)}`;
-  return `${signed}.${sign("sha256", Buffer.from(signed), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
-}
-const VALID = { sub: "alice", role: "authenticated", exp: NOW / 1000 + 3600 };
+const VALID = claimsOf("alice");
+const theirs = generateKeyPairSync("ec", { namedCurve: "P-256" });
 
 describe("userIdFromToken", () => {
   it("returns the user of a token signed with Supabase's key, without asking Supabase", async () => {
-    assert.equal(await userIdFromToken(token(VALID), keys), "alice");
+    assert.equal(await userIdFromToken(signToken(VALID)), "alice");
   });
 
   it("returns null for a token signed with another key, of an unknown key id, tampered with or not a JWT", async () => {
-    assert.equal(await userIdFromToken(token(VALID, { key: theirs.privateKey }), keys), null);
-    assert.equal(await userIdFromToken(token(VALID, { kid: "k2" }), keys), null);
-    const [h, , s] = token(VALID).split(".");
-    assert.equal(await userIdFromToken(`${h}.${part({ ...VALID, sub: "mallory" })}.${s}`, keys), null);
-    assert.equal(await userIdFromToken("not-a-jwt", keys), null);
+    assert.equal(await userIdFromToken(signToken(VALID, { key: theirs.privateKey })), null);
+    assert.equal(await userIdFromToken(signToken(VALID, { kid: "k2" })), null);
+    const [h, , s] = signToken(VALID).split(".");
+    assert.equal(
+      await userIdFromToken(`${h}.${Buffer.from(JSON.stringify({ ...VALID, sub: "mallory" })).toString("base64url")}.${s}`),
+      null,
+    );
+    assert.equal(await userIdFromToken("not-a-jwt"), null);
   });
 
   it("returns null for an expired token, or one that isn't a signed-in user's", async () => {
-    assert.equal(await userIdFromToken(token({ ...VALID, exp: NOW / 1000 - 1 }), keys), null);
-    assert.equal(await userIdFromToken(token({ ...VALID, role: "anon" }), keys), null);
+    assert.equal(await userIdFromToken(signToken({ ...VALID, exp: NOW / 1000 - 1 })), null);
+    assert.equal(await userIdFromToken(signToken({ ...VALID, role: "anon" })), null);
   });
 
   it("accepts a token issued a moment ahead of our clock", async () => {
-    assert.equal(await userIdFromToken(token({ ...VALID, iat: Math.floor(NOW / 1000) + 5 }), keys), "alice");
+    assert.equal(await userIdFromToken(signToken({ ...VALID, iat: Math.floor(NOW / 1000) + 5 })), "alice");
   });
 });
 
@@ -72,12 +68,13 @@ describe("rateLimit", () => {
 });
 
 async function seenAddress(hops: number, forwarded: string) {
-  const api = new Hono<ApiEnv>().get("/", (c) => c.text(clientAddressReader(hops)(c)));
+  process.env.TRUSTED_PROXY_HOPS = String(hops);
+  const api = new Hono<ApiEnv>().get("/", (c) => c.text(clientAddress(c)));
   const connection = { incoming: { socket: { remoteAddress: "9.9.9.9" } } };
   return (await api.request("/", { headers: { "x-forwarded-for": forwarded } }, connection)).text();
 }
 
-describe("clientAddressReader", () => {
+describe("clientAddress", () => {
   it("ignores X-Forwarded-For with no trusted proxy, so a client can't pick its own address", async () => {
     assert.equal(await seenAddress(0, "6.6.6.6"), "9.9.9.9");
   });

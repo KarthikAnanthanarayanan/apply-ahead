@@ -4,19 +4,19 @@ import { bodyLimit } from "hono/body-limit";
 import { decode, verifyWithJwks } from "hono/jwt";
 import type { HonoJsonWebKey } from "hono/utils/jwt/jws";
 import { requireEnv } from "../../env/server.js";
-import type { ApiEnv, Services } from "./services.js";
+
+// requireSignIn sets userId from the checked token, and it is the only user id a route may use.
+export type ApiEnv = { Variables: { userId: string } };
 
 // 1. SIGN-IN
 // Supabase signs each token with its private key. We check that with its public keys, without calling Supabase.
-export function readPublicKeys(keysJson = requireEnv("SUPABASE_JWT_KEYS")[0]): HonoJsonWebKey[] {
-  return JSON.parse(keysJson).keys;
-}
+const publicKeys: HonoJsonWebKey[] = JSON.parse(requireEnv("SUPABASE_JWT_KEYS")[0]).keys;
 
 // The user a token belongs to, or null if it's forged, expired or not a signed-in user's.
-export async function userIdFromToken(token: string, keys: HonoJsonWebKey[]): Promise<string | null> {
+export async function userIdFromToken(token: string): Promise<string | null> {
   try {
     // iat (issued at) isn't checked: if our clock is a second behind Supabase's, a brand new token would be refused.
-    const claims = await verifyWithJwks(token, { keys, allowedAlgorithms: ["ES256"], verification: { iat: false } });
+    const claims = await verifyWithJwks(token, { keys: publicKeys, allowedAlgorithms: ["ES256"], verification: { iat: false } });
     return claims.role === "authenticated" ? (claims.sub as string) : null;
   } catch {
     return null;
@@ -26,22 +26,20 @@ export async function userIdFromToken(token: string, keys: HonoJsonWebKey[]): Pr
 // The header is "Authorization: Bearer <token>".
 const readToken = (c: Context<ApiEnv>) => c.req.header("authorization")?.split(" ")[1];
 
-export async function tokenUserId(c: Context<ApiEnv>, services: Services): Promise<string | null> {
+export async function tokenUserId(c: Context<ApiEnv>): Promise<string | null> {
   const token = readToken(c);
-  return token ? services.userIdFromToken(token) : null;
+  return token ? userIdFromToken(token) : null;
 }
 
 // What the token says about the user. Only use it after requireSignIn: this doesn't check the token.
 export const tokenClaims = (c: Context<ApiEnv>) => decode(readToken(c)!).payload;
 
-export function requireSignIn(services: Services): MiddlewareHandler<ApiEnv> {
-  return async (c, next) => {
-    const userId = await tokenUserId(c, services);
-    if (!userId) return c.json({ error: "Sign in to continue." }, 401);
-    c.set("userId", userId);
-    await next();
-  };
-}
+export const requireSignIn: MiddlewareHandler<ApiEnv> = async (c, next) => {
+  const userId = await tokenUserId(c);
+  if (!userId) return c.json({ error: "Sign in to continue." }, 401);
+  c.set("userId", userId);
+  await next();
+};
 
 // 2. LIMITS
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
@@ -77,9 +75,9 @@ export function rateLimit({ name, limit, windowMs, key = (c) => c.get("userId") 
 
 // The visitor's address. Each proxy adds the address it saw to the end of X-Forwarded-For, and visitors can fake the
 // start of it, so we count back from the end.
-export function clientAddressReader(proxyHops: number): (c: Context<ApiEnv>) => string {
-  return (c) => {
-    if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown";
-    return c.req.header("x-forwarded-for")?.split(",").at(-proxyHops)?.trim() ?? "unknown";
-  };
+export function clientAddress(c: Context<ApiEnv>): string {
+  // just becuasre the platform i host prod on uses that unified proxy, i need to enforce per user rate limits by backtracking using proxy hops
+  const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS || 0); // how many proxies sit in front of the API
+  if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown";
+  return c.req.header("x-forwarded-for")?.split(",").at(-proxyHops)?.trim() ?? "unknown";
 }
