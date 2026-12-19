@@ -35,7 +35,7 @@ export function MatchingBanner({ loading, yours }: { loading: boolean; yours: nu
       <div className="scan-row">
         <span className="scan-dot" aria-hidden="true" />
         <span className="scan-msg" aria-hidden="true">
-          Preparing your matches
+          Loading your matches
         </span>
         <span className="scan-num" aria-hidden="true">
           a few seconds
@@ -45,7 +45,7 @@ export function MatchingBanner({ loading, yours }: { loading: boolean; yours: nu
         <i />
       </div>
       <span className="sr" role="status">
-        Preparing your matches
+        Loading your matches
       </span>
     </div>
   );

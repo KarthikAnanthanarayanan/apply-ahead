@@ -711,7 +711,7 @@ test("a signed-in user with no resume fills in the basics, and their matches are
 test("the banner says the matches are being prepared on every tab, and that they're ready only once they are", async ({ page }) => {
   await matchedUser(page);
   let loading = true; // prepared already: the API's answer while they're being prepared stands in
-  await page.route("**/api/jobs/preparation", (route) => route.fulfill({ json: { loading } }));
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading } }));
   const listed: string[] = [];
   page.on("request", (request) => {
     if (/\/api\/jobs\/(yours|applied|more)/.test(request.url())) listed.push(request.url());
@@ -740,8 +740,8 @@ test("the banner says the matches are being prepared on every tab, and that they
   expect(await states()).toEqual(["busy"]);
   // The banner's asking doesn't load the lists again.
   const before = listed.length;
-  await page.waitForResponse("**/api/jobs/preparation");
-  await page.waitForResponse("**/api/jobs/preparation");
+  await page.waitForResponse("**/api/jobs/loading");
+  await page.waitForResponse("**/api/jobs/loading");
   expect(listed.length).toBe(before);
   loading = false;
   await expect(banner).toHaveAttribute("data-state", "done");

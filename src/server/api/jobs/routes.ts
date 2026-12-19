@@ -4,7 +4,7 @@ import type { ApiEnv, Services } from "../services.js";
 import { getApplied } from "./functions/applied.js";
 import { saveApplied } from "./functions/apply.js";
 import { getMore } from "./functions/more.js";
-import { getPreparation } from "./functions/preparation.js";
+import { getLoading } from "./functions/loading.js";
 import { postSeen } from "./functions/seen.js";
 import { getYours } from "./functions/yours.js";
 
@@ -22,13 +22,13 @@ export function publicJobsRoutes(services: Services): Hono<ApiEnv> {
 export function jobsRoutes(services: Services): Hono<ApiEnv> {
   const routes = new Hono<ApiEnv>();
   const listRate = rateLimit({ name: "match list", limit: 120, windowMs: 60_000 });
-  const preparationRate = rateLimit({ name: "preparation", limit: 120, windowMs: 60_000 });
+  const loadingRate = rateLimit({ name: "loading", limit: 120, windowMs: 60_000 });
   const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: 60_000 });
   const seenRate = rateLimit({ name: "seen", limit: 30, windowMs: 60_000 });
 
   routes.get("/jobs/yours", listRate, getYours(services));
   routes.get("/jobs/applied", listRate, getApplied(services));
-  routes.get("/jobs/preparation", preparationRate, getPreparation(services));
+  routes.get("/jobs/loading", loadingRate, getLoading(services));
   routes.post("/jobs/:jobId/applied", appliedRate, saveApplied(services, true));
   routes.delete("/jobs/:jobId/applied", appliedRate, saveApplied(services, false));
   routes.post("/jobs/seen", seenRate, jsonSizeLimit(8 * 1024), postSeen(services));

@@ -630,7 +630,7 @@ export default function App() {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
-      const now = await request<{ loading: boolean }>("/jobs/preparation", { token: readyToken }).catch(() => null);
+      const now = await request<{ loading: boolean }>("/jobs/loading", { token: readyToken }).catch(() => null);
       if (stopped) return;
       const ended = !!now && !now.loading && wereMatchesLoading.current;
       if (ended) await loadList(null);

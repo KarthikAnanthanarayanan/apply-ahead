@@ -51,7 +51,7 @@ describe("API auth", () => {
     ["POST", "/api/profile/confirm"],
     ["GET", "/api/jobs/yours"],
     ["GET", "/api/jobs/applied"],
-    ["GET", "/api/jobs/preparation"],
+    ["GET", "/api/jobs/loading"],
     ["GET", "/api/tailor/7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   ] as const) {
     it(`rejects ${method} ${path} without a token`, async () => {
@@ -480,11 +480,11 @@ describe("hardening", () => {
   });
 });
 
-describe("GET /api/jobs/preparation", () => {
+describe("GET /api/jobs/loading", () => {
   it("says whether the token's user's matches are still loading", async () => {
     const api = app({ areMatchesLoading: async (userId) => userId === "alice" });
     for (const user of ["alice", "bob"] as const) {
-      const res = await api.request("/api/jobs/preparation?userId=carol", { headers: auth(`${user}-token`) });
+      const res = await api.request("/api/jobs/loading?userId=carol", { headers: auth(`${user}-token`) });
       assert.equal(res.status, 200);
       assert.deepEqual(await res.json(), { loading: user === "alice" });
     }

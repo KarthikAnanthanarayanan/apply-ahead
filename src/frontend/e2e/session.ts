@@ -107,7 +107,7 @@ export async function confirmProfile(token: string, profile: object = PROFILE): 
     body: JSON.stringify(profile),
   });
   for (let i = 0; i < 240; i++) {
-    const { loading } = await callApi<{ loading: boolean }>("/jobs/preparation", { token });
+    const { loading } = await callApi<{ loading: boolean }>("/jobs/loading", { token });
     if (!loading) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }

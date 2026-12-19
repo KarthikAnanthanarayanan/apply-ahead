@@ -11,8 +11,8 @@ describe("MatchingBanner", () => {
   it("says the matches are being prepared, with no button", () => {
     const { container } = render(<MatchingBanner loading yours={null} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("busy");
-    expect(container.querySelector(".scan-msg")?.textContent).toBe("Preparing your matches");
-    expect(screen.getByRole("status").textContent).toBe("Preparing your matches");
+    expect(container.querySelector(".scan-msg")?.textContent).toBe("Loading your matches");
+    expect(screen.getByRole("status").textContent).toBe("Loading your matches");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
