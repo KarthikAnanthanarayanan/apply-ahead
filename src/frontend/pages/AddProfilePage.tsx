@@ -80,14 +80,6 @@ export function AddProfilePage({
             {open ? "Hide the basics" : "No resume handy? Fill in the basics"}
           </button>
         </div>
-        <div className="proof">
-          <strong>78%</strong>
-          <span>
-            of users landed their first interview
-            <br />
-            with AI-powered matching
-          </span>
-        </div>
       </div>
       {open && (
         <section ref={basics} className={`pcard basics${closing ? " closing" : ""}`} id="basics" aria-label="The basics">
