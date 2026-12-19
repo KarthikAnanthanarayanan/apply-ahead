@@ -45,8 +45,7 @@ export const requireSignIn: MiddlewareHandler = async (c, next) => {
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
-// Allows `limit` requests per window, which starts at the first request. Counted in memory, so each API process counts separately.
-// `key` says who to count by: the signed-in user unless given.
+// Enforces ratelimits
 export function rateLimit(name: string, limit: number, windowMs: number, key = (c: Context): string => c.get("userId")): MiddlewareHandler {
   const windows = new Map<string, { count: number; endsAt: number }>();
   return async (c, next) => {
@@ -67,11 +66,9 @@ export function rateLimit(name: string, limit: number, windowMs: number, key = (
   };
 }
 
-// The visitor's address. Each proxy adds the address it saw to the end of X-Forwarded-For, and visitors can fake the
-// start of it, so we count back from the end.
+// Get the client address based on the number of proxies and redirects
 export function clientAddress(c: Context): string {
-  // just becuasre the platform i host prod on uses that unified proxy, i need to enforce per user rate limits by backtracking using proxy hops
   const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS || 0); // how many proxies sit in front of the API
-  if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown";
+  if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown"; // only proxies store request in header so we can get directly here without it
   return c.req.header("x-forwarded-for")?.split(",").at(-proxyHops)?.trim() ?? "unknown";
 }
