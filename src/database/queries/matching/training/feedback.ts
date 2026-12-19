@@ -8,7 +8,7 @@ export async function recordJobsSeen(userId: string, jobIds: string[]): Promise<
        select job_id from job_matches where user_id = $1 and job_id = any ($2::uuid[]) order by job_id for update
      )
      update job_matches m
-     set seen_count = m.seen_count + 1, best_pos = least(m.best_pos, top.pos), feedback_at = now()
+     set seen_count = least(m.seen_count + 1, 32767), best_pos = least(m.best_pos, top.pos), feedback_at = now()
      from (select job_id, row_number() over (order by match_score desc, job_id desc) as pos
            from job_matches
            where user_id = $1 and applied_at is null and match_score is not null

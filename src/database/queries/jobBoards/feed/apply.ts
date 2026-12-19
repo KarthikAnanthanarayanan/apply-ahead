@@ -26,13 +26,20 @@ export async function loadAppliedRows(
   return rows;
 }
 
-// Saves a job to Applied, marking it as feedback for retraining; throws jobNotFound when the job or the user's profile doesn't exist.
+// Saves a job to Applied, marking it as feedback for retraining, at its place in Yours (null when it isn't there); throws jobNotFound when the job or the user's profile doesn't exist.
 export async function setApplied(userId: string, jobId: string): Promise<void> {
   const { rowCount } = await databasePool().query(
-    `insert into job_matches (user_id, job_id, applied_at, feedback_at)
-     select p.id, j.id, now(), now() from profiles p, jobs j where p.id = $1 and j.id = $2
+    `insert into job_matches as m (user_id, job_id, applied_at, feedback_at, best_pos)
+     select p.id, j.id, now(), now(),
+            (select least(yours.pos, 32767)
+             from (select job_id, row_number() over (order by match_score desc, job_id desc) as pos
+                   from job_matches
+                   where user_id = $1 and applied_at is null and match_score is not null) yours
+             where yours.job_id = $2)
+     from profiles p, jobs j where p.id = $1 and j.id = $2
      for key share of j -- waits for a nightly delete of the job, then finds it gone
-     on conflict (user_id, job_id) do update set applied_at = excluded.applied_at, feedback_at = now()`,
+     on conflict (user_id, job_id) do update set applied_at = excluded.applied_at, feedback_at = now(),
+       best_pos = least(m.best_pos, excluded.best_pos)`,
     [userId, jobId],
   );
   if (rowCount === 0) throw jobNotFound;

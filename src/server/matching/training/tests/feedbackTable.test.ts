@@ -83,12 +83,12 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     }
   });
 
-  it("records an Apply as feedback, and an Undo keeps the row as feedback, not applied", async () => {
+  it("records an Apply as feedback at its place in Yours, and an Undo keeps the row as feedback, not applied", async () => {
     const job = jobs[21]!; // 22nd, never seen
     await setApplied(user, job);
-    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: null, seen_count: 0, outcome: 1 });
+    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 1 }); // its place now: jobs[2] moved below it
     await clearApplied(user, job);
-    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: null, seen_count: 0, outcome: 0 });
+    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 0 });
     await assert.rejects(setApplied(user, randomUUID()), jobNotFound); // no such job: nothing
     assert.equal((await rows()).length, 21);
   });
