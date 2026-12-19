@@ -37,9 +37,25 @@ export async function closeDatabasePool(): Promise<void> {
   await closingPool?.end();
 }
 
+const HEAVY_QUERIES = 3; // at once, of DATABASE_CONNECTIONS: the rest answer everyone else meanwhile
+let heavyRunning = 0;
+const heavyWaiting: (() => void)[] = [];
+
 // Runs one statement with the planner told parallel workers cost nothing to start, so it reads a big table with every
-// worker the database allows instead of judging the table too small.
+// worker the database allows instead of judging the table too small. At most HEAVY_QUERIES run at once.
 export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
+  if (heavyRunning < HEAVY_QUERIES) heavyRunning++;
+  else await new Promise<void>((resolve) => heavyWaiting.push(resolve)); // the one finishing hands over its place
+  try {
+    return await runInParallel<R>(text, values);
+  } finally {
+    const next = heavyWaiting.shift();
+    if (next) next();
+    else heavyRunning--;
+  }
+}
+
+async function runInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
   const client = await openPool().connect();
   let broken = false;
   try {

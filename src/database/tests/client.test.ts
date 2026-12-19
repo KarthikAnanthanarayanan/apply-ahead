@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { setTimeout as sleep } from "node:timers/promises";
 import { after, describe, it } from "node:test";
 import pg from "pg";
-import { closeDatabasePool, databasePool, retrySave } from "../client.js";
+import { closeDatabasePool, databasePool, queryInParallel, retrySave } from "../client.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -21,6 +21,19 @@ describe("the database pool", { skip: !DATABASE_URL && "DATABASE_URL isn't set" 
     }
     const again = await databasePool().query<{ one: number }>("select 1 as one", []);
     assert.equal(again.rows[0]!.one, 1);
+  });
+});
+
+describe("queryInParallel", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  after(() => closeDatabasePool());
+
+  it("leaves connections for quick queries however many heavy ones are waiting", async () => {
+    const heavy = Array.from({ length: 8 }, () => queryInParallel("select pg_sleep(0.5)", []));
+    await sleep(100);
+    const started = Date.now();
+    await databasePool().query("select 1", []);
+    assert.ok(Date.now() - started < 300, `waited ${Date.now() - started}ms`);
+    assert.equal((await Promise.all(heavy)).length, 8);
   });
 });
 
