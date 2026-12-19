@@ -66,7 +66,6 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
         origin: corsOrigins,
         allowMethods: ["GET", "POST", "DELETE", "OPTIONS"], // options request is automatically sent by the browser to trigger middleware code
         allowHeaders: ["Authorization", "Content-Type"],
-        exposeHeaders: ["Retry-After"], // tells client to retry after x sec (something rate-limiter sends automatically)
       }),
     );
   }

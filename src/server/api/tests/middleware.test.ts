@@ -53,7 +53,6 @@ describe("rateLimit", () => {
     assert.equal((await post("alice")).status, 200);
     const third = await post("alice");
     assert.equal(third.status, 429);
-    assert.equal(third.headers.get("retry-after"), "1");
     assert.match(((await third.json()) as { error: string }).error, /Too many upload requests/);
 
     assert.equal((await post("bob")).status, 200);

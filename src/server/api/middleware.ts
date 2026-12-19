@@ -47,21 +47,14 @@ export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
 
 // Enforces ratelimits
 export function rateLimit(name: string, limit: number, windowMs: number): MiddlewareHandler {
-  const windows = new Map<string, { count: number; endsAt: number }>();
+  const counts = new Map<string, number>(); // requests so far, per user or IP address
+
   return async (c, next) => {
-    const requester = c.get("userId") ?? clientAddress(c); // the signed-in user, or the IP address before sign-in
-    let window = windows.get(requester);
-    if (!window) {
-      window = { count: 0, endsAt: Date.now() + windowMs };
-      windows.set(requester, window);
-      setTimeout(() => windows.delete(requester), windowMs).unref(); // unref: doesn't hold up a shutdown
-    }
-    window.count++;
-    if (window.count > limit) {
-      const seconds = Math.max(1, Math.ceil((window.endsAt - Date.now()) / 1000));
-      c.header("Retry-After", String(seconds));
-      return c.json({ error: `Too many ${name} requests. Try again in ${seconds} seconds.` }, 429);
-    }
+    const requester = c.get("userId") ?? clientAddress(c); // the signed-in user, or the IP address before sign-in (IP used as a fallback for non-signed in users)
+    const count = (counts.get(requester) ?? 0) + 1;
+    counts.set(requester, count);
+    if (count === 1) setTimeout(() => counts.delete(requester), windowMs).unref(); // back to 0 when the time is up (unref: doesn't hold up a shutdown)
+    if (count > limit) return c.json({ error: `Too many ${name} requests. Try again later.` }, 429);
     await next();
   };
 }
