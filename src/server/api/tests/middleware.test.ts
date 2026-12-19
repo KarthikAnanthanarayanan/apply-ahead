@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { clientAddressReader, readPublicKeys, userIdFromToken, rateLimit } from "../middleware.js";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Hono } from "hono";
-import type { ApiEnv } from "../app.js";
+import type { ApiEnv } from "../services.js";
 
 const NOW = Date.now();
 const pair = () => generateKeyPairSync("ec", { namedCurve: "P-256" });

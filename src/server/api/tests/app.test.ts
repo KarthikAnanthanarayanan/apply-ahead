@@ -5,8 +5,9 @@ import { listYours } from "../../jobBoards/feed/matchFeed.js";
 import type { ResumeStatus } from "../../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
 import { jobNotFound } from "../../../database/queries/jobBoards/feed/apply.js";
-import { createApp, readCorsOrigins, type SignedInServices, type PublicServices } from "../app.js";
+import { createApp, readCorsOrigins } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
+import type { PublicServices, SignedInServices } from "../services.js";
 
 const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
 const RESUMES: Record<string, ResumeStatus> = {

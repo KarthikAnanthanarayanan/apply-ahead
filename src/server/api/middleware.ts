@@ -1,8 +1,9 @@
 import { createPublicKey, verify, type KeyObject } from "node:crypto";
 import type { Context, MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { requireEnv } from "../../env/server.js";
-import type { ApiEnv } from "./app.js";
+import type { ApiEnv, SignedInServices } from "./services.js";
 
 // Supabase signs its access tokens with an ES256 key whose public half is SUPABASE_JWT_KEYS (the project's
 // /auth/v1/.well-known/jwks.json), so a token is checked here without a request to Supabase Auth. A public key can
@@ -47,6 +48,26 @@ export async function userIdFromToken(token: string, keys: PublicKeysById): Prom
 
 // The claims of a token userIdFromToken has already verified, such as email and user_metadata; empty when it can't be read.
 export const tokenClaims = (token: string): Record<string, unknown> => decodeTokenPart(token.split(".")[1] ?? "") ?? {};
+
+// The user id of the request's bearer token, or null without a valid one.
+export async function tokenUserId(c: Context<ApiEnv>, userIdFromToken: SignedInServices["userIdFromToken"]): Promise<string | null> {
+  const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
+  return scheme.toLowerCase() === "bearer" && token ? await userIdFromToken(token) : null;
+}
+
+// Lets only a signed-in user through, setting userId from their verified token; anyone else gets 401.
+export function requireSignIn(userIdFromToken: SignedInServices["userIdFromToken"]): MiddlewareHandler<ApiEnv> {
+  return async (c, next) => {
+    const userId = await tokenUserId(c, userIdFromToken);
+    if (!userId) return c.json({ error: "Sign in to continue." }, 401);
+    c.set("userId", userId);
+    await next();
+  };
+}
+
+// Stops reading a JSON body past maxSize bytes.
+export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
+  bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
 // Rate limit every user who runs on 1 API process
 export function rateLimit({
