@@ -4,10 +4,9 @@ import { clearApplied, jobNotFound, setApplied } from "../../../../database/quer
 import { countMatches } from "../../../../database/queries/jobBoards/feed/matches.js";
 import { MIN_YOURS } from "../../../matching/matching/matchingSql.js";
 import { scoreMatches } from "../../../matching/matching/scoreMatches.js";
-import type { ApiEnv } from "../../middleware.js";
 
 // POST /jobs/:jobId/applied marks a job applied; DELETE moves it back.
-export const saveApplied = (applied: boolean) => async (c: Context<ApiEnv>) => {
+export const saveApplied = (applied: boolean) => async (c: Context) => {
   const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
   if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
   const userId = c.get("userId");

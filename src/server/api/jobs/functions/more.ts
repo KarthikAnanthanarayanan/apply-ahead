@@ -1,10 +1,10 @@
 import type { Context } from "hono";
 import { listFeed } from "../../../jobBoards/feed/listFeed.js";
-import { tokenUserId, type ApiEnv } from "../../middleware.js";
+import { tokenUserId } from "../../middleware.js";
 
 // GET /jobs/more
 // Newest first: every job for a visitor, the jobs not matched to them for a signed-in user.
-export async function getMore(c: Context<ApiEnv>) {
+export async function getMore(c: Context) {
   const userId = await tokenUserId(c);
 
   // Token did not produce a user but a token was sent (e.g. expired tokens etc.)

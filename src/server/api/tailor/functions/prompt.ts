@@ -1,11 +1,11 @@
 import type { Context } from "hono";
 import { z } from "zod";
 import { tailorResume } from "../../../tailor/tailor.js";
-import { tokenClaims, type ApiEnv } from "../../middleware.js";
+import { tokenClaims } from "../../middleware.js";
 
 // GET /tailor/:jobId
 // The prompt for tailoring the user's resume to the job, with links that open it in ChatGPT and Claude.
-export async function getPrompt(c: Context<ApiEnv>) {
+export async function getPrompt(c: Context) {
   const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
   if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
   const tailored = await tailorResume(c.get("userId"), parsedJobId.data, tokenClaims(c));

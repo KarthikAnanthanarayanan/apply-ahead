@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { claimsOf, signToken } from "./fakes.js";
-import type { ApiEnv } from "../middleware.js";
 
 const { clientAddress, rateLimit, userIdFromToken } = await import("../middleware.js");
 
@@ -37,8 +36,8 @@ describe("userIdFromToken", () => {
   });
 });
 
-const limited = new Hono<ApiEnv>();
-limited.use("*", async (c, next) => {
+const limited = new Hono();
+limited.use("*", async (c: Context, next) => {
   c.set("userId", c.req.header("x-test-user")!);
   await next();
 });
@@ -68,7 +67,7 @@ describe("rateLimit", () => {
 
 async function seenAddress(hops: number, forwarded: string) {
   process.env.TRUSTED_PROXY_HOPS = String(hops);
-  const api = new Hono<ApiEnv>().get("/", (c) => c.text(clientAddress(c)));
+  const api = new Hono().get("/", (c) => c.text(clientAddress(c)));
   const connection = { incoming: { socket: { remoteAddress: "9.9.9.9" } } };
   return (await api.request("/", { headers: { "x-forwarded-for": forwarded } }, connection)).text();
 }

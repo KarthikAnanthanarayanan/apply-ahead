@@ -4,13 +4,12 @@ import { z } from "zod";
 import { uploadResume } from "../../../matching/profile/parsing/uploadResume.js";
 import { PARSE_RESUME } from "../../../worker/queues.js";
 import { queueForUser } from "../../../worker/userJobs.js";
-import type { ApiEnv } from "../../middleware.js";
 
 const UploadSchema = z.object({ file: z.instanceof(File) });
 
 // POST /resume
 // uploadResume checks the file's type, size and the day's parses, then queues the parsing for the worker.
-export const postResume = (boss: PgBoss) => async (c: Context<ApiEnv>) => {
+export const postResume = (boss: PgBoss) => async (c: Context) => {
   const upload = UploadSchema.safeParse(await c.req.parseBody().catch(() => ({})));
   if (!upload.success) return c.json({ error: z.prettifyError(upload.error) }, 400);
   const bytes = new Uint8Array(await upload.data.file.arrayBuffer());

@@ -4,54 +4,50 @@ import { bodyLimit } from "hono/body-limit";
 import { decode, verify } from "hono/jwt";
 import { requireEnv } from "../../env/server.js";
 
-// requireSignIn sets userId from the checked token, and it is the only user id a route may use.
-export type ApiEnv = { Variables: { userId: string } };
-
 // 1. SIGN-IN
-// Supabase signs each token with its private key. We check that with its public key, without calling Supabase.
 const publicKey = JSON.parse(requireEnv("SUPABASE_JWT_KEYS")[0]).keys[0];
 
-// The user a token belongs to, or null if it's forged, expired or not a signed-in user's.
 export async function userIdFromToken(token: string): Promise<string | null> {
   try {
     // iat (issued at) isn't checked: if our clock is a second behind Supabase's, a brand new token would be refused.
     const claims = await verify(token, publicKey, { alg: "ES256", iat: false });
-    return claims.role === "authenticated" ? (claims.sub as string) : null;
+    return claims.role === "authenticated" ? (claims.sub as string) : null; // if JWT is authenticated by the public key, then return userId (claims.sub)
   } catch {
     return null;
   }
 }
 
 // The header is "Authorization: Bearer <token>".
-const readToken = (c: Context<ApiEnv>) => c.req.header("authorization")?.split(" ")[1];
+const readToken = (c: Context) => c.req.header("authorization")?.split(" ")[1];
 
-export async function tokenUserId(c: Context<ApiEnv>): Promise<string | null> {
-  const token = readToken(c);
+// get token id from above
+export async function tokenUserId(c: Context): Promise<string | null> {
+  const token = readToken(c); // get bearer token to verify + extract userId
   return token ? userIdFromToken(token) : null;
 }
+// eyJhbGci… . eyJzdWIiOiIzZjJh…  . sig
+//            ↓ decode (base64 → JSON)
+// { sub: "3f2a…", email: "alice@example.com", user_metadata: { full_name: "Alice …" }, … }
+export const tokenClaims = (c: Context) => decode(readToken(c)!).payload; // for resume extracting user details from token
 
-// What the token says about the user. Only use it after requireSignIn: this doesn't check the token.
-export const tokenClaims = (c: Context<ApiEnv>) => decode(readToken(c)!).payload;
-
-export const requireSignIn: MiddlewareHandler<ApiEnv> = async (c, next) => {
+// Saves the checked token's userId, which routes read with c.get("userId"): the only user id a route may use.
+export const requireSignIn: MiddlewareHandler = async (c, next) => {
+  // Hono passes in ctx and next based on order it is defined in app
   const userId = await tokenUserId(c);
   if (!userId) return c.json({ error: "Sign in to continue." }, 401);
+
   c.set("userId", userId);
   await next();
 };
 
 // 2. LIMITS
+// just for size limit for data in requests
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
 // Allows `limit` requests per window, which starts at the first request. Counted in memory, so each API process counts separately.
 // `key` says who to count by: the signed-in user unless given.
-export function rateLimit(
-  name: string,
-  limit: number,
-  windowMs: number,
-  key = (c: Context<ApiEnv>): string => c.get("userId"),
-): MiddlewareHandler<ApiEnv> {
+export function rateLimit(name: string, limit: number, windowMs: number, key = (c: Context): string => c.get("userId")): MiddlewareHandler {
   const windows = new Map<string, { count: number; endsAt: number }>();
   return async (c, next) => {
     const requester = key(c);
@@ -73,7 +69,7 @@ export function rateLimit(
 
 // The visitor's address. Each proxy adds the address it saw to the end of X-Forwarded-For, and visitors can fake the
 // start of it, so we count back from the end.
-export function clientAddress(c: Context<ApiEnv>): string {
+export function clientAddress(c: Context): string {
   // just becuasre the platform i host prod on uses that unified proxy, i need to enforce per user rate limits by backtracking using proxy hops
   const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS || 0); // how many proxies sit in front of the API
   if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown";

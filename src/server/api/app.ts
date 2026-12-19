@@ -11,7 +11,7 @@ import { getLoading } from "./jobs/functions/loading.js";
 import { getMore } from "./jobs/functions/more.js";
 import { postSeen } from "./jobs/functions/seen.js";
 import { getYours } from "./jobs/functions/yours.js";
-import { clientAddress, jsonSizeLimit, rateLimit, requireSignIn, type ApiEnv } from "./middleware.js";
+import { clientAddress, jsonSizeLimit, rateLimit, requireSignIn } from "./middleware.js";
 import { postConfirm } from "./profile/functions/confirm.js";
 import { getProfile } from "./profile/functions/profile.js";
 import { getResumeStatus } from "./resume/functions/status.js";
@@ -44,8 +44,8 @@ export function readCorsOrigins(corsOriginsSetting: string | undefined): string[
   return origins;
 }
 
-export function createApp(boss: PgBoss, corsOrigins: string[]): Hono<ApiEnv> {
-  const app = new Hono<ApiEnv>();
+export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
+  const app = new Hono();
 
   app.use("/api/*", compress()); // zips the data for lower CPU usage
   app.use(
