@@ -35,7 +35,7 @@ sims as (
          1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
   from jobs j
   left join title_embeddings te on te.title = j.clean_title
-  where j.summary_embedding is not null
+  where j.summary_embedding is not null and j.apply_url is distinct from '' -- '': closed
 ),
 
 -- 2. User's resume similarity baseline (1 row across all jobs)

@@ -177,7 +177,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   before(async () => {
     await client.connect();
     await q("begin");
-    await q(`create temporary table jobs (id uuid primary key, summary_embedding halfvec(128), content_embedding vector(768),
+    await q(`create temporary table jobs (id uuid primary key, apply_url text, summary_embedding halfvec(128), content_embedding vector(768),
              level text, clean_title text, employment_type text) on commit drop`);
     await q("create temporary table title_embeddings (title text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");

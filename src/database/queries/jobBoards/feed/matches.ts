@@ -24,7 +24,7 @@ export async function loadYoursRows(
      from job_matches m
      join jobs j on j.id = m.job_id
      where ${PASSES_FILTERS}
-       and m.user_id = $5 and m.applied_at is null and m.match_score is not null
+       and m.user_id = $5 and m.applied_at is null and m.match_score is not null and j.apply_url is distinct from ''
        and ($7::uuid is null or (m.match_score, m.job_id) < ($6::smallint, $7))
      order by m.match_score desc, m.job_id desc
      limit $8`,
@@ -46,14 +46,14 @@ export async function countMatches(userId: string): Promise<number> {
 export async function countMatchViews(userId: string, filters: JobFilters): Promise<{ yours: number; more: number; applied: number }> {
   const { rows } = await databasePool().query<{ yours: number; more: number; applied: number }>(
     `with mine as (
-       select m.applied_at
+       select m.applied_at, j.apply_url is distinct from '' as open
        from job_matches m
        join jobs j on j.id = m.job_id
        where ${PASSES_FILTERS}
          and m.user_id = $5 and (m.match_score is not null or m.applied_at is not null)
      )
-     select (select count(*)::int from mine where applied_at is null) as yours,
-            (select count(*)::int from jobs j where ${PASSES_FILTERS}) - (select count(*)::int from mine) as more,
+     select (select count(*)::int from mine where applied_at is null and open) as yours,
+            (select count(*)::int from jobs j where ${PASSES_FILTERS} and j.apply_url is distinct from '') - (select count(*)::int from mine where open) as more,
             (select count(*)::int from mine where applied_at is not null) as applied`,
     [filters.words, filters.states, filters.modes, filters.types, userId],
   );

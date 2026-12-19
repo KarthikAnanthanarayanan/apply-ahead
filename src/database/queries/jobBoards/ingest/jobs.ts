@@ -21,7 +21,7 @@ export async function loadStoredJobs(companyId: string, withDescriptions = false
   }>(
     `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
      from jobs
-     where company_id = $1`,
+     where company_id = $1 and apply_url is distinct from ''`,
     [companyId],
   );
   return new Map(
@@ -69,9 +69,19 @@ export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<void> 
   );
 }
 
-// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
+// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists. One a user applied to stays
+// for their Applied, with an empty apply_url, which marks it closed: it's listed nowhere else.
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
-  await databasePool().query(`delete from jobs where company_id = $1 and board_job_id = any ($2::text[])`, [companyId, boardJobIds]);
+  await databasePool().query(
+    `delete from jobs j
+     where company_id = $1 and (board_job_id = any ($2::text[]) or apply_url = '') -- '': closed earlier
+       and not exists (select 1 from job_matches m where m.job_id = j.id and m.applied_at is not null)`,
+    [companyId, boardJobIds],
+  );
+  await databasePool().query(`update jobs set apply_url = '' where company_id = $1 and board_job_id = any ($2::text[])`, [
+    companyId,
+    boardJobIds,
+  ]);
 }
 
 // finds jobs with no content embedding yet and uses cache logic

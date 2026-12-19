@@ -43,7 +43,7 @@ export async function loadFeedRows(
             to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
             (select t.ai from tailored_jobs t where t.user_id = $5 and t.job_id = j.id) as tailored_in
      from jobs j
-     where ${PASSES_FILTERS}
+     where ${PASSES_FILTERS} and j.apply_url is distinct from ''
        and ($5::uuid is null
             or not exists (select 1 from job_matches m where m.user_id = $5 and m.job_id = j.id
                              and (m.match_score is not null or m.applied_at is not null)))
@@ -57,20 +57,18 @@ export async function loadFeedRows(
 
 // Total number of jobs in others feed as per these filters (signed out)
 export async function countFeed(filters: JobFilters): Promise<number> {
-  const { rows } = await databasePool().query<{ n: number }>(`select count(*)::int as n from jobs j where ${PASSES_FILTERS}`, [
-    filters.words,
-    filters.states,
-    filters.modes,
-    filters.types,
-  ]);
+  const { rows } = await databasePool().query<{ n: number }>(
+    `select count(*)::int as n from jobs j where ${PASSES_FILTERS} and j.apply_url is distinct from ''`,
+    [filters.words, filters.states, filters.modes, filters.types],
+  );
   return rows[0]!.n;
 }
 
 // The landing page's stats like jobs and boards,
 export async function loadStats(): Promise<{ jobs: number; employers: number }> {
   const { rows } = await databasePool().query<{ jobs: number; employers: number }>(
-    `select (select count(*)::int from jobs) as jobs,
-            (select count(distinct company_name)::int from jobs) as employers`,
+    `select (select count(*)::int from jobs where apply_url is distinct from '') as jobs,
+            (select count(distinct company_name)::int from jobs where apply_url is distinct from '') as employers`,
   );
   return rows[0]!;
 }

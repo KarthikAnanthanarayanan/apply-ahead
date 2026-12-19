@@ -1,4 +1,5 @@
 import { databasePool } from "../../client.js";
+import { deleteCompanyJobsById } from "./ingest/jobs.js";
 import type { Company } from "../../../server/jobBoards/ingest/ingestJobs.js";
 
 // loads company data for sending to the board specific queues
@@ -46,5 +47,15 @@ export async function recordFetchFailure(companyId: string): Promise<void> {
 
 // Prosple is never deleted: it's a default board (added by a migration), not one discovery finds, so it wouldn't come back.
 export async function deleteCompaniesWithFetchFailures(minFailures: number): Promise<void> {
-  await databasePool().query(`delete from companies where fetch_failures >= $1 and job_board <> 'prosple'`, [minFailures]);
+  const { rows } = await databasePool().query<{ id: string; jobs: string[] }>(
+    `select c.id, array(select board_job_id from jobs where company_id = c.id) as jobs
+     from companies c
+     where fetch_failures >= $1 and job_board <> 'prosple'`,
+    [minFailures],
+  );
+  // One with a job a user applied to keeps that job, so it stays too (and is fetched again each night).
+  for (const company of rows) await deleteCompanyJobsById(company.id, company.jobs);
+  await databasePool().query(`delete from companies c where id = any ($1) and not exists (select 1 from jobs where company_id = c.id)`, [
+    rows.map((company) => company.id),
+  ]);
 }

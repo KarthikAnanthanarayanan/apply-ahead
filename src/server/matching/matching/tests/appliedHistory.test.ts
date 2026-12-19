@@ -4,7 +4,10 @@ import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
 import { clearApplied, jobNotFound, setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
+import { countFeed } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { countMatchViews } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { deleteCompaniesWithFetchFailures } from "../../../../database/queries/jobBoards/companies.js";
+import { deleteCompanyJobsById } from "../../../../database/queries/jobBoards/ingest/jobs.js";
 import { recordTailored } from "../../../../database/queries/tailor/tailor.js";
 
 const { DATABASE_URL } = process.env;
@@ -70,6 +73,45 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   it("doesn't save or clear a job that doesn't exist", async () => {
     await assert.rejects(setApplied(other, randomUUID()), jobNotFound);
     await assert.rejects(clearApplied(other, randomUUID()), jobNotFound);
+  });
+
+  it("keeps a closed job for those who applied to it, only in their Applied, also when its company goes", async () => {
+    const board = `test-closed-${user}`;
+    const company = await client.query(
+      "insert into companies (name, job_board, company_board_id) values ('Test', 'ashby', $1) returning id",
+      [board],
+    );
+    const companyId: string = company.rows[0].id;
+    const left = async () =>
+      (await client.query("select board_job_id, apply_url from jobs where company_id = $1 order by board_job_id", [companyId])).rows;
+    try {
+      const added = await client.query<{ id: string }>(
+        `insert into jobs (company_id, board_job_id, title, apply_url)
+         select $1, n, $2, 'https://example.com' from unnest('{1,2,3}'::text[]) n returning id`,
+        [companyId, board],
+      );
+      const filters = { words: [board], states: null, modes: null, types: null };
+      await setApplied(other, added.rows[0]!.id);
+      assert.deepEqual(await countMatchViews(other, filters), { yours: 0, more: 2, applied: 1 });
+
+      await deleteCompanyJobsById(companyId, ["1", "2"]);
+      assert.deepEqual(await left(), [
+        { board_job_id: "1", apply_url: "" },
+        { board_job_id: "3", apply_url: "https://example.com" },
+      ]);
+      assert.deepEqual(await countMatchViews(other, filters), { yours: 0, more: 1, applied: 1 });
+      assert.equal(await countFeed(filters), 1);
+
+      await client.query("update companies set fetch_failures = 32000 where id = $1", [companyId]);
+      await deleteCompaniesWithFetchFailures(32_000);
+      assert.deepEqual(await left(), [{ board_job_id: "1", apply_url: "" }]);
+
+      await clearApplied(other, added.rows[0]!.id);
+      await deleteCompaniesWithFetchFailures(32_000);
+      assert.equal((await client.query("select 1 from companies where id = $1", [companyId])).rowCount, 0);
+    } finally {
+      await client.query("delete from companies where id = $1", [companyId]);
+    }
   });
 
   it("treats a job that closes while it's being saved as one that doesn't exist", async () => {
