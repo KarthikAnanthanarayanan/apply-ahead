@@ -117,7 +117,11 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404)); // route not found, has a callback functions for each request to handle errors appropriately
-  app.onError((_err, c) => c.json({ error: "Something went wrong. Please try again." }, 500)); // catch all for db, gemini issues etc.
+  // catch all for db, gemini issues etc.: the real error is logged, the user only sees a general one
+  app.onError((err, c) => {
+    console.error(`${c.req.method} ${c.req.path} failed:`, err);
+    return c.json({ error: "Something went wrong. Please try again." }, 500);
+  });
 
   return app;
 }
