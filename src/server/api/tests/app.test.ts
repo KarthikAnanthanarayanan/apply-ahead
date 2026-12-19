@@ -203,6 +203,19 @@ describe("POST /api/profile/confirm", () => {
     assert.equal(calls[0]![0], "alice");
   });
 
+  it("refuses a user deleted since they signed in", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const gone = new Error(
+      'Could not save profile: insert or update on table "profiles" violates foreign key constraint "profiles_id_fkey"',
+    );
+    const res = await app({ confirmProfile: async () => Promise.reject(gone) }).request("/api/profile/confirm", {
+      method: "POST",
+      headers: { ...auth("alice-token"), "content-type": "application/json" },
+      body: "{}",
+    });
+    assert.deepEqual([res.status, await res.json()], [401, { error: "Sign in to continue." }]);
+  });
+
   it("rejects an oversized body", async () => {
     const res = await app().request("/api/profile/confirm", {
       method: "POST",
