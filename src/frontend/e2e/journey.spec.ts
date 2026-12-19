@@ -750,6 +750,39 @@ test("the banner says the matches are being prepared on every tab, and that they
   await expect(page.locator("article.job").first()).toBeVisible();
 });
 
+test("a laptop woken the next day with Jobs open shows Yours refilled, without a reload", async ({ page }) => {
+  await page.clock.install();
+  const token = await matchedUser(page);
+  await page.goto("/");
+  await expect(page.getByRole("tab", { name: /Yours/ })).toHaveAttribute("aria-selected", "true");
+  const [best] = await everyId("/jobs/yours", token);
+  const card = page.locator(`article.job[data-id="${best}"]`);
+  await expect(card).toBeVisible();
+  const { error } = await admin.from("job_matches").delete().eq("user_id", madeUsers.at(-1)!);
+  if (error) throw error;
+  const { error: staleError } = await admin.from("profiles").update({ scored_at: null }).eq("id", madeUsers.at(-1)!);
+  if (staleError) throw staleError;
+  const listed = page.waitForResponse((response) => response.url().includes("/api/jobs/yours"));
+  await page.clock.fastForward("08:00:00");
+  expect(((await (await listed).json()) as { matches: { jobId: string }[] }).matches[0]!.jobId).toBe(best);
+  await expect(card).toBeVisible();
+});
+
+test("coming back to the page after a long time keeps the profile's unsaved edits", async ({ page }) => {
+  await page.clock.install();
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  const bar = page.getByRole("region", { name: "Actions" });
+  await expect(bar).toContainText("You have unsaved changes");
+  const loaded = page.waitForResponse((response) => response.url().endsWith("/api/profile"));
+  await page.clock.fastForward("08:00:00");
+  expect((await loaded).status()).toBe(200);
+  await page.waitForTimeout(500);
+  await expect(bar).toContainText("You have unsaved changes");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+});
+
 // When things go wrong.
 
 test("a session that expired and can't be renewed opens as a visitor, ready to log in again", async ({ page }) => {

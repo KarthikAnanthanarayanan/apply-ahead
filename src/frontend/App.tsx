@@ -17,6 +17,7 @@ import { shownCards } from "./features/jobs/JobCard";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./features/profile/ParsingDialog";
 import { SESSION_KEY_PATTERN, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
+import { watchAway } from "./lib/away";
 import { introState, endIntro, startIntro } from "./lib/cinematicIntro";
 import { initialsOf } from "./lib/format";
 import { prefersReducedMotion, wait } from "./lib/reducedMotion";
@@ -854,18 +855,22 @@ export default function App() {
   }, []);
 
   // Signed in: loads the profile, or the newest parsed resume to review.
+  const accountLoadedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!authReady) return;
     if (!userId || !token) {
+      accountLoadedFor.current = null;
       resetSignedOut();
       setAccountLoaded(true);
       return;
     }
+    if (accountLoadedFor.current === userId) return;
     let cancelled = false;
     void (async () => {
       try {
         const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", { token }), fetchLatestResume(token)]);
         if (cancelled) return;
+        accountLoadedFor.current = userId;
         setSavedProfile(loadedProfile);
         setResume(latestResume);
         const fromResume = latestResume?.status === "ready" ? latestResume.profile : null;
@@ -888,6 +893,21 @@ export default function App() {
       cancelled = true;
     };
   }, [authReady, userId, token, resetSignedOut, showToast]);
+
+  const refreshAfterAway = useCallback(async () => {
+    if (accountLoadedFor.current) {
+      const { data, error } = await (await loadSupabase()).auth.getSession();
+      if (error) throw error;
+      if (data.session) {
+        const saves = profileSaves.current;
+        const saved = await request<SavedProfile>("/profile", { token: data.session.access_token });
+        if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves) setSavedProfile(saved);
+      }
+    }
+    while (flyingJobs.current.size) await wait(100);
+    if (viewNow.current === "jobs") await loadList(null);
+  }, [loadList]);
+  useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
 
   // --- dialogs
 
