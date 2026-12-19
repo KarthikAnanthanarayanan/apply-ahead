@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { listApplied } from "../../jobBoards/feed/appliedFeed.js";
+import { MIN_YOURS } from "../../matching/matching/matchingSql.js";
 import { listYours } from "../../jobBoards/feed/matchFeed.js";
 import type { ResumeStatus } from "../../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
@@ -25,6 +26,7 @@ function app(overrides: Partial<Services> = {}, options: Parameters<typeof creat
       listYours: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       setApplied: async () => {},
+      countYours: async () => MIN_YOURS,
       topUpYours: async () => {},
       recordJobsSeen: async () => {},
       loadProfile: async () => ({ profile: null, matches: 0 }),
@@ -273,15 +275,6 @@ describe("GET /api/jobs/yours and /applied", () => {
     assert.deepEqual([undo.status, await undo.text()], [204, ""]);
     for (const method of ["POST", "DELETE"])
       assert.equal((await api.request(`/api/jobs/${job}/applied`, { method, headers: auth("bob-token") })).status, 404);
-  });
-
-  it("still saves the move when scoring again fails", async () => {
-    const job = "00000000-0000-4000-8000-000000000003";
-    const failing = app({ topUpYours: async () => Promise.reject(new Error("down")) });
-    for (const method of ["POST", "DELETE"]) {
-      const res = await failing.request(`/api/jobs/${job}/applied`, { method, headers: auth("alice-token") });
-      assert.deepEqual([res.status, await res.text()], [204, ""]);
-    }
   });
 
   it("needs a job id to mark a match", async () => {
@@ -541,22 +534,76 @@ function postSeen(recordJobsSeen: Services["recordJobsSeen"], body: unknown) {
 describe("feedback for retraining", () => {
   const JOB = "00000000-0000-4000-8000-000000000001";
 
-  it("tops Yours up after Apply, Undo and Move back by matching the signed-in user again", async () => {
-    const queued: string[] = [];
-    const api = app({ topUpYours: async (userId) => void queued.push(userId) });
-    await api.request(`/api/jobs/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
-    await api.request(`/api/jobs/${JOB}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual(queued, ["alice", "alice"]);
+  const move = (api: ReturnType<typeof app>, method: "POST" | "DELETE") =>
+    api.request(`/api/jobs/${JOB}/applied`, { method, headers: auth("alice-token") });
+  const background = () => new Promise((resolve) => setImmediate(resolve)); // lets what wasn't awaited run
+
+  it("doesn't top Yours up when applying leaves it at its minimum or more", async () => {
+    for (const yours of [MIN_YOURS, MIN_YOURS + 1]) {
+      const toppedUp: string[] = [];
+      const api = app({ countYours: async () => yours, topUpYours: async (userId) => void toppedUp.push(userId) });
+      assert.equal((await move(api, "POST")).status, 204);
+      await background();
+      assert.deepEqual(toppedUp, []);
+    }
+  });
+
+  it("tops Yours up once when applying leaves it under its minimum, without the answer waiting for it", async () => {
+    const toppedUp: string[] = [];
+    const api = app({
+      countYours: async () => MIN_YOURS - 1,
+      topUpYours: (userId) => {
+        toppedUp.push(userId);
+        return new Promise(() => {}); // never finishes: an answer that waited for it would never come
+      },
+    });
+    const res = await move(api, "POST");
+    assert.deepEqual([res.status, await res.text()], [204, ""]);
+    await background();
+    assert.deepEqual(toppedUp, ["alice"]);
+  });
+
+  it("doesn't top Yours up, or count it, when a job is moved back", async () => {
+    const asked: string[] = [];
+    const api = app({
+      countYours: async () => (asked.push("count"), 0),
+      topUpYours: async () => void asked.push("top up"),
+    });
+    const res = await move(api, "DELETE");
+    assert.deepEqual([res.status, await res.text()], [204, ""]);
+    await background();
+    assert.deepEqual(asked, []);
+  });
+
+  it("still saves the apply when counting or topping up fails, and logs whose it was", async (t) => {
+    const logged = t.mock.method(console, "error", () => {});
+    const down = new Error("down");
+    for (const failing of [
+      { countYours: async () => 0, topUpYours: async () => Promise.reject(down) },
+      { countYours: async () => Promise.reject(down) },
+    ]) {
+      logged.mock.resetCalls();
+      const res = await move(app(failing), "POST");
+      assert.deepEqual([res.status, await res.text()], [204, ""]);
+      await background();
+      assert.equal(logged.mock.callCount(), 1);
+      const [message, err] = logged.mock.calls[0]!.arguments as [string, unknown];
+      assert.match(message, /alice/);
+      assert.equal(err, down);
+    }
   });
 
   it("tops nothing up for a job that isn't open", async () => {
     const queued: string[] = [];
-    const res = await app({
+    const api = app({
       setApplied: async () => {
         throw jobNotFound;
       },
+      countYours: async () => 0,
       topUpYours: async (userId) => void queued.push(userId),
-    }).request(`/api/jobs/${JOB}/applied`, { method: "POST", headers: auth("alice-token") });
+    });
+    const res = await move(api, "POST");
+    await background();
     assert.deepEqual([res.status, queued], [404, []]);
   });
 

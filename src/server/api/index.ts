@@ -42,6 +42,7 @@ const app = createApp(
     listYours,
     listApplied,
     setApplied: (userId, jobId, applied) => (applied ? setApplied(userId, jobId) : clearApplied(userId, jobId)),
+    countYours: countMatches,
     topUpYours: scoreMatches,
     recordJobsSeen,
     // Opening the app: a user whose matches are stale is scored first.

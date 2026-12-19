@@ -17,7 +17,8 @@ export interface Services {
   listApplied: (userId: string, query: Query) => Promise<MatchPage>;
   // Applies or moves back; throws jobNotFound when the job doesn't exist.
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<void>;
-  // Scores the user again, so Yours is back to its size rule after a job leaves or rejoins it.
+  countYours: (userId: string) => Promise<number>; // scored and not applied to
+  // Scores the user again, so Yours is back to its size rule after applying leaves it short.
   topUpYours: (userId: string) => Promise<unknown>;
   recordJobsSeen: (userId: string, jobIds: string[]) => Promise<void>; // only those in the top 20 of Yours count
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>; // matches: the jobs in Yours
