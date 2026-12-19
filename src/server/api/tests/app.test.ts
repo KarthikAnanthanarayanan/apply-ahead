@@ -537,6 +537,23 @@ describe("feedback for retraining", () => {
     assert.deepEqual(toppedUp, ["alice"]);
   });
 
+  it("tops a user up once more, not once each, for the jobs applied to while topping them up", async () => {
+    const runs: (() => void)[] = [];
+    const api = app({ countMatches: async () => MIN_YOURS - 1, scoreMatches: () => new Promise<void>((done) => runs.push(done)) });
+    for (let i = 0; i < 5; i++) await move(api, "POST");
+    await background();
+    assert.equal(runs.length, 1);
+    runs[0]!();
+    await background();
+    assert.equal(runs.length, 2); // for the applies the first run may have missed
+    runs[1]!();
+    await background();
+    assert.equal(runs.length, 2);
+    await move(api, "POST");
+    await background();
+    assert.equal(runs.length, 3);
+  });
+
   it("doesn't top Yours up, or count it, when a job is moved back", async () => {
     const asked: string[] = [];
     const api = app({
