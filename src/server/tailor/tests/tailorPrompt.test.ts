@@ -125,6 +125,11 @@ describe("buildTailorPrompt", () => {
 });
 
 describe("tailorLinks", () => {
+  it("links the prompt for an ad whose cut falls inside an emoji", () => {
+    const prompt = buildTailorPrompt({ job: { ...JOB, ad: `${"x".repeat(1_499)}🚀 Apply now` }, user: { name: "" }, profile: PROFILE });
+    assert.equal(tailorLinks(prompt).prefilled, true);
+  });
+
   it("puts a prompt up to 16,000 encoded characters in the links", () => {
     const links = tailorLinks("Tailor my resume & more");
     assert.deepEqual(links, {
