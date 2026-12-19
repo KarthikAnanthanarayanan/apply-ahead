@@ -603,6 +603,43 @@ async function onAddProfile(page: Page) {
   await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
 }
 
+test("logging in with no profile signs the visitor out again and asks them to create one, keeping the basics they filled in", async ({
+  page,
+}) => {
+  const user = await createUser("login");
+  madeUsers.push(user.id);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "No resume handy? Fill in the basics" }).click();
+  await page.locator("#b-role").fill("Electrician");
+  await page.locator("#b-role").press("Enter");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log in" }).click();
+  await signInAs(page, user.email);
+
+  await expect(page.getByRole("status").filter({ hasText: "Create profile by choosing your resume" })).toBeVisible();
+  await expect(page.locator(".nudge-upload .welcome .upl")).toBeVisible(); // Choose your resume pulses
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+  await expect(page.locator("#basics")).toContainText("Electrician");
+  await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible(); // the signed-out menu
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^sb-.+-auth-token$/.test(key)))).toEqual([]);
+});
+
+test("logging in with a profile signs in and goes back to the page they were on", async ({ page }) => {
+  const user = await createUser("login");
+  madeUsers.push(user.id);
+  await confirmProfile((await sessionFor(user.email)).access_token);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log in" }).click();
+  await signInAs(page, user.email);
+
+  await expect(page.getByRole("status").filter({ hasText: `Signed in as ${user.email}.` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+});
+
 const upload = (page: Page, file: { name: string; mimeType: string; buffer: Buffer }) =>
   page.locator('input[type="file"]').first().setInputFiles(file);
 

@@ -300,6 +300,7 @@ export default function App() {
   const [draft, setDraftState] = useState<Draft>(blankDraft);
   const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
+  const [needsProfile, setNeedsProfile] = useState(false); // they tried to log in with no profile: Create profile says to make one
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogClosing, setDialogClosing] = useState(false);
   const [tab, setTab] = useState<Tab>("more");
@@ -365,6 +366,11 @@ export default function App() {
 
   // Signing in or out swaps the button the menu hangs from.
   useEffect(() => setMenuOpen(false), [signedIn]);
+
+  // The banner they were sent to Create profile with stays until they leave it or sign in.
+  useEffect(() => {
+    if (view !== "profile" || signedIn) setNeedsProfile(false);
+  }, [view, signedIn]);
 
   // --- the hero art
 
@@ -1043,7 +1049,8 @@ export default function App() {
 
   // Back from Google, or from its page with the browser's Back button: the visitor is put back where
   // they were, with their draft. Signed in, the upload or the profile they were saving carries on; if not, sign-in
-  // opens again, saying what went wrong, to try again.
+  // opens again, saying what went wrong, to try again. Log in is only for someone with a profile, or a resume they've
+  // uploaded for one: anyone else is signed out again and sent to Create profile.
   const returnChecked = useRef(false);
   useEffect(() => {
     if (!accountLoaded || returnChecked.current) return;
@@ -1063,6 +1070,19 @@ export default function App() {
     void (async () => {
       const file = signInReturn.pending === "file" ? await takeStashedResume() : null;
       const work: PendingWork = file ? { kind: "file", file } : signInReturn.pending === "basics" ? { kind: "basics" } : null;
+      // savedProfile is null when it couldn't be loaded, which doesn't mean they have none.
+      if (session && signInReturn.returning && !work && savedProfile && !savedProfile.profile && !resume) {
+        await (await loadSupabase()).auth.signOut({ scope: "local" });
+        // Flushed, so signing out has cleared the draft before theirs is put back.
+        flushSync(() => setSession(null));
+        go("profile", () => {
+          setDraftState(signInReturn.draft);
+          setRestores((n) => n + 1);
+          setNeedsProfile(true);
+        });
+        nudgeUpload();
+        return;
+      }
       const settled = !!session && !work;
       if (settled) {
         if (signInReturn.pending === "file") showToast("Signed in. Choose your resume again to upload it.");
@@ -1403,28 +1423,7 @@ export default function App() {
                 goProfile={() => go("profile")}
                 seeScore={() => {
                   go("profile");
-                  // Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three
-                  // times (app.css), so the next step is obvious. It takes focus too, so Enter opens the file chooser.
-                  // Choosing a file stops it.
-                  setTimeout(() => {
-                    const button = document.querySelector<HTMLElement>(".welcome .upl");
-                    if (!button) return;
-                    const box = button.getBoundingClientRect();
-                    if (box.top < 80 || box.bottom > window.innerHeight - 24)
-                      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
-                    button.querySelector("input")?.focus({ preventScroll: true });
-                    document.documentElement.classList.add("nudge-upload");
-                    const listening = new AbortController();
-                    document.addEventListener(
-                      "change",
-                      (event) => {
-                        if (!(event.target as Element).closest?.(".upl")) return;
-                        document.documentElement.classList.remove("nudge-upload");
-                        listening.abort();
-                      },
-                      { capture: true, signal: listening.signal },
-                    );
-                  }, 700);
+                  nudgeUpload();
                 }}
                 goHow={() => go("how")}
               />
@@ -1436,6 +1435,7 @@ export default function App() {
                 draft={draft}
                 setDraft={setDraft}
                 error={formError}
+                needsProfile={needsProfile}
                 onFile={onFile}
                 onCreate={() => void submitProfile("create")}
               />
@@ -1592,6 +1592,30 @@ export default function App() {
       )}
     </>
   );
+}
+
+// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
+// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
+function nudgeUpload() {
+  setTimeout(() => {
+    const button = document.querySelector<HTMLElement>(".welcome .upl");
+    if (!button) return;
+    const box = button.getBoundingClientRect();
+    if (box.top < 80 || box.bottom > window.innerHeight - 24)
+      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    button.querySelector("input")?.focus({ preventScroll: true });
+    document.documentElement.classList.add("nudge-upload");
+    const listening = new AbortController();
+    document.addEventListener(
+      "change",
+      (event) => {
+        if (!(event.target as Element).closest?.(".upl")) return;
+        document.documentElement.classList.remove("nudge-upload");
+        listening.abort();
+      },
+      { capture: true, signal: listening.signal },
+    );
+  }, 700);
 }
 
 function rippleOnPress(event: PointerEvent) {

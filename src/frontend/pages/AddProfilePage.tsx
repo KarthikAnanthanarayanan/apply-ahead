@@ -10,12 +10,14 @@ export function AddProfilePage({
   draft,
   setDraft,
   error,
+  needsProfile,
   onFile,
   onCreate,
 }: {
   draft: Draft;
   setDraft: (patch: Partial<Draft>) => void;
   error: string;
+  needsProfile: boolean; // they tried to log in, with no profile yet
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
   onCreate: () => void; // Create my profile from the basics
 }) {
@@ -37,6 +39,11 @@ export function AddProfilePage({
     <section className="profile" aria-labelledby="ap-h">
       <div className="card">
         <div className="welcome">
+          {needsProfile && (
+            <p role="status" className="needs-profile">
+              Create profile by choosing your resume
+            </p>
+          )}
           <h1 id="ap-h" className="title">
             Your dream job is one upload away
           </h1>

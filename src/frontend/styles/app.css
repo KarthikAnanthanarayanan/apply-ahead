@@ -168,6 +168,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .welcome{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 .title{font:700 clamp(28px, 1.2rem + 3vw, 44px)/1.1 var(--display);letter-spacing:-0.03em;text-wrap:balance}
 .title-sm,.jobs-card .title{font-size:clamp(24px, 1rem + 2.2vw, 34px);letter-spacing:-0.025em}
+.needs-profile{align-self:stretch;margin:0 0 10px;padding:16px 20px;border:1.5px solid var(--brand);border-radius:var(--r-lg);background:color-mix(in srgb, var(--brand) 9%, var(--surface));color:var(--navy);font:700 clamp(17px, 1rem + .4vw, 20px)/1.4 var(--body);text-wrap:balance}
 .lede{max-width:30em;font-size:clamp(16px, .95rem + .3vw, 18px);line-height:1.55;color:var(--slate);text-wrap:balance}
 .lede strong,.lede u{color:var(--ink);font-weight:600}
 .lede u,.em-u{text-decoration-color:color-mix(in srgb, var(--brand) 45%, transparent);text-decoration-thickness:2px;text-underline-offset:4px}
