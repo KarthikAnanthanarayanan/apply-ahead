@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { jsonSizeLimit, rateLimit } from "../middleware.js";
 import type { ApiEnv, Services } from "../services.js";
-import { getApplied } from "./applied.js";
-import { saveApplied } from "./apply.js";
-import { getMore } from "./more.js";
-import { postSeen } from "./seen.js";
-import { getYours } from "./yours.js";
+import { getApplied } from "./functions/applied.js";
+import { saveApplied } from "./functions/apply.js";
+import { getMore } from "./functions/more.js";
+import { postSeen } from "./functions/seen.js";
+import { getYours } from "./functions/yours.js";
 
 // Anyone, signed in or not.
 export function publicJobsRoutes(services: Services): Hono<ApiEnv> {

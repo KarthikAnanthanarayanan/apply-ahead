@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import { jobNotFound } from "../../../database/queries/jobBoards/feed/apply.js";
-import type { ApiEnv, Services } from "../services.js";
+import { jobNotFound } from "../../../../database/queries/jobBoards/feed/apply.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // POST /jobs/:jobId/applied marks a job applied; DELETE moves it back.
 export const saveApplied = (services: Services, applied: boolean) => async (c: Context<ApiEnv>) => {

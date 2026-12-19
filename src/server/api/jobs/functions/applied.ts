@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ApiEnv, Services } from "../services.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // GET /jobs/applied
 // Applied: the matches the user has applied to, most recently applied first.

@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { ApiEnv, Services } from "../services.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // POST /tailor/:jobId/:ai
 // Records the AI the user opened the prompt in, so their lists show the job Tailored.

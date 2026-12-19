@@ -1,6 +1,6 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import type { ApiEnv, Services } from "../services.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 const UploadSchema = z.object({ file: z.instanceof(File) });
 

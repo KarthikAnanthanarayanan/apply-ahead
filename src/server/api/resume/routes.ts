@@ -3,8 +3,8 @@ import { bodyLimit } from "hono/body-limit";
 import { FILE_TOO_LARGE, MAX_FILE_BYTES } from "../../matching/profile/parsing/uploadResume.js";
 import { rateLimit } from "../middleware.js";
 import type { ApiEnv, Services } from "../services.js";
-import { getResumeStatus } from "./status.js";
-import { postResume } from "./upload.js";
+import { getResumeStatus } from "./functions/status.js";
+import { postResume } from "./functions/upload.js";
 
 // Signed in only.
 export function resumeRoutes(services: Services): Hono<ApiEnv> {

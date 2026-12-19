@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { z } from "zod";
-import { tokenClaims } from "../middleware.js";
-import type { ApiEnv, Services } from "../services.js";
+import { tokenClaims } from "../../middleware.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // GET /tailor/:jobId
 // The prompt for tailoring the user's resume to the job, with links that open it in ChatGPT and Claude.

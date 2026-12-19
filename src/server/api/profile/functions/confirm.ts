@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ApiEnv, Services } from "../services.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // POST /profile/confirm
 // confirmProfile checks the body against ConfirmedProfileSchema.

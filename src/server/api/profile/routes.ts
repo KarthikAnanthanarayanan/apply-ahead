@@ -1,8 +1,8 @@
 import { Hono } from "hono";
 import { jsonSizeLimit, rateLimit } from "../middleware.js";
 import type { ApiEnv, Services } from "../services.js";
-import { postConfirm } from "./confirm.js";
-import { getProfile } from "./profile.js";
+import { postConfirm } from "./functions/confirm.js";
+import { getProfile } from "./functions/profile.js";
 
 // Signed in only.
 export function profileRoutes(services: Services): Hono<ApiEnv> {

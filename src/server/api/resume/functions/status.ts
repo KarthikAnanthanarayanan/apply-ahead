@@ -1,5 +1,5 @@
 import type { Context } from "hono";
-import type { ApiEnv, Services } from "../services.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // GET /resume
 // Polled by the page while the resume is parsed. A failed parse carries no reason: the page asks for the file again.

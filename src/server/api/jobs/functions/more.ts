@@ -1,6 +1,6 @@
 import type { Context } from "hono";
-import { tokenUserId } from "../middleware.js";
-import type { ApiEnv, Services } from "../services.js";
+import { tokenUserId } from "../../middleware.js";
+import type { ApiEnv, Services } from "../../services.js";
 
 // GET /jobs/more
 // Newest first: every job for a visitor, the jobs not matched to them for a signed-in user.

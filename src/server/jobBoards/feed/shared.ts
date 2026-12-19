@@ -82,7 +82,7 @@ export function readCursor<T>(query: Query, schema: z.ZodType<T>): { ok: true; a
 export function pageAndNextCursor<Row>(rows: Row[], sortKeys: (row: Row) => unknown[]): { page: Row[]; nextCursor: string | null } {
   const page = rows.slice(0, PAGE_SIZE);
   const last = page.at(-1);
-  const nextCursor = rows.length > PAGE_SIZE && last ? Buffer.from(JSON.stringify(sortKeys(last))).toString("base64url") : null;
+  const nextCursor = rows.length > PAGE_SIZE && last ? Buffer.from(JSON.stringify(sortKeys(last))).toString("base64url") : null; // last row / cursor not nextCursor
   return { page, nextCursor };
 }
 
