@@ -14,7 +14,7 @@ import {
   NOTIFY_POLLING_SECONDS,
   WORKER_BOSS_OPTIONS,
 } from "../queues.js";
-import { hasUnfinishedJobs, queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
+import { hasUnfinishedJobs, queueEmbeddingIfSyncsDone, runStep, workThrough } from "../boss.js";
 import { queueForUser } from "../userJobs.js";
 
 describe("Gemini steps' expiry", () => {
@@ -163,6 +163,28 @@ describe("a parse queued", { skip: !process.env.DATABASE_URL && "DATABASE_URL is
     } finally {
       await worker.deleteQueue(queue).catch(() => {});
       for (const boss of [worker, api]) await boss.stop({ graceful: false });
+    }
+  });
+});
+
+describe("workThrough", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  it("runs every waiting job without a pause when more wait than it runs at once, and a user's second job after their first", async () => {
+    const boss = await newBoss(WORKER_BOSS_OPTIONS);
+    const queue = `test-through-${randomUUID().slice(0, 8)}`;
+    try {
+      await boss.createQueue(queue, QUEUE_SETTINGS[PREPARE_MATCHES]!);
+      for (const user of ["a", "b", "c", "d", "e"]) await queueForUser(boss, queue, user);
+      const ran: string[] = [];
+      const started = Date.now();
+      await workThrough<{ userId: string }>(boss, queue, 2, async ({ data }) => {
+        ran.push(data.userId);
+        if (data.userId === "a" && ran.filter((user) => user === "a").length === 1) await queueForUser(boss, queue, "a");
+      });
+      while (ran.length < 6 && Date.now() - started < 10_000) await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.deepEqual(ran.toSorted(), ["a", "a", "b", "c", "d", "e"]);
+    } finally {
+      await boss.deleteQueue(queue).catch(() => {});
+      await boss.stop({ graceful: false });
     }
   });
 });

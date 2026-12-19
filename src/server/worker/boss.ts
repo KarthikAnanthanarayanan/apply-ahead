@@ -1,6 +1,6 @@
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
 import { requireEnv } from "../../env/server.js";
-import { EMBED_JOBS, QUEUE_SETTINGS, SYNC_JOBS_QUEUES } from "./queues.js";
+import { EMBED_JOBS, NOTIFY_POLLING_SECONDS, QUEUE_SETTINGS, SYNC_JOBS_QUEUES } from "./queues.js";
 
 export async function startBoss(options: Omit<ConstructorOptions, "connectionString">): Promise<PgBoss> {
   const boss = new PgBoss({ connectionString: requireEnv("DATABASE_URL")[0], ...options });
@@ -26,6 +26,23 @@ export function stopOnSignals(boss: PgBoss, hooks: { before?: () => unknown; aft
       });
       await hooks.after?.();
     });
+}
+
+// Runs up to concurrency of a notify queue's jobs at once, each worker looking for another job as soon as it finishes one.
+// Left to pg-boss it would first wait for a notification or its slow poll, with jobs already waiting.
+export async function workThrough<T extends object>(
+  boss: PgBoss,
+  queue: string,
+  concurrency: number,
+  run: (job: JobWithMetadata<T>) => Promise<void>,
+): Promise<void> {
+  for (let i = 0; i < concurrency; i++) {
+    const options = { includeMetadata: true, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS } as const;
+    const workerId: string = await boss.work<T, void, typeof options>(queue, options, ([job]) => {
+      boss.notifyWorker(workerId);
+      return run(job!);
+    });
+  }
 }
 
 // Whether any job in these queues is waiting, due a retry or running (findJobs' queued leaves out the running ones).
