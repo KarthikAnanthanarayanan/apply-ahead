@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { ApiEnv, Services } from "../services.js";
 
 // POST /tailor/:jobId/:ai
-// The AI the user opened the job's prompt in: their lists show the job Tailored.
+// Records the AI the user opened the prompt in, so their lists show the job Tailored.
 export const postOpened = (services: Services) => async (c: Context<ApiEnv>) => {
   const parsed = z.object({ jobId: z.uuid(), ai: z.enum(["claude", "chatgpt"]) }).safeParse(c.req.param());
   if (!parsed.success) return c.json({ error: z.prettifyError(parsed.error) }, 400);

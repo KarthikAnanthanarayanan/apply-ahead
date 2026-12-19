@@ -4,7 +4,7 @@ import { tokenClaims } from "../middleware.js";
 import type { ApiEnv, Services } from "../services.js";
 
 // GET /tailor/:jobId
-// The prompt for the user's resume tailored to the job, ready to open in ChatGPT or Claude.
+// The prompt for tailoring the user's resume to the job, with links that open it in ChatGPT and Claude.
 export const getPrompt = (services: Services) => async (c: Context<ApiEnv>) => {
   const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
   if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
