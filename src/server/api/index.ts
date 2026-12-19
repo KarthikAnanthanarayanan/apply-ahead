@@ -33,7 +33,8 @@ const boss = await startBoss(API_BOSS_OPTIONS);
 
 // Read at startup, so a missing or unusable SUPABASE_JWT_KEYS stops the API straight away.
 const jwtKeys = readPublicKeys();
-// How it works: the open jobs read each night and the employer boards they come from, counted once a day; and the work
+// How it works: the open jobs read each night and the employers they come from, counted at most every 5 minutes, so a
+// count made while the database was still filling is soon replaced; and the work
 // modes and employment types the job filters offer.
 let cachedStats: { at: number; stats: Promise<JobStats> } | null = null;
 const app = createApp(
@@ -68,7 +69,7 @@ const app = createApp(
     recordTailored,
     listFeed,
     loadStats: () => {
-      if (!cachedStats || Date.now() - cachedStats.at > 24 * 60 * 60 * 1000) {
+      if (!cachedStats || Date.now() - cachedStats.at > 5 * 60 * 1000) {
         const counted = loadStats();
         counted.catch(() => {
           cachedStats = null;
