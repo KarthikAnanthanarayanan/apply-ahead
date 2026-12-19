@@ -1,69 +1,77 @@
 import { serve } from "@hono/node-server";
-import { listYours } from "../jobBoards/feed/matchFeed.js";
+import { clearApplied, setApplied } from "../../database/queries/jobBoards/feed/apply.js";
+import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
+import { countMatches } from "../../database/queries/jobBoards/feed/matches.js";
+import { areMatchesStale, loadProfile } from "../../database/queries/matching/profile/profiles.js";
+import { recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
+import { recordTailored } from "../../database/queries/tailor/tailor.js";
 import { listApplied } from "../jobBoards/feed/appliedFeed.js";
+import { listFeed } from "../jobBoards/feed/listFeed.js";
+import { listYours } from "../jobBoards/feed/matchFeed.js";
+import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { confirmProfile } from "../matching/profile/confirming/confirmProfile.js";
 import { loadResumeStatus } from "../matching/profile/parsing/loadParsedResume.js";
 import { uploadResume } from "../matching/profile/parsing/uploadResume.js";
-import { API_BOSS_OPTIONS, PARSE_RESUME, PREPARE_MATCHES } from "../worker/queues.js";
-import { startBoss, stopOnSignals } from "../worker/boss.js";
-import { queueForUser } from "../worker/userJobs.js";
-import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { tailorResume } from "../tailor/tailor.js";
-import { recordTailored } from "../../database/queries/tailor/tailor.js";
+import { startBoss, stopOnSignals } from "../worker/boss.js";
+import { API_BOSS_OPTIONS, PARSE_RESUME, PREPARE_MATCHES } from "../worker/queues.js";
+import { queueForUser } from "../worker/userJobs.js";
 import { createApp, readCorsOrigins } from "./app.js";
-import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
-import { listFeed } from "../jobBoards/feed/listFeed.js";
-import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
-import { clearApplied, setApplied } from "../../database/queries/jobBoards/feed/apply.js";
-import { countMatches } from "../../database/queries/jobBoards/feed/matches.js";
-import { recordJobsSeen } from "../../database/queries/matching/training/feedback.js";
-import { loadProfile, areMatchesStale } from "../../database/queries/matching/profile/profiles.js";
+import { clientAddressReader, readPublicKeys, userIdFromToken } from "./middleware.js";
 
+// 1. SETTINGS
+const port = Number(process.env.API_PORT || 3001);
+const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS || 0); // how many proxies sit in front of the API
 const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
-// How many proxies in front of the API append to X-Forwarded-For, from TRUSTED_PROXY_HOPS (default 0, none).
-const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS?.trim() || 0);
-if (!Number.isInteger(proxyHops) || proxyHops < 0 || proxyHops > 10) {
-  throw new Error(`TRUSTED_PROXY_HOPS must be a whole number from 0 to 10, got "${process.env.TRUSTED_PROXY_HOPS}"`);
-}
-const port = Number(process.env.API_PORT?.trim() || 3001);
-if (!Number.isInteger(port) || port < 1 || port > 65535) {
-  throw new Error(`API_PORT must be a port number from 1 to 65535, got "${process.env.API_PORT}"`);
-}
-const boss = await startBoss(API_BOSS_OPTIONS);
+const jwtKeys = readPublicKeys(); // for checking sign-in tokens
 
-// Read at startup, so a missing or unusable SUPABASE_JWT_KEYS stops the API straight away.
-const jwtKeys = readPublicKeys();
+// 2. QUEUES: slow work is handed to the worker
+const boss = await startBoss(API_BOSS_OPTIONS);
+const queueParseResume = (userId: string) => queueForUser(boss, PARSE_RESUME, userId);
+const queuePrepareMatches = (userId: string) => queueForUser(boss, PREPARE_MATCHES, userId);
+
+// 3. THE API: the functions its routes call
 const app = createApp(
   {
+    // Every request
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
+    clientAddress: clientAddressReader(proxyHops),
+
+    // Public
+    listFeed,
+    loadStats,
+
+    // Resume
     loadResumeStatus,
-    uploadResume: (userId, bytes) => uploadResume((userId) => queueForUser(boss, PARSE_RESUME, userId), userId, bytes),
-    confirmProfile: (userId, body) => confirmProfile((userId) => queueForUser(boss, PREPARE_MATCHES, userId), userId, body),
+    uploadResume: (userId, bytes) => uploadResume(queueParseResume, userId, bytes),
+
+    // Profile
+    loadProfile: async (userId) => {
+      if (await areMatchesStale(userId)) await scoreMatches(userId);
+      const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
+      return { profile, matches };
+    },
+    confirmProfile: (userId, body) => confirmProfile(queuePrepareMatches, userId, body),
+
+    // Jobs
     listYours,
     listApplied,
     setApplied: (userId, jobId, applied) => (applied ? setApplied(userId, jobId) : clearApplied(userId, jobId)),
     countYours: countMatches,
     topUpYours: scoreMatches,
     recordJobsSeen,
-    // Opening the app: a user whose matches are stale is scored first.
-    loadProfile: async (userId) => {
-      if (await areMatchesStale(userId)) await scoreMatches(userId);
-      const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
-      return { profile, matches };
-    },
     areMatchesLoading: async (userId) => {
-      const state = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1)?.state;
-      return state === "created" || state === "retry" || state === "active";
+      const jobs = await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` });
+      return ["created", "retry", "active"].includes(jobs.at(-1)?.state ?? "");
     },
+
+    // Tailor
     tailor: tailorResume,
     recordTailored,
-    listFeed,
-    loadStats,
-    clientAddress: clientAddressReader(proxyHops),
   },
   corsOrigins,
 );
 
+// 4. START, and stop cleanly on Ctrl+C or a deploy
 const server = serve({ fetch: app.fetch, port });
-
 stopOnSignals(boss, { before: () => server.close() });
