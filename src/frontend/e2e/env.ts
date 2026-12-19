@@ -13,14 +13,4 @@ export const serverEnv = read("secrets/server/.env.local");
 export const frontendEnv = read("secrets/frontend/.env.local");
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
-assertLocalUrls(
-  "the e2e tests",
-  {
-    "SUPABASE_URL (secrets/server/.env.local)": serverEnv.SUPABASE_URL,
-    "DATABASE_URL (secrets/server/.env.local)": serverEnv.DATABASE_URL,
-    "VITE_SUPABASE_URL (secrets/frontend/.env.local)": frontendEnv.VITE_SUPABASE_URL,
-    "VITE_API_URL (secrets/frontend/.env.local)": frontendEnv.VITE_API_URL,
-    E2E_BASE_URL: baseURL,
-  },
-  ["SUPABASE_URL (secrets/server/.env.local)", "VITE_SUPABASE_URL (secrets/frontend/.env.local)"],
-);
+assertLocalUrls("the e2e tests", { ...serverEnv, ...frontendEnv, E2E_BASE_URL: baseURL });

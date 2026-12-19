@@ -14,16 +14,22 @@ describe("isLocalUrl", () => {
 
 describe("assertLocalUrls", () => {
   it("passes local URLs and unset optional ones", () => {
-    assert.doesNotThrow(() =>
-      assertLocalUrls("vite", { VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_API_URL: undefined }, ["VITE_SUPABASE_URL"]),
-    );
+    assert.doesNotThrow(() => assertLocalUrls("vite", { VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_API_URL: undefined }));
   });
 
   it("names a remote URL and a missing required one", () => {
-    assert.throws(
-      () => assertLocalUrls("vite", { VITE_SUPABASE_URL: undefined, VITE_API_URL: "https://api.example.com" }, ["VITE_SUPABASE_URL"]),
-      { message: /^Refusing to start vite: VITE_SUPABASE_URL isn't set; VITE_API_URL is https:\/\/api\.example\.com\./ },
-    );
+    assert.throws(() => assertLocalUrls("vite", { VITE_SUPABASE_URL: undefined, VITE_API_URL: "https://api.example.com" }), {
+      message: /^Refusing to start vite: VITE_SUPABASE_URL isn't set; VITE_API_URL is https:\/\/api\.example\.com\./,
+    });
+  });
+
+  it("rejects a remote URL in every setting it checks", () => {
+    for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "SUPABASE_URL", "DATABASE_URL", "E2E_BASE_URL"]) {
+      assert.throws(
+        () => assertLocalUrls("vite", { VITE_SUPABASE_URL: "http://127.0.0.1:54321", [name]: "https://remote.example.com" }),
+        (error: Error) => error.message.startsWith(`Refusing to start vite: ${name} is https://remote.example.com. `),
+      );
+    }
   });
 });
 

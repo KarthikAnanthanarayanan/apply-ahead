@@ -1,14 +1,14 @@
 // Outside --mode production the frontend, and the e2e tests that drive it, may only talk to the local Supabase and the
 // local API. The Vite config and the e2e setup call this before anything connects; it mirrors src/env/server.ts.
 
-// Names each setting that's set and not local, plus any in `required` that's unset, and throws naming them all.
-export function assertLocalUrls(context: string, settings: Record<string, string | undefined>, required: string[] = []): void {
+export function assertLocalUrls(context: string, env: Record<string, string | undefined>): void {
   const problems: string[] = [];
-  for (const [name, value] of Object.entries(settings)) {
-    if (!value?.trim()) {
-      if (required.includes(name)) problems.push(`${name} isn't set`);
+  for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "SUPABASE_URL", "DATABASE_URL", "E2E_BASE_URL"]) {
+    const value = env[name]?.trim();
+    if (!value) {
+      if (name === "VITE_SUPABASE_URL") problems.push(`${name} isn't set`);
     } else if (!isLocalUrl(value)) {
-      problems.push(`${name} is ${value.trim()}`);
+      problems.push(`${name} is ${value}`);
     }
   }
   if (problems.length === 0) return;

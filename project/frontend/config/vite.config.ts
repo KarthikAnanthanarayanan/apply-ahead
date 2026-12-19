@@ -15,11 +15,7 @@ export default defineConfig(({ mode, command }) => {
   // .env.local, and must stay on the local Supabase and API.
   const env = loadEnv(mode, envDir, "VITE_");
   if (mode !== "production") {
-    assertLocalUrls(
-      `vite --mode ${mode}`,
-      { VITE_SUPABASE_URL: env.VITE_SUPABASE_URL, VITE_API_URL: env.VITE_API_URL, API_PROXY_TARGET: process.env.API_PROXY_TARGET },
-      mode === "development" ? ["VITE_SUPABASE_URL"] : [],
-    );
+    assertLocalUrls(`vite --mode ${mode}`, { ...env, API_PROXY_TARGET: process.env.API_PROXY_TARGET });
   } else if (command === "build") {
     assertProductionUrls(env);
   }
