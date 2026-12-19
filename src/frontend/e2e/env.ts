@@ -13,4 +13,4 @@ export const serverEnv = read("secrets/server/.env.local");
 export const frontendEnv = read("secrets/frontend/.env.local");
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
-assertLocalUrls("the e2e tests", { ...serverEnv, ...frontendEnv, E2E_BASE_URL: baseURL });
+assertLocalUrls("the e2e tests", { ...frontendEnv, E2E_BASE_URL: baseURL });

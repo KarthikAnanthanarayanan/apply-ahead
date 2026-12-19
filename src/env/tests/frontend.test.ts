@@ -31,20 +31,12 @@ describe("assertLocalUrls", () => {
   });
 
   it("rejects a remote URL in every setting that holds one", () => {
-    for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "SUPABASE_URL", "E2E_BASE_URL"]) {
+    for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "E2E_BASE_URL"]) {
       assert.throws(
         () => assertLocalUrls("vite", { ...env, [name]: "https://remote.example.com" }),
         (error: Error) => error.message.startsWith(`Refusing to start vite: ${name} is https://remote.example.com. `),
       );
     }
-  });
-
-  it("rejects a remote database without printing its password", () => {
-    assert.throws(
-      () => assertLocalUrls("vite", { ...env, DATABASE_URL: "postgresql://user:secret@db.example.com/postgres" }),
-      (error: Error) =>
-        error.message.startsWith("Refusing to start vite: DATABASE_URL isn't local. ") && !error.message.includes("secret@"),
-    );
   });
 });
 

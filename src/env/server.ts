@@ -9,27 +9,7 @@ const envFile = path.resolve(import.meta.dirname, `../../secrets/server/.env.${a
 
 dotenv.config({ path: envFile, quiet: true });
 
-if (appEnv !== "production") {
-  // Outside production every connection goes to the local Supabase: a stray production URL, from the env file or the
-  // shell, stops the process here, before anything connects. A URL counts as local when every host it can send pg or fetch
-  // to is 127.0.0.1 or localhost: a postgres URL's ?host= overrides the authority, and one without a host falls back to
-  // PGHOST, so both count; an unparsable URL isn't local.
-  const remoteUrlNames = ["SUPABASE_URL", "DATABASE_URL"].filter((name) => {
-    const value = process.env[name]?.trim();
-    if (!value) return false;
-    const hosts = hostsOf(value, process.env);
-    return hosts.length === 0 || !hosts.every(isLocalHost);
-  });
-  if (remoteUrlNames.length > 0) {
-    throw new Error(
-      `Refusing to start: ${remoteUrlNames.join(" and ")} point${remoteUrlNames.length > 1 ? "" : "s"} somewhere other than 127.0.0.1 or ` +
-        `localhost, and APP_ENV isn't production. Outside production only the local Supabase may be used: fix ${envFile}` +
-        ` (or unset the variable in your shell), or set APP_ENV=production explicitly to use production.`,
-    );
-  }
-} else {
-  assertProductionSettings(process.env);
-}
+appEnv === "production" ? assertProductionSettings(process.env) : assertLocalSettings(process.env);
 
 const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requireEnv(
   "GEMINI_API_KEY",
@@ -97,6 +77,27 @@ export function readPositiveInteger(name: string): number | null {
   return value;
 }
 
+// How the two checks differ:
+// - Unset: fine locally, where requireEnv names a missing setting when it's read. Production needs every one at startup.
+// - Hosts: local only locally, so a stray production URL can't touch real data. Never local in production.
+// - https: production's SUPABASE_URL only. The local stack is http, and DATABASE_URL is postgresql://.
+// DATABASE_URL is never printed: it holds the password.
+export function assertLocalSettings(env: Record<string, string | undefined>): void {
+  const problems: string[] = [];
+  for (const name of ["SUPABASE_URL", "DATABASE_URL"]) {
+    const value = env[name]?.trim();
+    if (!value) continue;
+    const hosts = hostsOf(value, env);
+    if (hosts.length > 0 && hosts.every(isLocalHost)) continue;
+    problems.push(name === "DATABASE_URL" ? `${name} isn't local` : `${name} is ${value}`);
+  }
+  if (problems.length === 0) return;
+  throw new Error(
+    `Refusing to start locally: ${problems.join("; ")}. Outside APP_ENV=production only 127.0.0.1 or localhost may be used: ` +
+      "fix secrets/server/.env.local (or unset the variable in your shell). Only APP_ENV=production may use the production URL.",
+  );
+}
+
 export function assertProductionSettings(env: Record<string, string | undefined>): void {
   const problems: string[] = [];
   for (const name of [
@@ -104,6 +105,7 @@ export function assertProductionSettings(env: Record<string, string | undefined>
     "SUPABASE_SERVICE_ROLE_KEY",
     "SUPABASE_JWT_KEYS",
     "DATABASE_URL",
+    "CORS_ORIGINS",
     "GEMINI_API_KEY",
     "GEMINI_MODEL",
     "PROSPLE_CLIENT_ID",
@@ -112,16 +114,17 @@ export function assertProductionSettings(env: Record<string, string | undefined>
     const value = env[name]?.trim();
     if (!value) {
       problems.push(`${name} isn't set`);
-    } else if (name.endsWith("_URL")) {
+    } else if (name === "DATABASE_URL") {
       const hosts = hostsOf(value, env);
-      if (!hosts.some(Boolean)) problems.push(`${name} isn't a URL with a host`);
-      else if (hosts.some(isLocalHost)) problems.push(`${name} points at this machine`);
-      else if (name === "SUPABASE_URL" && URL.parse(value)?.protocol !== "https:") problems.push(`${name} isn't https`);
+      if (!hosts.some(Boolean) || hosts.some(isLocalHost)) problems.push(`${name} is local or isn't a valid URL`);
+    } else if (name === "SUPABASE_URL" && (URL.parse(value)?.protocol !== "https:" || hostsOf(value, env).some(isLocalHost))) {
+      problems.push(`${name} is ${value}`);
     }
   }
   if (problems.length === 0) return;
   throw new Error(
-    `Refusing to start in production: ${problems.join("; ")}. Fix secrets/server/.env.production (or the variable in your shell).`,
+    `Refusing to start in production: ${problems.join("; ")}. No URL may be on this machine, and SUPABASE_URL must be https: ` +
+      "fix secrets/server/.env.production (or unset the variable in your shell).",
   );
 }
 
