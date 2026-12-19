@@ -22,8 +22,7 @@ export interface Services {
   topUpYours: (userId: string) => Promise<unknown>;
   recordJobsSeen: (userId: string, jobIds: string[]) => Promise<void>; // only those in the top 20 of Yours count
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>; // matches: the jobs in Yours
-  // preparing: the user's prepare-matches job isn't finished; failed: their newest one failed on its last attempt.
-  matchesPreparation: (userId: string) => Promise<{ preparing: boolean; failed: boolean }>;
+  areMatchesLoading: (userId: string) => Promise<boolean>; // the user's prepare-matches job isn't finished
   tailor: typeof tailorResume;
   recordTailored: (userId: string, jobId: string, ai: "claude" | "chatgpt") => Promise<void>;
   listFeed: (userId: string | null, query: Query) => Promise<FeedPage>; // without userId's matches

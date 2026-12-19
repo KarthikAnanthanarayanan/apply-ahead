@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
 import { ApiError, errorMessage, jsonBody, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
-import { isMatch, type Match, type MatchCounts, type MatchPreparation } from "./api/matches";
+import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./components/heroArt";
@@ -616,13 +616,12 @@ export default function App() {
   }, [accountLoaded, onJobs, listKey, loadList]);
 
   // Whether the user's matches are being prepared, asked apart from the lists, so a new tab, filter or search doesn't
-  // touch it. It's kept with its user: another's isn't shown.
-  const [preparation, setPreparation] = useState<(MatchPreparation & { userId: string | null }) | null>(null);
-  const [preparationAsk, setPreparationAsk] = useState(0); // one more asks again now, and drops the answer on its way
-  const ownPreparation = readyToken && preparation?.userId === userId ? preparation : null;
-  const preparing = !!ownPreparation?.preparing;
-  const wasPreparing = useRef(preparing);
-  wasPreparing.current = preparing;
+  // touch it. It's kept as the user they're being prepared for, so another's isn't shown.
+  const [matchesLoadingFor, setMatchesLoadingFor] = useState<string | null>(null);
+  const [matchesLoadingAsk, setMatchesLoadingAsk] = useState(0); // one more asks again now, and drops the answer on its way
+  const matchesLoading = !!readyToken && matchesLoadingFor !== null && matchesLoadingFor === userId;
+  const wereMatchesLoading = useRef(matchesLoading);
+  wereMatchesLoading.current = matchesLoading;
 
   // Asked when Jobs opens, then every few seconds until they're ready. Then the list loads again before the banner says
   // so, so its rows and counts are the new ones, and How's count of matches loads too.
@@ -631,25 +630,30 @@ export default function App() {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
-      const now = await request<MatchPreparation>("/jobs/preparation", { token: readyToken }).catch(() => null);
+      const now = await request<{ loading: boolean }>("/jobs/preparation", { token: readyToken }).catch(() => null);
       if (stopped) return;
-      const ended = !!now && !now.preparing && wasPreparing.current;
+      const ended = !!now && !now.loading && wereMatchesLoading.current;
       if (ended) await loadList(null);
       if (stopped) return;
-      if (now) setPreparation({ ...now, userId });
-      if (ended && !now.failed) {
-        request<SavedProfile>("/profile", { token: readyToken }).then(setSavedProfile, () => undefined);
-        void import("./lib/celebrate").then((m) => m.celebrate());
+      if (now) setMatchesLoadingFor(now.loading ? userId : null);
+      if (ended) {
+        request<SavedProfile>("/profile", { token: readyToken }).then(
+          (saved) => {
+            setSavedProfile(saved);
+            if (saved.matches > 0) void import("./lib/celebrate").then((m) => m.celebrate());
+          },
+          () => undefined,
+        );
       }
       // An ask that failed is tried again only while they were being prepared.
-      if (now ? now.preparing : wasPreparing.current) timer = setTimeout(() => void ask(), 3000);
+      if (now ? now.loading : wereMatchesLoading.current) timer = setTimeout(() => void ask(), 3000);
     };
     void ask();
     return () => {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [accountLoaded, onJobs, readyToken, userId, preparationAsk, loadList]);
+  }, [accountLoaded, onJobs, readyToken, userId, matchesLoadingAsk, loadList]);
 
   // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);
@@ -669,7 +673,7 @@ export default function App() {
 
   const retry = useCallback(() => {
     void loadList(list.items.length ? list.nextCursor : null);
-    setPreparationAsk((n) => n + 1);
+    setMatchesLoadingAsk((n) => n + 1);
   }, [list, loadList]);
 
   // Takes a job out of the list on screen, if that's the tab's.
@@ -1017,8 +1021,8 @@ export default function App() {
         setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
-        setPreparation({ preparing: true, failed: false, userId });
-        setPreparationAsk((n) => n + 1);
+        setMatchesLoadingFor(userId);
+        setMatchesLoadingAsk((n) => n + 1);
         shownCards.clear();
         setTab("yours");
         setQueryText("");
@@ -1134,7 +1138,7 @@ export default function App() {
 
   // While the user's matches are being prepared, Yours keeps the rows it has until it has loaded again, so the list never
   // blinks back to the skeleton.
-  const matchingHere = preparing && tab === "yours";
+  const matchingHere = matchesLoading && tab === "yours";
 
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
@@ -1390,7 +1394,7 @@ export default function App() {
                 items={list.items}
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
-                run={{ running: preparing, failed: !!ownPreparation?.failed }}
+                matchesLoading={matchesLoading}
                 leaving={leaving}
                 loading={!matchingHere && list.loading}
                 error={(!matchingHere && list.error) || null}

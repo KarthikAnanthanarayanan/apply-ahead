@@ -1,21 +1,15 @@
 import { useEffect, useState } from "react";
 import { TickIcon } from "../../components/Icons";
 
-export interface MatchingRun {
-  running: boolean; // the user's matches are being prepared
-  failed: boolean; // preparing them failed on its last attempt
-}
-
 // The status card under the signed-in headline while the user's matches are being prepared: a pulsing dot and a short
-// bar sliding across, as how long it takes isn't known. If preparing them failed, it says so.
-// Once they're ready it says so for five seconds, with how many are in Yours, then fades.
-export function MatchingBanner({ run, yours }: { run: MatchingRun; yours: number | null }) {
-  const { running, failed } = run;
-  const [wasRunning, setWasRunning] = useState(running);
+// bar sliding across, as how long it takes isn't known.
+// Once they're ready it says so for five seconds, with how many are in Yours, then fades. With none in Yours it just goes.
+export function MatchingBanner({ loading, yours }: { loading: boolean; yours: number | null }) {
+  const [wasLoading, setWasLoading] = useState(loading);
   const [done, setDone] = useState(false);
-  if (running !== wasRunning) {
-    setWasRunning(running);
-    setDone(!running && !failed);
+  if (loading !== wasLoading) {
+    setWasLoading(loading);
+    setDone(!loading);
   }
   useEffect(() => {
     if (!done) return;
@@ -23,7 +17,7 @@ export function MatchingBanner({ run, yours }: { run: MatchingRun; yours: number
     return () => clearTimeout(timer);
   }, [done]);
 
-  if (done && !running && !failed)
+  if (done && !loading && yours !== 0)
     return (
       <div className="scan" data-state="done" role="status">
         <div className="scan-row">
@@ -35,29 +29,23 @@ export function MatchingBanner({ run, yours }: { run: MatchingRun; yours: number
         </div>
       </div>
     );
-  if (!running && !failed) return null;
-  const msg = running ? "Preparing your matches" : "We couldn’t prepare your matches. Your profile is saved.";
-  // One element throughout, so its status region is in place before a failure is announced.
+  if (!loading) return null;
   return (
-    <div className="scan" data-state={running ? "busy" : "failed"}>
+    <div className="scan" data-state="busy">
       <div className="scan-row">
-        {running && <span className="scan-dot" aria-hidden="true" />}
+        <span className="scan-dot" aria-hidden="true" />
         <span className="scan-msg" aria-hidden="true">
-          {msg}
+          Preparing your matches
         </span>
-        {running && (
-          <span className="scan-num" aria-hidden="true">
-            a few seconds
-          </span>
-        )}
+        <span className="scan-num" aria-hidden="true">
+          a few seconds
+        </span>
       </div>
-      {running && (
-        <div className="scan-bar scan-bar-loop" aria-hidden="true">
-          <i />
-        </div>
-      )}
+      <div className="scan-bar scan-bar-loop" aria-hidden="true">
+        <i />
+      </div>
       <span className="sr" role="status">
-        {msg}
+        Preparing your matches
       </span>
     </div>
   );

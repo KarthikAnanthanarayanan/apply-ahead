@@ -1,7 +1,5 @@
 import { deflateRawSync } from "node:zlib";
 import { expect, type Page, type Route } from "@playwright/test";
-import pg from "pg";
-import { serverEnv } from "./env";
 import {
   admin,
   callApi,
@@ -710,26 +708,10 @@ test("a signed-in user with no resume fills in the basics, and their matches are
   await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible();
 });
 
-test("when preparing the matches fails the banner says so", async ({ page }) => {
-  await matchedUser(page);
-  const db = new pg.Client({ connectionString: serverEnv.DATABASE_URL });
-  await db.connect();
-  try {
-    await db.query("update pgboss.job set state = 'failed' where name = 'prepare-matches' and singleton_key = $1", [
-      `user:${madeUsers.at(-1)}`,
-    ]);
-  } finally {
-    await db.end();
-  }
-  await page.goto("/");
-  const failed = page.locator(".scan[data-state=failed]");
-  await expect(failed).toContainText("We couldn’t prepare your matches. Your profile is saved.");
-});
-
 test("the banner says the matches are being prepared on every tab, and that they're ready only once they are", async ({ page }) => {
   await matchedUser(page);
-  let preparing = true; // prepared already: the API's answer while they're being prepared stands in
-  await page.route("**/api/jobs/preparation", (route) => route.fulfill({ json: { preparing, failed: false } }));
+  let loading = true; // prepared already: the API's answer while they're being prepared stands in
+  await page.route("**/api/jobs/preparation", (route) => route.fulfill({ json: { loading } }));
   const listed: string[] = [];
   page.on("request", (request) => {
     if (/\/api\/jobs\/(yours|applied|more)/.test(request.url())) listed.push(request.url());
@@ -761,7 +743,7 @@ test("the banner says the matches are being prepared on every tab, and that they
   await page.waitForResponse("**/api/jobs/preparation");
   await page.waitForResponse("**/api/jobs/preparation");
   expect(listed.length).toBe(before);
-  preparing = false;
+  loading = false;
   await expect(banner).toHaveAttribute("data-state", "done");
   expect(listed.length).toBe(before + 1);
   await expect(page.locator("article.job").first()).toBeVisible();

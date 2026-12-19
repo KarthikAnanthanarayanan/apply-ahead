@@ -30,7 +30,7 @@ function app(overrides: Partial<Services> = {}, options: Parameters<typeof creat
       topUpYours: async () => {},
       recordJobsSeen: async () => {},
       loadProfile: async () => ({ profile: null, matches: 0 }),
-      matchesPreparation: async () => ({ preparing: false, failed: false }),
+      areMatchesLoading: async () => false,
       tailor: async () => ({ ok: false, missing: "job" }),
       recordTailored: async () => {},
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
@@ -481,13 +481,12 @@ describe("hardening", () => {
 });
 
 describe("GET /api/jobs/preparation", () => {
-  it("says whether the token's user's matches are being prepared, or preparing them failed", async () => {
-    const preparation = { alice: { preparing: true, failed: false }, bob: { preparing: false, failed: true } };
-    const api = app({ matchesPreparation: async (userId) => preparation[userId as "alice" | "bob"] });
+  it("says whether the token's user's matches are still loading", async () => {
+    const api = app({ areMatchesLoading: async (userId) => userId === "alice" });
     for (const user of ["alice", "bob"] as const) {
       const res = await api.request("/api/jobs/preparation?userId=carol", { headers: auth(`${user}-token`) });
       assert.equal(res.status, 200);
-      assert.deepEqual(await res.json(), preparation[user]);
+      assert.deepEqual(await res.json(), { loading: user === "alice" });
     }
   });
 });

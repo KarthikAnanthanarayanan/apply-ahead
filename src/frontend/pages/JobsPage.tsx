@@ -6,7 +6,7 @@ import { TypingHeadline } from "../features/jobs/TypingHeadline";
 import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
 import { headlineLines } from "../features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
-import { MatchingBanner, type MatchingRun } from "../features/jobs/MatchingBanner";
+import { MatchingBanner } from "../features/jobs/MatchingBanner";
 import type { TailorSession } from "../features/jobs/TailorDialog";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../features/jobs/jobLabels";
 import { prefersReducedMotion } from "../lib/reducedMotion";
@@ -40,7 +40,7 @@ export function JobsPage(props: {
   items: (Job | Match)[];
   clickedAt: Record<string, string>;
   matching: boolean; // the profile's save is matching: the list waits for its rows
-  run: MatchingRun; // the matching run, for the headline and the banner under it
+  matchesLoading: boolean; // the user's matches are being prepared: the headline and the banner under it say so
   leaving: Set<string>;
   loading: boolean;
   error: string | null;
@@ -53,7 +53,7 @@ export function JobsPage(props: {
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, run } = props;
+  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
   const { filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -107,9 +107,9 @@ export function JobsPage(props: {
     return () => follow.disconnect();
   }, []);
 
-  const lines = headlineLines({ ready, matching: run.running, totalJobs });
+  const lines = headlineLines({ ready, matching: matchesLoading, totalJobs });
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
-  const lineState = !ready ? "visitor" : run.running ? "matching" : "ready";
+  const lineState = !ready ? "visitor" : matchesLoading ? "matching" : "ready";
 
   const waitingForRows = matching && tab !== "clicked"; // an empty list fills once the jobs are scored
   const showSkeleton = items.length === 0 && (waitingForRows || loading);
@@ -119,8 +119,8 @@ export function JobsPage(props: {
       {ready ? (
         <section className="narrow" aria-labelledby="jobs-h">
           <div className="card jobs-card">
-            <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!run.running} />
-            <MatchingBanner run={run} yours={counts?.yours ?? null} />
+            <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!matchesLoading} />
+            <MatchingBanner loading={matchesLoading} yours={counts?.yours ?? null} />
             <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>

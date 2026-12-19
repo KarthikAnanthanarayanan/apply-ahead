@@ -51,9 +51,9 @@ const app = createApp(
       const [profile, matches] = await Promise.all([loadProfile(userId), countMatches(userId)]);
       return { profile, matches };
     },
-    matchesPreparation: async (userId) => {
+    areMatchesLoading: async (userId) => {
       const state = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1)?.state;
-      return { preparing: state === "created" || state === "retry" || state === "active", failed: state === "failed" };
+      return state === "created" || state === "retry" || state === "active";
     },
     tailor: tailorResume,
     recordTailored,
