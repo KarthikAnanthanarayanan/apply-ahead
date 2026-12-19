@@ -58,9 +58,18 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
   [CLEANSE_DATA]: step(30 * 60),
   [RECALIBRATE_MATCHING]: step(HOUR),
   [DISCOVER_COMPANIES]: step(12 * HOUR, HOUR),
-  // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify).
-  [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, notify: true },
-  [PREPARE_MATCHES]: { policy: "stately", retryLimit: 3, retryDelay: 10, retryBackoff: true, expireInSeconds: 15 * 60, notify: true },
+  // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify). One whose
+  // worker died is retried after a minute without a heartbeat, not when it expires.
+  [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, heartbeatSeconds: 60, notify: true },
+  [PREPARE_MATCHES]: {
+    policy: "stately",
+    retryLimit: 3,
+    retryDelay: 10,
+    retryBackoff: true,
+    expireInSeconds: 15 * 60,
+    heartbeatSeconds: 60,
+    notify: true,
+  },
 };
 
 // Small pools: Supabase's session pooler lets 15 clients in across every process.

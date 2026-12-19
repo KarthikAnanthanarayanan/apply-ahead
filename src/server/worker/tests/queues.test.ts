@@ -167,6 +167,26 @@ describe("a parse queued", { skip: !process.env.DATABASE_URL && "DATABASE_URL is
   });
 });
 
+describe("a user's job whose worker died", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  it("is retried once it has been silent for a minute, not when it expires", async () => {
+    const boss = await newBoss();
+    const queue = `test-dead-${randomUUID().slice(0, 8)}`;
+    try {
+      for (const name of [PARSE_RESUME, PREPARE_MATCHES]) assert.equal(QUEUE_SETTINGS[name]!.heartbeatSeconds, 60);
+      await boss.createQueue(queue, QUEUE_SETTINGS[PREPARE_MATCHES]!);
+      const id = await boss.send(queue, {});
+      await boss.fetch(queue); // taken, and never heard of again
+      await boss.getDb().executeSql("update pgboss.job set heartbeat_on = now() - interval '61 seconds' where id = $1", [id]);
+      await boss.supervise(queue);
+      const { rows } = await boss.getDb().executeSql("select state from pgboss.job where id = $1", [id]);
+      assert.deepEqual(rows, [{ state: "retry" }]);
+    } finally {
+      await boss.deleteQueue(queue).catch(() => {});
+      await boss.stop({ graceful: false });
+    }
+  });
+});
+
 describe("workThrough", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("runs every waiting job without a pause when more wait than it runs at once, and a user's second job after their first", async () => {
     const boss = await newBoss(WORKER_BOSS_OPTIONS);
