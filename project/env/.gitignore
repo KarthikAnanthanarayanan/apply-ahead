@@ -1,3 +1,2 @@
-# Secrets: only the .env.example files are in git
+# Secrets: no .env file is in git
 .env*
-!.env.example
