@@ -17,11 +17,8 @@ if (appEnv !== "production") {
   const remoteUrlNames = ["SUPABASE_URL", "DATABASE_URL"].filter((name) => {
     const value = process.env[name]?.trim();
     if (!value) return false;
-    const url = URL.parse(value);
-    if (!url) return true;
-    const hosts = [url.hostname, ...url.searchParams.getAll("host")];
-    if (!url.hostname) hosts.push(process.env.PGHOST ?? "");
-    return !hosts.every((host) => ["127.0.0.1", "localhost"].includes(host.toLowerCase()));
+    const hosts = hostsOf(value, process.env);
+    return hosts.length === 0 || !hosts.every(isLocalHost);
   });
   if (remoteUrlNames.length > 0) {
     throw new Error(
@@ -30,6 +27,8 @@ if (appEnv !== "production") {
         ` (or unset the variable in your shell), or set APP_ENV=production explicitly to use production.`,
     );
   }
+} else {
+  assertProductionSettings(process.env);
 }
 
 const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requireEnv(
@@ -96,4 +95,44 @@ export function readPositiveInteger(name: string): number | null {
     throw new Error(`${name} must be a positive integer, got "${process.env[name]}"`);
   }
   return value;
+}
+
+export function assertProductionSettings(env: Record<string, string | undefined>): void {
+  const problems: string[] = [];
+  for (const name of [
+    "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_JWT_KEYS",
+    "DATABASE_URL",
+    "GEMINI_API_KEY",
+    "GEMINI_MODEL",
+    "PROSPLE_CLIENT_ID",
+    "PROSPLE_CLIENT_SECRET",
+  ]) {
+    const value = env[name]?.trim();
+    if (!value) {
+      problems.push(`${name} isn't set`);
+    } else if (name.endsWith("_URL")) {
+      const hosts = hostsOf(value, env);
+      if (!hosts.some(Boolean)) problems.push(`${name} isn't a URL with a host`);
+      else if (hosts.some(isLocalHost)) problems.push(`${name} points at this machine`);
+      else if (name === "SUPABASE_URL" && URL.parse(value)?.protocol !== "https:") problems.push(`${name} isn't https`);
+    }
+  }
+  if (problems.length === 0) return;
+  throw new Error(
+    `Refusing to start in production: ${problems.join("; ")}. Fix secrets/server/.env.production (or the variable in your shell).`,
+  );
+}
+
+function hostsOf(value: string, env: Record<string, string | undefined>): string[] {
+  const url = URL.parse(value);
+  if (!url) return [];
+  const hosts = [url.hostname, ...url.searchParams.getAll("host")];
+  if (!url.hostname) hosts.push(env.PGHOST ?? "");
+  return hosts;
+}
+
+function isLocalHost(host: string): boolean {
+  return ["127.0.0.1", "localhost"].includes(host.toLowerCase());
 }
