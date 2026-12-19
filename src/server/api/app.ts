@@ -23,13 +23,20 @@ import { getPrompt } from "./tailor/functions/prompt.js";
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
-// CORS_ORIGINS is comma-separated; unset, only same-origin pages can call the API.
+// The site (applyahead.com.au) and the API (api.applyahead.com.au) are different origins, so the browser blocks
+// the site from reading API responses unless the API lists it here. CORS_ORIGINS is that allowlist (comma-separated).
+// API tells the browser which websites may read its response
 export function readCorsOrigins(corsOriginsSetting: string | undefined): string[] {
   const origins = (corsOriginsSetting ?? "")
     .split(",")
     .map((origin) => origin.trim().replace(/\/+$/, ""))
     .filter(Boolean);
+
+  // for local, we pass an empty list and pass out an empty one because its a same-origin request which doesn't need CORs permissions
+  // since its same origin (http://localhost:5173), not cross origin
+
   for (const origin of origins) {
+    // CORS_ORIGINS=https://applyahead.com.au gives ["https://applyahead.com.au"]
     if (URL.parse(origin)?.origin !== origin) {
       throw new Error(`CORS_ORIGINS must list origins such as https://example.com, got "${origin}"`);
     }
@@ -40,23 +47,26 @@ export function readCorsOrigins(corsOriginsSetting: string | undefined): string[
 export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
-  app.use("/api/*", compress());
+  app.use("/api/*", compress()); // zips the data for lower CPU usage
   app.use(
     "*",
     secureHeaders({
+      // defaultSrc 'none': if an API response is ever opened as a page, it may load nothing (no scripts, styles, images); the API only serves JSON FOR MALICIOUS DATA THAT WE INGESTED
+      // frameAncestors prevents putting images/ads for clicking on and sending to other malcisious websites
       contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      // older version of frameAncestors
       xFrameOptions: "DENY",
     }),
   );
+
   if (corsOrigins.length > 0) {
     app.use(
       "/api/*",
       cors({
         origin: corsOrigins,
-        allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
+        allowMethods: ["GET", "POST", "DELETE", "OPTIONS"], // options request is automatically sent by the browser to trigger middleware code
         allowHeaders: ["Authorization", "Content-Type"],
-        exposeHeaders: ["Retry-After"],
-        maxAge: 600,
+        exposeHeaders: ["Retry-After"], // tells client to retry after x sec (something rate-limiter sends automatically)
       }),
     );
   }
@@ -107,8 +117,8 @@ export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEn
   app.get("/api/tailor/:jobId", tailorRate, getPrompt(services));
   app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened(services));
 
-  app.notFound((c) => c.json({ error: "Not found." }, 404));
-  app.onError((_err, c) => c.json({ error: "Something went wrong. Please try again." }, 500));
+  app.notFound((c) => c.json({ error: "Not found." }, 404)); // route not found, has a callback functions for each request to handle errors appropriately
+  app.onError((_err, c) => c.json({ error: "Something went wrong. Please try again." }, 500)); // catch all for db, gemini issues etc.
 
   return app;
 }
