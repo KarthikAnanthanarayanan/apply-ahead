@@ -726,6 +726,47 @@ test("when preparing the matches fails the banner says so", async ({ page }) => 
   await expect(failed).toContainText("We couldn’t prepare your matches. Your profile is saved.");
 });
 
+test("the banner says the matches are being prepared on every tab, and that they're ready only once they are", async ({ page }) => {
+  await matchedUser(page);
+  let preparing = true; // prepared already: the API's answer while they're being prepared stands in
+  await page.route("**/api/jobs/preparation", (route) => route.fulfill({ json: { preparing, failed: false } }));
+  const listed: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/jobs\/(yours|applied|more)/.test(request.url())) listed.push(request.url());
+  });
+  await page.goto("/");
+  const banner = page.locator(".scan");
+  await expect(banner).toHaveAttribute("data-state", "busy");
+  // Every state the banner has from here on.
+  await page.evaluate(() => {
+    const states = ((window as unknown as { states: string[] }).states = [] as string[]);
+    const note = () => states.push(document.querySelector<HTMLElement>(".scan")?.dataset.state ?? "none");
+    new MutationObserver(note).observe(document.body, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["data-state"],
+    });
+  });
+  const states = () => page.evaluate(() => [...new Set((window as unknown as { states: string[] }).states)]);
+  for (const name of ["Applied", "More roles", "Yours"]) {
+    const answered = page.waitForResponse((response) => /\/api\/jobs\/(yours|applied|more)/.test(response.url()));
+    await page.getByRole("tab", { name }).click();
+    await answered;
+    await expect(banner).toHaveAttribute("data-state", "busy");
+  }
+  expect(await states()).toEqual(["busy"]);
+  // The banner's asking doesn't load the lists again.
+  const before = listed.length;
+  await page.waitForResponse("**/api/jobs/preparation");
+  await page.waitForResponse("**/api/jobs/preparation");
+  expect(listed.length).toBe(before);
+  preparing = false;
+  await expect(banner).toHaveAttribute("data-state", "done");
+  expect(listed.length).toBe(before + 1);
+  await expect(page.locator("article.job").first()).toBeVisible();
+});
+
 // When things go wrong.
 
 test("a session that expired and can't be renewed opens as a visitor, ready to log in again", async ({ page }) => {

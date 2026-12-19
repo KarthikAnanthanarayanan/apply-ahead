@@ -107,9 +107,9 @@ export async function confirmProfile(token: string, profile: object = PROFILE): 
     body: JSON.stringify(profile),
   });
   for (let i = 0; i < 240; i++) {
-    const yours = await callApi<{ preparing: boolean; failed: boolean }>("/jobs/yours", { token });
-    if (yours.failed) throw new Error("Preparing the e2e user's matches failed.");
-    if (!yours.preparing) return;
+    const { preparing, failed } = await callApi<{ preparing: boolean; failed: boolean }>("/jobs/preparation", { token });
+    if (failed) throw new Error("Preparing the e2e user's matches failed.");
+    if (!preparing) return;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   throw new Error("The e2e user's matches took over 2 minutes to prepare.");

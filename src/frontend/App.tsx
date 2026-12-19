@@ -3,7 +3,7 @@ import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
 import { ApiError, errorMessage, jsonBody, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
-import { isMatch, type Match, type MatchCounts } from "./api/matches";
+import { isMatch, type Match, type MatchCounts, type MatchPreparation } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./components/heroArt";
@@ -225,8 +225,6 @@ interface JobList {
   loading: boolean;
   error: string;
   loaded: boolean; // a page has arrived
-  preparing?: boolean; // the user's matches are being prepared (a prepare-matches job isn't finished)
-  failed?: boolean; // preparing them failed on its last attempt
 }
 
 const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: true, error: "", loaded: false };
@@ -563,28 +561,21 @@ export default function App() {
       for (const mode of listFilters.mode) params.append("mode", mode);
       for (const type of listFilters.type) params.append("type", type);
       // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
-      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor" | "preparing" | "failed"> & { counts?: MatchCounts; total?: number };
+      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts; preparing: boolean; failed: boolean }>(
-          `/jobs/more?${params}`,
-          { token: auth },
-        );
-        const { preparing, failed } = others;
-        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts, preparing, failed };
+        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, {
+          token: auth,
+        });
+        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
       } else if (auth) {
         // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
         const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
-        const mine = await request<{
-          matches: Match[];
-          nextCursor: string | null;
-          counts: MatchCounts;
-          preparing: boolean;
-          failed: boolean;
-        }>(`${tabPath}?${params}`, { token: auth });
+        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, {
+          token: auth,
+        });
         const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-        const { preparing, failed } = mine;
-        page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts, preparing, failed };
+        page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
       } else {
         // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
         const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
@@ -610,8 +601,6 @@ export default function App() {
           loading: false,
           error: "",
           loaded: true,
-          preparing: page.preparing,
-          failed: page.failed,
         };
       });
       if (page.counts) setMatchCounts(page.counts);
@@ -625,6 +614,42 @@ export default function App() {
   useEffect(() => {
     if (accountLoaded && onJobs) void loadList(null);
   }, [accountLoaded, onJobs, listKey, loadList]);
+
+  // Whether the user's matches are being prepared, asked apart from the lists, so a new tab, filter or search doesn't
+  // touch it. It's kept with its user: another's isn't shown.
+  const [preparation, setPreparation] = useState<(MatchPreparation & { userId: string | null }) | null>(null);
+  const [preparationAsk, setPreparationAsk] = useState(0); // one more asks again now, and drops the answer on its way
+  const ownPreparation = readyToken && preparation?.userId === userId ? preparation : null;
+  const preparing = !!ownPreparation?.preparing;
+  const wasPreparing = useRef(preparing);
+  wasPreparing.current = preparing;
+
+  // Asked when Jobs opens, then every few seconds until they're ready. Then the list loads again before the banner says
+  // so, so its rows and counts are the new ones, and How's count of matches loads too.
+  useEffect(() => {
+    if (!accountLoaded || !onJobs || !readyToken) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = async () => {
+      const now = await request<MatchPreparation>("/jobs/preparation", { token: readyToken }).catch(() => null);
+      if (stopped) return;
+      const ended = !!now && !now.preparing && wasPreparing.current;
+      if (ended) await loadList(null);
+      if (stopped) return;
+      if (now) setPreparation({ ...now, userId });
+      if (ended && !now.failed) {
+        request<SavedProfile>("/profile", { token: readyToken }).then(setSavedProfile, () => undefined);
+        void import("./lib/celebrate").then((m) => m.celebrate());
+      }
+      // An ask that failed is tried again only while they were being prepared.
+      if (now ? now.preparing : wasPreparing.current) timer = setTimeout(() => void ask(), 3000);
+    };
+    void ask();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [accountLoaded, onJobs, readyToken, userId, preparationAsk, loadList]);
 
   // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);
@@ -642,7 +667,10 @@ export default function App() {
   }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied]);
   lastCounts.current = tabCounts;
 
-  const retry = useCallback(() => void loadList(list.items.length ? list.nextCursor : null), [list, loadList]);
+  const retry = useCallback(() => {
+    void loadList(list.items.length ? list.nextCursor : null);
+    setPreparationAsk((n) => n + 1);
+  }, [list, loadList]);
 
   // Takes a job out of the list on screen, if that's the tab's.
   const removeJob = useCallback((t: Tab, jobId: string) => {
@@ -989,6 +1017,8 @@ export default function App() {
         setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
+        setPreparation({ preparing: true, failed: false, userId });
+        setPreparationAsk((n) => n + 1);
         shownCards.clear();
         setTab("yours");
         setQueryText("");
@@ -996,7 +1026,7 @@ export default function App() {
       });
       void loadList(null);
     },
-    [token, draft, openDialog, go, loadList, showToast],
+    [token, userId, draft, openDialog, go, loadList, showToast],
   );
 
   // --- signing in with Google, then carrying on with what the visitor was doing
@@ -1104,26 +1134,7 @@ export default function App() {
 
   // While the user's matches are being prepared, Yours keeps the rows it has until it has loaded again, so the list never
   // blinks back to the skeleton.
-  const preparing = !!list.preparing;
   const matchingHere = preparing && tab === "yours";
-
-  // While they're being prepared, the list loads again every few seconds; once they're ready, How's count of
-  // matches does too.
-  useEffect(() => {
-    if (view !== "jobs" || !preparing) return;
-    const timer = setInterval(() => void loadList(null), 3000);
-    return () => clearInterval(timer);
-  }, [view, preparing, loadList]);
-  const wasPreparing = useRef(false);
-  useEffect(() => {
-    if (!list.loaded) return; // another tab's list on its way doesn't mean they're ready
-    if (wasPreparing.current && !preparing && !list.failed) {
-      void loadList(null);
-      request<SavedProfile>("/profile", { token }).then(setSavedProfile, () => undefined);
-      void import("./lib/celebrate").then((m) => m.celebrate());
-    }
-    wasPreparing.current = preparing;
-  }, [preparing, list.loaded, list.failed, loadList, token]);
 
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
@@ -1379,7 +1390,7 @@ export default function App() {
                 items={list.items}
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
-                run={{ running: preparing, failed: !!list.failed }}
+                run={{ running: preparing, failed: !!ownPreparation?.failed }}
                 leaving={leaving}
                 loading={!matchingHere && list.loading}
                 error={(!matchingHere && list.error) || null}

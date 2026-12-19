@@ -15,6 +15,6 @@ export const saveApplied = (services: Services, applied: boolean) => async (c: C
     throw err; // for db errors
   }
   // The move is saved by now, so failing to score again doesn't fail the request.
-  await services.topUpYours(userId).catch(() => {});
+  await services.topUpYours(userId).catch(() => {}); // very shit logic and performance
   return c.body(null, 204);
 };
