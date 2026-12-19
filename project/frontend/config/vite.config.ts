@@ -16,8 +16,9 @@ export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, envDir, "VITE_");
   if (mode !== "production") {
     assertLocalUrls(
+      `vite --mode ${mode}`,
       { VITE_SUPABASE_URL: env.VITE_SUPABASE_URL, VITE_API_URL: env.VITE_API_URL, API_PROXY_TARGET: process.env.API_PROXY_TARGET },
-      { required: mode === "development" ? ["VITE_SUPABASE_URL"] : [], context: `vite --mode ${mode}` },
+      mode === "development" ? ["VITE_SUPABASE_URL"] : [],
     );
   }
   const siteUrl = siteUrlFrom(env.VITE_SITE_URL);

@@ -2,10 +2,7 @@
 // local API. The Vite config and the e2e setup call this before anything connects; it mirrors src/env/server.ts.
 
 // Names each setting that's set and not local, plus any in `required` that's unset, and throws naming them all.
-export function assertLocalUrls(
-  settings: Record<string, string | undefined>,
-  { required = [], context }: { required?: string[]; context: string },
-): void {
+export function assertLocalUrls(context: string, settings: Record<string, string | undefined>, required: string[] = []): void {
   const problems: string[] = [];
   for (const [name, value] of Object.entries(settings)) {
     if (!value?.trim()) {
