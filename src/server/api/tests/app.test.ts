@@ -16,7 +16,7 @@ const RESUMES: Record<string, ResumeStatus> = {
   bob: { resumeId: "r-bob", status: "failed", profile: null },
 };
 
-function app(overrides: Partial<Services> = {}, options: Parameters<typeof createApp>[1] = {}) {
+function app(overrides: Partial<Services> = {}, corsOrigins: string[] = []) {
   return createApp(
     {
       userIdFromToken: async (token) => TOKENS[token] ?? null,
@@ -38,7 +38,7 @@ function app(overrides: Partial<Services> = {}, options: Parameters<typeof creat
       clientAddress: clientAddressReader(2),
       ...overrides,
     },
-    options,
+    corsOrigins,
   );
 }
 
@@ -434,7 +434,7 @@ describe("hardening", () => {
   });
 
   it("allows only the configured origins to call it from another origin", async () => {
-    const api = app({}, { corsOrigins: ["https://applyahead.example"] });
+    const api = app({}, ["https://applyahead.example"]);
     const allowed = await preflight(api, "https://applyahead.example");
     assert.equal(allowed.headers.get("access-control-allow-origin"), "https://applyahead.example");
     assert.match(allowed.headers.get("access-control-allow-headers") ?? "", /Authorization/i);

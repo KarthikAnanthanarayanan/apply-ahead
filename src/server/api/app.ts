@@ -24,7 +24,7 @@ export function readCorsOrigins(corsOriginsSetting: string | undefined): string[
   return origins;
 }
 
-export function createApp(services: Services, { corsOrigins = [] }: { corsOrigins?: string[] } = {}): Hono<ApiEnv> {
+export function createApp(services: Services, corsOrigins: string[]): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
   app.use("/api/*", compress());

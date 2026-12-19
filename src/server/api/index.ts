@@ -61,7 +61,7 @@ const app = createApp(
     loadStats,
     clientAddress: clientAddressReader(proxyHops),
   },
-  { corsOrigins },
+  corsOrigins,
 );
 
 const server = serve({ fetch: app.fetch, port });
