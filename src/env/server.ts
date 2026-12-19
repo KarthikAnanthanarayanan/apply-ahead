@@ -1,11 +1,11 @@
 import path from "node:path";
 import dotenv from "dotenv";
 
-// Which project/env/server/.env.<name> the server, worker, scripts and tests load: local (the Docker Supabase) unless
+// Which secrets/server/.env.<name> the server, worker, scripts and tests load: local (the Docker Supabase) unless
 // APP_ENV names production. Imported for its side effect before anything reads process.env or connects.
 const appEnv = process.env.APP_ENV?.trim() || "local";
 if (appEnv !== "local" && appEnv !== "production") throw new Error(`APP_ENV must be local or production, got "${appEnv}"`);
-const envFile = path.resolve(import.meta.dirname, `../../project/env/server/.env.${appEnv}`);
+const envFile = path.resolve(import.meta.dirname, `../../secrets/server/.env.${appEnv}`);
 
 dotenv.config({ path: envFile, quiet: true });
 
@@ -81,7 +81,7 @@ export function requireEnv<const Names extends readonly string[]>(...names: Name
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
-        "Set it in project/env/server/.env.local or .env.production.",
+        "Set it in secrets/server/.env.local or .env.production.",
     );
   }
   return names.map((name) => process.env[name]!.trim()) as { [K in keyof Names]: string };

@@ -1,6 +1,6 @@
 import { createClient, type Session } from "@supabase/supabase-js";
 import { expect, test as base, type Page } from "@playwright/test";
-import { isLocalUrl } from "../../../../src/env/frontend";
+import { isLocalUrl } from "../../env/frontend";
 import { baseURL, frontendEnv, serverEnv } from "./env";
 
 // Sessions for the e2e user, created server-side through the local Supabase's admin API, so the tests never sign in

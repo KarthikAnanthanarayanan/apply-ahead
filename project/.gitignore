@@ -4,7 +4,9 @@ dist/
 test-results/
 playwright-report/
 
-# The Supabase CLI's secrets and local files
-config/supabase/.env*
+# The Supabase CLI's local files
 config/supabase/.branches/
 config/supabase/.temp/
+
+# Secrets are in ../secrets; one left or dropped in here stays out of git
+.env*
