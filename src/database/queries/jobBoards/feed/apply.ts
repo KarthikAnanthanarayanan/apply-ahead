@@ -31,6 +31,7 @@ export async function setApplied(userId: string, jobId: string): Promise<void> {
   const { rowCount } = await databasePool().query(
     `insert into job_matches (user_id, job_id, applied_at, feedback_at)
      select p.id, j.id, now(), now() from profiles p, jobs j where p.id = $1 and j.id = $2
+     for key share of j -- waits for a nightly delete of the job, then finds it gone
      on conflict (user_id, job_id) do update set applied_at = excluded.applied_at, feedback_at = now()`,
     [userId, jobId],
   );

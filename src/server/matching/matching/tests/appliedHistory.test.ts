@@ -5,6 +5,7 @@ import "../../../../env/server.js";
 import pg from "pg";
 import { clearApplied, jobNotFound, setApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { recordTailored } from "../../../../database/queries/tailor/tailor.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -69,5 +70,30 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
   it("doesn't save or clear a job that doesn't exist", async () => {
     await assert.rejects(setApplied(other, randomUUID()), jobNotFound);
     await assert.rejects(clearApplied(other, randomUUID()), jobNotFound);
+  });
+
+  it("treats a job that closes while it's being saved as one that doesn't exist", async () => {
+    const company = await client.query(
+      "insert into companies (name, job_board, company_board_id) values ('Test', 'ashby', $1) returning id",
+      [`test-applied-${user}`],
+    );
+    try {
+      const job = await client.query<{ id: string }>(
+        "insert into jobs (company_id, board_job_id, title) values ($1, '1', 'Test job') returning id",
+        [company.rows[0].id],
+      );
+      await client.query("begin");
+      await client.query("delete from jobs where id = $1", [job.rows[0]!.id]);
+      const saves = Promise.allSettled([setApplied(other, job.rows[0]!.id), recordTailored(other, job.rows[0]!.id, "claude")]);
+      await new Promise((resolve) => setTimeout(resolve, 300)); // both now wait for the delete
+      await client.query("commit");
+      assert.deepEqual(await saves, [
+        { status: "rejected", reason: jobNotFound },
+        { status: "fulfilled", value: undefined },
+      ]);
+    } finally {
+      await client.query("rollback");
+      await client.query("delete from companies where id = $1", [company.rows[0].id]);
+    }
   });
 });
