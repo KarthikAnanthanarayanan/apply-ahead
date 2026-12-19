@@ -10,10 +10,7 @@ import type { ApiEnv, Services } from "./services.js";
 import { publicStatsRoutes } from "./stats/routes.js";
 import { tailorRoutes } from "./tailor/routes.js";
 
-export const API_PREFIX = "/api";
-
-// The browser origins allowed to call the API from another origin, from CORS_ORIGINS: a comma-separated list such as
-// "https://applyahead.com.au,https://www.applyahead.com.au". None when unset, so only same-origin pages can call it.
+// CORS_ORIGINS is comma-separated; unset, only same-origin pages can call the API.
 export function readCorsOrigins(corsOriginsSetting: string | undefined): string[] {
   const origins = (corsOriginsSetting ?? "")
     .split(",")
@@ -30,8 +27,7 @@ export function readCorsOrigins(corsOriginsSetting: string | undefined): string[
 export function createApp(services: Services, { corsOrigins = [] }: { corsOrigins?: string[] } = {}): Hono<ApiEnv> {
   const app = new Hono<ApiEnv>();
 
-  // JSON shrinks about five times gzipped: the feed's first page is 14 KB, 3 KB sent.
-  app.use(`${API_PREFIX}/*`, compress());
+  app.use("/api/*", compress());
   app.use(
     "*",
     secureHeaders({
@@ -41,7 +37,7 @@ export function createApp(services: Services, { corsOrigins = [] }: { corsOrigin
   );
   if (corsOrigins.length > 0) {
     app.use(
-      `${API_PREFIX}/*`,
+      "/api/*",
       cors({
         origin: corsOrigins,
         allowMethods: ["GET", "POST", "DELETE", "OPTIONS"],
@@ -52,20 +48,19 @@ export function createApp(services: Services, { corsOrigins = [] }: { corsOrigin
     );
   }
 
-  // Routes a visitor can call, registered before the signed-in ones so the token check doesn't run for them.
-  for (const routes of [publicJobsRoutes, publicStatsRoutes]) app.route(API_PREFIX, routes(services));
+  // Public routes, registered before the signed-in ones so the token check doesn't run for them.
+  app.route("/api", publicJobsRoutes(services));
+  app.route("/api", publicStatsRoutes(services));
 
-  // Every signed-in route checks its token, so cap requests per address before that, valid token or not.
+  // Per address, before the token check, so bad tokens are limited too.
   const signedInRoutes = new Hono<ApiEnv>();
   signedInRoutes.use("*", rateLimit({ name: "API", limit: 600, windowMs: 60_000, key: services.clientAddress }));
   signedInRoutes.use("*", requireSignIn(services.userIdFromToken));
   for (const routes of [resumeRoutes, profileRoutes, jobsRoutes, tailorRoutes]) signedInRoutes.route("/", routes(services));
-  app.route(API_PREFIX, signedInRoutes);
+  app.route("/api", signedInRoutes);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404));
-  app.onError((_err, c) => {
-    return c.json({ error: "Something went wrong. Please try again." }, 500);
-  });
+  app.onError((_err, c) => c.json({ error: "Something went wrong. Please try again." }, 500));
 
   return app;
 }
