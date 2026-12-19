@@ -42,8 +42,15 @@ export const requireSignIn: MiddlewareHandler = async (c, next) => {
 
 // 2. LIMITS
 // just for size limit for data in requests
-export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
-  bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
+export const jsonSizeLimit = (maxSize: number) => sizeLimit(maxSize, "The request body is too large.");
+
+export function sizeLimit(maxSize: number, error: string): MiddlewareHandler {
+  const refuse = (c: Context) => c.json({ error }, 400);
+  const limit = bodyLimit({ maxSize, onError: refuse });
+  // A body that says it's too big is refused unopened: bodyLimit leaves it half read, and the server then closes its
+  // connection, failing whichever request a proxy has sent on it since.
+  return async (c, next) => (Number(c.req.header("content-length")) > maxSize ? refuse(c) : limit(c, next));
+}
 
 // Enforces ratelimits
 export function rateLimit(name: string, limit: number, windowMs: number): MiddlewareHandler {

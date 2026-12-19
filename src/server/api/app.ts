@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import { bodyLimit } from "hono/body-limit";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { secureHeaders } from "hono/secure-headers";
@@ -11,7 +10,7 @@ import { getLoading } from "./jobs/functions/loading.js";
 import { getMore } from "./jobs/functions/more.js";
 import { postSeen } from "./jobs/functions/seen.js";
 import { getYours } from "./jobs/functions/yours.js";
-import { jsonSizeLimit, rateLimit, requireSignIn } from "./middleware.js";
+import { jsonSizeLimit, sizeLimit, rateLimit, requireSignIn } from "./middleware.js";
 import { postConfirm } from "./profile/functions/confirm.js";
 import { getProfile } from "./profile/functions/profile.js";
 import { getResumeStatus } from "./resume/functions/status.js";
@@ -85,10 +84,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   // Resume
   const statusRate = rateLimit("resume status", 120, MINUTE);
   const uploadRate = rateLimit("upload", 10, HOUR); // each upload is parsed by Gemini
-  const uploadSizeLimit = bodyLimit({
-    maxSize: MAX_FILE_BYTES + 64 * 1024, // the form's own bytes around the file
-    onError: (c) => c.json({ error: FILE_TOO_LARGE }, 400),
-  });
+  const uploadSizeLimit = sizeLimit(MAX_FILE_BYTES + 64 * 1024, FILE_TOO_LARGE); // the form's own bytes around the file
   app.get("/api/resume", statusRate, getResumeStatus);
   app.post("/api/resume", uploadRate, uploadSizeLimit, postResume(boss));
 
