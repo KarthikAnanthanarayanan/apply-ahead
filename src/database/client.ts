@@ -41,8 +41,7 @@ const HEAVY_QUERIES = 3; // at once, of DATABASE_CONNECTIONS: the rest answer ev
 let heavyRunning = 0;
 const heavyWaiting: (() => void)[] = [];
 
-// Runs one statement with the planner told parallel workers cost nothing to start, so it reads a big table with every
-// worker the database allows instead of judging the table too small. At most HEAVY_QUERIES run at once.
+// heavy querie sthat go trhough this functon are capped to 3 so they don't slow shit for other small queries
 export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
   if (heavyRunning < HEAVY_QUERIES) heavyRunning++;
   else await new Promise<void>((resolve) => heavyWaiting.push(resolve)); // the one finishing hands over its place
