@@ -1,5 +1,4 @@
 import { defineConfig, loadEnv } from "vite";
-import dotenv from "dotenv";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../src/frontend/site/siteFiles.ts";
@@ -10,17 +9,13 @@ import { assertLocalUrls, assertProductionUrls } from "../../../src/env/frontend
 const root = fileURLToPath(new URL("..", import.meta.url));
 const frontend = fileURLToPath(new URL("../../../src/frontend/", import.meta.url));
 const envDir = fileURLToPath(new URL("../../../secrets/frontend", import.meta.url));
-const serverEnvDir = fileURLToPath(new URL("../../../secrets/server", import.meta.url));
 
 export default defineConfig(({ mode, command }) => {
   // Vite reads .env.production only for --mode production; every other mode (development, vitest's test) reads
   // .env.local, and must stay on the local Supabase and API.
   const env = loadEnv(mode, envDir, "VITE_");
-  const serverEnvFile = `${serverEnvDir}/.env.${mode === "production" ? "production" : "local"}`;
-  const serverEnv = dotenv.config({ path: serverEnvFile, processEnv: {}, quiet: true }).parsed;
-  const settings = { ...serverEnv, ...process.env, ...env };
-  if (mode !== "production") assertLocalUrls(`vite --mode ${mode}`, settings);
-  else if (command === "build") assertProductionUrls(settings);
+  if (mode !== "production") assertLocalUrls(`vite --mode ${mode}`, { ...env, API_PROXY_TARGET: process.env.API_PROXY_TARGET });
+  else if (command === "build") assertProductionUrls(env);
   const siteUrl = siteUrlFrom(env.VITE_SITE_URL);
   // A visitor's first screen is the newest 30 jobs, so their request starts with the page's own, before the app's code
   // has arrived. Not for someone who may be signed in (a stored Supabase session): their More roles leaves out their
