@@ -7,12 +7,12 @@ import { MIN_YOURS } from "../../matching/matching/matchingSql.js";
 // are signed with a key made here. Import this before anything that imports the API.
 
 const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-process.env.SUPABASE_JWT_KEYS = JSON.stringify({ keys: [{ ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "ES256" }] });
+process.env.SUPABASE_JWT_KEYS = JSON.stringify({ keys: [publicKey.export({ format: "jwk" })] });
 process.env.TRUSTED_PROXY_HOPS = "2";
 
 const tokenPart = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
-export function signToken(claims: object, { kid = "k1", key = privateKey } = {}): string {
-  const signed = `${tokenPart({ alg: "ES256", kid, typ: "JWT" })}.${tokenPart(claims)}`;
+export function signToken(claims: object, key = privateKey): string {
+  const signed = `${tokenPart({ alg: "ES256", typ: "JWT" })}.${tokenPart(claims)}`;
   return `${signed}.${sign("sha256", Buffer.from(signed), { key, dsaEncoding: "ieee-p1363" }).toString("base64url")}`;
 }
 export const claimsOf = (userId: string) => ({ sub: userId, role: "authenticated", exp: Math.floor(Date.now() / 1000) + 3600 });

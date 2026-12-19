@@ -1,22 +1,21 @@
 import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { decode, verifyWithJwks } from "hono/jwt";
-import type { HonoJsonWebKey } from "hono/utils/jwt/jws";
+import { decode, verify } from "hono/jwt";
 import { requireEnv } from "../../env/server.js";
 
 // requireSignIn sets userId from the checked token, and it is the only user id a route may use.
 export type ApiEnv = { Variables: { userId: string } };
 
 // 1. SIGN-IN
-// Supabase signs each token with its private key. We check that with its public keys, without calling Supabase.
-const publicKeys: HonoJsonWebKey[] = JSON.parse(requireEnv("SUPABASE_JWT_KEYS")[0]).keys;
+// Supabase signs each token with its private key. We check that with its public key, without calling Supabase.
+const publicKey = JSON.parse(requireEnv("SUPABASE_JWT_KEYS")[0]).keys[0];
 
 // The user a token belongs to, or null if it's forged, expired or not a signed-in user's.
 export async function userIdFromToken(token: string): Promise<string | null> {
   try {
     // iat (issued at) isn't checked: if our clock is a second behind Supabase's, a brand new token would be refused.
-    const claims = await verifyWithJwks(token, { keys: publicKeys, allowedAlgorithms: ["ES256"], verification: { iat: false } });
+    const claims = await verify(token, publicKey, { alg: "ES256", iat: false });
     return claims.role === "authenticated" ? (claims.sub as string) : null;
   } catch {
     return null;

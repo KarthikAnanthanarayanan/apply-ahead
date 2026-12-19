@@ -17,9 +17,8 @@ describe("userIdFromToken", () => {
     assert.equal(await userIdFromToken(signToken(VALID)), "alice");
   });
 
-  it("returns null for a token signed with another key, of an unknown key id, tampered with or not a JWT", async () => {
-    assert.equal(await userIdFromToken(signToken(VALID, { key: theirs.privateKey })), null);
-    assert.equal(await userIdFromToken(signToken(VALID, { kid: "k2" })), null);
+  it("returns null for a token signed with another key, tampered with or not a JWT", async () => {
+    assert.equal(await userIdFromToken(signToken(VALID, theirs.privateKey)), null);
     const [h, , s] = signToken(VALID).split(".");
     assert.equal(
       await userIdFromToken(`${h}.${Buffer.from(JSON.stringify({ ...VALID, sub: "mallory" })).toString("base64url")}.${s}`),
