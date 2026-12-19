@@ -44,15 +44,14 @@ export const requireSignIn: MiddlewareHandler<ApiEnv> = async (c, next) => {
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
-type RateLimit = {
-  name: string;
-  limit: number;
-  windowMs: number;
-  key?: (c: Context<ApiEnv>) => string; // who to count by: the signed-in user unless given
-};
-
 // Allows `limit` requests per window, which starts at the first request. Counted in memory, so each API process counts separately.
-export function rateLimit({ name, limit, windowMs, key = (c) => c.get("userId") }: RateLimit): MiddlewareHandler<ApiEnv> {
+// `key` says who to count by: the signed-in user unless given.
+export function rateLimit(
+  name: string,
+  limit: number,
+  windowMs: number,
+  key = (c: Context<ApiEnv>): string => c.get("userId"),
+): MiddlewareHandler<ApiEnv> {
   const windows = new Map<string, { count: number; endsAt: number }>();
   return async (c, next) => {
     const requester = key(c);

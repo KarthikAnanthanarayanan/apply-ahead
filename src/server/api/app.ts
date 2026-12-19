@@ -72,20 +72,20 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono<ApiEnv> {
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  const feedRate = rateLimit({ name: "job list", limit: 120, windowMs: MINUTE, key: clientAddress });
-  const statsRate = rateLimit({ name: "stats", limit: 60, windowMs: MINUTE, key: clientAddress });
+  const feedRate = rateLimit("job list", 120, MINUTE, clientAddress);
+  const statsRate = rateLimit("stats", 60, MINUTE, clientAddress);
 
   app.get("/api/jobs/more", feedRate, getMore);
   app.get("/api/stats", statsRate, getStats);
 
   // 2. SIGN-IN CHECK: runs for every route below. The limit per address comes first, so bad tokens are limited too.
-  app.use("/api/*", rateLimit({ name: "API", limit: 600, windowMs: MINUTE, key: clientAddress }));
+  app.use("/api/*", rateLimit("API", 600, MINUTE, clientAddress));
   app.use("/api/*", requireSignIn);
 
   // 3. SIGNED-IN ROUTES: each limit is per user, and routes given the same one share it.
   // Resume
-  const statusRate = rateLimit({ name: "resume status", limit: 120, windowMs: MINUTE });
-  const uploadRate = rateLimit({ name: "upload", limit: 10, windowMs: HOUR }); // each upload is parsed by Gemini
+  const statusRate = rateLimit("resume status", 120, MINUTE);
+  const uploadRate = rateLimit("upload", 10, HOUR); // each upload is parsed by Gemini
   const uploadSizeLimit = bodyLimit({
     maxSize: MAX_FILE_BYTES + 64 * 1024, // the form's own bytes around the file
     onError: (c) => c.json({ error: FILE_TOO_LARGE }, 400),
@@ -94,17 +94,17 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono<ApiEnv> {
   app.post("/api/resume", uploadRate, uploadSizeLimit, postResume(boss));
 
   // Profile
-  const profileRate = rateLimit({ name: "profile", limit: 120, windowMs: MINUTE });
+  const profileRate = rateLimit("profile", 120, MINUTE);
   // Each confirmation can embed new role summaries and the profile, and scores every open job.
-  const confirmRate = rateLimit({ name: "confirm", limit: 20, windowMs: HOUR });
+  const confirmRate = rateLimit("confirm", 20, HOUR);
   app.get("/api/profile", profileRate, getProfile);
   app.post("/api/profile/confirm", confirmRate, jsonSizeLimit(64 * 1024), postConfirm(boss));
 
   // Jobs
-  const listRate = rateLimit({ name: "match list", limit: 120, windowMs: MINUTE });
-  const loadingRate = rateLimit({ name: "loading", limit: 120, windowMs: MINUTE });
-  const appliedRate = rateLimit({ name: "applied", limit: 120, windowMs: MINUTE });
-  const seenRate = rateLimit({ name: "seen", limit: 30, windowMs: MINUTE });
+  const listRate = rateLimit("match list", 120, MINUTE);
+  const loadingRate = rateLimit("loading", 120, MINUTE);
+  const appliedRate = rateLimit("applied", 120, MINUTE);
+  const seenRate = rateLimit("seen", 30, MINUTE);
   app.get("/api/jobs/yours", listRate, getYours);
   app.get("/api/jobs/applied", listRate, getApplied);
   app.get("/api/jobs/loading", loadingRate, getLoading(boss));
@@ -113,7 +113,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono<ApiEnv> {
   app.post("/api/jobs/seen", seenRate, jsonSizeLimit(8 * 1024), postSeen);
 
   // Tailor
-  const tailorRate = rateLimit({ name: "tailor", limit: 120, windowMs: MINUTE });
+  const tailorRate = rateLimit("tailor", 120, MINUTE);
   app.get("/api/tailor/:jobId", tailorRate, getPrompt);
   app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened);
 

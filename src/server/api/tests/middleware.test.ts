@@ -42,7 +42,7 @@ limited.use("*", async (c, next) => {
   c.set("userId", c.req.header("x-test-user")!);
   await next();
 });
-limited.post("/", rateLimit({ name: "upload", limit: 2, windowMs: 500 }), (c) => c.json({ ok: true }));
+limited.post("/", rateLimit("upload", 2, 500), (c) => c.json({ ok: true }));
 
 function post(user: string) {
   return limited.request("/", { method: "POST", headers: { "x-test-user": user } });
