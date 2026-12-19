@@ -93,10 +93,18 @@ scored as (
 ),
 
 -- 5. Pick jobs to keep: top/cutoff unapplied jobs + all already-applied jobs
+-- All the user's matches are locked first, in the order recordJobsSeen locks them, so the two never deadlock
+locked as (
+  select job_id, applied_at
+  from job_matches
+  where user_id = $1::uuid
+  order by job_id
+  for update
+),
 applied as (
   select job_id as id
-  from job_matches
-  where user_id = $1::uuid and applied_at is not null
+  from locked
+  where applied_at is not null
 ),
 ranked as (
   select id, score, row_number() over (order by score desc, evidence desc, id desc) as rank
@@ -113,7 +121,7 @@ kept as (
 saved as (
   insert into job_matches as m (user_id, job_id, match_score)
   select $1::uuid, k.id, k.score from kept k
-  order by k.id -- the order recordJobsSeen locks them in, so the two never deadlock
+  order by k.id -- locks new ones in that order too
   on conflict (user_id, job_id) do update set match_score = excluded.match_score
   where m.match_score is distinct from excluded.match_score
 ),
