@@ -390,6 +390,8 @@ test("Yours, More roles and Applied each page to the end with no repeats or gaps
   const token = await matchedUser(page);
   const top = await everyId("/jobs/yours", token);
   for (const jobId of top.slice(0, 2)) await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
+  // Yours is topped up again in the background when the two leave it short.
+  await expect.poll(async () => (await everyId("/jobs/yours", token)).length).toBeGreaterThanOrEqual(Math.min(top.length, 250));
   const [yours, applied, more] = await Promise.all([
     everyId("/jobs/yours", token),
     everyId("/jobs/applied", token),
@@ -643,18 +645,18 @@ test("a Word resume is read while the user waits and opens for review; the same 
   const sent = page.waitForResponse((response) => response.url().endsWith("/api/resume") && response.request().method() === "POST");
   await upload(page, file);
   await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
-  expect(await (await sent).json()).toMatchObject({ status: "parsing" });
+  expect((await sent).status()).toBe(202);
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
   await expect(page.getByRole("heading", { level: 1, name: "Jack O'Brien" })).toBeVisible();
 
   await page.goto("/#profile");
   const again = page.waitForResponse((response) => response.url().endsWith("/api/resume") && response.request().method() === "POST");
   await upload(page, file);
-  expect(await (await again).json()).toMatchObject({ status: "ready" });
+  expect((await again).status()).toBe(202);
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 10_000 });
 });
 
-test("a file that isn't a resume is tried again, then the user is told it couldn't be read", async ({ page }) => {
+test("a file that isn't a resume is read once, then the user is told it couldn't be read", async ({ page }) => {
   await onAddProfile(page);
   const writer = await page.context().newPage();
   await writer.setContent("<p>Shopping list: milk, eggs, bread.</p>");
