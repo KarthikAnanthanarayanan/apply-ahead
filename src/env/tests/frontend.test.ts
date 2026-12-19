@@ -13,23 +13,46 @@ describe("isLocalUrl", () => {
 });
 
 describe("assertLocalUrls", () => {
-  it("passes local URLs and unset optional ones", () => {
-    assert.doesNotThrow(() => assertLocalUrls("vite", { VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_API_URL: undefined }));
+  const env = {
+    VITE_SUPABASE_URL: "http://127.0.0.1:54321",
+    VITE_SUPABASE_ANON_KEY: "anon-key",
+    SUPABASE_URL: "http://127.0.0.1:54321",
+    SUPABASE_SERVICE_ROLE_KEY: "key",
+    SUPABASE_JWT_KEYS: "{}",
+    DATABASE_URL: "postgresql://postgres:postgres@127.0.0.1:54322/postgres",
+    GEMINI_API_KEY: "key",
+    GEMINI_MODEL: "model",
+    PROSPLE_CLIENT_ID: "id",
+    PROSPLE_CLIENT_SECRET: "secret",
+  };
+
+  it("passes when everything is set and local, and the optional URLs are unset", () => {
+    assert.doesNotThrow(() => assertLocalUrls("vite", env));
   });
 
-  it("names a remote URL and a missing required one", () => {
-    assert.throws(() => assertLocalUrls("vite", { VITE_SUPABASE_URL: undefined, VITE_API_URL: "https://api.example.com" }), {
-      message: /^Refusing to start vite: VITE_SUPABASE_URL isn't set; VITE_API_URL is https:\/\/api\.example\.com\./,
-    });
+  it("names every setting that's unset or blank", () => {
+    const unset = Object.keys(env).map((name) => `${name} isn't set`);
+    assert.throws(
+      () => assertLocalUrls("vite", { GEMINI_API_KEY: " " }),
+      (error: Error) => error.message.startsWith(`Refusing to start vite: ${unset.join("; ")}. `),
+    );
   });
 
-  it("rejects a remote URL in every setting it checks", () => {
-    for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "SUPABASE_URL", "DATABASE_URL", "E2E_BASE_URL"]) {
+  it("rejects a remote URL in every setting that holds one", () => {
+    for (const name of ["VITE_SUPABASE_URL", "VITE_API_URL", "API_PROXY_TARGET", "SUPABASE_URL", "E2E_BASE_URL"]) {
       assert.throws(
-        () => assertLocalUrls("vite", { VITE_SUPABASE_URL: "http://127.0.0.1:54321", [name]: "https://remote.example.com" }),
+        () => assertLocalUrls("vite", { ...env, [name]: "https://remote.example.com" }),
         (error: Error) => error.message.startsWith(`Refusing to start vite: ${name} is https://remote.example.com. `),
       );
     }
+  });
+
+  it("rejects a remote database without printing its password", () => {
+    assert.throws(
+      () => assertLocalUrls("vite", { ...env, DATABASE_URL: "postgresql://user:secret@db.example.com/postgres" }),
+      (error: Error) =>
+        error.message.startsWith("Refusing to start vite: DATABASE_URL isn't local. ") && !error.message.includes("secret@"),
+    );
   });
 });
 
