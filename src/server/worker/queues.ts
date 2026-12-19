@@ -16,6 +16,7 @@ export const SCHEDULE_TIME_ZONE = "Australia/Sydney";
 export const SCHEDULES: Record<string, string> = {
   [RECALIBRATE_MATCHING]: "0 1 * * *",
   [DISPATCH_JOB_SYNCS]: "0 3 * * *",
+  [EMBED_JOBS]: "0 7 * * *", // for a night whose last sync job died with its worker, so never queued it; else finds nothing to do
   [DISCOVER_COMPANIES]: "0 10 * * 6",
 };
 

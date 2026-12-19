@@ -82,7 +82,8 @@ export async function runStep(
     error = err;
     throw err;
   } finally {
-    if (error === null || isLastAttempt(job)) await queueFollowing(error).catch(() => {});
+    if (error === null || isLastAttempt(job))
+      await queueFollowing(error).catch((err) => console.error(`Queueing the step after ${job.name} failed:`, err));
   }
 }
 
