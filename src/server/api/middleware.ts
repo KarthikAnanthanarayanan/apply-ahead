@@ -46,10 +46,10 @@ export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
 // Enforces ratelimits
-export function rateLimit(name: string, limit: number, windowMs: number, key = (c: Context): string => c.get("userId")): MiddlewareHandler {
+export function rateLimit(name: string, limit: number, windowMs: number): MiddlewareHandler {
   const windows = new Map<string, { count: number; endsAt: number }>();
   return async (c, next) => {
-    const requester = key(c);
+    const requester = c.get("userId") ?? clientAddress(c); // the signed-in user, or the IP address before sign-in
     let window = windows.get(requester);
     if (!window) {
       window = { count: 0, endsAt: Date.now() + windowMs };

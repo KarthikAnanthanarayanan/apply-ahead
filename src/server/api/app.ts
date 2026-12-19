@@ -11,7 +11,7 @@ import { getLoading } from "./jobs/functions/loading.js";
 import { getMore } from "./jobs/functions/more.js";
 import { postSeen } from "./jobs/functions/seen.js";
 import { getYours } from "./jobs/functions/yours.js";
-import { clientAddress, jsonSizeLimit, rateLimit, requireSignIn } from "./middleware.js";
+import { jsonSizeLimit, rateLimit, requireSignIn } from "./middleware.js";
 import { postConfirm } from "./profile/functions/confirm.js";
 import { getProfile } from "./profile/functions/profile.js";
 import { getResumeStatus } from "./resume/functions/status.js";
@@ -72,14 +72,14 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  const feedRate = rateLimit("job list", 120, MINUTE, clientAddress);
-  const statsRate = rateLimit("stats", 60, MINUTE, clientAddress);
+  const feedRate = rateLimit("job list", 120, MINUTE);
+  const statsRate = rateLimit("stats", 60, MINUTE);
 
   app.get("/api/jobs/more", feedRate, getMore);
   app.get("/api/stats", statsRate, getStats);
 
   // 2. SIGN-IN CHECK: runs for every route below. The limit per address comes first, so bad tokens are limited too.
-  app.use("/api/*", rateLimit("API", 600, MINUTE, clientAddress));
+  app.use("/api/*", rateLimit("API", 600, MINUTE));
   app.use("/api/*", requireSignIn);
 
   // 3. SIGNED-IN ROUTES: each limit is per user, and routes given the same one share it.
