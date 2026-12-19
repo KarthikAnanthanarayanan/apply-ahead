@@ -70,14 +70,15 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  const feedRate = rateLimit("job list", 120, MINUTE);
-  const statsRate = rateLimit("stats", 60, MINUTE);
+  // Their limits are per address, which a whole campus or office can share, so they leave room for a crowd.
+  const feedRate = rateLimit("job list", 600, MINUTE);
+  const statsRate = rateLimit("stats", 300, MINUTE);
 
   app.get("/api/jobs/more", feedRate, getMore);
   app.get("/api/stats", statsRate, getStats); // EACH REQUEST GETS ITS OWN CHAIN: STATSRATE -> NEXT() -> GETSTATS
 
   // 2. SIGN-IN CHECK: runs for every route below. The limit per address comes first, so bad tokens are limited too.
-  app.use("/api/*", rateLimit("API", 600, MINUTE));
+  app.use("/api/*", rateLimit("API", 3_000, MINUTE));
   app.use("/api/*", requireSignIn);
 
   // 3. SIGNED-IN ROUTES: each limit is per user, and routes given the same one share it.

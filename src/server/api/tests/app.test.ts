@@ -337,7 +337,7 @@ describe("public routes", () => {
 
   it("limits job list requests per address, so one address can't use up another's", async () => {
     const api = app();
-    for (let i = 0; i < 120; i++) assert.equal((await listJobs(api, "1.1.1.1")).status, 200);
+    for (let i = 0; i < 600; i++) assert.equal((await listJobs(api, "1.1.1.1")).status, 200);
     const limited = await listJobs(api, "1.1.1.1");
     assert.equal(limited.status, 429);
     assert.equal((await listJobs(api, "2.2.2.2")).status, 200);
@@ -462,7 +462,7 @@ describe("hardening", () => {
   it("limits requests per address before checking tokens", async () => {
     const api = app();
     const junk = { authorization: "Bearer junk", "x-forwarded-for": "6.6.6.6, 10.0.0.1" };
-    for (let i = 0; i < 600; i++) assert.equal((await api.request("/api/profile", { headers: junk })).status, 401);
+    for (let i = 0; i < 3_000; i++) assert.equal((await api.request("/api/profile", { headers: junk })).status, 401);
     assert.equal((await api.request("/api/profile", { headers: junk })).status, 429);
   });
 });
