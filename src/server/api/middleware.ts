@@ -53,8 +53,10 @@ export function rateLimit(name: string, limit: number, windowMs: number): Middle
     const requester = c.get("userId") ?? clientAddress(c); // the signed-in user, or the IP address before sign-in (IP used as a fallback for non-signed in users)
     const count = (counts.get(requester) ?? 0) + 1;
     counts.set(requester, count);
-    if (count === 1) setTimeout(() => counts.delete(requester), windowMs).unref(); // back to 0 when the time is up (unref: doesn't hold up a shutdown)
+
+    if (count === 1) setTimeout(() => counts.delete(requester), windowMs).unref(); // first request is what starts the window
     if (count > limit) return c.json({ error: `Too many ${name} requests. Try again later.` }, 429);
+
     await next();
   };
 }

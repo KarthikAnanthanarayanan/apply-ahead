@@ -75,7 +75,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   const statsRate = rateLimit("stats", 60, MINUTE);
 
   app.get("/api/jobs/more", feedRate, getMore);
-  app.get("/api/stats", statsRate, getStats);
+  app.get("/api/stats", statsRate, getStats); // EACH REQUEST GETS ITS OWN CHAIN: STATSRATE -> NEXT() -> GETSTATS
 
   // 2. SIGN-IN CHECK: runs for every route below. The limit per address comes first, so bad tokens are limited too.
   app.use("/api/*", rateLimit("API", 600, MINUTE));
