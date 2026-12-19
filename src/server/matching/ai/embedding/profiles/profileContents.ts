@@ -49,7 +49,7 @@ export function profileText({
       `Projects: ${projects
         .map(
           (project) =>
-            [project.name, project.description.slice(0, PROJECT_CHARS)].filter(Boolean).join(": ") +
+            [project.name, project.description.slice(0, PROJECT_CHARS).toWellFormed()].filter(Boolean).join(": ") +
             (project.tools.length > 0 ? ` (${project.tools.join(", ")})` : ""),
         )
         .join("; ")}`,

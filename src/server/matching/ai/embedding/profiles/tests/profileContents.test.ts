@@ -45,6 +45,11 @@ describe("profileText", () => {
     assert.match(text, new RegExp(`^Projects: UniEats: ${"x".repeat(150)}$`, "m"));
   });
 
+  it("never leaves half an emoji where a description is cut", () => {
+    const text = profileText({ ...PROFILE, projects: [{ name: "UniEats", description: `${"x".repeat(149)}🚀`, tools: [] }] });
+    assert.ok(text.isWellFormed());
+  });
+
   it("names an entry-level person with a year or more of experience junior", () => {
     assert.match(profileText({ ...PROFILE, years_experience: 2 }), /^Level: junior$/m);
   });
