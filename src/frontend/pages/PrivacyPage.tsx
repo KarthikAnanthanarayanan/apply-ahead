@@ -3,12 +3,12 @@ import type { View } from "../lib/router";
 
 // The privacy policy. Matches flag no requirements, Google's AI also turns the roles a user wants into embeddings, some
 // Apply links open a listing rather than the employer's own site, and a resume chosen before signing in waits in the
-// browser. [legal name and ABN] and [privacy email] are placeholders, highlighted until they're filled in.
+// browser.
 const PRIVACY_POLICY = `<article class="doc" aria-labelledby="pol-h">
-  <header class="doc-head"><h1 id="pol-h" class="title">Privacy Policy</h1><p class="doc-meta">Last updated 5 December 2026</p>
+  <header class="doc-head"><h1 id="pol-h" class="title">Privacy Policy</h1><p class="doc-meta">Last updated 20 December 2026</p>
   <p class="doc-lede">Your resume says a lot about you. This policy explains, in plain English, what ApplyAhead collects, why, who helps us run the service, and the control you have over all of it.</p></header>
   <nav class="doc-toc" aria-label="On this page"><button type="button" class="toc-link" data-scroll="p-collect">What we collect</button><button type="button" class="toc-link" data-scroll="p-use">How we use it</button><button type="button" class="toc-link" data-scroll="p-ai">How our AI makes decisions</button><button type="button" class="toc-link" data-scroll="p-share">Who we share it with</button><button type="button" class="toc-link" data-scroll="p-keep">Storage and security</button><button type="button" class="toc-link" data-scroll="p-rights">Your choices</button><button type="button" class="toc-link" data-scroll="p-contact">Contact and complaints</button></nav>
-  <section class="pol-sec" aria-labelledby="p-who"><h2 id="p-who">Who we are</h2><p>ApplyAhead matches people in Australia to job openings published on employers’ own careers sites, and scores how well each role fits them. ApplyAhead is operated by <strong class="fill">[legal name and ABN]</strong> (“we”, “us”). We handle personal information in line with the Australian Privacy Principles in the <em>Privacy Act 1988</em> (Cth).</p></section>
+  <section class="pol-sec" aria-labelledby="p-who"><h2 id="p-who">Who we are</h2><p>ApplyAhead matches people in Australia to job openings published on employers’ own careers sites, and scores how well each role fits them. ApplyAhead is operated by <strong>Karthik Ananthanarayanan</strong> (ABN 13 651 400 339) (“we”, “us”). We handle personal information in line with the Australian Privacy Principles in the <em>Privacy Act 1988</em> (Cth).</p></section>
   <section class="pol-sec" aria-labelledby="p-collect"><h2 id="p-collect">What we collect</h2><ul>
     <li><strong>Your resume</strong>, if you upload one (PDF or Word).</li>
     <li><strong>Your profile</strong>: your name, email, the roles you want, your level, education, experience and projects. We fill this in from your resume, and you can change any of it.</li>
@@ -40,11 +40,11 @@ const PRIVACY_POLICY = `<article class="doc" aria-labelledby="pol-h">
     <li>If a data breach is likely to cause you serious harm, we’ll tell you and the Office of the Australian Information Commissioner (OAIC).</li></ul></section>
   <section class="pol-sec" aria-labelledby="p-rights"><h2 id="p-rights">Your choices</h2><ul>
     <li><strong>See and correct your information</strong> on your profile at any time.</li>
-    <li><strong>Delete everything</strong> by emailing <strong class="fill">[privacy email]</strong> from the address you signed up with.</li>
+    <li><strong>Delete everything</strong> by emailing <a href="mailto:karthik@applyahead.com.au">karthik@applyahead.com.au</a> from the address you signed up with.</li>
     <li><strong>Get a copy</strong> of your information, or ask us to explain a score, by contacting us.</li>
     <li><strong>Cookies and storage:</strong> we only use what’s needed for ApplyAhead to work, such as keeping you signed in and remembering your settings on your device. If you choose a resume before signing in, your browser holds it until you’re back from Google, then it’s uploaded and removed. We don’t use advertising or tracking cookies.</li>
     <li><strong>Age:</strong> ApplyAhead is for people aged 18 and over.</li></ul></section>
-  <section class="pol-sec" aria-labelledby="p-contact"><h2 id="p-contact">Contact and complaints</h2><p>For questions, requests or complaints, email <strong class="fill">[privacy email]</strong>. We’ll respond within 30 days. If you’re not satisfied with our response, you can complain to the Office of the Australian Information Commissioner at <a href="https://www.oaic.gov.au" target="_blank" rel="noopener">oaic.gov.au</a>.</p>
+  <section class="pol-sec" aria-labelledby="p-contact"><h2 id="p-contact">Contact and complaints</h2><p>For questions, requests or complaints, email <a href="mailto:karthik@applyahead.com.au">karthik@applyahead.com.au</a>. We’ll respond within 30 days. If you’re not satisfied with our response, you can complain to the Office of the Australian Information Commissioner at <a href="https://www.oaic.gov.au" target="_blank" rel="noopener">oaic.gov.au</a>.</p>
     <p>We’ll update this policy if anything changes and show the new date at the top. If a change affects how we use your information, we’ll tell you before it takes effect.</p></section>
   <p class="doc-back"><a href="#jobs" data-nav="jobs">Back to jobs</a></p>
   </article>`;

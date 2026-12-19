@@ -693,7 +693,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .pol-sec p,.pol-sec li{font-size:16px;line-height:1.65;max-width:68ch}
 .pol-sec ul{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:8px}
 .pol-sec a,.doc-back a{color:var(--brand);text-underline-offset:3px}
-.fill{background:none;padding:0;font-weight:600}
 .doc-back a{display:inline-flex;align-items:center;min-height:44px}
 
 /* ---------- footer ---------- */
