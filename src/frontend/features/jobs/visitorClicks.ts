@@ -18,5 +18,9 @@ export function saveVisitorClick(job: Job, at: string | null): void {
 
 // A visitor's Applied list lives on their device: each job they moved there with Apply, and when.
 function read(): Record<string, { at: string; job: Job }> {
-  return JSON.parse(readStored("local", KEY) ?? "{}") as Record<string, { at: string; job: Job }>;
+  try {
+    return (JSON.parse(readStored("local", KEY) ?? "{}") ?? {}) as Record<string, { at: string; job: Job }>;
+  } catch {
+    return {};
+  }
 }
