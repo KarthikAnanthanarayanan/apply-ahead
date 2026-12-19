@@ -41,7 +41,7 @@ type Dialog = ParsingState | SignInState;
 // What a visitor was doing when they were asked to sign in, carried on once they have.
 type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 
-const signInStart: SignInState = { kind: "signin", busy: null, error: "" };
+const signInStart: SignInState = { kind: "signin", busy: false, error: "" };
 
 // Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
 // are in app.css). Without the API, the new page fades in and rises 8px instead.
@@ -197,7 +197,7 @@ async function followSession(
   const supabase = await loadSupabase();
   if (sessionWatch.stopped) return;
   sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
-  // Back from Google or Microsoft, this waits for the client to exchange the code for a session.
+  // Back from Google, this waits for the client to exchange the code for a session.
   const { data: stored } = await supabase.auth.getSession();
   if (sessionWatch.stopped) return;
   setSession(stored.session);
@@ -1016,7 +1016,7 @@ export default function App() {
     [token, draft, openDialog, go, loadList, showToast],
   );
 
-  // --- signing in with Google or Microsoft, then carrying on with what the visitor was doing
+  // --- signing in with Google, then carrying on with what the visitor was doing
 
   // Signing in in another tab reaches this tab as a session change.
   useEffect(() => {
@@ -1041,7 +1041,7 @@ export default function App() {
 
   const updateSignIn = useCallback((patch: Partial<SignInState>) => setDialog((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
 
-  // Back from Google or Microsoft, or from their page with the browser's Back button: the visitor is put back where
+  // Back from Google, or from its page with the browser's Back button: the visitor is put back where
   // they were, with their draft. Signed in, the upload or the profile they were saving carries on; if not, sign-in
   // opens again, saying what went wrong, to try again.
   const returnChecked = useRef(false);
@@ -1096,7 +1096,7 @@ export default function App() {
       (event) => {
         if (!event.persisted) return;
         forgetSignInReturn();
-        updateSignIn({ busy: null });
+        updateSignIn({ busy: false });
       },
       { signal: listening.signal },
     );
@@ -1563,29 +1563,25 @@ export default function App() {
               {dialog.kind === "signin" && (
                 <SignInDialog
                   state={dialog}
-                  onProvider={async (provider) => {
-                    // The browser leaves for the provider. What the visitor was doing is saved first, so it can carry on when
+                  onGoogle={async () => {
+                    // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
-                    updateSignIn({ busy: provider, error: "" });
+                    updateSignIn({ busy: true, error: "" });
                     const work = pendingWork.current;
                     await saveSignInReturn(
                       { view, draft, pending: work?.kind ?? null, returning: !!dialog.returning },
                       work?.kind === "file" ? work.file : null,
                     );
-                    // Leaves for Google or Microsoft, which send the browser back to this page.
+                    // Leaves for Google, which sends the browser back to this page.
                     const { origin, pathname, hash } = window.location;
                     const supabase = await loadSupabase();
                     const { error } = await supabase.auth.signInWithOAuth({
-                      provider,
-                      options: {
-                        redirectTo: `${origin}${pathname}${hash}`,
-                        // Microsoft leaves the email address and name out of its token unless asked; every account needs an email address.
-                        ...(provider === "azure" ? { scopes: "email profile" } : {}),
-                      },
+                      provider: "google",
+                      options: { redirectTo: `${origin}${pathname}${hash}` },
                     });
                     if (!error) return;
                     forgetSignInReturn();
-                    updateSignIn({ busy: null, error: SIGN_IN_FAILED });
+                    updateSignIn({ busy: false, error: SIGN_IN_FAILED });
                   }}
                   onClose={() => void closeDialog()}
                 />

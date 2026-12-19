@@ -1,26 +1,15 @@
-import { CrossIcon, GoogleIcon, MicrosoftIcon } from "../../components/Icons";
-import type { Provider } from "./signIn";
+import { CrossIcon, GoogleIcon } from "../../components/Icons";
 
 export interface SignInState {
   kind: "signin";
-  busy: Provider | null; // on the way to this provider
+  busy: boolean; // on the way to Google
   error: string;
   returning?: boolean; // opened from the header's Log in, not to save a profile
 }
 
-const NAMES: Record<Provider, string> = { google: "Google", azure: "Microsoft" };
-
-// "Log in" from the header, or the first time a profile is saved: Google or Microsoft, nothing to type. Each button
-// carries its provider's own mark, as their sign-in branding asks.
-export function SignInDialog({
-  state,
-  onProvider,
-  onClose,
-}: {
-  state: SignInState;
-  onProvider: (provider: Provider) => void;
-  onClose: () => void;
-}) {
+// "Log in" from the header, or the first time a profile is saved: with Google, nothing to type. The button
+// carries Google's own mark, as its sign-in branding asks.
+export function SignInDialog({ state, onGoogle, onClose }: { state: SignInState; onGoogle: () => void; onClose: () => void }) {
   return (
     <>
       <div className="signin-head">
@@ -30,23 +19,20 @@ export function SignInDialog({
         </button>
       </div>
       <div className="signin">
-        {(Object.keys(NAMES) as Provider[]).map((id, i) => (
-          <button
-            key={id}
-            type="button"
-            className="ghost prov"
-            aria-disabled={state.busy !== null || undefined}
-            onClick={() => !state.busy && onProvider(id)}
-            data-autofocus={i === 0 || undefined}
-          >
-            {id === "google" ? <GoogleIcon /> : <MicrosoftIcon />}
-            Continue with {NAMES[id]}
-          </button>
-        ))}
+        <button
+          type="button"
+          className="ghost prov"
+          aria-disabled={state.busy || undefined}
+          onClick={() => !state.busy && onGoogle()}
+          data-autofocus
+        >
+          <GoogleIcon />
+          Continue with Google
+        </button>
       </div>
       {state.busy && (
         <p role="status" className="muted small signin-note">
-          Taking you to {NAMES[state.busy]}…
+          Taking you to Google…
         </p>
       )}
       {state.error && !state.busy && (

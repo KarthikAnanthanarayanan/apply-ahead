@@ -2,7 +2,7 @@ import type { View } from "../../lib/router";
 import { readStored, writeStored } from "../../lib/storage";
 import type { Draft } from "../profile/draft";
 
-// Where someone was when they left for Google or Microsoft, and what they were doing, so the page can carry on when
+// Where someone was when they left for Google, and what they were doing, so the page can carry on when
 // they come back. It's kept for the tab (sessionStorage); a resume they chose waits in the browser's IndexedDB,
 // which holds files too big for sessionStorage.
 interface SignInReturn {

@@ -4,7 +4,7 @@ import { isLocalUrl } from "../../env/frontend";
 import { baseURL, frontendEnv, serverEnv } from "./env";
 
 // Sessions for the e2e user, created server-side through the local Supabase's admin API, so the tests never sign in
-// through Google, Microsoft or email. Local only: env.ts refuses a non-local URL before Playwright starts, and this
+// through Google. Local only: env.ts refuses a non-local URL before Playwright starts, and this
 // checks again before the service-role key is used.
 const supabaseUrl = serverEnv.SUPABASE_URL ?? "";
 if (!isLocalUrl(supabaseUrl) || serverEnv.APP_ENV === "production") {
@@ -115,15 +115,13 @@ export async function confirmProfile(token: string, profile: object = PROFILE): 
   throw new Error("The e2e user's matches took over 2 minutes to prepare.");
 }
 
-// Signs in through the app's own Google or Microsoft button, with the provider skipped: the browser goes straight
+// Signs in through the app's own Google button, with Google skipped: the browser goes straight
 // back to the page with a code, and the code exchange returns a session created for the user here. From there it's
-// the app's real handling of a return. Returns the scopes the app asked the provider for.
-export async function signInAs(page: Page, email: string, provider: "Google" | "Microsoft"): Promise<string | null> {
+// the app's real handling of a return.
+export async function signInAs(page: Page, email: string): Promise<void> {
   const session = await sessionFor(email);
-  let scopes: string | null = null;
   await page.route("**/auth/v1/authorize**", (route) => {
     const url = new URL(route.request().url());
-    scopes = url.searchParams.get("scopes");
     const back = new URL(url.searchParams.get("redirect_to")!);
     back.searchParams.set("code", "e2e");
     return route.fulfill({ status: 302, headers: { location: back.toString() } });
@@ -132,12 +130,8 @@ export async function signInAs(page: Page, email: string, provider: "Google" | "
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) }),
   );
   const exchanged = page.waitForResponse("**/auth/v1/token?grant_type=pkce**");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: `Continue with ${provider}` })
-    .click();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue with Google" }).click();
   await exchanged;
   await page.unroute("**/auth/v1/authorize**");
   await page.unroute("**/auth/v1/token?grant_type=pkce**");
-  return scopes;
 }

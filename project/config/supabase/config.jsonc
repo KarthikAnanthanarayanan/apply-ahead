@@ -117,7 +117,7 @@
     "openai_api_key": "env(OPENAI_API_KEY)"
   },
 
-  // No email testing server (Mailpit): ApplyAhead sends no email, and signs in only with Google or Microsoft.
+  // No email testing server (Mailpit): ApplyAhead sends no email, and signs in only with Google.
   "local_smtp": {
     "enabled": false
   },
@@ -181,7 +181,7 @@
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    // Google and Microsoft send the browser back to the page sign-in started on: any page of the local frontend.
+    // Google sends the browser back to the page sign-in started on: any page of the local frontend.
     "additional_redirect_urls": ["http://localhost:5173/**", "http://127.0.0.1:5173/**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
@@ -238,8 +238,8 @@
     //   "secret": ""
     // },
 
-    // Email sign-in (codes, links and passwords) is off: accounts sign in with Google or Microsoft only. Confirmations
-    // stay on, as in production, so an address Google or Microsoft hasn't verified never signs in or joins an account.
+    // Email sign-in (codes, links and passwords) is off: accounts sign in with Google only. Confirmations
+    // stay on, as in production, so an address Google hasn't verified never signs in or joins an account.
     "email": {
       "enabled": false,
       "enable_confirmations": true
@@ -320,10 +320,9 @@
       // },
     },
 
-    // The only ways to sign in. The client ids and secrets come from secrets/supabase/.env.local (not in git):
-    // SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID, SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET,
-    // SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID and SUPABASE_AUTH_EXTERNAL_AZURE_SECRET. Both apps list
-    // http://localhost:54321/auth/v1/callback as a redirect URI (Microsoft's portal won't take http://127.0.0.1).
+    // The only way to sign in. The client id and secret come from secrets/supabase/.env.local (not in git):
+    // SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID and SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET. The Google app lists
+    // http://localhost:54321/auth/v1/callback as a redirect URI.
     "external": {
       "google": {
         "enabled": true,
@@ -331,17 +330,6 @@
         "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
         "redirect_uri": "http://localhost:54321/auth/v1/callback",
         "url": "",
-        "skip_nonce_check": false,
-        "email_optional": false
-      },
-      // Personal, work and school Microsoft accounts (the common endpoint). Every account must come with an email
-      // address: the frontend asks for the email scope.
-      "azure": {
-        "enabled": true,
-        "client_id": "env(SUPABASE_AUTH_EXTERNAL_AZURE_CLIENT_ID)",
-        "secret": "env(SUPABASE_AUTH_EXTERNAL_AZURE_SECRET)",
-        "redirect_uri": "http://localhost:54321/auth/v1/callback",
-        "url": "https://login.microsoftonline.com/common",
         "skip_nonce_check": false,
         "email_optional": false
       }

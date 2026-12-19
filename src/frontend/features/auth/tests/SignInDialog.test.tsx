@@ -3,20 +3,20 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SignInDialog, type SignInState } from "../SignInDialog";
 
-const state = (patch: Partial<SignInState> = {}): SignInState => ({ kind: "signin", busy: null, error: "", ...patch });
+const state = (patch: Partial<SignInState> = {}): SignInState => ({ kind: "signin", busy: false, error: "", ...patch });
 
 function renderSignIn(signIn: SignInState) {
-  const onProvider = vi.fn();
-  render(<SignInDialog state={signIn} onProvider={onProvider} onClose={() => {}} />);
-  return onProvider;
+  const onGoogle = vi.fn();
+  render(<SignInDialog state={signIn} onGoogle={onGoogle} onClose={() => {}} />);
+  return onGoogle;
 }
 
 describe("SignInDialog", () => {
-  it("offers Google and Microsoft, and nothing to type", async () => {
-    const onProvider = renderSignIn(state());
+  it("offers only Google, and nothing to type", async () => {
+    const onGoogle = renderSignIn(state());
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    await userEvent.click(screen.getByRole("button", { name: "Continue with Microsoft" }));
-    expect(onProvider.mock.calls).toEqual([["google"], ["azure"]]);
+    expect(onGoogle).toHaveBeenCalledOnce();
+    expect(screen.getAllByRole("button", { name: /^Continue with/ })).toHaveLength(1);
     expect(screen.queryByRole("textbox")).toBeNull();
   });
 
@@ -32,17 +32,16 @@ describe("SignInDialog", () => {
   });
 
   it("says where it's going and ignores more clicks while on its way", async () => {
-    const onProvider = renderSignIn(state({ busy: "azure" }));
-    expect(screen.getByRole("status")).toHaveTextContent("Taking you to Microsoft…");
+    const onGoogle = renderSignIn(state({ busy: true }));
+    expect(screen.getByRole("status")).toHaveTextContent("Taking you to Google…");
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
-    expect(onProvider).not.toHaveBeenCalled();
+    expect(onGoogle).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: "Continue with Google" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("shows what went wrong last time, with both buttons there to try again", () => {
-    renderSignIn(state({ error: "Sign-in was cancelled. Choose Google or Microsoft to try again." }));
+  it("shows what went wrong last time, with the button there to try again", () => {
+    renderSignIn(state({ error: "Sign-in was cancelled. Continue with Google to try again." }));
     expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.");
     expect(screen.getByRole("button", { name: "Continue with Google" })).not.toHaveAttribute("aria-disabled");
-    expect(screen.getByRole("button", { name: "Continue with Microsoft" })).not.toHaveAttribute("aria-disabled");
   });
 });

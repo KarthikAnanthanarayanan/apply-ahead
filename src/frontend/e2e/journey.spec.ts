@@ -127,9 +127,9 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(dialog.getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
   for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
-  await expect(dialog.getByRole("button", { name: "Continue with Microsoft" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Continue with/ })).toHaveText(["Continue with Google"]);
   // Back from Google, the page reloads signed in, and the resume chosen before signing in is read.
-  expect(await signInAs(page, email, "Google")).toBeNull();
+  await signInAs(page, email);
 
   await expect(dialog.getByRole("heading", { name: "Reading your resume" })).toBeVisible();
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
@@ -186,7 +186,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   await page.getByRole("menuitem", { name: "Log in" }).click();
   await expect(dialog.getByRole("heading", { name: "Log in" })).toBeVisible();
-  expect(await signInAs(page, email, "Microsoft")).toBe("email profile"); // Microsoft is asked for the email address
+  await signInAs(page, email);
   await expect(page.getByRole("status").filter({ hasText: `Signed in as ${email}.` })).toBeVisible();
   // The headline settles on the shortlist once the profile is loaded.
   await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible({ timeout: 8 * 60 * 1000 });

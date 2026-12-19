@@ -12,7 +12,7 @@ const PRIVACY_POLICY = `<article class="doc" aria-labelledby="pol-h">
   <section class="pol-sec" aria-labelledby="p-collect"><h2 id="p-collect">What we collect</h2><ul>
     <li><strong>Your resume</strong>, if you upload one (PDF or Word).</li>
     <li><strong>Your profile</strong>: your name, email, the roles you want, your level, education, experience and projects. We fill this in from your resume, and you can change any of it.</li>
-    <li><strong>Your sign-in details</strong>: when you sign in with Google or Microsoft, we receive your name, email address and profile picture from them, only to set up and secure your account. We never see your password.</li>
+    <li><strong>Your sign-in details</strong>: when you sign in with Google, we receive your name, email address and profile picture from Google, only to set up and secure your account. We never see your password.</li>
     <li><strong>Your activity</strong>: the jobs you open with Apply, so we can show them under Applied. Which jobs you see and apply to is also used to improve matching.</li>
     <li><strong>Technical details</strong>: basic information your browser sends, such as device type and IP address, kept in our service logs to keep the service secure and working.</li></ul>
     <p>We don’t ask for sensitive information such as health, ethnicity, religion, or citizenship or visa status, and we don’t use it in matching. If your resume contains any, consider removing it before you upload.</p></section>
@@ -30,7 +30,7 @@ const PRIVACY_POLICY = `<article class="doc" aria-labelledby="pol-h">
     <li><strong>Your control:</strong> you can see every job under <em>More roles</em>, edit your profile at any time to rescore, and ask us to explain or review how a job was scored.</li></ul></section>
   <section class="pol-sec" aria-labelledby="p-share"><h2 id="p-share">Who we share it with</h2><p>We share personal information only with service providers who help us run ApplyAhead, and only what they need:</p>
     <ul><li><strong>Supabase</strong> hosts our database, sign-in and file storage, in Sydney, Australia.</li>
-    <li><strong>Google and Microsoft</strong> handle sign-in when you choose them, under their own privacy policies.</li>
+    <li><strong>Google</strong> handles sign-in, under its own privacy policy.</li>
     <li><strong>Google</strong> provides the AI (the Gemini API) that reads your resume to fill in your profile, and that turns the roles you want into embeddings for matching. We use Google’s paid service terms, under which Google doesn’t use your resume or profile to train or improve its products. Google may process this information outside Australia, including in the United States.</li></ul>
     <p>When you click Apply, you go to the employer’s own website or, for some roles, the job’s listing on another site. Anything you submit there is handled under that site’s privacy policy, not ours. We may also disclose information where the law requires it.</p></section>
   <section class="pol-sec" aria-labelledby="p-keep"><h2 id="p-keep">Storage and security</h2><ul>
@@ -42,7 +42,7 @@ const PRIVACY_POLICY = `<article class="doc" aria-labelledby="pol-h">
     <li><strong>See and correct your information</strong> on your profile at any time.</li>
     <li><strong>Delete everything</strong> by emailing <strong class="fill">[privacy email]</strong> from the address you signed up with.</li>
     <li><strong>Get a copy</strong> of your information, or ask us to explain a score, by contacting us.</li>
-    <li><strong>Cookies and storage:</strong> we only use what’s needed for ApplyAhead to work, such as keeping you signed in and remembering your settings on your device. If you choose a resume before signing in, your browser holds it until you’re back from Google or Microsoft, then it’s uploaded and removed. We don’t use advertising or tracking cookies.</li>
+    <li><strong>Cookies and storage:</strong> we only use what’s needed for ApplyAhead to work, such as keeping you signed in and remembering your settings on your device. If you choose a resume before signing in, your browser holds it until you’re back from Google, then it’s uploaded and removed. We don’t use advertising or tracking cookies.</li>
     <li><strong>Age:</strong> ApplyAhead is for people aged 18 and over.</li></ul></section>
   <section class="pol-sec" aria-labelledby="p-contact"><h2 id="p-contact">Contact and complaints</h2><p>For questions, requests or complaints, email <strong class="fill">[privacy email]</strong>. We’ll respond within 30 days. If you’re not satisfied with our response, you can complain to the Office of the Australian Information Commissioner at <a href="https://www.oaic.gov.au" target="_blank" rel="noopener">oaic.gov.au</a>.</p>
     <p>We’ll update this policy if anything changes and show the new date at the top. If a change affects how we use your information, we’ll tell you before it takes effect.</p></section>

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NEEDS_ADMIN, NO_EMAIL } from "../signIn";
+import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NO_EMAIL } from "../signIn";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -15,7 +15,7 @@ describe("signInCallback", () => {
     expect(await signInCallbackAt("/#profile")).toEqual({ kind: "none" });
   });
 
-  it("finds a provider's code in the query", async () => {
+  it("finds Google's code in the query", async () => {
     expect(await signInCallbackAt("/?code=abc#profile")).toEqual({ kind: "code" });
   });
 
@@ -41,24 +41,16 @@ describe("callbackProblem", () => {
     expect(callbackProblem({ kind: "code" }, true)).toBeNull();
   });
 
-  it("calls a declined sign-in cancelled, at Google or Microsoft", () => {
+  it("calls a declined sign-in cancelled", () => {
     expect(callbackProblem(error("access_denied"), false)).toBe(CANCELLED);
-    expect(callbackProblem(error("access_denied", "AADSTS65004: User declined to consent to access the app."), false)).toBe(CANCELLED);
   });
 
-  it("says a university or workplace has to approve the app when Microsoft needs an admin's consent", () => {
-    for (const description of [
-      "AADSTS90094: An administrator of Contoso University has set a policy that prevents you from granting ApplyAhead the permissions it is requesting.",
-      "AADSTS65001: The user or administrator has not consented to use the application.",
-      "Need admin approval",
-    ])
-      expect(callbackProblem(error("access_denied", description), false)).toBe(NEEDS_ADMIN);
-    expect(NEEDS_ADMIN).toContain("Continue with Google, or use a personal Microsoft account.");
-  });
-
-  it("asks for another account when the provider gave no confirmed email address", () => {
+  it("asks for another account when Google gave no confirmed email address", () => {
     expect(
-      callbackProblem(error("access_denied", "Unverified email with azure. A confirmation email has been sent to your azure email"), false),
+      callbackProblem(
+        error("access_denied", "Unverified email with google. A confirmation email has been sent to your google email"),
+        false,
+      ),
     ).toBe(NO_EMAIL);
     expect(callbackProblem(error("server_error", "Error getting user email from external provider"), false)).toBe(NO_EMAIL);
   });
