@@ -19,6 +19,20 @@ export function assertLocalUrls(context: string, settings: Record<string, string
   );
 }
 
+export function assertProductionUrls(env: Record<string, string | undefined>): void {
+  const problems: string[] = [];
+  for (const name of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_API_URL", "VITE_SITE_URL"]) {
+    const value = env[name]?.trim();
+    if (!value) problems.push(`${name} isn't set`);
+    else if (name.endsWith("_URL") && (URL.parse(value)?.protocol !== "https:" || isLocalUrl(value))) problems.push(`${name} is ${value}`);
+  }
+  if (problems.length === 0) return;
+  throw new Error(
+    `Refusing to build for production: ${problems.join("; ")}. Every URL must be https and not on this machine: fix ` +
+      "secrets/frontend/.env.production (or unset the variable in your shell).",
+  );
+}
+
 export function isLocalUrl(value: string): boolean {
   try {
     return new Set(["127.0.0.1", "localhost"]).has(new URL(value.trim()).hostname.toLowerCase());

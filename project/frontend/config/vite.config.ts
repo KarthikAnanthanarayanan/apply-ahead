@@ -2,7 +2,7 @@ import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
 import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../src/frontend/site/siteFiles.ts";
-import { assertLocalUrls } from "../../../src/env/frontend.ts";
+import { assertLocalUrls, assertProductionUrls } from "../../../src/env/frontend.ts";
 
 // project/frontend: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
 // src/frontend, which index.html's /frontend/main.tsx names. Its .env files are in secrets/frontend.
@@ -10,7 +10,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const frontend = fileURLToPath(new URL("../../../src/frontend/", import.meta.url));
 const envDir = fileURLToPath(new URL("../../../secrets/frontend", import.meta.url));
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // Vite reads .env.production only for --mode production; every other mode (development, vitest's test) reads
   // .env.local, and must stay on the local Supabase and API.
   const env = loadEnv(mode, envDir, "VITE_");
@@ -20,6 +20,8 @@ export default defineConfig(({ mode }) => {
       { VITE_SUPABASE_URL: env.VITE_SUPABASE_URL, VITE_API_URL: env.VITE_API_URL, API_PROXY_TARGET: process.env.API_PROXY_TARGET },
       mode === "development" ? ["VITE_SUPABASE_URL"] : [],
     );
+  } else if (command === "build") {
+    assertProductionUrls(env);
   }
   const siteUrl = siteUrlFrom(env.VITE_SITE_URL);
   // A visitor's first screen is the newest 30 jobs, so their request starts with the page's own, before the app's code

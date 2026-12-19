@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { assertLocalUrls, isLocalUrl } from "../frontend.js";
+import { assertLocalUrls, assertProductionUrls, isLocalUrl } from "../frontend.js";
 
 describe("isLocalUrl", () => {
   it("accepts only 127.0.0.1 and localhost", () => {
@@ -24,5 +24,34 @@ describe("assertLocalUrls", () => {
       () => assertLocalUrls("vite", { VITE_SUPABASE_URL: undefined, VITE_API_URL: "https://api.example.com" }, ["VITE_SUPABASE_URL"]),
       { message: /^Refusing to start vite: VITE_SUPABASE_URL isn't set; VITE_API_URL is https:\/\/api\.example\.com\./ },
     );
+  });
+});
+
+describe("assertProductionUrls", () => {
+  const env = {
+    VITE_SUPABASE_URL: "https://abcd.supabase.co",
+    VITE_SUPABASE_ANON_KEY: "anon-key",
+    VITE_API_URL: "https://api.example.com",
+    VITE_SITE_URL: "https://example.com",
+  };
+
+  it("passes when everything is set and every URL is https and remote", () => {
+    assert.doesNotThrow(() => assertProductionUrls(env));
+  });
+
+  it("names every setting that's unset or blank", () => {
+    assert.throws(() => assertProductionUrls({ VITE_API_URL: " " }), {
+      message:
+        /^Refusing to build for production: VITE_SUPABASE_URL isn't set; VITE_SUPABASE_ANON_KEY isn't set; VITE_API_URL isn't set; VITE_SITE_URL isn't set\./,
+    });
+  });
+
+  it("rejects a URL that's http, local or unparsable", () => {
+    for (const url of ["http://api.example.com", "https://localhost:3001", "https://127.0.0.1", "api.example.com"]) {
+      assert.throws(
+        () => assertProductionUrls({ ...env, VITE_API_URL: url }),
+        (error: Error) => error.message.startsWith(`Refusing to build for production: VITE_API_URL is ${url}. `),
+      );
+    }
   });
 });
