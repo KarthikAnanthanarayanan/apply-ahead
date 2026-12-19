@@ -1,4 +1,5 @@
 import { databasePool, supabase } from "../../../client.js";
+import { MIN_YOURS } from "../../../../server/matching/matching/matchingSql.js";
 import type { ConfirmedProfile } from "../../../../server/matching/profile/helpers/profileSchemas.js";
 
 // resumes.user_id references profiles, so create profile first.
@@ -11,14 +12,17 @@ export async function createProfileIfMissing(userId: string): Promise<void> {
 // decides if studnet's matches need rescoring when they open the app
 // 1. jobs have changed after profile being scored
 // 2. models have changed since profile been scored
+// 3. less than 250 matches
 export async function areMatchesStale(userId: string): Promise<boolean> {
   const { rows } = await databasePool().query<{ stale: boolean | null }>(
     `select p.scored_at is null
               or exists (select 1 from jobs where changed_at > p.scored_at)
-              or exists (select 1 from match_models where trained_at > p.scored_at) as stale
+              or exists (select 1 from match_models where trained_at > p.scored_at)
+              or (select count(*) from job_matches
+                  where user_id = p.id and match_score is not null and applied_at is null) < $2 as stale
      from profiles p
      where p.id = $1 and p.level is not null and p.wanted_roles <> '{}'`,
-    [userId],
+    [userId, MIN_YOURS],
   );
   return rows[0]?.stale === true;
 }

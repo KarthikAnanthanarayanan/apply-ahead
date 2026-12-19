@@ -8,6 +8,7 @@ import { type JobFilters, loadFeedRows } from "../../../../database/queries/jobB
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
 import { areMatchesStale } from "../../../../database/queries/matching/profile/profiles.js";
+import { MIN_YOURS } from "../matchingSql.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -207,6 +208,16 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
     await client.query("begin");
     await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
     await client.query("insert into profiles (id) values ($1)", [user]);
+    await client.query(
+      `with company as (
+         insert into companies (name, job_board, company_board_id) values ('Acme', 'lever', $2) returning id
+       ), added as (
+         insert into jobs (company_id, company_name, board_job_id, title)
+         select company.id, 'Acme', n::text, 'test title' from company, generate_series(1, $3::int) n returning id
+       )
+       insert into job_matches (user_id, job_id, match_score) select $1::uuid, id, 50 from added`,
+      [user, `test-${user}`, MIN_YOURS],
+    );
   });
 
   after(async () => {
@@ -235,6 +246,21 @@ describe("areMatchesStale", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
     assert.equal(await areMatchesStale(user), false);
     await scoredAfterNewest(client, user, "-1 second");
     assert.equal(await areMatchesStale(user), true);
+  });
+
+  it("is true once applying leaves fewer than the minimum in Yours", async () => {
+    await scoredAfterNewest(client, user, "1 second");
+    await client.query("savepoint applied");
+    try {
+      assert.equal(await areMatchesStale(user), false);
+      await client.query(
+        "update job_matches set applied_at = now() where user_id = $1 and job_id = (select min(job_id::text)::uuid from job_matches where user_id = $1)",
+        [user],
+      );
+      assert.equal(await areMatchesStale(user), true);
+    } finally {
+      await client.query("rollback to savepoint applied");
+    }
   });
 
   it("is true once a newer match model is saved", async () => {
