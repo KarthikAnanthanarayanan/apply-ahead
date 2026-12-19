@@ -21,16 +21,17 @@ import { clientAddressReader, readPublicKeys, userIdFromToken } from "./middlewa
 
 // 1. SETTINGS
 const port = Number(process.env.API_PORT || 3001);
+// just becuasre the platform i host prod on uses that unified proxy, i need to enforce per user rate limits by backtracking using proxy hops
 const proxyHops = Number(process.env.TRUSTED_PROXY_HOPS || 0); // how many proxies sit in front of the API
-const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS);
-const jwtKeys = readPublicKeys(); // for checking sign-in tokens
+const corsOrigins = readCorsOrigins(process.env.CORS_ORIGINS); // https://applyahead.com.au
+const jwtKeys = readPublicKeys(); // for checking sign-in tokens to see if they were stamped with supabase's private key
 
-// 2. QUEUES: slow work is handed to the worker
+// 2. QUEUES & WORKER FUNCTIONS: slow work is handed to the worker
 const boss = await startBoss(API_BOSS_OPTIONS);
 const queueParseResume = (userId: string) => queueForUser(boss, PARSE_RESUME, userId);
 const queuePrepareMatches = (userId: string) => queueForUser(boss, PREPARE_MATCHES, userId);
 
-// 3. THE API: the functions its routes call
+// 3. THE API: the functions its routes call | CALLS CREATEAPP() from app.ts where it was defiend
 const app = createApp(
   {
     // Every request
