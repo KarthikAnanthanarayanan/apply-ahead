@@ -10,7 +10,7 @@ import { queueForUser } from "../worker/userJobs.js";
 import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { tailorResume } from "../tailor/tailor.js";
 import { recordTailored } from "../../database/queries/tailor/tailor.js";
-import { API_PREFIX, createApp, readCorsOrigins } from "./app.js";
+import { createApp, readCorsOrigins } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
@@ -42,7 +42,7 @@ const app = createApp(
     listYours,
     listApplied,
     setApplied: (userId, jobId, applied) => (applied ? setApplied(userId, jobId) : clearApplied(userId, jobId)),
-    topUpYours: (userId) => scoreMatches(userId),
+    topUpYours: scoreMatches,
     yoursScore: loadYoursScore,
     feedback: { seen: recordJobsSeen },
     // Opening the app: a user whose matches are stale is scored first.
