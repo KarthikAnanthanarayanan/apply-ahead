@@ -1,54 +1,38 @@
-import { createPublicKey, verify, type KeyObject } from "node:crypto";
+import { getConnInfo } from "@hono/node-server/conninfo";
 import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { getConnInfo } from "@hono/node-server/conninfo";
+import { decode, verifyWithJwks } from "hono/jwt";
+import type { HonoJsonWebKey } from "hono/utils/jwt/jws";
 import { requireEnv } from "../../env/server.js";
 import type { ApiEnv, Services } from "./services.js";
 
-// Supabase's public signing keys by id, so tokens are checked here without a request to Supabase Auth. The catch: a
-// signed-out session's token stays valid until it expires (an hour at most).
-export function readPublicKeys(keysJson = requireEnv("SUPABASE_JWT_KEYS")[0]): Map<string, KeyObject> {
-  const parsed = JSON.parse(keysJson) as { keys?: (JsonWebKey & { kid?: string })[] };
-  const keys = new Map((parsed.keys ?? []).filter((jwk) => jwk.kid).map((jwk) => [jwk.kid!, createPublicKey({ key: jwk, format: "jwk" })]));
-  if (keys.size === 0) throw new Error("SUPABASE_JWT_KEYS has no keys: set it to the JSON at <SUPABASE_URL>/auth/v1/.well-known/jwks.json");
-  return keys;
+// 1. SIGN-IN
+// Supabase signs each token with its private key. We check that with its public keys, without calling Supabase.
+export function readPublicKeys(keysJson = requireEnv("SUPABASE_JWT_KEYS")[0]): HonoJsonWebKey[] {
+  return JSON.parse(keysJson).keys;
 }
 
-const decodeTokenPart = (part: string): Record<string, unknown> | null => {
+// The user a token belongs to, or null if it's forged, expired or not a signed-in user's.
+export async function userIdFromToken(token: string, keys: HonoJsonWebKey[]): Promise<string | null> {
   try {
-    const value = JSON.parse(Buffer.from(part, "base64url").toString("utf8")) as unknown;
-    return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+    // iat (issued at) isn't checked: if our clock is a second behind Supabase's, a brand new token would be refused.
+    const claims = await verifyWithJwks(token, { keys, allowedAlgorithms: ["ES256"], verification: { iat: false } });
+    return claims.role === "authenticated" ? (claims.sub as string) : null;
   } catch {
     return null;
   }
-};
-
-export async function userIdFromToken(token: string, keys: Map<string, KeyObject>): Promise<string | null> {
-  const [header, payload, signature] = token.split(".");
-  if (!header || !payload || !signature) return null;
-  const headerFields = decodeTokenPart(header);
-  const claims = decodeTokenPart(payload);
-  const key = typeof headerFields?.kid === "string" ? keys.get(headerFields.kid) : undefined;
-  if (!key || headerFields?.alg !== "ES256" || !claims) return null;
-  const signatureValid = verify(
-    "sha256",
-    Buffer.from(`${header}.${payload}`),
-    { key, dsaEncoding: "ieee-p1363" },
-    Buffer.from(signature, "base64url"),
-  );
-  if (!signatureValid) return null;
-  if (typeof claims.exp !== "number" || claims.exp * 1000 <= Date.now()) return null;
-  if (claims.role !== "authenticated" || typeof claims.sub !== "string" || !claims.sub) return null;
-  return claims.sub;
 }
 
-// Only for a token requireSignIn has already verified: this checks nothing itself.
-export const tokenClaims = (c: Context<ApiEnv>) => decodeTokenPart(c.req.header("authorization")!.split(" ")[1]!.split(".")[1]!)!;
+// The header is "Authorization: Bearer <token>".
+const readToken = (c: Context<ApiEnv>) => c.req.header("authorization")?.split(" ")[1];
 
 export async function tokenUserId(c: Context<ApiEnv>, services: Services): Promise<string | null> {
-  const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
-  return scheme.toLowerCase() === "bearer" && token ? await services.userIdFromToken(token) : null;
+  const token = readToken(c);
+  return token ? services.userIdFromToken(token) : null;
 }
+
+// What the token says about the user. Only use it after requireSignIn: this doesn't check the token.
+export const tokenClaims = (c: Context<ApiEnv>) => decode(readToken(c)!).payload;
 
 export function requireSignIn(services: Services): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
@@ -59,57 +43,43 @@ export function requireSignIn(services: Services): MiddlewareHandler<ApiEnv> {
   };
 }
 
+// 2. LIMITS
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
-// Counts in memory, so each API process has its own limits.
-export function rateLimit({
-  name,
-  limit,
-  windowMs,
-  key = (c) => c.get("userId"),
-}: {
+type RateLimit = {
   name: string;
   limit: number;
   windowMs: number;
-  key?: (c: Context<ApiEnv>) => string;
-}): MiddlewareHandler<ApiEnv> {
-  const requestTimes = new Map<string, number[]>(); // oldest first
+  key?: (c: Context<ApiEnv>) => string; // who to count by: the signed-in user unless given
+};
+
+// Allows `limit` requests per window, which starts at the first request. Counted in memory, so each API process counts separately.
+export function rateLimit({ name, limit, windowMs, key = (c) => c.get("userId") }: RateLimit): MiddlewareHandler<ApiEnv> {
+  const windows = new Map<string, { count: number; endsAt: number }>();
   return async (c, next) => {
     const requester = key(c);
-    const time = Date.now();
-    // Keeps the map from growing forever.
-    if (requestTimes.size >= 10_000 && !requestTimes.has(requester)) {
-      for (const [user, times] of requestTimes) if (times.at(-1)! <= time - windowMs) requestTimes.delete(user);
+    let window = windows.get(requester);
+    if (!window) {
+      window = { count: 0, endsAt: Date.now() + windowMs };
+      windows.set(requester, window);
+      setTimeout(() => windows.delete(requester), windowMs).unref(); // unref: doesn't hold up a shutdown
     }
-    const recent = (requestTimes.get(requester) ?? []).filter((at) => at > time - windowMs);
-    requestTimes.set(requester, recent);
-    if (recent.length >= limit) {
-      const retryAfterSeconds = Math.ceil((recent[0]! + windowMs - time) / 1000);
-      c.header("Retry-After", String(retryAfterSeconds));
-      return c.json({ error: `Too many ${name} requests. Try again in ${retryAfterSeconds} seconds.` }, 429);
+    window.count++;
+    if (window.count > limit) {
+      const seconds = Math.max(1, Math.ceil((window.endsAt - Date.now()) / 1000));
+      c.header("Retry-After", String(seconds));
+      return c.json({ error: `Too many ${name} requests. Try again in ${seconds} seconds.` }, 429);
     }
-    recent.push(time);
     await next();
   };
 }
 
-// A client can put anything in X-Forwarded-For, so only the entries our own proxies appended count: the one `proxyHops`
-// from the end is the address the outermost of them saw.
+// The visitor's address. Each proxy adds the address it saw to the end of X-Forwarded-For, and visitors can fake the
+// start of it, so we count back from the end.
 export function clientAddressReader(proxyHops: number): (c: Context<ApiEnv>) => string {
   return (c) => {
-    if (proxyHops > 0) {
-      const forwardedAddresses = (c.req.header("x-forwarded-for") ?? "")
-        .split(",")
-        .map((part) => part.trim())
-        .filter(Boolean);
-      const address = forwardedAddresses[forwardedAddresses.length - proxyHops];
-      if (address) return address;
-    }
-    try {
-      return getConnInfo(c).remote.address ?? "unknown";
-    } catch {
-      return "unknown";
-    }
+    if (proxyHops === 0) return getConnInfo(c).remote.address ?? "unknown";
+    return c.req.header("x-forwarded-for")?.split(",").at(-proxyHops)?.trim() ?? "unknown";
   };
 }

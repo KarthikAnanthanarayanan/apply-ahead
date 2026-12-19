@@ -646,8 +646,9 @@ describe("POST /api/tailor/:jobId/:ai", () => {
 describe("GET /api/tailor/:jobId", () => {
   const JOB_ID = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
   const claims = { sub: "alice", email: "alice@example.com", user_metadata: { full_name: "Alice Ng" } };
-  // A token as the verified one would be: its claims in the middle part (userIdFromToken is stubbed, so unsigned here).
-  const token = `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
+  // A token as the verified one would be (userIdFromToken is stubbed, so unsigned here).
+  const tokenPart = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const token = `${tokenPart({ alg: "ES256", typ: "JWT" })}.${tokenPart(claims)}.signature`;
   const tailorApp = (tailor: Services["tailor"]) => app({ userIdFromToken: async (sent) => (sent === token ? "alice" : null), tailor });
 
   it("returns the prompt and links for the token's user, with the token's claims", async () => {
