@@ -376,12 +376,12 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.notEqual((await matches()).get("t280")!.match_score, null);
   });
 
-  it("keeps Yours at its size after an Apply, an Undo and a Move back, once the top-up run scores again", async () => {
+  it("keeps Yours at its size after an Apply, an Undo and a Move back, once a run scores again", async () => {
     await steppedJobs(260);
     const model = BY_TITLE(); // fewer than 250 reach the cutoff: Yours is exactly 250
     await score(["nurse"], { model });
     assert.equal(await yoursSize(), 250);
-    // Apply: the job leaves Yours (249 left) until the top-up run brings the next best in.
+    // Apply: the job leaves Yours (249 left) until a run brings the next best in.
     await q("update job_matches set applied_at = now() where user_id = $1 and job_id = $2", [user, ids.get("t000")]);
     assert.equal(await yoursSize(), 249);
     await score(["nurse"], { model });

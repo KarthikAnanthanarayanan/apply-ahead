@@ -1,7 +1,6 @@
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mock } from "node:test";
 import type { PgBoss } from "pg-boss";
-import { MIN_YOURS } from "../../matching/matching/matchingSql.js";
 
 // Runs the API without Supabase or pg-boss: the functions its routes import are swapped for the fakes below, and tokens
 // are signed with a key made here. Import this before anything that imports the API.
@@ -73,7 +72,7 @@ const DEFAULTS: Fakes = {
   listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
   setApplied: async () => {},
   clearApplied: async () => {},
-  countMatches: async () => MIN_YOURS,
+  countMatches: async () => 0,
   scoreMatches: async () => {},
   recordJobsSeen: async () => {},
   areMatchesStale: async () => false,

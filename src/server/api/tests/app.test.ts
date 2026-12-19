@@ -12,7 +12,6 @@ import {
   signToken,
   uploadResume,
 } from "./fakes.js";
-import { MIN_YOURS } from "../../matching/matching/matchingSql.js";
 
 const { readCorsOrigins } = await import("../app.js");
 
@@ -519,96 +518,6 @@ function postSeen(recordJobsSeen: Fakes["recordJobsSeen"], body: unknown) {
 
 describe("feedback for retraining", () => {
   const JOB = "00000000-0000-4000-8000-000000000001";
-
-  const move = (api: ReturnType<typeof app>, method: "POST" | "DELETE") =>
-    api.request(`/api/jobs/${JOB}/applied`, { method, headers: auth("alice-token") });
-  const background = () => new Promise((resolve) => setImmediate(resolve)); // lets what wasn't awaited run
-
-  it("doesn't top Yours up when applying leaves it at its minimum or more", async () => {
-    for (const yours of [MIN_YOURS, MIN_YOURS + 1]) {
-      const toppedUp: string[] = [];
-      const api = app({ countMatches: async () => yours, scoreMatches: async (userId) => void toppedUp.push(userId) });
-      assert.equal((await move(api, "POST")).status, 204);
-      await background();
-      assert.deepEqual(toppedUp, []);
-    }
-  });
-
-  it("tops Yours up once when applying leaves it under its minimum, without the answer waiting for it", async () => {
-    const toppedUp: string[] = [];
-    const api = app({
-      countMatches: async () => MIN_YOURS - 1,
-      scoreMatches: (userId) => {
-        toppedUp.push(userId);
-        return new Promise(() => {}); // never finishes: an answer that waited for it would never come
-      },
-    });
-    const res = await move(api, "POST");
-    assert.deepEqual([res.status, await res.text()], [204, ""]);
-    await background();
-    assert.deepEqual(toppedUp, ["alice"]);
-  });
-
-  it("tops a user up once more, not once each, for the jobs applied to while topping them up", async () => {
-    const runs: (() => void)[] = [];
-    const api = app({ countMatches: async () => MIN_YOURS - 1, scoreMatches: () => new Promise<void>((done) => runs.push(done)) });
-    for (let i = 0; i < 5; i++) await move(api, "POST");
-    await background();
-    assert.equal(runs.length, 1);
-    runs[0]!();
-    await background();
-    assert.equal(runs.length, 2);
-    runs[1]!();
-    await background();
-    assert.equal(runs.length, 2);
-    await move(api, "POST");
-    await background();
-    assert.equal(runs.length, 3);
-  });
-
-  it("doesn't top Yours up, or count it, when a job is moved back", async () => {
-    const asked: string[] = [];
-    const api = app({
-      countMatches: async () => (asked.push("count"), 0),
-      scoreMatches: async () => void asked.push("top up"),
-    });
-    const res = await move(api, "DELETE");
-    assert.deepEqual([res.status, await res.text()], [204, ""]);
-    await background();
-    assert.deepEqual(asked, []);
-  });
-
-  it("still saves the apply when counting or topping up fails, and logs whose it was", async (t) => {
-    const logged = t.mock.method(console, "error", () => {});
-    const down = new Error("down");
-    for (const failing of [
-      { countMatches: async () => 0, scoreMatches: async () => Promise.reject(down) },
-      { countMatches: async () => Promise.reject(down) },
-    ]) {
-      logged.mock.resetCalls();
-      const res = await move(app(failing), "POST");
-      assert.deepEqual([res.status, await res.text()], [204, ""]);
-      await background();
-      assert.equal(logged.mock.callCount(), 1);
-      const [message, err] = logged.mock.calls[0]!.arguments as [string, unknown];
-      assert.match(message, /alice/);
-      assert.equal(err, down);
-    }
-  });
-
-  it("tops nothing up for a job that isn't open", async () => {
-    const queued: string[] = [];
-    const api = app({
-      setApplied: async () => {
-        throw jobNotFound;
-      },
-      countMatches: async () => 0,
-      scoreMatches: async (userId) => void queued.push(userId),
-    });
-    const res = await move(api, "POST");
-    await background();
-    assert.deepEqual([res.status, queued], [404, []]);
-  });
 
   it("takes seen jobs in one batch for the signed-in user, each id once", async () => {
     const { seen, recordJobsSeen } = recorder();
