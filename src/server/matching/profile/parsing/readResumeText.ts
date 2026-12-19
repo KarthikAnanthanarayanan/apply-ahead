@@ -10,6 +10,10 @@ const READER = "reader"; // the argument of a reader process, which runs this fi
 const TIMEOUT_MS = 30_000;
 const HEAP_MB = 256;
 const MAX_READER_BYTES = 1024 ** 3; // everything a reader holds: a resume takes up to about 450 MB
+const MAX_READERS = 6; // at once, at 150-200 MB and a second or so each
+
+let readers = 0;
+const waiting: (() => void)[] = [];
 
 type ResumeFormat = { mime: string; extension: "pdf" | "docx" };
 
@@ -48,6 +52,8 @@ async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<str
 // In a process of its own: a file that uses up its memory ends only its reader. A worker thread's heap limit can abort
 // the whole process instead, with every other job it's running.
 export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
+  if (readers < MAX_READERS) readers++;
+  else await new Promise<void>((resolve) => waiting.push(resolve)); // the one finishing hands over its place
   const reader = fork(fileURLToPath(import.meta.url), [READER], {
     execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
     serialization: "advanced", // sends the file's bytes as they are
@@ -72,6 +78,9 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
   } finally {
     clearTimeout(timer);
     reader.kill("SIGKILL");
+    const next = waiting.shift();
+    if (next) next();
+    else readers--;
   }
 }
 
