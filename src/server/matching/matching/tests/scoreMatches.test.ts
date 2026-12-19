@@ -48,6 +48,39 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.equal(new Date((await scoredAt())!).toISOString(), at);
   });
 
+  it("scores again when a job closes while it runs, instead of failing", async () => {
+    const company = await client.query<{ id: string }>(
+      "insert into companies (name, job_board, company_board_id) values ('Test', 'ashby', $1) returning id",
+      [`test-closing-${user}`],
+    );
+    const other = new pg.Client({ connectionString: DATABASE_URL });
+    await other.connect();
+    const vector = `[1${",0".repeat(127)}]`;
+    let scored: Promise<unknown> = Promise.resolve();
+    try {
+      // The user's role exactly, so it's in their matches.
+      await client.query("insert into role_summaries (summary, embedding) values ($1, $2)", [user, vector]);
+      await client.query("update profiles set role_summaries = array[$1] where id = $1::uuid", [user]);
+      await client.query(
+        `insert into jobs (company_id, board_job_id, title, clean_title, apply_url)
+         values ($1, '1', 'Registered Nurse', 'registered nurse', 'https://example.com')`,
+        [company.rows[0]!.id],
+      );
+      // On its own: a trigger sets an inserted job's from its title.
+      await client.query("update jobs set summary_embedding = $2 where company_id = $1", [company.rows[0]!.id, vector]);
+      await other.query("begin");
+      await other.query("delete from jobs where company_id = $1", [company.rows[0]!.id]);
+      scored = scoreMatches(user).catch((err: Error) => err);
+      await new Promise((resolve) => setTimeout(resolve, 3_000)); // it has read the job, and waits to know whether it's gone
+      await other.query("commit");
+      assert.equal(typeof (await scored), "string"); // when it was scored, not an error
+    } finally {
+      await other.end();
+      await client.query("delete from companies where id = $1", [company.rows[0]!.id]);
+      await client.query("delete from role_summaries where summary = $1", [user]);
+    }
+  });
+
   it("locks the matches in one order, so a run that meets other writes waits for them instead of deadlocking", async () => {
     const { rows } = await client.query<{ job_id: string }>("select job_id from job_matches where user_id = $1 order by job_id", [user]);
     const other = new pg.Client({ connectionString: DATABASE_URL });
