@@ -7,6 +7,7 @@ import {
   PAGE_SIZE,
   type Query,
   type Refused,
+  cursorDate,
   pageAndNextCursor,
   readCursor,
   readJobFilters,
@@ -14,7 +15,7 @@ import {
 } from "./shared.js";
 
 // The last row of a page: [posted_at, job_id], newest first, and this parses it
-const CursorSchema = z.tuple([z.iso.datetime({ offset: true }), z.uuid()]);
+const CursorSchema = z.tuple([cursorDate, z.uuid()]);
 
 // A visitor's page has the feed's total; a signed-in user's has every tab's counts. Both take the words and filters.
 export type FeedPage = ({ ok: true; jobs: FeedJob[]; nextCursor: string | null } & ({ total: number } | { counts: MatchCounts })) | Refused;

@@ -267,6 +267,10 @@ describe("GET /api/jobs/yours and /applied", () => {
     // Applied cursors' dates that aren't ISO 8601.
     `applied?${cursor(["1", job])}`,
     `applied?${cursor(["Tue Dec 01 2026", job])}`,
+    // ISO 8601 dates Postgres can't read.
+    `applied?${cursor(["0000-01-01T00:00:00Z", job])}`,
+    `applied?${cursor(["2026-12-01T00:00:00+23:00", job])}`,
+    `applied?${cursor([`2026-12-01T00:00:00.${"1".repeat(99)}Z`, job])}`,
   ]) {
     it(`returns 400 for ${path}`, async () => {
       const res = await app({ listYours, listApplied }).request(`/api/jobs/${path}`, { headers: auth("alice-token") });

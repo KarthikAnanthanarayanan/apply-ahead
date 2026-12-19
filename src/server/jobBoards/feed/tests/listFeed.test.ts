@@ -191,6 +191,8 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
 
   for (const [query, reason] of [
     [{ cursor: ["nope"] }, /cursor isn't valid/],
+    // An ISO 8601 date Postgres can't read.
+    [{ cursor: [Buffer.from(JSON.stringify(["0000-01-01T00:00:00Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [{ cursor: [Buffer.from(JSON.stringify([1, "yesterday", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [
       { cursor: [Buffer.from(JSON.stringify(["2026-12-01T01:02:03Z", "2026-12-01T01:02:03Z", randomUUID()])).toString("base64url")] },

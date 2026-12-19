@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import { z } from "zod";
 import type { FeedRow, JobFilters } from "../../../database/queries/jobBoards/feed/feed.js";
 import type { MatchRow } from "../../../database/queries/jobBoards/feed/matches.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
@@ -65,6 +65,10 @@ export function readJobFilters(query: Query): JobFilters {
 function known<T extends string>(values: string[] | undefined, allowed: readonly T[]): T[] {
   return (values ?? []).filter((value): value is T => allowed.includes(value as T)).slice(0, allowed.length);
 }
+
+// A cursor's date, as Postgres writes it: "2026-12-14T00:00:00.123456+00:00". It can't read every ISO date (the year 0, an
+// offset of 23 hours), and a forged cursor can hold any.
+export const cursorDate = z.iso.datetime({ offset: true }).regex(/^[1-9].{18}(\.\d{1,6})?(Z|[+-](0\d|1[0-4]):\d\d)$/);
 
 // The cursor in ?cursor=: the last row of the page before, as the schema reads it, or null on the first page.
 export function readCursor<T>(query: Query, schema: z.ZodType<T>): { ok: true; after: T | null } | Refused {
