@@ -1,13 +1,13 @@
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
-import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../frontend/site/siteFiles.ts";
-import { assertLocalUrls } from "../../env/frontend.ts";
+import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../src/frontend/site/siteFiles.ts";
+import { assertLocalUrls } from "../../../src/env/frontend.ts";
 
 // project/frontend: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
-// frontend/, which index.html's /frontend/main.tsx names. Its .env files are in project/env/frontend.
+// src/frontend, which index.html's /frontend/main.tsx names. Its .env files are in project/env/frontend.
 const root = fileURLToPath(new URL("..", import.meta.url));
-const frontend = fileURLToPath(new URL("../../../frontend/", import.meta.url));
+const frontend = fileURLToPath(new URL("../../../src/frontend/", import.meta.url));
 const envDir = fileURLToPath(new URL("../../env/frontend", import.meta.url));
 
 export default defineConfig(({ mode }) => {
