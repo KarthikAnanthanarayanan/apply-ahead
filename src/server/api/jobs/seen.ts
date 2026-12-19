@@ -12,6 +12,6 @@ const SeenSchema = z.object({ jobIds: z.array(z.uuid()).transform((ids) => ids.s
 export const postSeen = (services: Services) => async (c: Context<ApiEnv>) => {
   const parsedBody = SeenSchema.safeParse(await c.req.json().catch(() => null));
   if (!parsedBody.success) return c.json({ error: z.prettifyError(parsedBody.error) }, 400);
-  await services.feedback.seen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
+  await services.recordJobsSeen(c.get("userId"), [...new Set(parsedBody.data.jobIds)]);
   return c.json({ ok: true });
 };

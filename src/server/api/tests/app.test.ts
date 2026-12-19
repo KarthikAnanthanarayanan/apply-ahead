@@ -7,7 +7,7 @@ import { uploadResume } from "../../matching/profile/parsing/uploadResume.js";
 import { jobNotFound } from "../../../database/queries/jobBoards/feed/apply.js";
 import { createApp, readCorsOrigins } from "../app.js";
 import { clientAddressReader } from "../middleware.js";
-import type { PublicServices, SignedInServices } from "../services.js";
+import type { Services } from "../services.js";
 
 const TOKENS: Record<string, string> = { "alice-token": "alice", "bob-token": "bob" };
 const RESUMES: Record<string, ResumeStatus> = {
@@ -15,7 +15,7 @@ const RESUMES: Record<string, ResumeStatus> = {
   bob: { resumeId: "r-bob", status: "failed", profile: null },
 };
 
-function app(overrides: Partial<SignedInServices & PublicServices> = {}, options: Parameters<typeof createApp>[1] = {}) {
+function app(overrides: Partial<Services> = {}, options: Parameters<typeof createApp>[1] = {}) {
   return createApp(
     {
       userIdFromToken: async (token) => TOKENS[token] ?? null,
@@ -27,7 +27,7 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       setApplied: async () => {},
       topUpYours: async () => {},
       yoursScore: async () => null,
-      feedback: { seen: async () => {} },
+      recordJobsSeen: async () => {},
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
       tailor: async () => ({ ok: false, missing: "job" }),
@@ -116,7 +116,7 @@ describe("GET /api/resume", () => {
   });
 });
 
-function upload(deps: Partial<SignedInServices>, bytes: Uint8Array | string, name = "resume.pdf") {
+function upload(deps: Partial<Services>, bytes: Uint8Array | string, name = "resume.pdf") {
   const form = new FormData();
   form.set("file", new File([bytes as BlobPart], name));
   return app(deps).request("/api/resume", { method: "POST", headers: auth("alice-token"), body: form });
@@ -124,7 +124,7 @@ function upload(deps: Partial<SignedInServices>, bytes: Uint8Array | string, nam
 
 describe("POST /api/resume", () => {
   // The real uploadResume: an unusable file is rejected before it touches storage, the database or pg-boss.
-  const realUpload: Partial<SignedInServices> = {
+  const realUpload: Partial<Services> = {
     uploadResume: (userId, bytes) => uploadResume(undefined as never, userId, bytes),
   };
 
@@ -540,12 +540,12 @@ describe("GET /api/jobs/more", () => {
 
 function recorder() {
   const seen: [string, string[]][] = [];
-  const feedback = { seen: async (userId: string, jobIds: string[]) => void seen.push([userId, jobIds]) };
-  return { seen, feedback };
+  const recordJobsSeen = async (userId: string, jobIds: string[]) => void seen.push([userId, jobIds]);
+  return { seen, recordJobsSeen };
 }
 
-function postSeen(feedback: SignedInServices["feedback"], body: unknown) {
-  return app({ feedback }).request("/api/jobs/seen", {
+function postSeen(recordJobsSeen: Services["recordJobsSeen"], body: unknown) {
+  return app({ recordJobsSeen }).request("/api/jobs/seen", {
     method: "POST",
     headers: { ...auth("alice-token"), "content-type": "application/json" },
     body: JSON.stringify(body),
@@ -575,27 +575,27 @@ describe("feedback for retraining", () => {
   });
 
   it("takes seen jobs in one batch for the signed-in user, each id once", async () => {
-    const { seen, feedback } = recorder();
+    const { seen, recordJobsSeen } = recorder();
     const other = "00000000-0000-4000-8000-000000000002";
-    const res = await postSeen(feedback, { jobIds: [JOB, other, JOB], userId: "bob" });
+    const res = await postSeen(recordJobsSeen, { jobIds: [JOB, other, JOB], userId: "bob" });
     assert.equal(res.status, 200);
     assert.deepEqual(await res.json(), { ok: true });
     assert.deepEqual(seen, [["alice", [JOB, other]]]);
   });
 
   it("refuses a seen batch with bad ids, and takes the first 50 of a bigger one", async () => {
-    const { seen, feedback } = recorder();
-    assert.equal((await postSeen(feedback, { jobIds: ["not-a-job"] })).status, 400);
-    assert.equal((await postSeen(feedback, {})).status, 400);
+    const { seen, recordJobsSeen } = recorder();
+    assert.equal((await postSeen(recordJobsSeen, { jobIds: ["not-a-job"] })).status, 400);
+    assert.equal((await postSeen(recordJobsSeen, {})).status, 400);
     assert.deepEqual(seen, []);
     const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    assert.equal((await postSeen(feedback, { jobIds: many })).status, 200);
+    assert.equal((await postSeen(recordJobsSeen, { jobIds: many })).status, 200);
     assert.deepEqual(seen, [["alice", many.slice(0, 50)]]);
   });
 
   it("takes an empty seen batch", async () => {
-    const { feedback } = recorder();
-    assert.deepEqual(await (await postSeen(feedback, { jobIds: [] })).json(), { ok: true });
+    const { recordJobsSeen } = recorder();
+    assert.deepEqual(await (await postSeen(recordJobsSeen, { jobIds: [] })).json(), { ok: true });
   });
 });
 
@@ -604,8 +604,7 @@ describe("GET /api/tailor/:jobId", () => {
   const claims = { sub: "alice", email: "alice@example.com", user_metadata: { full_name: "Alice Ng" } };
   // A token as the verified one would be: its claims in the middle part (userIdFromToken is stubbed, so unsigned here).
   const token = `header.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;
-  const tailorApp = (tailor: SignedInServices["tailor"]) =>
-    app({ userIdFromToken: async (sent) => (sent === token ? "alice" : null), tailor });
+  const tailorApp = (tailor: Services["tailor"]) => app({ userIdFromToken: async (sent) => (sent === token ? "alice" : null), tailor });
 
   it("returns the prompt and links for the token's user, with the token's claims", async () => {
     const asked: unknown[] = [];

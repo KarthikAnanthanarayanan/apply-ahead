@@ -44,7 +44,7 @@ const app = createApp(
     setApplied: (userId, jobId, applied) => (applied ? setApplied(userId, jobId) : clearApplied(userId, jobId)),
     topUpYours: scoreMatches,
     yoursScore: loadYoursScore,
-    feedback: { seen: recordJobsSeen },
+    recordJobsSeen,
     // Opening the app: a user whose matches are stale is scored first.
     loadProfile: async (userId) => {
       if (await areMatchesStale(userId)) await scoreMatches(userId);
