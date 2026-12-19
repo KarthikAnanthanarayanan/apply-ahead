@@ -10,7 +10,7 @@ import { queueForUser } from "../worker/userJobs.js";
 import { scoreMatches } from "../matching/matching/scoreMatches.js";
 import { tailorResume } from "../tailor/tailor.js";
 import { recordTailored } from "../../database/queries/tailor/tailor.js";
-import { API_PREFIX, createApp, readCorsOrigins, type JobStats } from "./app.js";
+import { API_PREFIX, createApp, readCorsOrigins } from "./app.js";
 import { readPublicKeys, userIdFromToken, clientAddressReader } from "./middleware.js";
 import { listFeed } from "../jobBoards/feed/listFeed.js";
 import { loadStats } from "../../database/queries/jobBoards/feed/feed.js";
@@ -33,10 +33,6 @@ const boss = await startBoss(API_BOSS_OPTIONS);
 
 // Read at startup, so a missing or unusable SUPABASE_JWT_KEYS stops the API straight away.
 const jwtKeys = readPublicKeys();
-// How it works: the open jobs read each night and the employers they come from, counted at most every 5 minutes, so a
-// count made while the database was still filling is soon replaced; and the work
-// modes and employment types the job filters offer.
-let cachedStats: { at: number; stats: Promise<JobStats> } | null = null;
 const app = createApp(
   {
     userIdFromToken: (token) => userIdFromToken(token, jwtKeys),
@@ -68,16 +64,7 @@ const app = createApp(
     tailor: tailorResume,
     recordTailored,
     listFeed,
-    loadStats: () => {
-      if (!cachedStats || Date.now() - cachedStats.at > 5 * 60 * 1000) {
-        const counted = loadStats();
-        counted.catch(() => {
-          cachedStats = null;
-        });
-        cachedStats = { at: Date.now(), stats: counted };
-      }
-      return cachedStats.stats;
-    },
+    loadStats,
     clientAddress: clientAddressReader(proxyHops),
   },
   { corsOrigins },
