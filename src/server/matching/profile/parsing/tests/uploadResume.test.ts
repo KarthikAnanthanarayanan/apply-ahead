@@ -121,5 +121,16 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
         ["failed"],
       );
     });
+
+    it("marks it failed when its parse can't be queued, so uploading it again parses it", async () => {
+      const user = await newUser();
+      await assert.rejects(
+        uploadResume(async () => Promise.reject(new Error("pg-boss is down")), user, PDF),
+        /pg-boss is down/,
+      );
+      const { queued, queueParse } = queuer();
+      assert.deepEqual(await uploadResume(queueParse, user, PDF), { ok: true });
+      assert.deepEqual(queued, [user]);
+    });
   });
 });

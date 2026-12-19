@@ -45,12 +45,11 @@ export async function uploadResume(
   }
   try {
     await uploadResumeFile(userId, bytes, format.mime);
+    // Queue parsing for gemini by putting message in PARSE_RESUME
+    await queueParse(userId);
   } catch (err) {
     await markResumeFailed(userId, fileHash).catch(() => {});
     throw err;
   }
-
-  // Queue parsing for gemini by putting message in PARSE_RESUME
-  await queueParse(userId);
   return { ok: true };
 }
