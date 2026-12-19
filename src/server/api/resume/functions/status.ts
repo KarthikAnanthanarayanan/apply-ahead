@@ -9,6 +9,6 @@ export const getResumeStatus = (services: Services) => async (c: Context<ApiEnv>
   return c.json({
     resumeId: resume.resumeId,
     status: resume.status,
-    ...(resume.status === "ready" ? { profile: resume.profile } : {}),
+    profile: resume.profile, // null until it's ready
   });
 };

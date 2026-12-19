@@ -97,7 +97,7 @@ describe("GET /api/resume", () => {
 
   it("says a parse failed without saying why", async () => {
     const res = await app().request("/api/resume", { headers: auth("bob-token") });
-    assert.deepEqual(await res.json(), { resumeId: "r-bob", status: "failed" });
+    assert.deepEqual(await res.json(), { resumeId: "r-bob", status: "failed", profile: null });
   });
 
   it("returns 404 when the user has no resume", async () => {
