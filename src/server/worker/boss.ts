@@ -28,13 +28,22 @@ export function stopOnSignals(boss: PgBoss, hooks: { before?: () => unknown; aft
     });
 }
 
-// Settles a sync job, then queues embed-jobs if no sync job is left waiting.
+// Whether any job in these queues is waiting, due a retry or running (findJobs' queued leaves out the running ones).
+export async function hasUnfinishedJobs(boss: PgBoss, queues: string[]): Promise<boolean> {
+  const { rows } = await boss
+    .getDb()
+    .executeSql("select 1 from pgboss.job where name = any($1) and state in ('created', 'retry', 'active') limit 1", [queues]);
+  return rows.length > 0;
+}
+
+// Settles a sync job, then queues embed-jobs if no sync job is left waiting or running.
 export async function queueEmbeddingIfSyncsDone(boss: PgBoss, job: { name: string; id: string; retryCount: number }, error: unknown) {
+  // this is primarily for the last attempt of the last job in the last queue where it will exit false instead of queing next because it wiwll count itself as not done, sop we always wait for it to finsih!
   const attempt = { id: job.id, retryCount: job.retryCount };
   if (error === null) await boss.complete(job.name, attempt);
   else await boss.fail(job.name, attempt, { message: (error as Error).message });
-  for (const queue of Object.values(SYNC_JOBS_QUEUES))
-    if ((await boss.findJobs(queue, { queued: true, limit: 1 })).length > 0) return false;
+
+  if (await hasUnfinishedJobs(boss, Object.values(SYNC_JOBS_QUEUES))) return false;
   return queueNext(boss, EMBED_JOBS);
 }
 

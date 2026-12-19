@@ -14,7 +14,7 @@ import {
   NOTIFY_POLLING_SECONDS,
   WORKER_BOSS_OPTIONS,
 } from "../queues.js";
-import { queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
+import { hasUnfinishedJobs, queueEmbeddingIfSyncsDone, runStep } from "../boss.js";
 import { queueForUser } from "../userJobs.js";
 
 describe("Gemini steps' expiry", () => {
@@ -91,8 +91,7 @@ describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATA
   before(async () => {
     bosses.push(await newBoss(), await newBoss());
     for (const queue of [...syncQueues, EMBED_JOBS]) await ensureQueue(bosses[0]!, queue);
-    const waiting = await Promise.all([...syncQueues, EMBED_JOBS].map((queue) => bosses[0]!.findJobs(queue, { queued: true, limit: 1 })));
-    busy = waiting.some((jobs) => jobs.length > 0);
+    busy = await hasUnfinishedJobs(bosses[0]!, [...syncQueues, EMBED_JOBS]);
   });
 
   after(async () => {
@@ -120,14 +119,21 @@ describe("queueEmbeddingIfSyncsDone", { skip: !process.env.DATABASE_URL && "DATA
     assert.deepEqual(queued.toSorted(), [false, true]);
   });
 
-  it("waits while another sync is still running", async (t) => {
+  it("waits while another sync hasn't started, then while it's running, and queues embedding once it finishes", async (t) => {
     if (busy) return t.skip("the sync or embed queues hold jobs");
     await insertSyncs(bosses[0]!);
-    const [[first]] = [await bosses[0]!.fetch(sync)];
-    const queued = await queueEmbeddingIfSyncsDone(bosses[0]!, { ...first!, name: sync }, null);
-    await bosses[0]!.getDb().executeSql("delete from pgboss.job where name = $1 and data->>'test' = 'true'", [sync]);
-    assert.equal(queued, false);
-    assert.equal(await jobCount(bosses[0]!, EMBED_JOBS), 0);
+    await bosses[0]!.insert(sync, [{ data: { test: true }, singletonKey: `company:test-c-${randomUUID()}`, retryLimit: 0 }]);
+    const finish = (job: { id: string; retryCount: number }) => queueEmbeddingIfSyncsDone(bosses[0]!, { ...job, name: sync }, null);
+    const [first] = await bosses[0]!.fetch(sync);
+    const [second] = await bosses[1]!.fetch(sync);
+    const whileWaiting = await finish(first!);
+    const [third] = await bosses[0]!.fetch(sync);
+    const whileRunning = await finish(second!);
+    const embedsWhileRunning = await jobCount(bosses[0]!, EMBED_JOBS);
+    const afterLast = await finish(third!);
+    await bosses[0]!.deleteAllJobs(EMBED_JOBS);
+    assert.deepEqual([whileWaiting, whileRunning, afterLast], [false, false, true]);
+    assert.equal(embedsWhileRunning, 0);
   });
 });
 
