@@ -66,7 +66,7 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.deepEqual([calls.count, await status(), await downloadResumeFile(user)], [1, "ready", null]);
   });
 
-  it("fails an invoice, a letter, an essay and a recipe on its last attempt without asking Gemini, and deletes the file", async () => {
+  it("fails an invoice, a letter, an essay, a recipe and a broken file at once, without asking Gemini, and deletes the file", async () => {
     const calls = gemini(() => answerWith(PROFILE));
     for (const text of [
       `TAX INVOICE\nInvoice number 10423\nDate 12/03/2026\nWidget x 4 $120.00\nTotal $132.00\n${"Payment due in 30 days\n".repeat(8)}`,
@@ -75,10 +75,12 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
       `Banana bread recipe from 2019.\n${"Mash the bananas and fold in the flour.\n".repeat(10)}`,
     ]) {
       await resume(pdfOf(text));
-      await assert.rejects(parse());
-      await parse(true);
+      await parse();
       assert.deepEqual([await status(), await downloadResumeFile(user)], ["failed", null], text.slice(0, 30));
     }
+    await resume(Buffer.from("%PDF-1.7 nothing a PDF has"));
+    await parse();
+    assert.equal(await status(), "failed");
     assert.equal(calls.count, 0);
   });
 

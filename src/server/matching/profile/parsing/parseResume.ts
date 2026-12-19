@@ -11,23 +11,26 @@ import { detectFormat, readResumeText } from "./readResumeText.js";
 
 const MAX_TEXT_CHARS = 30_000; // 10 pages is max to keep gemini req small
 
+// Sentinel error: the file can't be read or isn't a resume, so trying again won't help
+const notAResume = new Error("not a resume");
+
 // Parse resume for
 export async function parseResume(userId: string, lastAttempt: boolean): Promise<void> {
   const { file_hash } = (await loadResume(userId))!;
   try {
     const bytes = (await downloadResumeFile(userId))!;
-    const text = await readResumeText(bytes, detectFormat(bytes)!);
+    const text = await readResumeText(bytes, detectFormat(bytes)!).catch(() => "");
     // just some validation
     if (
       text.length < 200 ||
       !YEAR.test(text) ||
       RESUME_SECTIONS.filter((section) => section.test(text)).length + Number(CONTACT.test(text)) < 2
     )
-      throw new Error("not a resume");
-    const profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS)}`);
+      throw notAResume;
+    const profile = await askGeminiForProfile(`Resume:\n${text.slice(0, MAX_TEXT_CHARS).toWellFormed()}`);
     await retrySave(() => saveParsedProfile(userId, file_hash, profile));
   } catch (err) {
-    if (!lastAttempt) throw err;
+    if (!lastAttempt && err !== notAResume) throw err;
     await markResumeFailed(userId, file_hash);
   }
   await retrySave(() => deleteResumeFile(userId)).catch(() => {}); // delete to free up space for privacy
