@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, afterEach, before, describe, it } from "node:test";
+import { after, before, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
 import {
@@ -70,11 +70,9 @@ describe("embedConfirmedProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't s
     await client.query("insert into profiles (id, level) values ($1, 'entry')", [user]);
   });
 
-  afterEach(() => {
-    globalThis.fetch = realFetch;
-  });
-
+  // Only now: a run that failed at its first failure still has requests to make, which would reach the real Gemini.
   after(async () => {
+    globalThis.fetch = realFetch;
     await client.query("delete from auth.users where id = $1", [user]);
     await client.query("delete from role_summaries where summary like $1", [`%${run}%`]);
     await client.query("delete from title_embeddings where title like $1", [`%${run}%`]);
