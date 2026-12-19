@@ -1,13 +1,15 @@
-import { parentPort, Worker, workerData } from "node:worker_threads";
+import { fork } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
 const PDF_MIME = "application/pdf";
 const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MAX_PDF_PAGES = 20; // so we don't slow stuff down
-const READER = "reader"; // workerData of a reader thread, which runs this file
+const READER = "reader"; // the argument of a reader process, which runs this file
 const TIMEOUT_MS = 30_000;
 const HEAP_MB = 256;
+const MAX_READER_BYTES = 1024 ** 3; // everything a reader holds: a resume takes up to about 450 MB
 
 type ResumeFormat = { mime: string; extension: "pdf" | "docx" };
 
@@ -43,33 +45,45 @@ async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<str
     .trim();
 }
 
+// In a process of its own: a file that uses up its memory ends only its reader. A worker thread's heap limit can abort
+// the whole process instead, with every other job it's running.
 export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
-  const reader = new Worker(new URL(import.meta.url), { workerData: READER, resourceLimits: { maxOldGenerationSizeMb: HEAP_MB } });
-  const timer = setTimeout(() => void reader.terminate(), TIMEOUT_MS);
+  const reader = fork(fileURLToPath(import.meta.url), [READER], {
+    execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
+    serialization: "advanced", // sends the file's bytes as they are
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    reader.kill("SIGKILL");
+  }, TIMEOUT_MS);
   try {
     return await new Promise<string>((resolve, reject) => {
       reader.on("message", (result: { ok: true; text: string } | { ok: false; reason: string }) =>
         result.ok ? resolve(result.text) : reject(new Error(result.reason)),
       );
-      reader.on("error", (err: NodeJS.ErrnoException) =>
-        reject(err.code === "ERR_WORKER_OUT_OF_MEMORY" ? new Error("it needed too much memory") : err),
+      reader.on("error", reject);
+      reader.on("exit", () =>
+        reject(new Error(timedOut ? `reading it took longer than ${TIMEOUT_MS / 1000}s` : "it needed too much memory")),
       );
-      reader.on("exit", () => reject(new Error(`reading it took longer than ${TIMEOUT_MS / 1000}s`)));
-      reader.postMessage({ bytes, format });
+      reader.send({ bytes, format });
     });
   } finally {
     clearTimeout(timer);
-    await reader.terminate();
+    reader.kill("SIGKILL");
   }
 }
 
-// reader thread and the above function doesn't run as its only defined when a file loads in that thread
-if (workerData === READER) {
-  // flag / name doesn't matter as A reader thread never has to know "I'm number 3". It only ever does one thing: read whatever file it is sent, and reply to whoever started it.
-  parentPort!.once("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
+// reader process and the above function doesn't run as its only defined when a file loads in that process
+if (process.argv[2] === READER) {
+  // flag / name doesn't matter as A reader process never has to know "I'm number 3". It only ever does one thing: read whatever file it is sent, and reply to whoever started it.
+  // The heap limit doesn't count a zip's inflated bytes: a small .docx can hold gigabytes of them.
+  setInterval(() => process.memoryUsage.rss() > MAX_READER_BYTES && process.exit(), 50).unref();
+  process.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
     extractText(bytes, format).then(
-      (text) => parentPort!.postMessage({ ok: true, text }),
-      (err: unknown) => parentPort!.postMessage({ ok: false, reason: (err as Error).message }),
+      (text) => process.send!({ ok: true, text }),
+      (err: unknown) => process.send!({ ok: false, reason: (err as Error).message }),
     );
   });
 }

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it, mock } from "node:test";
-import { deflateRawSync, deflateSync } from "node:zlib";
+import { constants, deflateRawSync, deflateSync } from "node:zlib";
 import { detectFormat, readResumeText } from "../readResumeText.js";
 import { pdfWith } from "./fakeResumeAndGemini.js";
 
@@ -30,13 +30,12 @@ function header(signature: number, size: number) {
   return h;
 }
 
-// A zip of the given parts, each deflated.
-function zip(parts: { name: string; content: Buffer }[]): Uint8Array {
+// A zip of the given parts, each deflated (or with its data already deflated).
+function zip(parts: { name: string; content: Buffer; data?: Buffer }[]): Uint8Array {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
   let offset = 0;
-  for (const { name, content } of parts) {
-    const data = deflateRawSync(content, { level: 1 });
+  for (const { name, content, data = deflateRawSync(content, { level: 1 }) } of parts) {
     const nameBytes = Buffer.from(name);
     const local = header(0x04034b50, 30);
     local.writeUInt16LE(8, 8);
@@ -86,6 +85,12 @@ describe("readResumeText", () => {
   it("fails a zip bomb on its own when it runs out of memory, and reads the next file", async () => {
     await assert.rejects(readResumeText(docx("Registered nurse", 3_000_000), DOCX), /too much memory/);
     assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
+  });
+
+  it("fails a small file that inflates to far more than its text, which the heap limit doesn't count", async () => {
+    const megabyte = deflateRawSync(Buffer.alloc(1024 * 1024), { finishFlush: constants.Z_SYNC_FLUSH });
+    const data = Buffer.concat([...Array<Buffer>(2_000).fill(megabyte), deflateRawSync(Buffer.alloc(0))]); // 2 GB
+    await assert.rejects(readResumeText(zip([{ name: "word/document.xml", content: Buffer.alloc(1), data }]), DOCX), /too much memory/);
   });
 
   it("fails a file that doesn't answer within 30s", async () => {
