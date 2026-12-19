@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { z } from "zod";
-import { ResumeProfileSchema } from "../profileSchemas.js";
+import { ConfirmedProfileSchema, ResumeProfileSchema } from "../profileSchemas.js";
 import { buildResumeParsingInstruction } from "../../parsing/askGeminiForProfile.js";
 
 const RESUME_PARSING_INSTRUCTION = buildResumeParsingInstruction();
@@ -18,6 +18,13 @@ const PROFILE = {
   achievements: [],
   certifications: [],
 };
+
+describe("ConfirmedProfileSchema", () => {
+  it("cuts a role to 100 characters without leaving half an emoji, which the database refuses", () => {
+    const { wanted_roles } = ConfirmedProfileSchema.parse({ level: "mid", wanted_roles: [`${"a".repeat(99)}😀`, "b".repeat(101)] });
+    assert.deepEqual(wanted_roles, ["a".repeat(99), "b".repeat(100)]);
+  });
+});
 
 describe("ResumeProfileSchema", () => {
   it("drops fields older parses had, and keeps each text trimmed on one line", () => {

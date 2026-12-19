@@ -73,7 +73,7 @@ export type ResumeProfile = z.infer<typeof ResumeProfileSchema>;
 // What the user confirms, saved to profiles.
 export const ConfirmedProfileSchema = z.object({
   wanted_roles: upTo(
-    text.transform((value) => value.slice(0, 100)),
+    text.transform((value) => value.slice(0, 100)).pipe(text), // text again: the cut can leave half an emoji
     5,
   )
     .transform((roles) => [...new Set(roles.filter(Boolean))])
