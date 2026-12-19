@@ -12,11 +12,9 @@ export const saveApplied = (services: Services, applied: boolean) => async (c: C
     await services.setApplied(userId, parsedJobId.data, applied);
   } catch (err) {
     if (err === jobNotFound) return c.json({ error: jobNotFound.message }, 404);
-    throw err;
+    throw err; // for db errors
   }
-  // The move is saved by now, so a failure below doesn't fail the request.
+  // The move is saved by now, so failing to score again doesn't fail the request.
   await services.topUpYours(userId).catch(() => {});
-  // Scoring again can move a job between Yours and More roles (null), so the client is told where it went.
-  const matchScore = applied ? undefined : await services.yoursScore(userId, parsedJobId.data).catch(() => undefined);
-  return c.json({ jobId: parsedJobId.data, matchScore });
+  return c.body(null, 204);
 };

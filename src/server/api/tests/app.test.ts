@@ -20,13 +20,12 @@ function app(overrides: Partial<Services> = {}, options: Parameters<typeof creat
     {
       userIdFromToken: async (token) => TOKENS[token] ?? null,
       loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
-      uploadResume: async () => ({ ok: true, status: "parsing" }),
+      uploadResume: async () => ({ ok: true }),
       confirmProfile: async () => ({ ok: true }),
       listYours: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       listApplied: async () => ({ ok: true, matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } }),
       setApplied: async () => {},
       topUpYours: async () => {},
-      yoursScore: async () => null,
       recordJobsSeen: async () => {},
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
@@ -148,7 +147,7 @@ describe("POST /api/resume", () => {
       {
         uploadResume: async () => {
           called = true;
-          return { ok: true, status: "parsing" };
+          return { ok: true };
         },
       },
       new Uint8Array(11 * 1024 * 1024),
@@ -168,19 +167,18 @@ describe("POST /api/resume", () => {
     assert.match(((await res.json()) as { error: string }).error, /expected File/);
   });
 
-  it("uploads for the token's user and returns the resume's status", async () => {
+  it("uploads for the token's user", async () => {
     const calls: [string, number][] = [];
     const res = await upload(
       {
         uploadResume: async (userId, bytes) => {
           calls.push([userId, bytes.byteLength]);
-          return { ok: true, status: "ready" };
+          return { ok: true };
         },
       },
       "%PDF-1.7 resume",
     );
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { status: "ready" });
+    assert.deepEqual([res.status, await res.text()], [202, ""]);
     assert.deepEqual(calls, [["alice", 15]]);
   });
 });
@@ -214,7 +212,7 @@ describe("POST /api/profile/confirm", () => {
     assert.match(((await res.json()) as { error: string }).error, /expected object/);
   });
 
-  it("confirms for the token's user and returns the result", async () => {
+  it("confirms for the token's user", async () => {
     const calls: [string, unknown][] = [];
     const body = { wanted_roles: ["Nurse"], level: "mid", userId: "bob" };
     const res = await app({
@@ -227,8 +225,7 @@ describe("POST /api/profile/confirm", () => {
       headers: { ...auth("alice-token"), "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true, unmappedRoles: [] });
+    assert.deepEqual([res.status, await res.text()], [202, ""]);
     assert.equal(calls[0]![0], "alice");
   });
 
@@ -288,26 +285,20 @@ describe("GET /api/jobs/yours and /applied", () => {
       },
     });
     const res = await api.request(`/api/jobs/${job}/applied`, { method: "POST", headers: auth("alice-token") });
-    assert.deepEqual([res.status, await res.json()], [200, { jobId: job }]);
+    assert.deepEqual([res.status, await res.text()], [204, ""]);
     const undo = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual([undo.status, await undo.json()], [200, { jobId: job, matchScore: null }]);
+    assert.deepEqual([undo.status, await undo.text()], [204, ""]);
     for (const method of ["POST", "DELETE"])
       assert.equal((await api.request(`/api/jobs/${job}/applied`, { method, headers: auth("bob-token") })).status, 404);
   });
 
-  it("says where a job moved back has gone, read once Yours is topped up: its score there, or null in More roles", async () => {
+  it("still saves the move when scoring again fails", async () => {
     const job = "00000000-0000-4000-8000-000000000003";
-    const steps: string[] = [];
-    const api = app({
-      topUpYours: async () => steps.push("top up"),
-      yoursScore: async (userId, jobId) => (steps.push(`score ${userId} ${jobId}`), 41),
-    });
-    const res = await api.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual(await res.json(), { jobId: job, matchScore: 41 });
-    assert.deepEqual(steps, ["top up", `score alice ${job}`]);
-    const failing = app({ yoursScore: async () => Promise.reject(new Error("down")) });
-    const moved = await failing.request(`/api/jobs/${job}/applied`, { method: "DELETE", headers: auth("alice-token") });
-    assert.deepEqual([moved.status, await moved.json()], [200, { jobId: job }]);
+    const failing = app({ topUpYours: async () => Promise.reject(new Error("down")) });
+    for (const method of ["POST", "DELETE"]) {
+      const res = await failing.request(`/api/jobs/${job}/applied`, { method, headers: auth("alice-token") });
+      assert.deepEqual([res.status, await res.text()], [204, ""]);
+    }
   });
 
   it("needs a job id to mark a match", async () => {
@@ -578,8 +569,7 @@ describe("feedback for retraining", () => {
     const { seen, recordJobsSeen } = recorder();
     const other = "00000000-0000-4000-8000-000000000002";
     const res = await postSeen(recordJobsSeen, { jobIds: [JOB, other, JOB], userId: "bob" });
-    assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { ok: true });
+    assert.deepEqual([res.status, await res.text()], [204, ""]);
     assert.deepEqual(seen, [["alice", [JOB, other]]]);
   });
 
@@ -589,13 +579,26 @@ describe("feedback for retraining", () => {
     assert.equal((await postSeen(recordJobsSeen, {})).status, 400);
     assert.deepEqual(seen, []);
     const many = Array.from({ length: 51 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
-    assert.equal((await postSeen(recordJobsSeen, { jobIds: many })).status, 200);
+    assert.equal((await postSeen(recordJobsSeen, { jobIds: many })).status, 204);
     assert.deepEqual(seen, [["alice", many.slice(0, 50)]]);
   });
 
   it("takes an empty seen batch", async () => {
     const { recordJobsSeen } = recorder();
-    assert.deepEqual(await (await postSeen(recordJobsSeen, { jobIds: [] })).json(), { ok: true });
+    assert.equal((await postSeen(recordJobsSeen, { jobIds: [] })).status, 204);
+  });
+});
+
+describe("POST /api/tailor/:jobId/:ai", () => {
+  it("records the AI for the token's user, and refuses one that isn't offered", async () => {
+    const recorded: unknown[] = [];
+    const api = app({ recordTailored: async (...args) => void recorded.push(args) });
+    const job = "00000000-0000-4000-8000-000000000001";
+    const post = (ai: string) => api.request(`/api/tailor/${job}/${ai}`, { method: "POST", headers: auth("alice-token") });
+    const res = await post("claude");
+    assert.deepEqual([res.status, await res.text()], [204, ""]);
+    assert.equal((await post("other")).status, 400);
+    assert.deepEqual(recorded, [["alice", job, "claude"]]);
   });
 });
 

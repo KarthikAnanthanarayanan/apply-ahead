@@ -12,5 +12,5 @@ export const postResume = (services: Services) => async (c: Context<ApiEnv>) => 
   const bytes = new Uint8Array(await upload.data.file.arrayBuffer());
   const result = await services.uploadResume(c.get("userId"), bytes);
   if (!result.ok) return c.json({ error: result.reason }, 400);
-  return c.json({ status: result.status });
+  return c.body(null, 202); // GET /resume has the parsed resume once it's ready
 };

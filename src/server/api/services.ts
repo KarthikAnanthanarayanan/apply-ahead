@@ -19,8 +19,6 @@ export interface Services {
   setApplied: (userId: string, jobId: string, applied: boolean) => Promise<void>;
   // Scores the user again, so Yours is back to its size rule after a job leaves or rejoins it.
   topUpYours: (userId: string) => Promise<unknown>;
-  // The job's score in Yours, or null when it's in More roles: where a job moved back from Applied has gone.
-  yoursScore: (userId: string, jobId: string) => Promise<number | null>;
   recordJobsSeen: (userId: string, jobIds: string[]) => Promise<void>; // only those in the top 20 of Yours count
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>; // matches: the jobs in Yours
   // preparing: the user's prepare-matches job isn't finished; failed: their newest one failed on its last attempt.

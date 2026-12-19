@@ -458,9 +458,9 @@ test("Apply and Move back move a job between Yours, More roles and Applied at on
     .getByRole("button", { name: /^Move back/ })
     .click();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
-  await expect.poll(counts).toEqual({ ...before, yours: before.yours - 1, applied: 1 }); // back in More roles, where the server put it
   await page.getByRole("tab", { name: /More roles/ }).click();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  await expect.poll(counts).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
 
   // The save fails: the job goes back to Yours and the toast says why.
   await page.route("**/api/jobs/*/applied", (route) =>

@@ -19,7 +19,7 @@ export const DAILY_LIMIT = "You've uploaded 5 resumes in the last 24 hours. Uplo
 
 export const DAILY_PARSES = process.env.APP_ENV === "local" ? 1_000_000 : 5; // local testing vs prod
 
-export type UploadResult = { ok: true; status: "parsing" | "ready" } | { ok: false; reason: string }; // parsing | ready | error
+export type UploadResult = { ok: true } | { ok: false; reason: string };
 
 export async function uploadResume(
   queueParse: (userId: string) => Promise<void>,
@@ -34,10 +34,7 @@ export async function uploadResume(
   const fileHash = createHash("sha256").update(bytes).digest("hex");
   const current = await loadResume(userId);
   // The same file again, parsed or still parsing then use that as it will be inefficient to parse again
-  if (current?.file_hash === fileHash) {
-    const status = statusOf(current);
-    if (status !== "failed") return { ok: true, status };
-  }
+  if (current?.file_hash === fileHash && statusOf(current) !== "failed") return { ok: true };
 
   await createProfileIfMissing(userId); // create profile before connecting resume to it
   try {
@@ -55,5 +52,5 @@ export async function uploadResume(
 
   // Queue parsing for gemini by putting message in PARSE_RESUME
   await queueParse(userId);
-  return { ok: true, status: "parsing" };
+  return { ok: true };
 }

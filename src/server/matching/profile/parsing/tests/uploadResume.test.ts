@@ -58,7 +58,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const user = await newUser();
       await stored(user, "ready");
       const result = await uploadResume(async () => assert.fail("nothing is queued"), user, PDF);
-      assert.deepEqual(result, { ok: true, status: "ready" });
+      assert.deepEqual(result, { ok: true });
       assert.equal(await isStored(user), false);
     });
 
@@ -66,7 +66,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const user = await newUser();
       await stored(user, "parsing", PDF_HASH, "10 minutes");
       const result = await uploadResume(async () => assert.fail("nothing is queued"), user, PDF);
-      assert.deepEqual(result, { ok: true, status: "parsing" });
+      assert.deepEqual(result, { ok: true });
     });
 
     it("parses it again when it failed or its parse was lost over an hour ago", async () => {
@@ -78,7 +78,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
         const id = await stored(user, status, PDF_HASH, age);
         const { queued, queueParse } = queuer();
         const result = await uploadResume(queueParse, user, PDF);
-        assert.deepEqual(result, { ok: true, status: "parsing" });
+        assert.deepEqual(result, { ok: true });
         assert.deepEqual(queued, [user]);
         assert.deepEqual(await rows(user), [{ id, parse_status: "parsing" }]);
         assert.ok(await isStored(user));
@@ -91,7 +91,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const user = await newUser();
       const { queued, queueParse } = queuer();
       const result = await uploadResume(queueParse, user, PDF);
-      assert.equal(result.ok && result.status, "parsing");
+      assert.deepEqual(result, { ok: true });
       assert.deepEqual(queued, [user]);
       assert.ok(await isStored(user));
     });
@@ -101,7 +101,7 @@ describe("uploadResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       const id = await stored(user, "ready", "another file");
       const { queued, queueParse } = queuer();
       const result = await uploadResume(queueParse, user, PDF);
-      assert.deepEqual(result, { ok: true, status: "parsing" });
+      assert.deepEqual(result, { ok: true });
       assert.deepEqual(queued, [user]);
       assert.deepEqual(await rows(user), [{ id, parse_status: "parsing" }]);
     });

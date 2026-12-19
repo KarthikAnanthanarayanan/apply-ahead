@@ -6,8 +6,5 @@ import type { ApiEnv, Services } from "../services.js";
 export const postConfirm = (services: Services) => async (c: Context<ApiEnv>) => {
   const result = await services.confirmProfile(c.get("userId"), await c.req.json().catch(() => null));
   if (!result.ok) return c.json({ error: result.reason }, 400);
-  return c.json({
-    ok: true,
-    unmappedRoles: [], // always empty
-  });
+  return c.body(null, 202); // GET /jobs/yours says while the matches are being prepared
 };
