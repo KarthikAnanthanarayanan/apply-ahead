@@ -29,7 +29,6 @@ function app(overrides: Partial<SignedInServices & PublicServices> = {}, options
       feedback: { seen: async () => {} },
       loadProfile: async () => ({ profile: null, matches: 0 }),
       matchesPreparation: async () => ({ preparing: false, failed: false }),
-      prepareMatchesAgain: async () => false,
       tailor: async () => ({ ok: false, missing: "job" }),
       recordTailored: async () => {},
       listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
@@ -240,17 +239,6 @@ describe("POST /api/profile/confirm", () => {
     });
     assert.equal(res.status, 400);
     assert.deepEqual(await res.json(), { error: "The request body is too large." });
-  });
-});
-
-describe("POST /api/profile/prepare", () => {
-  it("queues the token's user's failed preparation again, and answers 409 when it hasn't failed", async () => {
-    const asked: string[] = [];
-    const api = app({ prepareMatchesAgain: async (userId) => (asked.push(userId), userId === "alice") });
-    const res = await api.request("/api/profile/prepare", { method: "POST", headers: auth("alice-token") });
-    assert.deepEqual([res.status, await res.json()], [200, { ok: true }]);
-    assert.equal((await api.request("/api/profile/prepare", { method: "POST", headers: auth("bob-token") })).status, 409);
-    assert.deepEqual(asked, ["alice", "bob"]);
   });
 });
 

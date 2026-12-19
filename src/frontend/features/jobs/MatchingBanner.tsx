@@ -4,14 +4,13 @@ import { TickIcon } from "../../components/Icons";
 export interface MatchingRun {
   running: boolean; // the user's matches are being prepared
   failed: boolean; // preparing them failed on its last attempt
-  retry: () => void; // queues their preparation again
 }
 
 // The status card under the signed-in headline while the user's matches are being prepared: a pulsing dot and a short
-// bar sliding across, as how long it takes isn't known. If preparing them failed, it says so, with a button to try again.
+// bar sliding across, as how long it takes isn't known. If preparing them failed, it says so.
 // Once they're ready it says so for five seconds, with how many are in Yours, then fades.
 export function MatchingBanner({ run, yours }: { run: MatchingRun; yours: number | null }) {
-  const { running, failed, retry } = run;
+  const { running, failed } = run;
   const [wasRunning, setWasRunning] = useState(running);
   const [done, setDone] = useState(false);
   if (running !== wasRunning) {
@@ -46,14 +45,10 @@ export function MatchingBanner({ run, yours }: { run: MatchingRun; yours: number
         <span className="scan-msg" aria-hidden="true">
           {msg}
         </span>
-        {running ? (
+        {running && (
           <span className="scan-num" aria-hidden="true">
             a few seconds
           </span>
-        ) : (
-          <button type="button" className="ghost sm" onClick={retry}>
-            Try again
-          </button>
         )}
       </div>
       {running && (

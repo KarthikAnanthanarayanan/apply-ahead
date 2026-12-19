@@ -36,8 +36,6 @@ export interface SignedInServices {
   loadProfile: (userId: string) => Promise<{ profile: ConfirmedProfile | null; matches: number }>;
   // preparing: the user's prepare-matches job isn't finished; failed: their newest one failed on its last attempt.
   matchesPreparation: (userId: string) => Promise<{ preparing: boolean; failed: boolean }>;
-  // Queues the user's failed prepare-matches job again: false when their newest one hasn't failed.
-  prepareMatchesAgain: (userId: string) => Promise<boolean>;
   // The Tailor resume dialog's prompt, links and scores; claims: the request's verified token's, for the name and email.
   tailor: (userId: string, jobId: string, claims: Record<string, unknown>) => ReturnType<typeof tailorResume>;
   recordTailored: (userId: string, jobId: string, ai: "claude" | "chatgpt") => Promise<void>;
@@ -212,13 +210,6 @@ function profileRoutes(services: SignedInServices): Hono<ApiEnv> {
       ok: true,
       unmappedRoles: [], // always empty: every role is matched by its summary
     });
-  });
-
-  // The feed's retry once preparing the user's matches has failed.
-  routes.post("/profile/prepare", confirmRate, async (c) => {
-    const queued = await services.prepareMatchesAgain(c.get("userId"));
-    if (!queued) return c.json({ error: "Your matches aren't waiting to be prepared again." }, 409);
-    return c.json({ ok: true });
   });
 
   return routes;

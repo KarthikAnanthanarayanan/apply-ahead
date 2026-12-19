@@ -292,7 +292,7 @@ export default function App() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
-  const [toast, setToast] = useState<{ text: string; action: { label: string; run: () => void } | null; leaving: boolean } | null>(null);
+  const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
   const [accountLoaded, setAccountLoaded] = useState(false);
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
@@ -470,12 +470,11 @@ export default function App() {
     setToast((t) => (t ? { ...t, leaving: true } : t));
     toastTimer.current = setTimeout(() => setToast(null), 160);
   }, []);
-  // With an action it stays long enough to read it and reach Undo.
   const showToast = useCallback(
-    (text: string, action: { label: string; run: () => void } | null = null) => {
+    (text: string) => {
       clearTimeout(toastTimer.current);
-      setToast({ text, action, leaving: false });
-      toastTimer.current = setTimeout(hideToast, action ? 6000 : 4200);
+      setToast({ text, leaving: false });
+      toastTimer.current = setTimeout(hideToast, 4200);
     },
     [hideToast],
   );
@@ -751,20 +750,6 @@ export default function App() {
     [moveJob, showToast],
   );
 
-  // Undo, from Apply's toast: the job returns to the tab it left, gliding back in.
-  const undo = useCallback(
-    async (job: Job | Match, from: Tab, appliedAt: string) => {
-      const version = nextVersion(moveVersions.current, job.jobId);
-      const saving = saveApplied(job, false);
-      closeUp(() => moveJob(job, "clicked", from));
-      const card = cardOf(job.jobId);
-      if (card) flyFromTab(card, "clicked");
-      const result = await saving;
-      if (!result.ok) await rollBack(job, version, result.error, from, "clicked", appliedAt);
-    },
-    [saveApplied, moveJob, rollBack],
-  );
-
   const moveToApplied = useCallback(
     async (job: Job | Match, card: HTMLElement | null) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
@@ -785,11 +770,11 @@ export default function App() {
           duration: 520,
           easing: "cubic-bezier(.34,1.56,.64,1)",
         });
-      showToast(`${openedText(job)}. Saved to Applied.`, { label: "Undo", run: () => void undo(job, from, appliedAt) });
+      showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
       if (!result.ok) await rollBack(job, version, result.error, "clicked", from);
     },
-    [saveApplied, moveJob, showToast, undo, rollBack],
+    [saveApplied, moveJob, showToast, rollBack],
   );
 
   // Runs in Apply's click (or middle click): the link opens the job's page whatever happens here. On Applied it only
@@ -1148,15 +1133,6 @@ export default function App() {
     wasPreparing.current = preparing;
   }, [preparing, list.loaded, list.failed, loadList, token]);
 
-  // Preparing the matches failed: the banner's button queues it again.
-  const prepareAgain = useCallback(async () => {
-    try {
-      await request("/profile/prepare", { method: "POST", token });
-      await loadList(null);
-    } catch (err) {
-      showToast(errorMessage(err));
-    }
-  }, [token, loadList, showToast]);
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1411,7 +1387,7 @@ export default function App() {
                 items={list.items}
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
-                run={{ running: preparing, failed: !!list.failed, retry: () => void prepareAgain() }}
+                run={{ running: preparing, failed: !!list.failed }}
                 leaving={leaving}
                 loading={!matchingHere && list.loading}
                 error={(!matchingHere && list.error) || null}
@@ -1504,18 +1480,6 @@ export default function App() {
       {toast && (
         <div className={`toast${toast.leaving ? " out" : ""}`} role="status" aria-live="polite">
           <span>{toast.text}</span>
-          {toast.action && (
-            <button
-              type="button"
-              className="toast-btn"
-              onClick={() => {
-                toast.action?.run();
-                hideToast();
-              }}
-            >
-              {toast.action.label}
-            </button>
-          )}
         </div>
       )}
       {/* The scrim fades and the panel scales in from .96; it closes faster than it opens. Tab stays inside it. Esc and the

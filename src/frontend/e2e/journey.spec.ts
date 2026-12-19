@@ -91,7 +91,7 @@ async function applyFirst(page: Page) {
 
 // Against the real local API, worker, database and Gemini (the resume parse and the embeddings when the profile is
 // confirmed); confirming scores the matches. Moving a job shows at once, and what the user sees and does is recorded.
-test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Apply and undoes, edits the profile, signs out and logs in again", async ({
+test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Apply and moves the job back, edits the profile, signs out and logs in again", async ({
   page,
 }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
@@ -150,10 +150,6 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(toast).toBeVisible();
   // By its id: other jobs can have the same title ("Electrician").
   await expect(page.locator(`article.job[data-id="${firstId}"]`)).toHaveCount(0, { timeout: 1_500 });
-  await toast.getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("article.job").first()).toHaveAttribute("data-id", firstId, { timeout: 1_000 });
-  await expect.poll(async () => (await feedbackOf(firstId)).row?.outcome).toBe(0); // Undo clears the apply
-  await applyFirst(page);
   await page.getByRole("tab", { name: "Applied" }).click(); // leaving Yours sends the jobs seen there
   await expect
     .poll(async () => feedbackOf(firstId))
@@ -420,7 +416,7 @@ test("Yours, More roles and Applied each page to the end with no repeats or gaps
   expect(await shownIds(page)).toEqual(more);
 });
 
-test("Apply and Undo move a job between Yours, More roles and Applied at once, the counts follow, and a failed save rolls back", async ({
+test("Apply and Move back move a job between Yours, More roles and Applied at once, the counts follow, and a failed save rolls back", async ({
   page,
 }) => {
   await matchedUser(page);
@@ -443,16 +439,10 @@ test("Apply and Undo move a job between Yours, More roles and Applied at once, t
     return jobId;
   };
 
-  // From Yours, then undone.
+  // From Yours: the server agrees after a reload.
+  const saved = page.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "POST");
   let jobId = await apply();
   expect(await counts()).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
-  await page.getByRole("status").filter({ hasText: "Saved to Applied." }).getByRole("button", { name: "Undo" }).click();
-  await expect(page.locator("article.job").first()).toHaveAttribute("data-id", jobId);
-  expect(await counts()).toEqual(before);
-
-  // Applied for good: the server agrees after a reload.
-  const saved = page.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "POST");
-  jobId = await apply();
   await saved;
   await page.reload();
   await searchFor(page, "electrician");
@@ -720,7 +710,7 @@ test("a signed-in user with no resume fills in the basics, and their matches are
   await expect(page.getByRole("heading", { level: 1, name: "Your shortlist is ready" })).toBeVisible();
 });
 
-test("when preparing the matches fails the banner says so, and Try again prepares them", async ({ page }) => {
+test("when preparing the matches fails the banner says so", async ({ page }) => {
   await matchedUser(page);
   const db = new pg.Client({ connectionString: serverEnv.DATABASE_URL });
   await db.connect();
@@ -734,11 +724,6 @@ test("when preparing the matches fails the banner says so, and Try again prepare
   await page.goto("/");
   const failed = page.locator(".scan[data-state=failed]");
   await expect(failed).toContainText("We couldn’t prepare your matches. Your profile is saved.");
-  await failed.getByRole("button", { name: "Try again" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Your shortlist is ready, best match first" })).toBeVisible({
-    timeout: 2 * 60 * 1000,
-  });
-  await expect(failed).toHaveCount(0);
 });
 
 // When things go wrong.

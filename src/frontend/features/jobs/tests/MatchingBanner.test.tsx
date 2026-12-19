@@ -1,8 +1,8 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MatchingBanner } from "../MatchingBanner";
 
-const run = { running: false, failed: false, retry: () => {} };
+const run = { running: false, failed: false };
 
 describe("MatchingBanner", () => {
   it("shows nothing when the matches are ready", () => {
@@ -18,16 +18,14 @@ describe("MatchingBanner", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("says preparing them failed, in the same status region, with a button that tries again", () => {
-    const retry = vi.fn();
-    const { container, rerender } = render(<MatchingBanner run={{ ...run, running: true, retry }} yours={null} />);
+  it("says preparing them failed, in the same status region, with no button", () => {
+    const { container, rerender } = render(<MatchingBanner run={{ ...run, running: true }} yours={null} />);
     const status = screen.getByRole("status");
-    rerender(<MatchingBanner run={{ ...run, failed: true, retry }} yours={null} />);
+    rerender(<MatchingBanner run={{ ...run, failed: true }} yours={null} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("failed");
     expect(screen.getByRole("status")).toBe(status);
     expect(status.textContent).toBe("We couldn’t prepare your matches. Your profile is saved.");
-    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("says the shortlist is ready once preparing ends, with how many are in Yours, for five seconds", () => {

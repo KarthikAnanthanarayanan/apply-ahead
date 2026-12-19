@@ -180,8 +180,8 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 
 /* ---------- controls ---------- */
 /* every control answers at once: a veil of its own text colour fades in on hover and deepens on press (opacity only) */
-.choose,.ghost,.apply,.cta,.ask,.ibtn,.x,.toast-btn,.toc-link,.lock,.tag button,.lvl .seg,.tabs .seg,.pmenu [role="menuitem"],.mc,.addlink{position:relative}
-.choose::before,.ghost::before,.apply::before,.cta::before,.ask::before,.ibtn::before,.x::before,.toast-btn::before,.toc-link::before,.lock::before,.tag button::before,.lvl .seg::before,.pmenu [role="menuitem"]::before,.mc::before{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:0;transition:opacity var(--t-press) linear;pointer-events:none}
+.choose,.ghost,.apply,.cta,.ask,.ibtn,.x,.toc-link,.lock,.tag button,.lvl .seg,.tabs .seg,.pmenu [role="menuitem"],.mc,.addlink{position:relative}
+.choose::before,.ghost::before,.apply::before,.cta::before,.ask::before,.ibtn::before,.x::before,.toc-link::before,.lock::before,.tag button::before,.lvl .seg::before,.pmenu [role="menuitem"]::before,.mc::before{content:"";position:absolute;inset:0;border-radius:inherit;background:currentColor;opacity:0;transition:opacity var(--t-press) linear;pointer-events:none}
 .choose,.ghost,.apply{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border:1px solid transparent;border-radius:var(--r-md);font:600 15px var(--body);text-decoration:none;white-space:nowrap;cursor:pointer}
 .choose,.apply{background:var(--brand);color:var(--surface);box-shadow:0 1px 2px color-mix(in srgb, var(--brand) 30%, transparent)}
 .choose.sm{min-height:40px;padding:0 16px}
@@ -385,7 +385,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .scan-bar-loop i{width:35%;transform:none;animation:loopbar 1.3s var(--ease-io) infinite}
 @keyframes loopbar{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
 .scan[data-state="failed"]{box-shadow:0 0 0 1px var(--line-strong)}
-.scan .ghost.sm{min-height:36px;padding:0 14px}
 .scan[data-state="done"]{background:var(--c-new-bg);color:var(--c-new-fg);animation:scanOut 5s var(--ease) forwards}
 .scan[data-state="done"] .scan-num{color:var(--c-new-fg)}
 .scan-tick{flex:none;display:inline-flex}.scan-tick svg{width:16px;height:16px}
@@ -711,7 +710,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 @media (max-width:480px){.fbar{padding-left:8px}.fbar>span{display:none}.fbar .choose{flex:1}}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:55;display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100% - 24px);padding:12px 16px;border-radius:var(--r-md);background:var(--ink);color:var(--surface);box-shadow:var(--shadow-2);font-size:14px;font-weight:500;animation:risec 320ms var(--ease) both}
 .toast.out{animation:fadeout 160ms var(--ease-exit) both}
-.toast-btn{flex:none;min-height:36px;padding:0 10px;border:0;border-radius:var(--r-sm);background:color-mix(in srgb, var(--surface) 14%, transparent);color:var(--surface);font:600 14px var(--body);cursor:pointer}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}}
 @keyframes risec{from{opacity:0;transform:translate(-50%,14px)}}
 .modal{position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;padding:16px;background:color-mix(in srgb, var(--navy) 26%, transparent);animation:fade var(--t-comp) var(--ease) both}
@@ -745,17 +743,17 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* ---------- feedback and motion ----------
    Feedback is instant: a press scales within 90ms, hover veils fade in 90ms, colour swaps are immediate.
    Movement settles on one curve. Only transform and opacity are ever animated. */
-.choose,.ghost,.cta,.apply,.ask,.ibtn,.tag button,.avatar,.x,.toast-btn,.lock,.lvl .seg,.tabs .seg,.toc-link,.mc,.addlink,.textbtn,.brand{transition:transform var(--t-press) var(--ease)}
-.choose:active,.ghost:active,.cta:active,.apply:active,.ask:active,.ibtn:active,.tag button:active,.avatar:active,.x:active,.toast-btn:active,.lock:active,.lvl .seg:active,.tabs .seg:active,.toc-link:active{transform:scale(.96)}
+.choose,.ghost,.cta,.apply,.ask,.ibtn,.tag button,.avatar,.x,.lock,.lvl .seg,.tabs .seg,.toc-link,.mc,.addlink,.textbtn,.brand{transition:transform var(--t-press) var(--ease)}
+.choose:active,.ghost:active,.cta:active,.apply:active,.ask:active,.ibtn:active,.tag button:active,.avatar:active,.x:active,.lock:active,.lvl .seg:active,.tabs .seg:active,.toc-link:active{transform:scale(.96)}
 .addlink:active,.textbtn:active,.brand:active{transform:scale(.98)}
-.choose:active::before,.ghost:active::before,.apply:active::before,.cta:active::before,.ask:active::before,.ibtn:active::before,.x:active::before,.toast-btn:active::before,.toc-link:active::before,.lock:active::before,.tag button:active::before,.lvl .seg:active::before,.pmenu [role="menuitem"]:active::before{opacity:.16}
+.choose:active::before,.ghost:active::before,.apply:active::before,.cta:active::before,.ask:active::before,.ibtn:active::before,.x:active::before,.toc-link:active::before,.lock:active::before,.tag button:active::before,.lvl .seg:active::before,.pmenu [role="menuitem"]:active::before{opacity:.16}
 .link:active,.flink:active{opacity:.6}
 .job:active::after{opacity:1}
 .pmenu [role="menuitem"]:focus-visible::before{opacity:.06}
 @media (hover:hover){
   .choose:hover::before,.apply:hover::before,.cta:hover::before{opacity:.1}
   .ghost:hover::before,.ibtn:hover::before,.toc-link:hover::before,.lvl .seg:hover::before,.pmenu [role="menuitem"]:hover::before{opacity:.05}
-  .ask:hover::before,.lock:hover::before,.tag button:hover::before,.x:hover::before,.toast-btn:hover::before{opacity:.1}
+  .ask:hover::before,.lock:hover::before,.tag button:hover::before,.x:hover::before{opacity:.1}
   .mc:hover::before{opacity:.07}
   .choose:active::before,.ghost:active::before,.apply:active::before,.cta:active::before,.ask:active::before,.ibtn:active::before,.lvl .seg:active::before{opacity:.16}
   .how-btn:hover .star .tw1,.link:hover .star .tw1,.ai-badge:hover .star .tw1{animation:tw 1.4s ease-in-out}

@@ -55,12 +55,6 @@ const app = createApp(
       const state = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1)?.state;
       return { preparing: state === "created" || state === "retry" || state === "active", failed: state === "failed" };
     },
-    prepareMatchesAgain: async (userId) => {
-      const newest = (await boss.findJobs(PREPARE_MATCHES, { key: `user:${userId}` })).at(-1);
-      if (newest?.state !== "failed") return false;
-      await queueForUser(boss, PREPARE_MATCHES, userId);
-      return true;
-    },
     tailor: tailorResume,
     recordTailored,
     listFeed,
