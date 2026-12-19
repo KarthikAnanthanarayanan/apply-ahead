@@ -47,4 +47,24 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     const at = await scoreMatches(user);
     assert.equal(new Date((await scoredAt())!).toISOString(), at);
   });
+
+  it("locks the matches in one order, so a run that meets other writes waits for them instead of deadlocking", async () => {
+    const { rows } = await client.query<{ job_id: string }>("select job_id from job_matches where user_id = $1 order by job_id", [user]);
+    const other = new pg.Client({ connectionString: DATABASE_URL });
+    await other.connect();
+    const touch = (jobIds: string[]) =>
+      other.query("update job_matches set seen_count = 0 where user_id = $1 and job_id = any ($2)", [user, jobIds]);
+    let scored: Promise<unknown> = Promise.resolve();
+    try {
+      await other.query("begin");
+      await touch([rows[0]!.job_id]); // the first by id: the run has to wait here, holding none of the others
+      scored = scoreMatches(user).catch((err: Error) => err);
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
+      await touch(rows.map((row) => row.job_id));
+      await other.query("commit");
+    } finally {
+      await other.end();
+    }
+    assert.equal(typeof (await scored), "string"); // when it was scored, not an error
+  });
 });

@@ -113,6 +113,7 @@ kept as (
 saved as (
   insert into job_matches as m (user_id, job_id, match_score)
   select $1::uuid, k.id, k.score from kept k
+  order by k.id -- the order recordJobsSeen locks them in, so the two never deadlock
   on conflict (user_id, job_id) do update set match_score = excluded.match_score
   where m.match_score is distinct from excluded.match_score
 ),
