@@ -55,7 +55,7 @@ export function createApp(services: Services, { corsOrigins = [] }: { corsOrigin
   // Per address, before the token check, so bad tokens are limited too.
   const signedInRoutes = new Hono<ApiEnv>();
   signedInRoutes.use("*", rateLimit({ name: "API", limit: 600, windowMs: 60_000, key: services.clientAddress }));
-  signedInRoutes.use("*", requireSignIn(services.userIdFromToken));
+  signedInRoutes.use("*", requireSignIn(services));
   for (const routes of [resumeRoutes, profileRoutes, jobsRoutes, tailorRoutes]) signedInRoutes.route("/", routes(services));
   app.route("/api", signedInRoutes);
 

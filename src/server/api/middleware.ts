@@ -3,14 +3,11 @@ import type { Context, MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { getConnInfo } from "@hono/node-server/conninfo";
 import { requireEnv } from "../../env/server.js";
-import type { ApiEnv, SignedInServices } from "./services.js";
+import type { ApiEnv, Services } from "./services.js";
 
-// Supabase signs its access tokens with an ES256 key whose public half is SUPABASE_JWT_KEYS (the project's
-// /auth/v1/.well-known/jwks.json), so a token is checked here without a request to Supabase Auth. A public key can
-// only verify, never sign. A signed-out session's token stays valid until it expires (an hour at most).
-type PublicKeysById = Map<string, KeyObject>;
-
-export function readPublicKeys(keysJson = requireEnv("SUPABASE_JWT_KEYS")[0]): PublicKeysById {
+// Supabase's public signing keys by id, so tokens are checked here without a request to Supabase Auth. The catch: a
+// signed-out session's token stays valid until it expires (an hour at most).
+export function readPublicKeys(keysJson = requireEnv("SUPABASE_JWT_KEYS")[0]): Map<string, KeyObject> {
   const parsed = JSON.parse(keysJson) as { keys?: (JsonWebKey & { kid?: string })[] };
   const keys = new Map((parsed.keys ?? []).filter((jwk) => jwk.kid).map((jwk) => [jwk.kid!, createPublicKey({ key: jwk, format: "jwk" })]));
   if (keys.size === 0) throw new Error("SUPABASE_JWT_KEYS has no keys: set it to the JSON at <SUPABASE_URL>/auth/v1/.well-known/jwks.json");
@@ -26,8 +23,7 @@ const decodeTokenPart = (part: string): Record<string, unknown> | null => {
   }
 };
 
-// The user a signed-in Supabase access token is for; null when it isn't one, isn't signed by a key of ours or has expired.
-export async function userIdFromToken(token: string, keys: PublicKeysById): Promise<string | null> {
+export async function userIdFromToken(token: string, keys: Map<string, KeyObject>): Promise<string | null> {
   const [header, payload, signature] = token.split(".");
   if (!header || !payload || !signature) return null;
   const headerFields = decodeTokenPart(header);
@@ -46,46 +42,43 @@ export async function userIdFromToken(token: string, keys: PublicKeysById): Prom
   return claims.sub;
 }
 
-// The claims of a token userIdFromToken has already verified, such as email and user_metadata; empty when it can't be read.
-export const tokenClaims = (token: string): Record<string, unknown> => decodeTokenPart(token.split(".")[1] ?? "") ?? {};
+// Only for a token requireSignIn has already verified: this checks nothing itself.
+export const tokenClaims = (c: Context<ApiEnv>) => decodeTokenPart(c.req.header("authorization")!.split(" ")[1]!.split(".")[1]!)!;
 
-// The user id of the request's bearer token, or null without a valid one.
-export async function tokenUserId(c: Context<ApiEnv>, userIdFromToken: SignedInServices["userIdFromToken"]): Promise<string | null> {
+export async function tokenUserId(c: Context<ApiEnv>, services: Services): Promise<string | null> {
   const [scheme, token] = (c.req.header("authorization") ?? "").split(" ");
-  return scheme.toLowerCase() === "bearer" && token ? await userIdFromToken(token) : null;
+  return scheme.toLowerCase() === "bearer" && token ? await services.userIdFromToken(token) : null;
 }
 
-// Lets only a signed-in user through, setting userId from their verified token; anyone else gets 401.
-export function requireSignIn(userIdFromToken: SignedInServices["userIdFromToken"]): MiddlewareHandler<ApiEnv> {
+export function requireSignIn(services: Services): MiddlewareHandler<ApiEnv> {
   return async (c, next) => {
-    const userId = await tokenUserId(c, userIdFromToken);
+    const userId = await tokenUserId(c, services);
     if (!userId) return c.json({ error: "Sign in to continue." }, 401);
     c.set("userId", userId);
     await next();
   };
 }
 
-// Stops reading a JSON body past maxSize bytes.
 export const jsonSizeLimit = (maxSize: number): MiddlewareHandler =>
   bodyLimit({ maxSize, onError: (c) => c.json({ error: "The request body is too large." }, 400) });
 
-// Rate limit every user who runs on 1 API process
+// Counts in memory, so each API process has its own limits.
 export function rateLimit({
   name,
   limit,
   windowMs,
-  key: requesterOf = (c) => c.get("userId"),
+  key = (c) => c.get("userId"),
 }: {
-  key?: (c: Context<ApiEnv>) => string;
   name: string;
   limit: number;
   windowMs: number;
+  key?: (c: Context<ApiEnv>) => string;
 }): MiddlewareHandler<ApiEnv> {
-  const requestTimes = new Map<string, number[]>(); // userId -> request times in a window, oldest to newest reqs
+  const requestTimes = new Map<string, number[]>(); // oldest first
   return async (c, next) => {
-    const requester = requesterOf(c);
+    const requester = key(c);
     const time = Date.now();
-    // Users whose requests have all left the window are forgotten once 10,000 are remembered.
+    // Keeps the map from growing forever.
     if (requestTimes.size >= 10_000 && !requestTimes.has(requester)) {
       for (const [user, times] of requestTimes) if (times.at(-1)! <= time - windowMs) requestTimes.delete(user);
     }
@@ -101,9 +94,8 @@ export function rateLimit({
   };
 }
 
-// The address a request came from, for rate limits. With no proxy in front (hops 0), that's the connection's own
-// address, since a client can put anything in X-Forwarded-For. Behind proxies, each one appends the address it was
-// reached from, so the entry `hops` places from the end is the one the outermost trusted proxy saw.
+// A client can put anything in X-Forwarded-For, so only the entries our own proxies appended count: the one `proxyHops`
+// from the end is the address the outermost of them saw.
 export function clientAddressReader(proxyHops: number): (c: Context<ApiEnv>) => string {
   return (c) => {
     if (proxyHops > 0) {
