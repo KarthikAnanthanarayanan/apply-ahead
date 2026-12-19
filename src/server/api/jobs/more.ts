@@ -3,11 +3,11 @@ import { tokenUserId } from "../middleware.js";
 import type { ApiEnv, Services } from "../services.js";
 
 // GET /jobs/more
-// More roles, newest posted first: every job for a visitor, the jobs not matched to them for a signed-in user.
+// Newest first: every job for a visitor, the jobs not matched to them for a signed-in user.
 export const getMore = (services: Services) => async (c: Context<ApiEnv>) => {
-  const signedIn = c.req.header("authorization") !== undefined;
-  const userId = signedIn ? await tokenUserId(c, services) : null;
-  if (signedIn && !userId) return c.json({ error: "Sign in to continue." }, 401);
+  const userId = await tokenUserId(c, services);
+  // A bad token is refused, not treated as a visitor.
+  if (!userId && c.req.header("authorization") !== undefined) return c.json({ error: "Sign in to continue." }, 401);
   const [page, preparation] = await Promise.all([
     services.listFeed(userId, c.req.queries()),
     userId ? services.matchesPreparation(userId) : {},
