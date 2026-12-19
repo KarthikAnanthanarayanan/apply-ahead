@@ -7,7 +7,7 @@ import { scoreMatches } from "../../../matching/matching/scoreMatches.js";
 
 // POST /jobs/:jobId/applied marks a job applied; DELETE moves it back.
 export const saveApplied = (applied: boolean) => {
-  const toppingUp = new Map<string, boolean>(); // the users being topped up, and whether they've applied again since
+  const toppingUp = new Map<string, boolean>();
   return async (c: Context) => {
     const parsedJobId = z.uuid().safeParse(c.req.param("jobId"));
     if (!parsedJobId.success) return c.json({ error: z.prettifyError(parsedJobId.error) }, 400);
@@ -25,8 +25,7 @@ export const saveApplied = (applied: boolean) => {
   };
 };
 
-// Scores the user again only when applying has left Yours under its minimum. One run at a time for a user, then one more
-// for all the jobs they applied to meanwhile.
+// Scores the user again only when applying has left Yours under its minimum.
 async function topUpIfShort(userId: string, toppingUp: Map<string, boolean>): Promise<void> {
   if (toppingUp.has(userId)) return void toppingUp.set(userId, true);
   try {

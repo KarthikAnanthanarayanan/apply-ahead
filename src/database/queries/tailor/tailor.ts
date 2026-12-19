@@ -11,7 +11,7 @@ export async function loadTailorJob(jobId: string): Promise<{ title: string; com
 export async function recordTailored(userId: string, jobId: string, ai: "claude" | "chatgpt"): Promise<void> {
   await databasePool().query(
     `insert into tailored_jobs (user_id, job_id, ai) select p.id, j.id, $3 from profiles p, jobs j where p.id = $1 and j.id = $2
-     for key share of j -- waits for a nightly delete of the job, then finds it gone
+     for key share of j
      on conflict (user_id, job_id) do update set ai = excluded.ai, at = now()`,
     [userId, jobId, ai],
   );

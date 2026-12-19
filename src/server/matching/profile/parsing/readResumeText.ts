@@ -9,8 +9,8 @@ const MAX_PDF_PAGES = 20; // so we don't slow stuff down
 const READER = "reader"; // the argument of a reader process, which runs this file
 const TIMEOUT_MS = 30_000;
 const HEAP_MB = 256;
-const MAX_READER_BYTES = 1024 ** 3; // everything a reader holds: a resume takes up to about 450 MB
-const MAX_READERS = 6; // at once, at 150-200 MB and a second or so each
+const MAX_READER_BYTES = 1024 ** 3;
+const MAX_READERS = 6;
 
 let readers = 0;
 const waiting: (() => void)[] = [];
@@ -51,12 +51,12 @@ async function extractText(bytes: Uint8Array, format: ResumeFormat): Promise<str
 
 export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): Promise<string> {
   if (readers < MAX_READERS) readers++;
-  else await new Promise<void>((resolve) => waiting.push(resolve)); // the one finishing hands over its place
+  else await new Promise<void>((resolve) => waiting.push(resolve));
 
   // creates new child process (seperate server just running JUST this file)
   const reader = fork(fileURLToPath(import.meta.url), [READER], {
     execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
-    serialization: "advanced", // sends the file's bytes as they are
+    serialization: "advanced",
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });
 

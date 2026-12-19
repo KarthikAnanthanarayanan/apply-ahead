@@ -11,7 +11,6 @@ import { detectFormat, readResumeText } from "./readResumeText.js";
 
 const MAX_TEXT_CHARS = 30_000; // 10 pages is max to keep gemini req small
 
-// Sentinel error: the file can't be read or isn't a resume, so trying again won't help
 const notAResume = new Error("not a resume");
 
 // Parse resume for

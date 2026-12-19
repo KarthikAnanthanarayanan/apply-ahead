@@ -37,14 +37,14 @@ export async function closeDatabasePool(): Promise<void> {
   await closingPool?.end();
 }
 
-const HEAVY_QUERIES = 3; // at once, of DATABASE_CONNECTIONS: the rest answer everyone else meanwhile
+const HEAVY_QUERIES = 3;
 let heavyRunning = 0;
 const heavyWaiting: (() => void)[] = [];
 
 // heavy querie sthat go trhough this functon are capped to 3 so they don't slow shit for other small queries
 export async function queryInParallel<R extends object>(text: string, values: unknown[]): Promise<pg.QueryResult<R>> {
   if (heavyRunning < HEAVY_QUERIES) heavyRunning++;
-  else await new Promise<void>((resolve) => heavyWaiting.push(resolve)); // the one finishing hands over its place
+  else await new Promise<void>((resolve) => heavyWaiting.push(resolve));
   try {
     return await runInParallel<R>(text, values);
   } finally {

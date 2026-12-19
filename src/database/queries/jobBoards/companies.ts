@@ -53,7 +53,6 @@ export async function deleteCompaniesWithFetchFailures(minFailures: number): Pro
      where fetch_failures >= $1 and job_board <> 'prosple'`,
     [minFailures],
   );
-  // One with a job a user applied to keeps that job, so it stays too (and is fetched again each night).
   for (const company of rows) await deleteCompanyJobsById(company.id, company.jobs);
   await databasePool().query(`delete from companies c where id = any ($1) and not exists (select 1 from jobs where company_id = c.id)`, [
     rows.map((company) => company.id),

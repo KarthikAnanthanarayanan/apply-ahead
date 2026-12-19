@@ -70,7 +70,6 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  // Their limits are per address, which a whole campus or office can share, so they leave room for a crowd.
   const feedRate = rateLimit("job list", 600, MINUTE);
   const statsRate = rateLimit("stats", 300, MINUTE);
 
@@ -116,7 +115,6 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   app.notFound((c) => c.json({ error: "Not found." }, 404)); // route not found, has a callback functions for each request to handle errors appropriately
   // catch all for db, gemini issues etc.: the real error is logged, the user only sees a general one
   app.onError((err, c) => {
-    // a token outlives its deleted user by up to an hour, but nothing can be saved for them
     if (err.message.includes("profiles_id_fkey")) return c.json({ error: "Sign in to continue." }, 401);
     console.error(`${c.req.method} ${c.req.path} failed:`, err);
     return c.json({ error: "Something went wrong. Please try again." }, 500);

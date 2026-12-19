@@ -16,7 +16,7 @@ export const SCHEDULE_TIME_ZONE = "Australia/Sydney";
 export const SCHEDULES: Record<string, string> = {
   [RECALIBRATE_MATCHING]: "0 1 * * *",
   [DISPATCH_JOB_SYNCS]: "0 3 * * *",
-  [EMBED_JOBS]: "0 7 * * *", // for a night whose last sync job died with its worker, so never queued it; else finds nothing to do
+  [EMBED_JOBS]: "0 7 * * *",
   [DISCOVER_COMPANIES]: "0 10 * * 6",
 };
 
@@ -58,8 +58,7 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
   [CLEANSE_DATA]: step(30 * 60),
   [RECALIBRATE_MATCHING]: step(HOUR),
   [DISCOVER_COMPANIES]: step(12 * HOUR, HOUR),
-  // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify). One whose
-  // worker died is retried after a minute without a heartbeat, not when it expires.
+  // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify).
   [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, heartbeatSeconds: 60, notify: true },
   [PREPARE_MATCHES]: {
     policy: "stately",

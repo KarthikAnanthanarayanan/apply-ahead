@@ -69,12 +69,11 @@ export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<void> 
   );
 }
 
-// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists. One a user applied to stays
-// for their Applied, with an empty apply_url, which marks it closed: it's listed nowhere else.
+// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
   await databasePool().query(
     `delete from jobs j
-     where company_id = $1 and (board_job_id = any ($2::text[]) or apply_url = '') -- '': closed earlier
+     where company_id = $1 and (board_job_id = any ($2::text[]) or apply_url = '')
        and not exists (select 1 from job_matches m where m.job_id = j.id and m.applied_at is not null)`,
     [companyId, boardJobIds],
   );

@@ -390,7 +390,6 @@ test("Yours, More roles and Applied each page to the end with no repeats or gaps
   const token = await matchedUser(page);
   const top = await everyId("/jobs/yours", token);
   for (const jobId of top.slice(0, 2)) await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
-  // Yours is topped up again in the background when the two leave it short.
   await expect.poll(async () => (await everyId("/jobs/yours", token)).length).toBeGreaterThanOrEqual(Math.min(top.length, 250));
   const [yours, applied, more] = await Promise.all([
     everyId("/jobs/yours", token),

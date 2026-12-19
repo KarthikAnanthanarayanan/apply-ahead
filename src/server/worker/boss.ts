@@ -28,8 +28,6 @@ export function stopOnSignals(boss: PgBoss, hooks: { before?: () => unknown; aft
     });
 }
 
-// Runs up to concurrency of a notify queue's jobs at once, each worker looking for another job as soon as it finishes one.
-// Left to pg-boss it would first wait for a notification or its slow poll, with jobs already waiting.
 export async function workThrough<T extends object>(
   boss: PgBoss,
   queue: string,

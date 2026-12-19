@@ -47,8 +47,6 @@ export const jsonSizeLimit = (maxSize: number) => sizeLimit(maxSize, "The reques
 export function sizeLimit(maxSize: number, error: string): MiddlewareHandler {
   const refuse = (c: Context) => c.json({ error }, 400);
   const limit = bodyLimit({ maxSize, onError: refuse });
-  // A body that says it's too big is refused unopened: bodyLimit leaves it half read, and the server then closes its
-  // connection, failing whichever request a proxy has sent on it since.
   return async (c, next) => (Number(c.req.header("content-length")) > maxSize ? refuse(c) : limit(c, next));
 }
 

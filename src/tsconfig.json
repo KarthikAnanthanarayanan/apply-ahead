@@ -1,5 +1,4 @@
 {
-  // Only for editors, which look for a tsconfig in the folders above a file: these are the real ones
   "files": [],
   "references": [{ "path": "../project/server/config/tsconfig.json" }, { "path": "../project/frontend/config/tsconfig.json" }]
 }

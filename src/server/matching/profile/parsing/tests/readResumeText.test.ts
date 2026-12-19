@@ -30,7 +30,7 @@ function header(signature: number, size: number) {
   return h;
 }
 
-// A zip of the given parts, each deflated (or with its data already deflated).
+// A zip of the given parts, each deflated.
 function zip(parts: { name: string; content: Buffer; data?: Buffer }[]): Uint8Array {
   const locals: Buffer[] = [];
   const central: Buffer[] = [];
@@ -89,7 +89,7 @@ describe("readResumeText", () => {
 
   it("fails a small file that inflates to far more than its text, which the heap limit doesn't count", async () => {
     const megabyte = deflateRawSync(Buffer.alloc(1024 * 1024), { finishFlush: constants.Z_SYNC_FLUSH });
-    const data = Buffer.concat([...Array<Buffer>(2_000).fill(megabyte), deflateRawSync(Buffer.alloc(0))]); // 2 GB
+    const data = Buffer.concat([...Array<Buffer>(2_000).fill(megabyte), deflateRawSync(Buffer.alloc(0))]);
     await assert.rejects(readResumeText(zip([{ name: "word/document.xml", content: Buffer.alloc(1), data }]), DOCX), /too much memory/);
   });
 

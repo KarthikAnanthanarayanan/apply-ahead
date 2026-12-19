@@ -1,6 +1,6 @@
 import type { ConfirmedProfile } from "../matching/profile/helpers/profileSchemas.js";
 
-const MAX_AD_CHARS = 1_500; // of the job ad, so the whole prompt fits in the links (which refuse half an emoji)
+const MAX_AD_CHARS = 1_500; // of the job ad, so the whole prompt fits in the links
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const INSTRUCTIONS = `You are an expert Australian resume writer for students and graduates. Write me a one-page PDF resume tailored to the job below.

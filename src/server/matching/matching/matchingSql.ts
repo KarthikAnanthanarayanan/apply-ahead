@@ -7,7 +7,7 @@ export async function scoreJobs(params: unknown[], query = queryInParallel): Pro
   const at = new Date().toISOString();
   await query(SCORE_ALL, params).catch((err) => {
     if (err.constraint !== "job_matches_job_id_fkey") throw err;
-    return query(SCORE_ALL, params); // a job it read closed before its matches were saved: again, without that job
+    return query(SCORE_ALL, params);
   });
   return at;
 }
@@ -38,7 +38,7 @@ sims as (
          1 - (j.content_embedding <=> (select p.profile_embedding from profiles p where p.id = $1)) as resume
   from jobs j
   left join title_embeddings te on te.title = j.clean_title
-  where j.summary_embedding is not null and j.apply_url is distinct from '' -- '': closed
+  where j.summary_embedding is not null and j.apply_url is distinct from ''
 ),
 
 -- 2. User's resume similarity baseline (1 row across all jobs)
@@ -96,7 +96,6 @@ scored as (
 ),
 
 -- 5. Pick jobs to keep: top/cutoff unapplied jobs + all already-applied jobs
--- All the user's matches are locked first, in the order recordJobsSeen locks them, so the two never deadlock
 locked as (
   select job_id, applied_at
   from job_matches
@@ -124,7 +123,7 @@ kept as (
 saved as (
   insert into job_matches as m (user_id, job_id, match_score)
   select $1::uuid, k.id, k.score from kept k
-  order by k.id -- locks new ones in that order too
+  order by k.id
   on conflict (user_id, job_id) do update set match_score = excluded.match_score
   where m.match_score is distinct from excluded.match_score
 ),

@@ -127,7 +127,7 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
       await client.query("begin");
       await client.query("delete from jobs where id = $1", [job.rows[0]!.id]);
       const saves = Promise.allSettled([setApplied(other, job.rows[0]!.id), recordTailored(other, job.rows[0]!.id, "claude")]);
-      await new Promise((resolve) => setTimeout(resolve, 300)); // both now wait for the delete
+      await new Promise((resolve) => setTimeout(resolve, 300));
       await client.query("commit");
       assert.deepEqual(await saves, [
         { status: "rejected", reason: jobNotFound },

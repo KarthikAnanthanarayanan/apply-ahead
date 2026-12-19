@@ -3,7 +3,6 @@ import { databasePool } from "../../../client.js";
 // If any of the jobIds are in teh top pos, increase seen and update top-pos
 export async function recordJobsSeen(userId: string, jobIds: string[]): Promise<void> {
   await databasePool().query(
-    // locked in job id order, as scoring does: in the plan's own order, two writes to the same user's jobs could deadlock
     `with locked as materialized (
        select job_id from job_matches where user_id = $1 and job_id = any ($2::uuid[]) order by job_id for update
      )

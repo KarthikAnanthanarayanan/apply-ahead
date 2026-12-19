@@ -175,7 +175,7 @@ describe("a user's job whose worker died", { skip: !process.env.DATABASE_URL && 
       for (const name of [PARSE_RESUME, PREPARE_MATCHES]) assert.equal(QUEUE_SETTINGS[name]!.heartbeatSeconds, 60);
       await boss.createQueue(queue, QUEUE_SETTINGS[PREPARE_MATCHES]!);
       const id = await boss.send(queue, {});
-      await boss.fetch(queue); // taken, and never heard of again
+      await boss.fetch(queue);
       await boss.getDb().executeSql("update pgboss.job set heartbeat_on = now() - interval '61 seconds' where id = $1", [id]);
       await boss.supervise(queue);
       const { rows } = await boss.getDb().executeSql("select state from pgboss.job where id = $1", [id]);

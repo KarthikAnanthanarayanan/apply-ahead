@@ -58,7 +58,6 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     const vector = `[1${",0".repeat(127)}]`;
     let scored: Promise<unknown> = Promise.resolve();
     try {
-      // The user's role exactly, so it's in their matches.
       await client.query("insert into role_summaries (summary, embedding) values ($1, $2)", [user, vector]);
       await client.query("update profiles set role_summaries = array[$1] where id = $1::uuid", [user]);
       await client.query(
@@ -66,14 +65,13 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
          values ($1, '1', 'Registered Nurse', 'registered nurse', 'https://example.com')`,
         [company.rows[0]!.id],
       );
-      // On its own: a trigger sets an inserted job's from its title.
       await client.query("update jobs set summary_embedding = $2 where company_id = $1", [company.rows[0]!.id, vector]);
       await other.query("begin");
       await other.query("delete from jobs where company_id = $1", [company.rows[0]!.id]);
       scored = scoreMatches(user).catch((err: Error) => err);
-      await new Promise((resolve) => setTimeout(resolve, 3_000)); // it has read the job, and waits to know whether it's gone
+      await new Promise((resolve) => setTimeout(resolve, 3_000));
       await other.query("commit");
-      assert.equal(typeof (await scored), "string"); // when it was scored, not an error
+      assert.equal(typeof (await scored), "string");
     } finally {
       await other.end();
       await client.query("delete from companies where id = $1", [company.rows[0]!.id]);
@@ -90,7 +88,7 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     let scored: Promise<unknown> = Promise.resolve();
     try {
       await other.query("begin");
-      await touch([rows[0]!.job_id]); // the first by id: the run has to wait here, holding none of the others
+      await touch([rows[0]!.job_id]);
       scored = scoreMatches(user).catch((err: Error) => err);
       await new Promise((resolve) => setTimeout(resolve, 3_000));
       await touch(rows.map((row) => row.job_id));
@@ -98,6 +96,6 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     } finally {
       await other.end();
     }
-    assert.equal(typeof (await scored), "string"); // when it was scored, not an error
+    assert.equal(typeof (await scored), "string");
   });
 });

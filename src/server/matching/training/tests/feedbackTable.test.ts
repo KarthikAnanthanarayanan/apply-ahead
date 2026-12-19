@@ -65,14 +65,14 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   });
 
   it("locks the jobs in one order, so batches sent together wait for each other instead of deadlocking", async () => {
-    const batch = jobs.slice(0, 20).sort().reverse(); // the last by id first
+    const batch = jobs.slice(0, 20).sort().reverse();
     const other = new pg.Client({ connectionString: DATABASE_URL });
     await other.connect();
     try {
       const touch = (jobId: string) =>
         other.query("update job_matches set feedback_at = now() where user_id = $1 and job_id = $2", [user, jobId]);
       await other.query("begin");
-      await touch(batch.at(-1)!); // the first by id: the batch has to wait here, holding none of the others
+      await touch(batch.at(-1)!);
       const recorded = recordJobsSeen(user, batch);
       await new Promise((resolve) => setTimeout(resolve, 300));
       for (const jobId of batch) await touch(jobId);
@@ -86,7 +86,7 @@ describe("job_matches' feedback", { skip: !DATABASE_URL && "DATABASE_URL isn't s
   it("records an Apply as feedback at its place in Yours, and an Undo keeps the row as feedback, not applied", async () => {
     const job = jobs[21]!; // 22nd, never seen
     await setApplied(user, job);
-    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 1 }); // its place now: jobs[2] moved below it
+    assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 1 });
     await clearApplied(user, job);
     assert.deepEqual(await rowOf(job), { job_id: job, best_pos: 21, seen_count: 0, outcome: 0 });
     await assert.rejects(setApplied(user, randomUUID()), jobNotFound); // no such job: nothing
