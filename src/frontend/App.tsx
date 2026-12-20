@@ -16,7 +16,7 @@ import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/fea
 import { shownCards } from "./features/jobs/JobCard";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
-import { SESSION_KEY_PATTERN, currentSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
+import { SESSION_KEY_PATTERN, currentSession, hasStoredSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
 import { watchAway } from "./lib/away";
 import { introState, endIntro, startIntro } from "./project/lib/cinematicIntro";
 import { initialsOf } from "./project/lib/format";
@@ -935,6 +935,7 @@ export default function App() {
 
   // Signed in: loads the profile, or the newest parsed resume to review.
   const accountLoadedFor = useRef<string | null>(null);
+  const wasSignedIn = useRef(hasStoredSession());
   useEffect(() => {
     if (!authReady) return;
     if (!userId || !token) {
@@ -943,8 +944,11 @@ export default function App() {
       accountLoadedFor.current = null;
       setAccountError("");
       setAccountLoaded(true);
+      if (wasSignedIn.current) showToast("You’ve been signed out. Log in to see your matches.");
+      wasSignedIn.current = false;
       return;
     }
+    wasSignedIn.current = true;
     if (accountLoadedFor.current === userId) return;
     let cancelled = false;
     setAccountLoaded(false);
@@ -969,13 +973,15 @@ export default function App() {
         } else if (kept) setDraftState(kept.draft);
         setAccountLoaded(true);
       } catch (err) {
-        if (!cancelled) setAccountError(errorMessage(err));
+        if (cancelled) return;
+        if (err instanceof Error && err.cause === 401) void signOutHere();
+        else setAccountError(errorMessage(err));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, token, accountAsk, resetSignedOut, keepNeedsProfile]);
+  }, [authReady, userId, token, accountAsk, resetSignedOut, keepNeedsProfile, showToast]);
 
   useEffect(() => {
     if (!accountLoaded) return;
@@ -1375,7 +1381,9 @@ export default function App() {
           label: "Sign out",
           icon: SignOutIcon,
           run: async () => {
-            await (await loadSupabase()).auth.signOut();
+            wasSignedIn.current = false;
+            const { error } = await (await loadSupabase()).auth.signOut();
+            if (error) await signOutHere();
             resetSignedOut();
             setSession(null);
             go("jobs");
@@ -1713,6 +1721,10 @@ export default function App() {
 
 // Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
 // the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
+async function signOutHere() {
+  await (await loadSupabase()).auth.signOut({ scope: "local" });
+}
+
 function nudgeUpload() {
   setTimeout(() => {
     const button = document.querySelector<HTMLElement>(".welcome .upl");

@@ -861,6 +861,7 @@ test("a session that expired and can't be renewed opens as a visitor, ready to l
   const session = await sessionFor(user.email);
   await storeSession(page, { ...session, expires_at: Math.floor(Date.now() / 1000) - 3600, refresh_token: "revoked" });
   await page.goto("/");
+  await expect(page.getByRole("status").filter({ hasText: "You’ve been signed out. Log in to see your matches." })).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Your next role starts here" })).toBeVisible();
   await expect(page.locator("article.job").first()).toBeVisible();
   await page.getByRole("button", { name: "Profile", exact: true }).click();

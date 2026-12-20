@@ -52,9 +52,11 @@ export async function sessionFor(email: string): Promise<Session> {
 }
 
 // Opens every page of the test signed in: the session is stored where supabase-js keeps it before the app loads.
-export async function storeSession(page: Page, session: Session): Promise<void> {
+export async function storeSession(page: Page, session: Session, once = false): Promise<void> {
   const key = `sb-${new URL(supabaseUrl).hostname.split(".")[0]}-auth-token`;
-  await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [key, JSON.stringify(session)] as const);
+  const store = ([name, value]: readonly [string, string]) => localStorage.setItem(name, value);
+  if (once) await page.evaluate(store, [key, JSON.stringify(session)] as const);
+  else await page.addInitScript(store, [key, JSON.stringify(session)] as const);
 }
 
 // The API as the browser calls it, through the frontend's origin; with a token, as that user.

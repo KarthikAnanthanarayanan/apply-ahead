@@ -36,6 +36,14 @@ export async function currentSession(): Promise<Session | null> {
   return (await (await loadSupabase()).auth.getSession()).data.session;
 }
 
+export function hasStoredSession(): boolean {
+  try {
+    return Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));
+  } catch {
+    return false;
+  }
+}
+
 // Whether this device may hold a session: a stored one, or the browser just back from Google.
 export function mayBeSignedIn(): boolean {
   if (signInCallback.kind !== "none") return true;

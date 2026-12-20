@@ -23,8 +23,6 @@ async function matchedUser(page: Page): Promise<{ id: string; email: string; tok
 const card = (page: Page) => page.locator("article.job").first();
 const tabNamed = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
 
-// Loading and reloading.
-
 test("a signed-in user never sees the visitor's page while their account loads, on any screen", async ({ page }) => {
   await matchedUser(page);
   await page.route(/\/api\/(profile|resume)$/, async (route) => {
@@ -148,8 +146,6 @@ test("a refresh keeps a signed-in user's tab, search, filters and the Tailor dia
   await expect(card(page)).toBeVisible();
   await expect(dialog).toHaveCount(0);
 });
-
-// Switching tabs, pages and windows.
 
 const cards = (page: Page) => page.locator("article.job");
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
@@ -311,8 +307,6 @@ test("a list on its way when a job is applied to doesn't bring the job back, or 
   expect(await tabCount(page, "clicked")).toBe(1);
 });
 
-// Work in progress.
-
 async function pdfOf(page: Page, text: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
   const writer = await page.context().newPage();
   await writer.setContent("<pre></pre>");
@@ -421,4 +415,49 @@ test("replacing a resume keeps the user's matches on Jobs, and its review surviv
   await expect(actions(page)).toContainText("Looks right?");
   await page.reload();
   await expect(actions(page)).toContainText("Looks right?");
+});
+
+async function signedInOnce(page: Page): Promise<void> {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/");
+  await expect(page.getByRole("img", { name: /Match score/ }).first()).toBeVisible();
+}
+
+test("signing out while the sign-in service can't be reached still signs out this device", async ({ page }) => {
+  await signedInOnce(page);
+  await page.route("**/auth/v1/logout**", (route) => route.abort("internetdisconnected"));
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Signed out." })).toBeVisible();
+  expect((await keptOnDevice(page)).includes("access_token")).toBe(false);
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Your next role starts here" })).toBeVisible();
+});
+
+test("a session that ends while the page is open says so, and Log in is there", async ({ page }) => {
+  await signedInOnce(page);
+  const other = await page.context().newPage();
+  await other.goto("/#how");
+  await other.getByRole("button", { name: /Account menu/ }).click();
+  await other.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(other.getByRole("status").filter({ hasText: "Signed out." })).toBeVisible();
+  await page.bringToFront();
+  await expect(page.getByRole("status").filter({ hasText: "You’ve been signed out. Log in to see your matches." })).toBeVisible();
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Log in" })).toBeVisible();
+});
+
+test("a session the API no longer accepts signs out and says so", async ({ page }) => {
+  await signedInOnce(page);
+  await page.route(/\/api\/(profile|resume)$/, (route) => route.fulfill({ status: 401, json: { error: "Sign in to continue." } }));
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "You’ve been signed out. Log in to see your matches." })).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
 });
