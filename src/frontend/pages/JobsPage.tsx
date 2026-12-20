@@ -29,6 +29,7 @@ let statRuns = 0;
 
 export function JobsPage(props: {
   ready: boolean; // a confirmed profile
+  waiting: boolean; // signed in, the account still loading
   name: string;
   search: Search;
   filters: Filters;
@@ -53,7 +54,7 @@ export function JobsPage(props: {
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
+  const { ready, waiting, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
   const { filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -116,10 +117,16 @@ export function JobsPage(props: {
   return (
     <>
       {/* The headline card: a user's typed headline, the matching banner and the search; a visitor's pitch. */}
-      {ready ? (
+      {ready || waiting ? (
         <section className="narrow" aria-labelledby="jobs-h">
           <div className="card jobs-card">
-            <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!matchesLoading} />
+            {waiting ? (
+              <h1 id="jobs-h" className="title">
+                <span className="sr">Jobs</span>&nbsp;
+              </h1>
+            ) : (
+              <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!matchesLoading} />
+            )}
             <MatchingBanner loading={matchesLoading} yours={counts?.yours ?? null} />
             <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
           </div>
@@ -147,8 +154,8 @@ export function JobsPage(props: {
           </div>
         </section>
       )}
-      <section className={`feed${ready ? "" : " feed-v"}`}>
-        {!ready && <SearchBox id="q-feed" search={search} prompt={prompt} box={filterBox} />}
+      <section className={`feed${ready || waiting ? "" : " feed-v"}`}>
+        {!ready && !waiting && <SearchBox id="q-feed" search={search} prompt={prompt} box={filterBox} />}
         <div
           className="tabs"
           role="tablist"
@@ -206,19 +213,7 @@ export function JobsPage(props: {
                   Loading jobs
                 </p>
               )}
-              <div aria-hidden="true">
-                {Array.from({ length: 3 }, (_, i) => (
-                  <div key={i} className="skel">
-                    <i className="sk-ring" />
-                    <div className="sk-lines">
-                      <i className="sk-a" />
-                      <i className="sk-b" />
-                      <i className="sk-c" />
-                    </div>
-                    <i className="sk-btn" />
-                  </div>
-                ))}
-              </div>
+              <SkeletonRows />
             </>
           )}
           {!loading &&
@@ -315,6 +310,24 @@ export function JobsPage(props: {
         </div>
       </section>
     </>
+  );
+}
+
+export function SkeletonRows() {
+  return (
+    <div aria-hidden="true">
+      {Array.from({ length: 3 }, (_, i) => (
+        <div key={i} className="skel">
+          <i className="sk-ring" />
+          <div className="sk-lines">
+            <i className="sk-a" />
+            <i className="sk-b" />
+            <i className="sk-c" />
+          </div>
+          <i className="sk-btn" />
+        </div>
+      ))}
+    </div>
   );
 }
 

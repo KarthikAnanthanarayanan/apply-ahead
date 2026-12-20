@@ -810,6 +810,8 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .skip{position:fixed;left:12px;top:calc(env(safe-area-inset-top,0px) + 10px);z-index:80;min-height:44px;padding:0 16px;border:0;border-radius:var(--r-md);background:var(--ink);color:var(--surface);font:600 15px var(--body);cursor:pointer;transform:translateY(-220%);transition:transform 160ms var(--ease)}
 .skip:focus{transform:none}
 #view:focus{outline:none}
+#view:empty,#view:has(> [aria-busy="true"]){min-height:100vh}
+main:has(#view:empty) + .footer,main:has(#view > [aria-busy="true"]) + .footer{visibility:hidden}
 #view{view-transition-name:page}
 .hdr{view-transition-name:hdr}
 ::view-transition-old(root){animation:vt-out 200ms linear both}

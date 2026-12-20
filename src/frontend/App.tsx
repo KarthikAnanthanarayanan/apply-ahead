@@ -24,7 +24,7 @@ import { prefersReducedMotion, wait } from "./project/lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
 import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
-import { JobsPage, type Tab } from "./pages/JobsPage";
+import { JobsPage, SkeletonRows, type Tab } from "./pages/JobsPage";
 
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
 const pageLoaders = {
@@ -292,7 +292,9 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
   const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
-  const [accountLoaded, setAccountLoaded] = useState(false);
+  const [accountLoaded, setAccountLoaded] = useState(() => !mayBeSignedIn());
+  const [accountError, setAccountError] = useState("");
+  const [accountAsk, setAccountAsk] = useState(0);
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
@@ -302,7 +304,8 @@ export default function App() {
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogClosing, setDialogClosing] = useState(false);
-  const [tab, setTab] = useState<Tab>("more");
+  const [tab, setTab] = useState<Tab>(accountLoaded ? "more" : "yours");
+  const [tabFor, setTabFor] = useState<boolean | null>(null);
   const [query, setQueryText] = useState("");
   const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
   const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
@@ -376,7 +379,7 @@ export default function App() {
 
   // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
   // cinematic intro (lib/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
-  const climb = ready ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
+  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
   const hero = useRef<HTMLElement>(null);
   const climbFrame = useRef(0);
   const climbNow = useRef(climb);
@@ -497,13 +500,16 @@ export default function App() {
     const page = {
       jobs: "Jobs",
       how: "Why you’re ahead",
-      profile: hasProfile ? "Your profile" : "Add your profile",
+      profile: hasProfile || !accountLoaded ? "Your profile" : "Add your profile",
       privacy: "Privacy Policy",
     }[view];
     document.title = `${page} · ApplyAhead`;
-  }, [view, hasProfile]);
+  }, [view, hasProfile, accountLoaded]);
 
-  useEffect(() => setTab(ready ? "yours" : "more"), [ready]);
+  if (accountLoaded && tabFor !== ready) {
+    setTabFor(ready);
+    setTab(ready ? "yours" : "more");
+  }
 
   // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
   const search = useMemo(
@@ -860,6 +866,8 @@ export default function App() {
     }
     if (accountLoadedFor.current === userId) return;
     let cancelled = false;
+    setAccountLoaded(false);
+    setAccountError("");
     void (async () => {
       try {
         const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", token), fetchLatestResume(token)]);
@@ -877,16 +885,15 @@ export default function App() {
           setDraftState(draftFromResume(fromResume));
           setReviewing(true);
         }
+        setAccountLoaded(true);
       } catch (err) {
-        if (!cancelled) showToast(errorMessage(err));
-      } finally {
-        if (!cancelled) setAccountLoaded(true);
+        if (!cancelled) setAccountError(errorMessage(err));
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, token, resetSignedOut, showToast]);
+  }, [authReady, userId, token, accountAsk, resetSignedOut]);
 
   const refreshAfterAway = useCallback(async () => {
     if (accountLoadedFor.current) {
@@ -1354,6 +1361,10 @@ export default function App() {
                   <span>{initialsOf(name, "Y")}</span>
                   <b className="sr"> Account menu</b>
                 </button>
+              ) : !accountLoaded ? (
+                <span className="avatar" aria-hidden="true">
+                  <span />
+                </span>
               ) : (
                 <button {...menuButton} className="cta pbtn" id="cta">
                   Profile
@@ -1396,6 +1407,7 @@ export default function App() {
             {view === "jobs" && (
               <JobsPage
                 ready={ready}
+                waiting={!accountLoaded}
                 name={name}
                 search={search}
                 filters={filters}
@@ -1403,15 +1415,15 @@ export default function App() {
                 totalJobs={stats?.jobs ?? null}
                 tab={tab}
                 onTab={setTab}
-                counts={tabCounts}
+                counts={accountLoaded ? tabCounts : null}
                 items={list.items}
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
                 matchesLoading={matchesLoading}
                 leaving={leaving}
-                loading={!matchingHere && list.loading}
-                error={(!matchingHere && list.error) || null}
-                retry={retry}
+                loading={!matchingHere && list.loading && !accountError}
+                error={accountError || (!matchingHere && list.error) || null}
+                retry={accountError ? () => setAccountAsk((n) => n + 1) : retry}
                 sentinel={sentinel}
                 onApply={applyToJob}
                 tailor={tailor}
@@ -1424,8 +1436,30 @@ export default function App() {
                 goHow={() => go("how")}
               />
             )}
-            {view === "how" && <HowPage stats={stats} shortlisted={ready ? (savedProfile?.matches ?? 0) : null} />}
-            {view === "profile" && !hasProfile && (
+            {view === "how" && <HowPage stats={stats} shortlisted={ready ? (savedProfile?.matches ?? 0) : null} waiting={!accountLoaded} />}
+            {view === "profile" && !accountLoaded && (
+              <section className="profile" aria-busy={!accountError}>
+                <div className="card">
+                  {accountError ? (
+                    <div className="notice">
+                      <h1 className="title title-sm">We couldn’t load your profile</h1>
+                      <p role="alert">{accountError}</p>
+                      <button type="button" className="ghost" onClick={() => setAccountAsk((n) => n + 1)}>
+                        Try again
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="sr" role="status">
+                        Loading your profile
+                      </p>
+                      <SkeletonRows />
+                    </>
+                  )}
+                </div>
+              </section>
+            )}
+            {view === "profile" && accountLoaded && !hasProfile && (
               <AddProfilePage
                 key={restores}
                 draft={draft}
@@ -1436,7 +1470,7 @@ export default function App() {
                 onCreate={() => void submitProfile("create")}
               />
             )}
-            {view === "profile" && hasProfile && (
+            {view === "profile" && accountLoaded && hasProfile && (
               <ProfilePage
                 draft={draft}
                 setDraft={setDraft}

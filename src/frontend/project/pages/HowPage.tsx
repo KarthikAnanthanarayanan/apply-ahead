@@ -21,9 +21,11 @@ const STEP_ICONS = [
 export function HowPage({
   stats,
   shortlisted,
+  waiting,
 }: {
   stats: Stats | null;
   shortlisted: number | null; // the jobs in Yours, once they have a confirmed profile
+  waiting: boolean;
 }) {
   const [play] = useState(() => !prefersReducedMotion());
   const [touring, setTouring] = useState(false);
@@ -97,7 +99,7 @@ export function HowPage({
             <CountUp to={stats?.employers ?? null} delay={210} />
             <span>employer sites</span>
           </div>
-          {shortlisted !== null && (
+          {(shortlisted !== null || waiting) && (
             <div className="stat">
               <CountUp to={shortlisted} delay={300} />
               <span>shortlisted for you</span>
