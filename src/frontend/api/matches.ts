@@ -11,8 +11,6 @@ export interface MatchCounts {
   applied: number;
 }
 
-// A scored match: it has a ring and belongs in Yours. A More roles job saved to Applied before it was scored is a match
-// with no score, and goes back to More roles like any job.
-export function isMatch(job: Job | Match): job is Match & { matchScore: number } {
+export function isMatch(job: Job): job is Match & { matchScore: number } {
   return "matchScore" in job && job.matchScore !== null;
 }
