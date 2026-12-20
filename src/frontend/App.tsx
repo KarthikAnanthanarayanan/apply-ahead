@@ -1085,11 +1085,15 @@ export default function App() {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file || dialog?.kind === "parsing") return;
-      const problem = !/\.(pdf|doc|docx)$/i.test(file.name)
-        ? "That file isn’t a PDF or Word document."
-        : file.size > 10 * 1024 * 1024
-          ? "That file is over 10 MB. Try a smaller PDF."
-          : null;
+      const problem = /\.doc$/i.test(file.name)
+        ? "That’s an older Word file. Save it as .docx or PDF and choose it again."
+        : !/\.(pdf|docx)$/i.test(file.name)
+          ? "That file isn’t a PDF or Word document."
+          : file.size === 0
+            ? "That file is empty. Choose another."
+            : file.size > 10 * 1024 * 1024
+              ? "That file is over 10 MB. Try a smaller PDF."
+              : null;
       if (problem) {
         showToast(problem);
         return;

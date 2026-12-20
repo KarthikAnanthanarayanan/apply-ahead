@@ -11,8 +11,7 @@ import type { ResumeProfile } from "../../api/resume";
 
 export const MAX_ROLES = 5;
 export const MAX_SKILLS = 30; // as the server takes
-export const RESUME_ACCEPT =
-  ".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export const RESUME_ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Entry covers internships and graduate roles; Senior covers leads and managers.

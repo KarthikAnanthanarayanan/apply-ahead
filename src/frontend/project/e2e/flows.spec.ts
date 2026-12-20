@@ -632,3 +632,85 @@ test("a job with no company, location, pay, type or link still shows its title, 
   await expect(first).not.toContainText(/null|undefined|NaN/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test("a file that can't be a resume is refused at once with the reason, and nothing is sent", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const sent: string[] = [];
+  page.on("request", (request) => request.method() === "POST" && request.url().endsWith("/api/resume") && sent.push(request.url()));
+  for (const [name, buffer, reason] of [
+    ["photo.png", Buffer.from("png"), "That file isn’t a PDF or Word document."],
+    ["resume.doc", Buffer.from("doc"), "That’s an older Word file. Save it as .docx or PDF and choose it again."],
+    ["resume.pdf", Buffer.alloc(0), "That file is empty. Choose another."],
+    ["resume.pdf", Buffer.alloc(10 * 1024 * 1024 + 1, 32), "That file is over 10 MB. Try a smaller PDF."],
+  ] as const) {
+    await chooseFile(page).setInputFiles({ name, mimeType: "application/octet-stream", buffer });
+    await expect(page.getByRole("status").filter({ hasText: reason })).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+  }
+  expect(sent).toEqual([]);
+});
+
+test("a PDF that can't be read, and choosing a second file while one is read, leave the page ready for another try", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  let sent = 0;
+  page.on("request", (request) => request.method() === "POST" && request.url().endsWith("/api/resume") && sent++);
+  const broken = { name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nnot really a pdf") };
+  await chooseFile(page).setInputFiles(broken);
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await chooseFile(page).setInputFiles(broken);
+  await expect(page.getByRole("status").filter({ hasText: "We couldn’t read that resume. Try another file." })).toBeVisible({
+    timeout: 60_000,
+  });
+  expect(sent).toBe(1);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+});
+
+async function logInTo(page: Page, answer: string) {
+  await page.route("**/auth/v1/authorize**", (route) => {
+    const back = new URL(new URL(route.request().url()).searchParams.get("redirect_to")!);
+    return route.fulfill({ status: 302, headers: { location: `${back.origin}${back.pathname}?${answer}${back.hash}` } });
+  });
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log in" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Continue with Google" }).click();
+}
+
+test("cancelling at Google, or a sign-in that fails, opens Log in again with the reason and a clean address", async ({ page }) => {
+  for (const [answer, reason] of [
+    ["error=access_denied&error_description=The+user+denied+access", /cancel/i],
+    ["error=server_error&error_description=Unable+to+exchange+external+code", /sign-in|sign you in|didn’t/i],
+  ] as const) {
+    await page.goto("/");
+    await logInTo(page, answer);
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("alert")).toHaveText(reason);
+    await expect(dialog.getByRole("button", { name: "Continue with Google" })).toBeEnabled();
+    expect(page.url()).not.toMatch(/error|code=/);
+    await page.unrouteAll();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(card(page)).toBeVisible();
+    await page.reload();
+    await expect(card(page)).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
+test("Back from Google's page leaves the Log in button working", async ({ page }) => {
+  await page.route("**/auth/v1/authorize**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Google</title>" }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log in" }).click();
+  const google = page.getByRole("dialog").getByRole("button", { name: "Continue with Google" });
+  await google.click();
+  await expect(page).toHaveTitle("Google");
+  await page.goBack();
+  await expect(google).toBeVisible();
+  await expect(google).not.toHaveAttribute("aria-disabled", "true");
+  await google.click();
+  await expect(page).toHaveTitle("Google");
+});
