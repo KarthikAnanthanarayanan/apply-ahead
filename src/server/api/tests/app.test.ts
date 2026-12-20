@@ -27,6 +27,7 @@ describe("API auth", () => {
     ["GET", "/api/jobs/applied"],
     ["GET", "/api/jobs/loading"],
     ["GET", "/api/tailor/7c9e6679-7425-40de-944b-e07fc1f90ae7"],
+    ["DELETE", "/api/tailor/7c9e6679-7425-40de-944b-e07fc1f90ae7"],
   ] as const) {
     it(`rejects ${method} ${path} without a token`, async () => {
       const res = await app().request(path, { method });
@@ -553,6 +554,18 @@ describe("POST /api/tailor/:jobId/:ai", () => {
     assert.deepEqual([res.status, await res.text()], [204, ""]);
     assert.equal((await post("other")).status, 400);
     assert.deepEqual(recorded, [["alice", job, "claude"]]);
+  });
+});
+
+describe("DELETE /api/tailor/:jobId", () => {
+  it("clears the job for the token's user, and refuses an id that isn't a job's", async () => {
+    const cleared: unknown[] = [];
+    const api = app({ clearTailored: async (...args) => void cleared.push(args) });
+    const job = "00000000-0000-4000-8000-000000000001";
+    const undo = (id: string) => api.request(`/api/tailor/${id}`, { method: "DELETE", headers: auth("alice-token") });
+    assert.equal((await undo(job)).status, 204);
+    assert.equal((await undo("not-a-job")).status, 400);
+    assert.deepEqual(cleared, [["alice", job]]);
   });
 });
 

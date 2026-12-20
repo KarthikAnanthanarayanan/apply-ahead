@@ -20,7 +20,7 @@ interface Tailored {
 type Ai = "ChatGPT" | "Claude";
 
 // The jobs tailored this session and the AI each was opened in, over the lists loaded before (saved on the server).
-export const tailoredJobs = new Map<string, Ai>();
+export const tailoredJobs = new Map<string, Ai | null>();
 
 // Jobs whose picture has played: it plays on the dialog's first opening only.
 const playedJobs = new Set<string>();
@@ -190,7 +190,9 @@ export function TailorDialog({
 
 // The AI the job's prompt was opened in: this session's pick, else the one saved.
 export function tailoredAi(job: Job): Ai | null {
-  return tailoredJobs.get(job.jobId) ?? (job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null);
+  const picked = tailoredJobs.get(job.jobId);
+  if (picked !== undefined) return picked;
+  return job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null;
 }
 
 // The score now and tailored, side by side. On the dialog's first opening for the job the tailored ring sweeps from the

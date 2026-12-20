@@ -486,7 +486,7 @@ test("How's count of jobs shortlisted is the number in Yours, leaving out the jo
   await expect(shortlisted).toHaveText((await everyId("/jobs/yours", token)).length.toLocaleString("en-AU"));
 });
 
-test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored after a reload", async ({ page }) => {
+test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored after a reload until it's undone", async ({ page }) => {
   const token = await matchedUser(page);
   await page.goto("/");
   const card = page.locator("article.job").first();
@@ -514,7 +514,13 @@ test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored
   await expect(card.getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
 
   await page.reload();
-  await expect(page.locator(`article.job[data-id="${jobId}"]`).getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+  const tailored = page.locator(`article.job[data-id="${jobId}"]`);
+  await expect(tailored.getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+
+  await tailored.getByRole("button", { name: /^Undo tailor/ }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Tailoring undone." })).toBeVisible();
+  await page.reload();
+  await expect(tailored.getByRole("button", { name: /^Tailor your resume for/ })).toBeVisible();
 });
 
 test("a prompt too long for a link opens plain ChatGPT and Claude, to paste it in", async ({ page }) => {

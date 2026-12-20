@@ -1,11 +1,12 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
+import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
-import { TailorDialog, tailoredAi, type TailorSession } from "./TailorDialog";
+import { TailorDialog, tailoredAi, tailoredJobs, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;
 
@@ -120,6 +121,19 @@ export const JobCard = memo(function JobCard({
     setTailoring(false);
     tailorButton.current?.focus();
   }, []);
+  const undoTailor = () => {
+    tailoredJobs.set(job.jobId, null);
+    setTailoredIn(null);
+    tailorButton.current?.focus();
+    request(`/tailor/${encodeURIComponent(job.jobId)}`, tailor!.token, "DELETE").then(
+      () => tailor!.toast("Tailoring undone."),
+      (err: unknown) => {
+        tailoredJobs.set(job.jobId, tailoredIn);
+        setTailoredIn(tailoredIn);
+        tailor!.toast(errorMessage(err));
+      },
+    );
+  };
   const applyLink = job.applyUrl && (
     <a
       className={`apply${applied ? " apply-again" : ""}`}
@@ -219,6 +233,11 @@ export const JobCard = memo(function JobCard({
             </div>
           ) : (
             applyLink
+          )}
+          {tailor && tailoredIn && !applied && (
+            <button type="button" className="textbtn meta-undo" onClick={undoTailor}>
+              Undo tailor<span className="sr"> for {job.title}</span>
+            </button>
           )}
           {appliedChip("applied-m", appliedOn)}
           {applied && (

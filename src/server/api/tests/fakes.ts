@@ -53,7 +53,7 @@ export type Fakes = Real<"../../../database/queries/jobBoards/feed/apply.js", "s
   Real<"../../../database/queries/jobBoards/feed/matches.js", "countMatches"> &
   Real<"../../../database/queries/matching/profile/profiles.js", "areMatchesStale" | "loadProfile"> &
   Real<"../../../database/queries/matching/training/feedback.js", "recordJobsSeen"> &
-  Real<"../../../database/queries/tailor/tailor.js", "recordTailored"> &
+  Real<"../../../database/queries/tailor/tailor.js", "recordTailored" | "clearTailored"> &
   Real<"../../jobBoards/feed/appliedFeed.js", "listApplied"> &
   Real<"../../jobBoards/feed/listFeed.js", "listFeed"> &
   Real<"../../jobBoards/feed/matchFeed.js", "listYours"> & { scoreMatches: (userId: string) => Promise<unknown> } & Real<
@@ -79,6 +79,7 @@ const DEFAULTS: Fakes = {
   loadProfile: async () => null,
   tailorResume: async () => ({ ok: false, missing: "job" }),
   recordTailored: async () => {},
+  clearTailored: async () => {},
   listFeed: async () => ({ ok: true, jobs: [], nextCursor: null, total: 0 }),
   loadStats: async () => ({ jobs: 3, employers: 2 }),
   findJobs: async () => [],

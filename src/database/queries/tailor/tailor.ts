@@ -16,3 +16,7 @@ export async function recordTailored(userId: string, jobId: string, ai: "claude"
     [userId, jobId, ai],
   );
 }
+
+export async function clearTailored(userId: string, jobId: string): Promise<void> {
+  await databasePool().query(`delete from tailored_jobs where user_id = $1 and job_id = $2`, [userId, jobId]);
+}

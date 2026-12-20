@@ -16,7 +16,7 @@ import { getProfile } from "./profile/functions/profile.js";
 import { getResumeStatus } from "./resume/functions/status.js";
 import { postResume } from "./resume/functions/upload.js";
 import { getStats } from "./stats/functions/stats.js";
-import { postOpened } from "./tailor/functions/opened.js";
+import { deleteTailored, postTailored } from "./tailor/functions/tailored.js";
 import { getPrompt } from "./tailor/functions/prompt.js";
 
 const MINUTE = 60_000;
@@ -110,7 +110,8 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   // Tailor
   const tailorRate = rateLimit("tailor", 120, MINUTE);
   app.get("/api/tailor/:jobId", tailorRate, getPrompt);
-  app.post("/api/tailor/:jobId/:ai", tailorRate, postOpened);
+  app.post("/api/tailor/:jobId/:ai", tailorRate, postTailored);
+  app.delete("/api/tailor/:jobId", tailorRate, deleteTailored);
 
   app.notFound((c) => c.json({ error: "Not found." }, 404)); // route not found, has a callback functions for each request to handle errors appropriately
   // catch all for db, gemini issues etc.: the real error is logged, the user only sees a general one

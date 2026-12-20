@@ -181,6 +181,21 @@ describe("JobCard's Tailor", () => {
     expect(tailor.className).toBe("tailor done");
   });
 
+  it("undoes a tailored job, and puts it back if that can't be saved", async () => {
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
+    fireEvent.click(screen.getByRole("button", { name: /^Undo tailor/ }));
+    expect(screen.getByRole("button", { name: /^Tailor your resume/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Undo tailor/ })).toBeNull();
+    expect(fetch).toHaveBeenCalledWith("/api/tailor/j1", expect.objectContaining({ method: "DELETE" }));
+    await vi.waitFor(() => expect(session.toast).toHaveBeenCalledWith("Tailoring undone."));
+    cleanup();
+    tailoredJobs.clear();
+    vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
+    fireEvent.click(screen.getByRole("button", { name: /^Undo tailor/ }));
+    expect(await screen.findByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
+  });
+
   it("opens the dialog with the prompt, the lift and real links, and after a pick offers Apply", async () => {
     const onApply = vi.fn();
     renderCard(false, MATCH, null, session, onApply);
