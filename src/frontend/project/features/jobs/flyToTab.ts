@@ -14,7 +14,7 @@ export async function flyToTab(card: HTMLElement, tab: string): Promise<void> {
   const to = target.getBoundingClientRect();
   const ghost = document.createElement("div");
   ghost.className = `${card.className} fly`;
-  ghost.innerHTML = card.innerHTML;
+  ghost.append(...card.cloneNode(true).childNodes);
   ghost.setAttribute("aria-hidden", "true");
   ghost.inert = true;
   ghost.style.cssText = `position:fixed;left:${from.left}px;top:${from.top}px;width:${from.width}px;height:${from.height}px;margin:0;z-index:65;pointer-events:none`;

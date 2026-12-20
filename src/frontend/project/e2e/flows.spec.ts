@@ -563,3 +563,72 @@ test("a session the API no longer accepts signs out and says so", async ({ page 
   await expect(card(page)).toBeVisible();
   await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
 });
+
+const jobLike = (changes: object) => ({
+  jobId: "00000000-0000-4000-8000-000000000001",
+  title: "Electrician",
+  company: "Acme",
+  location: "Perth WA",
+  employmentType: "full_time",
+  workMode: null,
+  pay: null,
+  postedAt: new Date().toISOString(),
+  applyUrl: "https://jobs.example.com/1",
+  ...changes,
+});
+
+const feedOf = (jobs: object[]) => ({ jobs, nextCursor: null, total: jobs.length });
+
+test("a job's link opens only on http or https, and its text is never read as HTML", async ({ page }) => {
+  const bad = [
+    "javascript:window.hacked=1",
+    "JaVaScRiPt:window.hacked=1",
+    " javascript:window.hacked=1",
+    "data:text/html,<script>1</script>",
+    "vbscript:1",
+    "file:///etc/passwd",
+    "//evil.example.com",
+    "not a link",
+    "",
+  ];
+  const html = `<img src=x onerror="window.hacked=1"><script>window.hacked=1</script>`;
+  const jobs = [
+    ...bad.map((applyUrl, at) => jobLike({ jobId: `00000000-0000-4000-8000-0000000001${at + 10}`, title: `Bad ${at}`, applyUrl })),
+    jobLike({ title: html, company: html, location: html, pay: html }),
+  ];
+  await page.route("**/api/jobs/more*", (route) => route.fulfill({ json: feedOf(jobs) }));
+  await page.goto("/");
+  await expect(cards(page)).toHaveCount(jobs.length);
+  for (const at of bad.keys()) await expect(cards(page).nth(at).getByRole("link")).toHaveCount(0);
+  const last = cards(page).last();
+  await expect(last.locator("h3")).toHaveText(html);
+  await expect(last.locator("img, script")).toHaveCount(0);
+  const opened = page.context().waitForEvent("page");
+  await last.getByRole("link", { name: /^Apply/ }).click();
+  const jobPage = await opened;
+  expect(jobPage.url()).toBe("https://jobs.example.com/1");
+  expect(await jobPage.evaluate(() => window.opener)).toBeNull();
+  await jobPage.close();
+  await page.bringToFront();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { hacked?: number }).hacked)).toBeUndefined();
+});
+
+test("a job with no company, location, pay, type or link still shows its title, and nothing empty", async ({ page }) => {
+  const bare = jobLike({ company: null, location: null, employmentType: null, applyUrl: null });
+  const long = jobLike({
+    jobId: "00000000-0000-4000-8000-000000000002",
+    title: "Senior".padEnd(188, "x"),
+    company: "Company".padEnd(83, "y"),
+    location: "Z".repeat(120),
+  });
+  await page.route("**/api/jobs/more*", (route) => route.fulfill({ json: feedOf([bare, long]) }));
+  await page.goto("/");
+  await expect(cards(page)).toHaveCount(2);
+  const first = cards(page).first();
+  await expect(first.locator("h3")).toHaveText("Electrician");
+  await expect(first.getByRole("link")).toHaveCount(0);
+  await expect(first.locator(".co")).toHaveCount(0);
+  await expect(first).not.toContainText(/null|undefined|NaN/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

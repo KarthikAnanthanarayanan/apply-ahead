@@ -3,6 +3,7 @@ import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
+import { webLink } from "../../lib/webLink";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
@@ -102,6 +103,7 @@ export function TailorDialog({
   }, [job.jobId]);
   // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone), or paste first when the prompt was too long
   // for the link.
+  const applyUrl = webLink(job.applyUrl);
   const prefilled = tailored?.links.prefilled ?? true;
   const key = window.matchMedia?.("(pointer:coarse)").matches ? (
     <>
@@ -142,10 +144,10 @@ export function TailorDialog({
                   Change
                 </button>
               </div>
-              {job.applyUrl && (
+              {applyUrl && (
                 <a
                   className="choose tl-apply"
-                  href={job.applyUrl}
+                  href={applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={(event) => {

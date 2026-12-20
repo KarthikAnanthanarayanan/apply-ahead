@@ -5,6 +5,7 @@ import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
 import { readStored, writeStored } from "../../lib/storage";
+import { webLink } from "../../lib/webLink";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 import { TailorDialog, tailoredAi, tailoredJobs, type TailorSession } from "./TailorDialog";
@@ -141,10 +142,11 @@ export const JobCard = memo(function JobCard({
       },
     );
   };
-  const applyLink = job.applyUrl && (
+  const applyUrl = webLink(job.applyUrl);
+  const applyLink = applyUrl && (
     <a
       className={`apply${applied ? " apply-again" : ""}`}
-      href={job.applyUrl}
+      href={applyUrl}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(e) => onApply(job, e)}
