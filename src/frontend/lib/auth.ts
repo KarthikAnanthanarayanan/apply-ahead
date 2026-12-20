@@ -23,10 +23,15 @@ export const SESSION_KEY_PATTERN = /^sb-.+-auth-token/;
 // The Supabase client is a large download that only someone signing in, or signed in, needs; it's fetched then.
 let supabaseClient: Promise<SupabaseClient> | null = null;
 export function loadSupabase(): Promise<SupabaseClient> {
-  supabaseClient ??= import("@supabase/supabase-js").then(({ createClient }) =>
-    createClient(config.supabaseUrl, config.supabaseKey, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
-    }),
+  supabaseClient ??= import("@supabase/supabase-js").then(
+    ({ createClient }) =>
+      createClient(config.supabaseUrl, config.supabaseKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+      }),
+    (err: unknown) => {
+      supabaseClient = null;
+      throw err;
+    },
   );
   return supabaseClient;
 }

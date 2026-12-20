@@ -1455,3 +1455,17 @@ test("signing in on another tab saves the basics waiting in this one only when t
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+test("when Google's sign-in can't be started the dialog says so, and the button works again", async ({ page }) => {
+  await page.route(/supabase-js|supabase_supabase/, (route) => route.abort());
+  await page.route("**/auth/v1/authorize**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Google</title>" }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Log in" }).click();
+  const google = page.getByRole("dialog").getByRole("button", { name: "Continue with Google" });
+  await google.click();
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("We couldn’t sign you in. Please try again.");
+  await page.unroute(/supabase-js|supabase_supabase/);
+  await google.click();
+  await expect(page).toHaveTitle("Google");
+});

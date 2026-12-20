@@ -208,6 +208,7 @@ async function followSession(
     setSession(stored.session);
     setAuthReady(true);
   } catch {
+    sessionWatch.started = false;
     if (!sessionWatch.stopped) setAccountError("We couldn’t reach ApplyAhead. Check your connection and try again.");
   }
 }
@@ -1414,7 +1415,7 @@ export default function App() {
     setFormError("");
   }, []);
   const saveButton = { className: `choose${saving ? " is-busy" : ""}`, "aria-disabled": saving || undefined };
-  const retryAccount = () => (authReady ? setAccountAsk((n) => n + 1) : window.location.reload());
+  const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
 
@@ -1741,14 +1742,17 @@ export default function App() {
                     );
                     // Leaves for Google, which sends the browser back to this page.
                     const { origin, pathname, hash } = window.location;
-                    const supabase = await loadSupabase();
-                    const { error } = await supabase.auth.signInWithOAuth({
-                      provider: "google",
-                      options: { redirectTo: `${origin}${pathname}${hash}` },
-                    });
-                    if (!error) return;
-                    forgetSignInReturn();
-                    updateSignIn({ busy: false, error: SIGN_IN_FAILED });
+                    try {
+                      const supabase = await loadSupabase();
+                      const { error } = await supabase.auth.signInWithOAuth({
+                        provider: "google",
+                        options: { redirectTo: `${origin}${pathname}${hash}` },
+                      });
+                      if (error) throw error;
+                    } catch {
+                      forgetSignInReturn();
+                      updateSignIn({ busy: false, error: SIGN_IN_FAILED });
+                    }
                   }}
                   onClose={() => void closeDialog()}
                 />
