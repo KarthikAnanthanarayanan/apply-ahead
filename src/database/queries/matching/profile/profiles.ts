@@ -33,9 +33,9 @@ export async function saveScoredAt(userId: string, at: string | null): Promise<v
 }
 
 // for emails
-export async function loadDigestUsers(): Promise<{ id: string; email: string; name: string | null }[]> {
-  const { rows } = await databasePool().query<{ id: string; email: string; name: string | null }>(
-    `select p.id, u.email, coalesce(nullif(p.contact ->> 'name', ''), u.raw_user_meta_data ->> 'full_name') as name
+export async function loadDigestUsers(): Promise<{ id: string; email: string; name: string | null; email_at: Date }[]> {
+  const { rows } = await databasePool().query<{ id: string; email: string; name: string | null; email_at: Date }>(
+    `select p.id, u.email, coalesce(nullif(p.contact ->> 'name', ''), u.raw_user_meta_data ->> 'full_name') as name, p.email_at
      from profiles p
      join auth.users u on u.id = p.id
      where p.email_at < now() - interval '4 days'

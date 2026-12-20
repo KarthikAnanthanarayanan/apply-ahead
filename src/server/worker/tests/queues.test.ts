@@ -414,22 +414,49 @@ describe("sendDigests", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't
     assert.deepEqual(
       sent.map(({ to, subject, key }) => ({ to, subject, key })),
       [
-        { to: longDue.email, subject: "5 new job matches for you", key: `digest-${longDue.id}-${today}` },
-        { to: justDue.email, subject: "1 new job match for you", key: `digest-${justDue.id}-${today}` },
+        { to: longDue.email, subject: "🎯 Could be your offer", key: `digest-${longDue.id}-${today}` },
+        { to: justDue.email, subject: "🎯 Could be your offer", key: `digest-${justDue.id}-${today}` },
       ],
     );
     const { html } = sent[0]!;
     for (const text of [
-      "Hi Ana,",
+      "90% match. 1 job out of 6, and it's in Sydney NSW.",
+      "Hey Ana, we scored <b>6 new jobs</b>",
+      "Your top match of 6<",
+      '<td width="90%"',
       "&lt;i&gt;Chef&lt;/i&gt;",
-      "Smith &amp; Co &middot; Sydney NSW",
-      "90% match",
+      "Smith &amp; Co &middot; Sydney NSW &middot; Posted today",
       "https://example.com/?a=1&amp;b=2",
+      "4 more strong matches",
+      '<td width="86%"',
+      "See the other one ranked for you",
+      "mailto:karthik@applyahead.com.au?subject=Unsubscribe",
+      "Go get it.",
     ])
       assert.ok(html.includes(text), text);
     assert.ok(!html.includes("<i>") && !html.includes("Six"));
+    const only = sent[1]!.html;
+    assert.ok(only.includes("we scored <b>1 new job</b>") && only.includes("Your top match<"));
+    assert.ok(!only.includes("more strong") && !only.includes("See the other"));
     assert.deepEqual(await emailedNow(), [justDue.id, longDue.id].sort());
     assert.ok(!sent.some(({ to }) => to === notDue.email));
+  });
+
+  it("includes every job posted since the user's last email, and drops the praise when the top score is below 80", async () => {
+    const user = await newUser("now() - interval '7 days'", ["Since", "Before"]);
+    const update = (set: string, title: string) =>
+      client.query(
+        `update jobs set posted_at = now() - interval '${set}' where title = $2 and id in (select job_id from job_matches where user_id = $1)`,
+        [user.id, title],
+      );
+    await update("6 days 12 hours", "Since");
+    await update("7 days 1 hour", "Before");
+    await client.query("update job_matches set match_score = 79 where user_id = $1", [user.id]);
+    await sendDigests();
+    assert.equal(sent.length, 1);
+    const { html } = sent[0]!;
+    assert.ok(html.includes("Since") && html.includes("Posted 6 days ago") && html.includes("79% match. 1 new job"));
+    assert.ok(!html.includes("Before") && !html.includes("Go get it."));
   });
 
   it("sends nothing to a user without new open, unapplied jobs, but still sets their email_at", async () => {
