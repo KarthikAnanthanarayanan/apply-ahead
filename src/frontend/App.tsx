@@ -942,6 +942,8 @@ export default function App() {
   );
 
   const resetSignedOut = useCallback(() => {
+    uploadRun.current++;
+    setDialog((current) => (current?.kind === "parsing" ? null : current));
     setSavedProfile(null);
     setResume(null);
     setReviewing(false);

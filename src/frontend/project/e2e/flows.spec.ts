@@ -1469,3 +1469,26 @@ test("when Google's sign-in can't be started the dialog says so, and the button 
   await google.click();
   await expect(page).toHaveTitle("Google");
 });
+
+test("signing out on another tab stops a resume being read, and leaves nothing from it", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  let reading = false;
+  await page.route(/\/api\/resume$/, (route) =>
+    reading && route.request().method() === "GET" ? route.fulfill({ json: { status: "parsing", profile: null } }) : route.fallback(),
+  );
+  const file = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  reading = true;
+  await chooseFile(page).setInputFiles(file);
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await other.getByRole("button", { name: /Account menu/ }).click();
+  await other.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(toastSaying(page, "You’ve been signed out.")).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  reading = false;
+  await page.waitForTimeout(6000);
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Electrician");
+});
