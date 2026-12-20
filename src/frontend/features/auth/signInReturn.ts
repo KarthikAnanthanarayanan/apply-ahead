@@ -15,11 +15,12 @@ interface SignInReturn {
 const KEY = "applyahead:signInReturn";
 const STORE = "pending";
 const RESUME = "resume";
+const MAX_AGE_MS = 30 * 60 * 1000;
 
 export async function saveSignInReturn(signInReturn: SignInReturn, file: File | null): Promise<void> {
   let stashed = !!file;
   try {
-    if (file) await withStore("readwrite", (store) => store.put(file, RESUME));
+    if (file) await withStore("readwrite", (store) => store.put({ file, at: Date.now() }, RESUME));
   } catch {
     stashed = false;
   }
@@ -33,7 +34,7 @@ export function takeSignInReturn(now = Date.now()): SignInReturn | null {
   if (text === null) return null;
   writeStored("session", KEY, null);
   const { at, ...signInReturn } = JSON.parse(text) as SignInReturn & { at: number };
-  return now - at > 30 * 60 * 1000 ? null : signInReturn;
+  return now - at > MAX_AGE_MS ? null : signInReturn;
 }
 
 export function forgetSignInReturn(): void {
@@ -44,12 +45,17 @@ export function forgetSignInReturn(): void {
 // The resume chosen before signing in, removed from the browser as it's read; null if there isn't one.
 export async function takeStashedResume(): Promise<File | null> {
   try {
-    const file = await withStore<unknown>("readonly", (store) => store.get(RESUME));
+    const stashed = await withStore<{ file?: unknown } | undefined>("readonly", (store) => store.get(RESUME));
     await withStore("readwrite", (store) => store.delete(RESUME));
-    return file instanceof File ? file : null;
+    return stashed?.file instanceof File ? stashed.file : null;
   } catch {
     return null;
   }
+}
+
+export async function forgetOldResume(now = Date.now()): Promise<void> {
+  const stashed = await withStore<{ at?: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
+  if (stashed && now - (stashed.at ?? 0) > MAX_AGE_MS) await takeStashedResume();
 }
 
 function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {

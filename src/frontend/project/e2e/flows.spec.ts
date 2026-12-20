@@ -1049,3 +1049,36 @@ test("applying to a job found by a search with punctuation moves the counts", as
   await expect.poll(() => tabCount(page, "clicked")).toBe(1);
   expect(await tabCount(page, "yours")).toBe(before - 1);
 });
+
+test("a resume chosen before signing in doesn't stay on the device when they never come back from Google", async ({ page }) => {
+  const kept = () =>
+    page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const open = indexedDB.open("applyahead", 1);
+          open.onupgradeneeded = () => open.result.createObjectStore("pending");
+          open.onsuccess = () => {
+            const asked = open.result.transaction("pending").objectStore("pending").get("resume");
+            asked.onsuccess = () => {
+              open.result.close();
+              resolve(asked.result !== undefined);
+            };
+          };
+        }),
+    );
+  await page.route("**/auth/v1/authorize**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Google</title>" }));
+  await page.goto("/#profile");
+  await chooseFile(page).setInputFiles({ name: "resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  await page.getByRole("dialog").getByRole("button", { name: "Continue with Google" }).click();
+  await expect(page).toHaveTitle("Google");
+  const later = await page.context().newPage();
+  await page.close();
+  await later.goto("/");
+  await expect(card(later)).toBeVisible();
+  page = later;
+  expect(await kept()).toBe(true);
+  await later.clock.setFixedTime(Date.now() + 31 * 60 * 1000);
+  await later.reload();
+  await expect(card(later)).toBeVisible();
+  await expect.poll(kept).toBe(false);
+});

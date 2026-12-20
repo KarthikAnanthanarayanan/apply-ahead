@@ -10,7 +10,7 @@ import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem, SIGN_IN_FAILED } from "./features/auth/signIn";
 import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
-import { forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
+import { forgetOldResume, forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
@@ -1216,6 +1216,7 @@ export default function App() {
       window.history.replaceState(window.history.state, "", `${address.pathname}${address.search}${address.hash}`);
     const signInReturn = takeSignInReturn();
     if (!signInReturn) {
+      void forgetOldResume();
       if (problem) showToast(problem);
       const upload = session && readStored("session", UPLOAD_KEY);
       if (upload && (upload === "reading" || resume?.status === "parsing")) void startUpload(null, session.access_token);
