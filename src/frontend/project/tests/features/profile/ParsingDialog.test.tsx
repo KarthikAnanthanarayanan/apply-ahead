@@ -1,6 +1,6 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ParsingDialog } from "../ParsingDialog";
+import { ParsingDialog } from "../../../../features/profile/ParsingDialog";
 
 const HYPE_MS = 3200;
 

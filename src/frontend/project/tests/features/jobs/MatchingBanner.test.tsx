@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { MatchingBanner } from "../MatchingBanner";
+import { MatchingBanner } from "../../../../features/jobs/MatchingBanner";
 
 describe("MatchingBanner", () => {
   it("shows nothing when the matches are ready", () => {

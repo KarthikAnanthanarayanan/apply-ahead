@@ -1,8 +1,8 @@
-import { baseURL } from "../../../src/frontend/e2e/env.ts";
+import { baseURL } from "../../../src/frontend/project/e2e/env.ts";
 import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
-  testDir: "../../../src/frontend/e2e",
+  testDir: "../../../src/frontend/project/e2e",
   outputDir: "../test-results",
   timeout: 10 * 60 * 1000,
   expect: { timeout: 15 * 1000 },

@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Job } from "../../../api/jobs";
-import type { Match } from "../../../api/matches";
-import { JobCard } from "../JobCard";
-import { tailoredJobs, type TailorSession } from "../TailorDialog";
+import type { Job } from "../../../../api/jobs";
+import type { Match } from "../../../../api/matches";
+import { JobCard } from "../../../../features/jobs/JobCard";
+import { tailoredJobs, type TailorSession } from "../../../../features/jobs/TailorDialog";
 
 const JOB: Job = {
   jobId: "j1",

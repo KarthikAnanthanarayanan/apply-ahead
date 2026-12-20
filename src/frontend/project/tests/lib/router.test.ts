@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { viewFromHash } from "../router";
+import { viewFromHash } from "../../../lib/router";
 
 describe("viewFromHash", () => {
   it("reads each page and falls back to Jobs", () => {

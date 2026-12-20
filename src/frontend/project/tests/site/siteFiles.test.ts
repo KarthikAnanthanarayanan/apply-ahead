@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../siteFiles";
+import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../site/siteFiles";
 
 describe("site files", () => {
   it("reads the site's origin and rejects anything else", () => {

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useReducer } from "react";
 import { describe, expect, it } from "vitest";
-import { blankDraft, type Draft } from "../draft";
-import { ChipsField, EducationField, LevelField } from "../fields";
+import { blankDraft, type Draft } from "../../../../features/profile/draft";
+import { ChipsField, EducationField, LevelField } from "../../../../features/profile/fields";
 
 function Harness({ start, field }: { start: Partial<Draft>; field: "level" | "roles" | "education" }) {
   const [draft, setDraft] = useReducer((d: Draft, patch: Partial<Draft>) => ({ ...d, ...patch }), { ...blankDraft, ...start });

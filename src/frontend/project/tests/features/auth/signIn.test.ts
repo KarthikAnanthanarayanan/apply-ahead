@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NO_EMAIL } from "../signIn";
+import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NO_EMAIL } from "../../../../features/auth/signIn";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
@@ -7,7 +7,7 @@ afterEach(() => window.history.replaceState(null, "", "/"));
 async function signInCallbackAt(path: string) {
   window.history.replaceState(null, "", path);
   vi.resetModules();
-  return (await import("../../../lib/auth")).signInCallback;
+  return (await import("../../../../lib/auth")).signInCallback;
 }
 
 describe("signInCallback", () => {

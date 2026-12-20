@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { headlineLines } from "../headline";
+import { headlineLines } from "../../../../features/jobs/headline";
 
 const base = { ready: true, matching: false, totalJobs: 12486 };
 

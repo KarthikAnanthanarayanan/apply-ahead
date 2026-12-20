@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ConfirmedProfile } from "../../../api/profile";
-import { draftChanged, draftFromProfile, profileFromDraft } from "../draft";
+import type { ConfirmedProfile } from "../../../../api/profile";
+import { draftChanged, draftFromProfile, profileFromDraft } from "../../../../features/profile/draft";
 
 const saved: ConfirmedProfile = {
   wanted_roles: ["Registered Nurse"],

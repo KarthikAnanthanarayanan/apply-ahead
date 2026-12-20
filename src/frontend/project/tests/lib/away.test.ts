@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { watchAway } from "../away";
+import { watchAway } from "../../../lib/away";
 
 const MINUTE = 60_000;
 let hidden = false;

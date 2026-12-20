@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, errorMessage } from "../client";
+import { ApiError, errorMessage } from "../../../api/client";
 
 describe("errorMessage", () => {
   it("turns anything thrown into a message", () => {

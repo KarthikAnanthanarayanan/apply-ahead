@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SignInDialog, type SignInState } from "../SignInDialog";
+import { SignInDialog, type SignInState } from "../../../../features/auth/SignInDialog";
 
 const state = (patch: Partial<SignInState> = {}): SignInState => ({ kind: "signin", busy: false, error: "", ...patch });
 
