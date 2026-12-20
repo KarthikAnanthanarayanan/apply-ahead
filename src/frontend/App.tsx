@@ -1649,6 +1649,18 @@ export default function App() {
             {reviewBar ? (
               <>
                 <span>Looks right?</span>
+                {savedProfile?.profile && (
+                  <button
+                    type="button"
+                    className="ghost dark"
+                    onClick={() => {
+                      setDraftState(savedDraft);
+                      setReviewing(false);
+                    }}
+                  >
+                    Discard
+                  </button>
+                )}
                 <button type="button" {...saveButton} onClick={() => void submitProfile("confirm")}>
                   Find my matches
                 </button>

@@ -1394,3 +1394,19 @@ test("signing out clears the search and filters, so the next person starts with 
     await page.reload();
   }
 });
+
+test("a resume uploaded by mistake can be discarded, leaving the saved profile as it was", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  const before = await page.getByRole("button", { name: /^Remove / }).allTextContents();
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  await actions(page).getByRole("button", { name: "Discard" }).click();
+  for (let i = 0; i < 2; i++) {
+    await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(before.length);
+    await expect(actions(page)).toHaveCount(0);
+    await page.reload();
+  }
+});
