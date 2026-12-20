@@ -279,11 +279,14 @@ async function readPage(t: Tab, auth: string | null, words: string, listFilters:
 // The search rule the server uses too: every word typed is in the title or the company.
 function matchesSearch(job: Job, query: string): boolean {
   const text = `${job.title} ${job.company ?? ""}`;
-  return query
+  const words = query
+    .slice(0, 300)
     .toLowerCase()
     .split(/[^\p{L}\p{N}+#.&'-]+/u)
     .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
-    .filter(Boolean)
+    .filter(Boolean);
+  return [...new Set(words)]
+    .slice(0, 8)
     .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
 }
 
@@ -1074,6 +1077,7 @@ export default function App() {
             if (++missed === 5) throw err;
             return null;
           });
+          if (status) missed = 0;
           if (status && status.status !== "parsing") break;
         }
         if (run !== uploadRun.current) return;
