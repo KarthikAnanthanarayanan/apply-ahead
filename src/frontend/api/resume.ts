@@ -21,7 +21,7 @@ export interface ResumeStatus {
 
 export async function fetchLatestResume(token: string): Promise<ResumeStatus | null> {
   try {
-    return await request<ResumeStatus>("/resume", { token });
+    return await request<ResumeStatus>("/resume", token);
   } catch (err) {
     if (err instanceof Error && err.cause === 404) return null;
     throw err;

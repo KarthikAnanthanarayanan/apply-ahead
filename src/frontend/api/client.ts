@@ -2,27 +2,34 @@ import { config } from "../lib/config";
 
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 
-export async function request<T>(path: string, { token, headers, ...rest }: RequestInit & { token?: string | null } = {}): Promise<T> {
-  const auth: Record<string, string> = token ? { authorization: `Bearer ${token}` } : {};
+export async function request<T>(
+  path: string,
+  token: string | null = null,
+  method = "GET",
+  body?: FormData | object,
+  keepalive = false,
+): Promise<T> {
+  const isForm = body instanceof FormData;
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (body && !isForm) headers["content-type"] = "application/json";
   let response: Response;
   try {
     response = await fetch(`${config.apiBase}${path}`, {
-      ...rest,
-      headers: { ...auth, ...(headers as Record<string, string> | undefined) },
+      method,
+      headers,
+      body: isForm ? body : JSON.stringify(body),
+      keepalive,
     });
   } catch {
     throw new Error("We couldn’t reach ApplyAhead. Check your connection and try again.");
   }
-  const body: unknown = await response.json().catch(() => null);
+  const answer: unknown = await response.json().catch(() => null);
   if (!response.ok) {
-    const message = (body as { error?: unknown } | null)?.error;
+    const message = (answer as { error?: unknown } | null)?.error;
     throw new Error(typeof message === "string" ? message : UNKNOWN_ERROR, { cause: response.status });
   }
-  return body as T;
-}
-
-export function jsonBody(body: unknown) {
-  return { body: JSON.stringify(body), headers: { "content-type": "application/json" } };
+  return answer as T;
 }
 
 export function errorMessage(err: unknown): string {

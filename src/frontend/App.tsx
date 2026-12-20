@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
-import { errorMessage, jsonBody, request } from "./api/client";
+import { errorMessage, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
@@ -565,16 +565,12 @@ export default function App() {
       let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
       if (auth && t === "more") {
         // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, {
-          token: auth,
-        });
+        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
         page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
       } else if (auth) {
         // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
         const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
-        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, {
-          token: auth,
-        });
+        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
         const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
         page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
       } else {
@@ -631,14 +627,14 @@ export default function App() {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
-      const now = await request<{ loading: boolean }>("/jobs/loading", { token: readyToken }).catch(() => null);
+      const now = await request<{ loading: boolean }>("/jobs/loading", readyToken).catch(() => null);
       if (stopped) return;
       const ended = !!now && !now.loading && wereMatchesLoading.current;
       if (ended) await loadList(null);
       if (stopped) return;
       if (now) setMatchesLoadingFor(now.loading ? userId : null);
       if (ended) {
-        request<SavedProfile>("/profile", { token: readyToken }).then(
+        request<SavedProfile>("/profile", readyToken).then(
           (saved) => {
             setSavedProfile(saved);
             if (saved.matches > 0) void import("./project/lib/celebrate").then((m) => m.celebrate());
@@ -731,12 +727,7 @@ export default function App() {
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before
-        .then(() =>
-          request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, {
-            method: applied ? "POST" : "DELETE",
-            token: readyToken,
-          }),
-        )
+        .then(() => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, readyToken, applied ? "POST" : "DELETE"))
         .then(
           (): SaveResult => ({ ok: true }),
           (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
@@ -868,7 +859,7 @@ export default function App() {
     let cancelled = false;
     void (async () => {
       try {
-        const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", { token }), fetchLatestResume(token)]);
+        const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", token), fetchLatestResume(token)]);
         if (cancelled) return;
         accountLoadedFor.current = userId;
         setSavedProfile(loadedProfile);
@@ -900,7 +891,7 @@ export default function App() {
       if (error) throw error;
       if (data.session) {
         const saves = profileSaves.current;
-        const saved = await request<SavedProfile>("/profile", { token: data.session.access_token });
+        const saved = await request<SavedProfile>("/profile", data.session.access_token);
         if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves) setSavedProfile(saved);
       }
     }
@@ -948,7 +939,7 @@ export default function App() {
       try {
         const form = new FormData();
         form.append("file", file);
-        await request("/resume", { method: "POST", body: form, token: accessToken });
+        await request("/resume", accessToken, "POST", form);
         let status: ResumeStatus | null = null;
         for (let poll = 0; poll < 120; poll++) {
           await wait(1500);
@@ -1027,7 +1018,7 @@ export default function App() {
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
       try {
-        await request("/profile/confirm", { method: "POST", token: accessToken, ...jsonBody(body) });
+        await request("/profile/confirm", accessToken, "POST", body);
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile");
@@ -1191,7 +1182,7 @@ export default function App() {
     const current = seenToken.current;
     if (ids.length === 0 || !current) return;
     // keepalive lets it finish as the page goes away.
-    void request("/jobs/seen", { method: "POST", token: current, keepalive: true, ...jsonBody({ jobIds: ids }) }).catch(() => undefined);
+    void request("/jobs/seen", current, "POST", { jobIds: ids }, true).catch(() => undefined);
   });
 
   // Sends what's waiting every 15 seconds, and when the page is hidden or closed.

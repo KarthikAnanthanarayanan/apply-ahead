@@ -53,7 +53,7 @@ export function TailorDialog({
 
   useEffect(() => {
     let on = true;
-    request<Tailored>(`/tailor/${encodeURIComponent(job.jobId)}`, { token: session.token }).then(
+    request<Tailored>(`/tailor/${encodeURIComponent(job.jobId)}`, session.token).then(
       (answer) => on && setTailored(answer),
       (err: unknown) => on && setError(errorMessage(err)),
     );
@@ -81,7 +81,7 @@ export function TailorDialog({
   const pick = (ai: Ai) => {
     if (!tailored) return;
     copyNow(tailored.prompt);
-    void request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, { method: "POST", token: session.token }).catch(() => {});
+    void request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, session.token, "POST").catch(() => {});
     session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
     timers.current.push(
       setTimeout(() => {
