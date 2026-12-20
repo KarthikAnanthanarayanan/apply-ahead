@@ -91,6 +91,8 @@ describe("buildTailorPrompt", () => {
         "Achievements:",
         "- Dean's List 2025",
         "- President, UNSW Computing Society",
+        "",
+        "Before you send the PDF: have you measured how full the page is? Under 80%, scale it up and measure again (OUTPUT, steps 2 and 3).",
       ].join("\n"),
     );
   });

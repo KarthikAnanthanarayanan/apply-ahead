@@ -26,7 +26,7 @@ STRUCTURE (top to bottom; omit any section with nothing true in it)
 
 LAYOUT
 - A4, one page, 1.6 cm margins, one column, real selectable text built with code, black only. No tables, text boxes, icons, photos or headers and footers.
-- Serif font (EB Garamond, else Garamond, Georgia, Times New Roman), body 10.5 to 11 pt.
+- Serif font (EB Garamond, else Garamond, Georgia, Times New Roman), body 10.5 to 11 pt (up to 11.5 pt to fill a short page: see OUTPUT).
 - Section headings: bold small capitals with one thin line under each: the only lines on the page. Exactly the same gap before every heading.
 - Roles: line 1 **Employer** left, **Mmm YYYY – Mmm YYYY** right; line 2 *Title* left, *City, State* right only if MY PROFILE gives that place, otherwise nothing (never guessed). Several titles at one employer: one italic line each with its own dates and bullets.
 - Education the same way: **Institution** / date; *Qualification (with honours)* / *City, State* only if given; then one bullet for grade, scholarships and honours if given.
@@ -34,11 +34,14 @@ LAYOUT
 - "•" bullets with a hanging indent. Certifications and achievements: "•" bullets when more than one.
 - Skills: one line per group, "**Label:** skill; skill", wrapped lines at the left margin.
 - Bold and italics only as above.
-- Short page: if more than a fifth of the page is free, scale everything up evenly (body up to 11.5 pt, line spacing up to 1.3) to about 90% full; never stretch gaps alone.
 - PDF: embed the font, ligatures off, standard characters only; title "<Name> – Resume".
 
-OUTPUT
-- Make the PDF now, without questions. If you can't create files, give the full resume as formatted text.`;
+OUTPUT (every step, in order, without questions)
+1. Build the PDF.
+2. MEASURE IT, every time: render the page and work out in code how far down the last line of text ends, as a percentage of the height between the top and bottom margins. Never skip this or judge it by eye.
+3. If it's under 80%, the PDF isn't finished: scale everything up evenly (body up to 11.5 pt, line spacing up to 1.3, gaps in proportion, never gaps alone), rebuild and measure again. Repeat until it's about 90% full or both are at their limit, always on one page.
+4. Only then give me the PDF, with the last measurement beside it: "Page fill: 90%".
+If you can't create files, give the full resume as formatted text.`;
 
 export function buildTailorPrompt({
   job,
@@ -100,6 +103,8 @@ export function buildTailorPrompt({
     ),
     ...(profile.certifications.length ? ["Certifications:", ...profile.certifications.map((certification) => `- ${certification}`)] : []),
     ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
+    "",
+    "Before you send the PDF: have you measured how full the page is? Under 80%, scale it up and measure again (OUTPUT, steps 2 and 3).",
   ].join("\n");
 }
 
