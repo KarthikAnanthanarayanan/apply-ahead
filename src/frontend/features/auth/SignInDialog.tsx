@@ -1,4 +1,4 @@
-import { CrossIcon, GoogleIcon } from "../../components/Icons";
+import { CrossIcon, GoogleIcon } from "../../project/components/Icons";
 
 export interface SignInState {
   kind: "signin";

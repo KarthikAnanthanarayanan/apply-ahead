@@ -1,4 +1,4 @@
-import type { EmploymentType, WorkMode } from "../../api/jobs";
+import type { EmploymentType, WorkMode } from "../../../api/jobs";
 
 export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
   internship: "Internship",

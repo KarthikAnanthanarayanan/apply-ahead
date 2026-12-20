@@ -1,4 +1,4 @@
-import { prefersReducedMotion } from "../lib/reducedMotion";
+import { prefersReducedMotion } from "../project/lib/reducedMotion";
 import type { View } from "../lib/router";
 
 // The privacy policy. Matches flag no requirements, Google's AI also turns the roles a user wants into embeddings, some

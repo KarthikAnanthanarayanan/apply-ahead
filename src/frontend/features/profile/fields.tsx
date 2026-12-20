@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { CrossIcon } from "../../components/Icons";
+import { CrossIcon } from "../../project/components/Icons";
 import { LEVEL_CHOICES, MAX_ROLES, MAX_SKILLS, type Draft } from "./draft";
 
 type SetDraft = (patch: Partial<Draft>) => void;

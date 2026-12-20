@@ -1,15 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
 import type { EmploymentType, Job, WorkMode } from "../api/jobs";
 import type { Match } from "../api/matches";
-import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
-import { TypingHeadline } from "../features/jobs/TypingHeadline";
+import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../project/components/Icons";
+import { TypingHeadline } from "../project/features/jobs/TypingHeadline";
 import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
-import { headlineLines } from "../features/jobs/headline";
+import { headlineLines } from "../project/features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
-import { MatchingBanner } from "../features/jobs/MatchingBanner";
+import { MatchingBanner } from "../project/features/jobs/MatchingBanner";
 import type { TailorSession } from "../features/jobs/TailorDialog";
-import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../features/jobs/jobLabels";
-import { prefersReducedMotion } from "../lib/reducedMotion";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../project/features/jobs/jobLabels";
+import { prefersReducedMotion } from "../project/lib/reducedMotion";
 
 export type Tab = "yours" | "more" | "clicked";
 export const TABS: Tab[] = ["yours", "more", "clicked"];

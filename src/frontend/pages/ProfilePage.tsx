@@ -1,6 +1,6 @@
 import { Fragment, useState, type ChangeEvent, type ReactNode } from "react";
 import type { ResumeStatus } from "../api/resume";
-import { BinIcon, lineIconProps, UploadIcon } from "../components/Icons";
+import { BinIcon, lineIconProps, UploadIcon } from "../project/components/Icons";
 import { CONTACT_FIELDS } from "../api/profile";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../features/profile/fields";

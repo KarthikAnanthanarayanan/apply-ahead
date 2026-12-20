@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
-import { UploadIcon } from "../components/Icons";
+import { UploadIcon } from "../project/components/Icons";
 import { blankDraft, draftChanged, RESUME_ACCEPT, type Draft } from "../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../features/profile/fields";
-import { prefersReducedMotion } from "../lib/reducedMotion";
+import { prefersReducedMotion } from "../project/lib/reducedMotion";
 
 // The basics start open when there's a draft already, e.g. back from signing in, and only opening them by hand moves
 // focus to them (sign-in may still be open on top).

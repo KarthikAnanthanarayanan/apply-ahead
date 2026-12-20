@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
-import type { Stats } from "../api/jobs";
+import type { Stats } from "../../api/jobs";
 import { StarIcon } from "../components/Icons";
 import { introState, endIntro } from "../lib/cinematicIntro";
 import { countFormatter } from "../lib/format";

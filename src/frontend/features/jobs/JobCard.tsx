@@ -2,9 +2,9 @@ import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type C
 import { createPortal } from "react-dom";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
-import { OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
-import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./jobLabels";
-import { prefersReducedMotion } from "../../lib/reducedMotion";
+import { OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
+import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 import { TailorDialog, tailoredAi, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;

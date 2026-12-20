@@ -6,21 +6,21 @@ import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
-import { HERO_ART } from "./components/heroArt";
-import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./components/Icons";
+import { HERO_ART } from "./project/components/heroArt";
+import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem, SIGN_IN_FAILED } from "./features/auth/signIn";
 import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
 import { forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
-import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./features/jobs/flyToTab";
+import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
-import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./features/profile/ParsingDialog";
+import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
 import { SESSION_KEY_PATTERN, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
 import { watchAway } from "./lib/away";
-import { introState, endIntro, startIntro } from "./lib/cinematicIntro";
-import { initialsOf } from "./lib/format";
-import { prefersReducedMotion, wait } from "./lib/reducedMotion";
+import { introState, endIntro, startIntro } from "./project/lib/cinematicIntro";
+import { initialsOf } from "./project/lib/format";
+import { prefersReducedMotion, wait } from "./project/lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
 import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
@@ -28,7 +28,7 @@ import { JobsPage, type Tab } from "./pages/JobsPage";
 
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
 const pageLoaders = {
-  how: () => import("./pages/HowPage"),
+  how: () => import("./project/pages/HowPage"),
   privacy: () => import("./pages/PrivacyPage"),
   add: () => import("./pages/AddProfilePage"),
   profile: () => import("./pages/ProfilePage"),
@@ -641,7 +641,7 @@ export default function App() {
         request<SavedProfile>("/profile", { token: readyToken }).then(
           (saved) => {
             setSavedProfile(saved);
-            if (saved.matches > 0) void import("./lib/celebrate").then((m) => m.celebrate());
+            if (saved.matches > 0) void import("./project/lib/celebrate").then((m) => m.celebrate());
           },
           () => undefined,
         );

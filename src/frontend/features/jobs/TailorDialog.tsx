@@ -2,8 +2,8 @@ import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type 
 import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
-import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../components/Icons";
-import { prefersReducedMotion } from "../../lib/reducedMotion";
+import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
+import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
 export interface TailorSession {

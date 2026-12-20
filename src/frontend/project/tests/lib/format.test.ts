@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initialsOf } from "../../../lib/format";
+import { initialsOf } from "../../lib/format";
 
 describe("format", () => {
   it("takes up to two initials, or the fallback", () => {
