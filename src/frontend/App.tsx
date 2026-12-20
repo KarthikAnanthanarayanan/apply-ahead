@@ -1197,6 +1197,7 @@ export default function App() {
   // Signing in in another tab reaches this tab as a session change.
   useEffect(() => {
     if (!session || dialog?.kind !== "signin" || dialog.busy) return;
+    if (!accountLoaded || accountLoadedFor.current !== session.user.id) return;
     forgetSignInReturn();
     const work = pendingWork.current;
     pendingWork.current = null;
@@ -1205,15 +1206,15 @@ export default function App() {
       return;
     }
     void closeDialog(() => {
-      if (work?.kind === "basics") {
+      if (work?.kind === "basics" && !savedProfile?.profile) {
         void submitProfile("create", session.access_token);
         return;
       }
       go("jobs");
       showToast(`Signed in as ${session.user.email}.`);
     });
-    // It reads the pending work at the moment the session arrives.
-  }, [session, dialog]);
+    // It reads the pending work at the moment the account has loaded.
+  }, [session, dialog, accountLoaded]);
 
   const updateSignIn = useCallback((patch: Partial<SignInState>) => setDialog((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
 
@@ -1246,7 +1247,11 @@ export default function App() {
     }
     void (async () => {
       const file = signInReturn.pending === "file" ? await takeStashedResume() : null;
-      const work: PendingWork = file ? { kind: "file", file } : signInReturn.pending === "basics" ? { kind: "basics" } : null;
+      const work: PendingWork = file
+        ? { kind: "file", file }
+        : signInReturn.pending === "basics" && !savedProfile?.profile
+          ? { kind: "basics" }
+          : null;
       if (session && signInReturn.returning && !work && savedProfile && !savedProfile.profile && !resume) {
         go("profile", () => {
           setDraftState(signInReturn.draft);

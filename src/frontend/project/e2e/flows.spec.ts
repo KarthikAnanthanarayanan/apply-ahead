@@ -1410,3 +1410,48 @@ test("a resume uploaded by mistake can be discarded, leaving the saved profile a
     await page.reload();
   }
 });
+
+async function askToCreate(page: Page, role: string): Promise<void> {
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await page.locator("#b-role").fill(role);
+  await page.locator("#b-role").press("Enter");
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
+}
+const savedRoles = async (token: string) =>
+  (await callApi<{ profile: { wanted_roles: string[] } | null }>("/profile", { token })).profile?.wanted_roles;
+
+test("creating a profile while signed out never replaces the one already saved for that account", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const { access_token: token } = await sessionFor(user.email);
+  await confirmProfile(token);
+  await askToCreate(page, "Nurse");
+  await signInAs(page, user.email);
+  await expect(page.getByRole("status").filter({ hasText: `Signed in as ${user.email}.` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
+  expect(await savedRoles(token)).toEqual(["Electrician", "Leading Hand Electrician"]);
+});
+
+test("signing in on another tab saves the basics waiting in this one only when the account has no profile", async ({ page }) => {
+  for (const has of [true, false]) {
+    const user = await createUser("flows");
+    madeUsers.push(user.id);
+    const session = await sessionFor(user.email);
+    if (has) await confirmProfile(session.access_token);
+    await page.goto("about:blank");
+    await askToCreate(page, "Electrician");
+    const other = await page.context().newPage();
+    await other.goto("/#privacy");
+    await storeSession(other, session, true);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(page).toHaveURL(/#jobs$/);
+    await page.waitForTimeout(1000);
+    await expect.poll(() => savedRoles(session.access_token)).toEqual(has ? ["Electrician", "Leading Hand Electrician"] : ["Electrician"]);
+    await other.evaluate(() => localStorage.clear());
+    await other.close();
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});
