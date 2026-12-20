@@ -1229,7 +1229,6 @@ export default function App() {
     void (async () => {
       const file = signInReturn.pending === "file" ? await takeStashedResume() : null;
       const work: PendingWork = file ? { kind: "file", file } : signInReturn.pending === "basics" ? { kind: "basics" } : null;
-      // savedProfile is null when it couldn't be loaded, which doesn't mean they have none.
       if (session && signInReturn.returning && !work && savedProfile && !savedProfile.profile && !resume) {
         go("profile", () => {
           setDraftState(signInReturn.draft);
@@ -1246,7 +1245,7 @@ export default function App() {
       }
       go(
         settled && !savedProfile?.profile ? "profile" : signInReturn.view,
-        settled && savedProfile?.profile
+        settled && (savedProfile?.profile || resume?.profile)
           ? undefined
           : () => {
               setDraftState(signInReturn.draft);

@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { callApi, confirmProfile, createUser, deleteUser, sessionFor, storeSession, tabCount, test } from "./session";
+import { callApi, confirmProfile, createUser, deleteUser, sessionFor, signInAs, storeSession, tabCount, test } from "./session";
 
 const madeUsers: string[] = [];
 test.afterEach(async () => {
@@ -1266,4 +1266,31 @@ test("basics typed in one tab never replace the profile of someone who logs in o
   await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
   await expect(actions(page)).toHaveCount(0);
+});
+
+test("logging in with a resume read but never confirmed opens it for review, and a refresh keeps it", async ({ page }) => {
+  const user = await newUser(page);
+  await page.goto("/#profile");
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  const roles = page.getByRole("button", { name: /^Remove / });
+  await expect(roles.first()).toBeVisible();
+  const read = await roles.count();
+  expect(read).toBeGreaterThan(0);
+
+  const later = await page
+    .context()
+    .browser()!
+    .newContext({ baseURL: new URL(page.url()).origin, viewport: page.viewportSize() });
+  const back = await later.newPage();
+  await back.goto("/");
+  await back.getByRole("button", { name: "Profile", exact: true }).click();
+  await back.getByRole("menuitem", { name: "Log in" }).click();
+  await signInAs(back, user.email);
+  for (let i = 0; i < 2; i++) {
+    await expect(actions(back)).toContainText("Looks right?");
+    await expect(back.getByRole("button", { name: /^Remove / })).toHaveCount(read);
+    await back.reload();
+  }
+  await later.close();
 });
