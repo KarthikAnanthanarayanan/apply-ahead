@@ -1665,7 +1665,9 @@ export default function App() {
                   <button
                     type="button"
                     className="ghost dark"
+                    aria-disabled={saving || undefined}
                     onClick={() => {
+                      if (saving) return;
                       setDraftState(savedDraft);
                       setReviewing(false);
                     }}
@@ -1683,7 +1685,9 @@ export default function App() {
                 <button
                   type="button"
                   className="ghost dark"
+                  aria-disabled={saving || undefined}
                   onClick={() => {
+                    if (saving) return;
                     setDraftState(savedDraft);
                     setFormError("");
                   }}

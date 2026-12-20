@@ -1513,3 +1513,23 @@ test("a resume that finishes after the page gave up on it opens for review, not 
   await expect(page.getByRole("button", { name: /^Remove .*Electrician/ }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
 });
+
+test("Discard does nothing while the profile is being saved", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/profile/confirm", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await actions(page).getByRole("button", { name: "Discard" }).dispatchEvent("click");
+  await page.waitForTimeout(300);
+  await expect(actions(page).getByRole("button", { name: "Discard" })).toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+  release();
+  await expect(page).toHaveURL(/#jobs$/);
+  expect(await savedRoles(token)).toEqual(["Electrician"]);
+});
