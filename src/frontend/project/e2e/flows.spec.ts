@@ -1247,3 +1247,23 @@ test("the menu, Log in, adding the basics and the profile all work from the keyb
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/#jobs$/);
 });
+
+test("basics typed in one tab never replace the profile of someone who logs in on another", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await page.locator("#b-role").fill("Nurse");
+  await page.locator("#b-role").press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toBeVisible();
+  await storeSession(other, session);
+  await other.reload();
+  await expect(page.getByRole("heading", { name: "Contact" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
+  await expect(actions(page)).toHaveCount(0);
+});

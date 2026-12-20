@@ -986,7 +986,7 @@ export default function App() {
   }, [authReady, userId, token, accountAsk, resetSignedOut, keepNeedsProfile, showToast]);
 
   useEffect(() => {
-    if (!accountLoaded) return;
+    if (!accountLoaded || accountLoadedFor.current !== userId) return;
     const unsaved = reviewing || draftChanged(draft, savedDraft);
     writeStored("session", DRAFT_KEY, unsaved ? JSON.stringify({ userId, draft, reviewing } satisfies KeptDraft) : null);
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
