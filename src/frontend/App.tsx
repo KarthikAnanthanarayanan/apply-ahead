@@ -1050,10 +1050,15 @@ export default function App() {
         }
         writeStored("session", UPLOAD_KEY, "reading");
         let status: ResumeStatus | null = null;
+        let missed = 0;
         for (let poll = 0; poll < 120; poll++) {
           await wait(1500);
           if (run !== uploadRun.current) return;
-          status = await fetchLatestResume(accessToken);
+          const current = await currentSession().catch(() => null);
+          status = await fetchLatestResume(current?.access_token ?? accessToken).catch((err: unknown) => {
+            if (++missed === 5) throw err;
+            return null;
+          });
           if (status && status.status !== "parsing") break;
         }
         if (run !== uploadRun.current) return;

@@ -20,6 +20,7 @@ async function matchedUser(page: Page): Promise<{ id: string; email: string; tok
   return user;
 }
 
+const overflow = async (page: Page) => (await page.evaluate(() => document.documentElement.scrollWidth)) - page.viewportSize()!.width;
 const card = (page: Page) => page.locator("article.job").first();
 const tabNamed = (page: Page, name: string) => page.getByRole("tab", { name: new RegExp(`^${name}`) });
 
@@ -495,7 +496,7 @@ test("double clicking Save sends the profile once, and a failed save keeps the e
 
 test("very long and empty fields are refused with a reason or saved, and never break the page", async ({ page }) => {
   await matchedUser(page);
-  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const wide = () => overflow(page);
   await page.goto("/#profile");
   await page.locator("#c-name").fill("N".repeat(70_000));
   await actions(page).getByRole("button", { name: "Save and rescore" }).click();
@@ -630,7 +631,7 @@ test("a job with no company, location, pay, type or link still shows its title, 
   await expect(first.getByRole("link")).toHaveCount(0);
   await expect(first.locator(".co")).toHaveCount(0);
   await expect(first).not.toContainText(/null|undefined|NaN/);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
 });
 
 test("a file that can't be a resume is refused at once with the reason, and nothing is sent", async ({ page }) => {
@@ -880,4 +881,79 @@ test("everything on Jobs works from the keyboard, focus is always visible, and d
   await page.keyboard.press("Escape");
   await expect(tailorDialog(page)).toHaveCount(0);
   await expect(tailor).toBeFocused();
+});
+
+test("a resume still opens for review when checks on it drop out or the session is renewed meanwhile", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  await expect(chooseFile(page)).toBeAttached();
+  let checks = 0;
+  await page.route(/\/api\/resume$/, (route) => {
+    if (route.request().method() !== "GET") return route.fallback();
+    checks++;
+    return checks <= 3 ? route.abort() : route.fallback();
+  });
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  expect(checks).toBeGreaterThan(3);
+});
+
+test("an upload that can't be sent, or whose reading can't be followed, says so and leaves the page ready", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const file = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  await page.route(/\/api\/resume$/, (route) => route.abort());
+  await chooseFile(page).setInputFiles(file);
+  await expect(page.getByRole("status").filter({ hasText: /reach|connection|offline|wrong/i })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.unrouteAll();
+  await page.route(/\/api\/resume$/, (route) =>
+    route.request().method() === "GET" ? route.fulfill(failing(500, "Something went wrong. Please try again.")) : route.fallback(),
+  );
+  await chooseFile(page).setInputFiles(file);
+  await expect(toastSaying(page, "Something went wrong. Please try again.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.unrouteAll();
+  await chooseFile(page).setInputFiles(file);
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+});
+
+test("someone with no strong matches is told what to do, and Edit profile takes them there", async ({ page }) => {
+  await matchedUser(page);
+  await page.route(/\/api\/jobs\/yours/, (route) => route.fulfill({ json: { matches: [], nextCursor: null, total: 0 } }));
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "No strong matches yet" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit profile" }).click();
+  await expect(page.getByRole("heading", { name: "Contact" })).toBeVisible();
+});
+
+test("every address opens its own screen signed out, after a refresh, and with Back and Forward", async ({ page }) => {
+  const screens = [
+    ["/#jobs", () => card(page)],
+    ["/#how", () => page.getByRole("heading", { level: 1 })],
+    ["/#profile", () => page.getByRole("button", { name: /No resume handy/ })],
+    ["/#privacy", () => page.getByRole("heading", { name: /Privacy/ }).first()],
+  ] as const;
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  for (const [address, shown] of screens) {
+    await page.goto(address);
+    await expect(shown()).toBeVisible();
+    await page.reload();
+    await expect(shown()).toBeVisible();
+    expect(new URL(page.url()).hash || "#jobs").toBe(address.slice(1));
+  }
+  for (const [address, shown] of [...screens].reverse().slice(1)) {
+    await page.goBack();
+    await expect.poll(() => new URL(page.url()).hash).toBe(address.slice(1));
+    await expect(shown()).toBeVisible();
+  }
+  for (const [address, shown] of screens.slice(1)) {
+    await page.goForward();
+    await expect.poll(() => new URL(page.url()).hash).toBe(address.slice(1));
+    await expect(shown()).toBeVisible();
+  }
+  await page.goto("/#nonsense");
+  await expect(card(page)).toBeVisible();
+  expect(errors).toEqual([]);
 });
