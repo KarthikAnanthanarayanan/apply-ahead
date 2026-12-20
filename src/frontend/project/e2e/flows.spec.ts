@@ -1002,3 +1002,50 @@ test.describe("the smallest phone and the touch targets", () => {
     await check("Profile");
   });
 });
+
+test("a search with punctuation finds a visitor's applied jobs, by the start of each word", async ({ page }) => {
+  const jobs = [jobLike({}), jobLike({ jobId: "00000000-0000-4000-8000-000000000002", title: "Smart Meter Installer", company: "Beta" })];
+  await page.route("**/api/jobs/more*", (route) => route.fulfill({ json: feedOf(jobs) }));
+  await page.goto("/");
+  for (const title of ["Electrician", "Smart Meter Installer"]) {
+    const opened = page.context().waitForEvent("page");
+    await cards(page)
+      .filter({ hasText: title })
+      .getByRole("link", { name: /^Apply/ })
+      .click();
+    await (await opened).close();
+    await page.bringToFront();
+    await expect(cards(page).filter({ hasText: title })).toHaveCount(0);
+  }
+  await tabNamed(page, "Applied").click();
+  for (const [words, found] of [
+    ["electrician, acme", ["Electrician"]],
+    ["art", []],
+    ["meter/beta", ["Smart Meter Installer"]],
+  ] as const) {
+    await searchBox(page).fill(words);
+    await searchBox(page).press("Enter");
+    await expect(cards(page).locator("h3")).toHaveText([...found]);
+    await expect.poll(() => tabCount(page, "clicked")).toBe(found.length);
+  }
+});
+
+test("applying to a job found by a search with punctuation moves the counts", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const searched = page.waitForResponse(/\/api\/jobs\/yours\?.*q=electrician/);
+  await searchBox(page).fill("electrician,");
+  await searchBox(page).press("Enter");
+  const { counts } = (await (await searched).json()) as { counts: { yours: number } };
+  await expect.poll(() => tabCount(page, "yours")).toBe(counts.yours);
+  const before = await tabCount(page, "yours");
+  const opened = page.context().waitForEvent("page");
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  expect(await tabCount(page, "yours")).toBe(before - 1);
+});
