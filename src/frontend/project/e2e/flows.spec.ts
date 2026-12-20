@@ -88,3 +88,58 @@ test("when a signed-in user's account can't be loaded, Jobs and the profile say 
   await expect(card(page)).toBeVisible();
   await expect(tabNamed(page, "Yours")).toHaveAttribute("aria-selected", "true");
 });
+
+const searchBox = (page: Page) => page.getByRole("searchbox", { name: /Search by role or company/ });
+
+async function searchAndFilter(page: Page) {
+  await expect(card(page)).toBeVisible();
+  await searchBox(page).fill("electrician");
+  await searchBox(page).press("Enter");
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByRole("group", { name: "Job type" }).getByRole("button", { name: "Full-time" }).click();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+}
+
+async function expectSearchAndFilter(page: Page) {
+  await expect(searchBox(page)).toHaveValue("electrician");
+  await expect(page.getByRole("button", { name: "Filters, 1 on" })).toBeVisible();
+}
+
+test("a refresh keeps a visitor's tab, search and filters", async ({ page }) => {
+  await page.goto("/");
+  await searchAndFilter(page);
+  await tabNamed(page, "Applied").click();
+  await page.reload();
+  await expect(tabNamed(page, "Applied")).toHaveAttribute("aria-selected", "true");
+  await expectSearchAndFilter(page);
+  await tabNamed(page, "More roles").click();
+  await page.reload();
+  await expect(tabNamed(page, "More roles")).toHaveAttribute("aria-selected", "true");
+  await expectSearchAndFilter(page);
+  await expect(card(page).locator("h3")).toContainText(/electrician/i);
+  await expect(card(page)).toContainText("Full-time");
+});
+
+test("a refresh keeps a signed-in user's tab, search, filters and the Tailor dialog they had open", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await searchAndFilter(page);
+  for (const name of ["Applied", "More roles", "Yours"]) {
+    await tabNamed(page, name).click();
+    await page.reload();
+    await expect(tabNamed(page, name)).toHaveAttribute("aria-selected", "true");
+    await expectSearchAndFilter(page);
+  }
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+});

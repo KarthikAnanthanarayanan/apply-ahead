@@ -252,6 +252,9 @@ const isoNow = () => new Date().toISOString();
 
 const SEEN_KEY = "applyahead.seen";
 const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
+const JOBS_VIEW_KEY = "applyahead:jobsView";
+
+type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
 
 export default function App() {
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
@@ -304,11 +307,12 @@ export default function App() {
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogClosing, setDialogClosing] = useState(false);
-  const [tab, setTab] = useState<Tab>(accountLoaded ? "more" : "yours");
+  const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
+  const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
   const [tabFor, setTabFor] = useState<boolean | null>(null);
-  const [query, setQueryText] = useState("");
-  const [searchWords, setSearchWords] = useState(""); // the keywords the lists are filtered by: the box's, once Enter is pressed
-  const [filters, setFilters] = useState<Filters>(NO_FILTERS); // not saved: a reload starts with none on
+  const [query, setQueryText] = useState(keptView?.words ?? "");
+  const [searchWords, setSearchWords] = useState(keptView?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
+  const [filters, setFilters] = useState<Filters>(keptView?.filters ?? NO_FILTERS);
   const [stats, setStats] = useState<Stats | null>(null);
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
@@ -508,8 +512,11 @@ export default function App() {
 
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
-    setTab(ready ? "yours" : "more");
+    if (tabFor !== null || keptView?.ready !== ready) setTab(ready ? "yours" : "more");
   }
+  useEffect(() => {
+    if (accountLoaded) writeStored("session", JOBS_VIEW_KEY, JSON.stringify({ ready, tab, words: searchWords, filters }));
+  }, [accountLoaded, ready, tab, searchWords, filters]);
 
   // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
   const search = useMemo(

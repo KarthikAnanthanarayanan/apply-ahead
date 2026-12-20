@@ -2,7 +2,6 @@ import type { EmploymentType, Job, WorkMode } from "../../api/jobs";
 import { WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 
 // Filters only hide jobs: they never change a score, since where or how someone works is their call, not the match's.
-// They aren't saved: a reload starts with none on.
 export const STATE_CODES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
 type StateCode = (typeof STATE_CODES)[number];
 const STATE_NAMES: Record<StateCode, string> = {

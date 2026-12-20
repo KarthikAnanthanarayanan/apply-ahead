@@ -444,7 +444,7 @@ test("Apply and Move back move a job between Yours, More roles and Applied at on
   expect(await counts()).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
   await saved;
   await page.reload();
-  await searchFor(page, "electrician");
+  await expect(page.getByRole("searchbox", { name: /Search by role or company/ })).toHaveValue("electrician");
   await expect.poll(counts).toEqual({ ...before, yours: before.yours - 1, applied: 1 });
 
   // From More roles, and moved back from Applied.

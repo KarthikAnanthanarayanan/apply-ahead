@@ -4,11 +4,13 @@ import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
 import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
+import { readStored, writeStored } from "../../lib/storage";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 import { TailorDialog, tailoredAi, tailoredJobs, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;
+const TAILORING_KEY = "applyahead:tailoring";
 
 // Cards already shown once, so showing them again (a tab switched back, a list redrawn) doesn't replay their entrance.
 // Cleared when the scores change.
@@ -115,7 +117,12 @@ export const JobCard = memo(function JobCard({
             : "2+ months ago";
   const applied = appliedOn !== null;
   const tailorButton = useRef<HTMLButtonElement>(null);
-  const [tailoring, setTailoring] = useState(false);
+  const [tailoring, setTailoring] = useState(() => !!tailor && readStored("session", TAILORING_KEY) === job.jobId);
+  useEffect(() => {
+    if (!tailoring) return;
+    writeStored("session", TAILORING_KEY, job.jobId);
+    return () => writeStored("session", TAILORING_KEY, null);
+  }, [tailoring, job.jobId]);
   const [tailoredIn, setTailoredIn] = useState(() => tailoredAi(job));
   const closeTailor = useCallback(() => {
     setTailoring(false);
