@@ -1373,3 +1373,24 @@ test("Yours never says there are no matches when they were got ready while anoth
   await expect(page.getByRole("img", { name: /Match score/ }).first()).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { wrong?: boolean }).wrong)).toBeUndefined();
 });
+
+test("signing out clears the search and filters, so the next person starts with none", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/");
+  await searchAndFilter(page);
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await expect(card(page)).toBeVisible();
+    await expect(searchBox(page)).toHaveValue("");
+    await expect(page.getByRole("button", { name: "Filters", exact: true })).toBeVisible();
+    await page.reload();
+  }
+});

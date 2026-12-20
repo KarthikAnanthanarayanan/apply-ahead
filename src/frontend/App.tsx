@@ -943,6 +943,9 @@ export default function App() {
     setReviewing(false);
     setDraftState(blankDraft);
     setSavedDraft(blankDraft);
+    setQueryText("");
+    setSearchWords("");
+    setFilters(NO_FILTERS);
     keepNeedsProfile(false);
   }, [keepNeedsProfile]);
 
