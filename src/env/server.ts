@@ -9,7 +9,7 @@ dotenv.config({ path: envFile, quiet: true });
 
 appEnv === "production" ? assertProductionSettings(process.env) : assertLocalSettings(process.env);
 
-// keys required by 
+// keys required by
 const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requireEnv(
   "GEMINI_API_KEY",
   "GEMINI_MODEL",

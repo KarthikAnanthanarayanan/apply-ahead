@@ -12,7 +12,7 @@ export interface Education {
 
 // CONTACT
 export const CONTACT_FIELDS = ["name", "phone", "email", "location", "linkedin", "github", "website"] as const;
-export type Contact = Partial<Record<(typeof CONTACT_FIELDS)[number], string | null>>; 
+export type Contact = Partial<Record<(typeof CONTACT_FIELDS)[number], string | null>>;
 
 // EXPERIENCE
 export interface ProfileRole {
@@ -34,7 +34,7 @@ export interface ProfileProject {
 export interface ConfirmedProfile {
   wanted_roles: string[]; // 1-5
   level: Level;
-  years_experience: number | null; 
+  years_experience: number | null;
   skills: string[];
   education: Education[];
   experience: ProfileRole[];

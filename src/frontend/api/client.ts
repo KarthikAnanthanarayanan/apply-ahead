@@ -3,11 +3,11 @@ import { config } from "../lib/config";
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 
 export async function request<T>(
-  path: string,                   // "/api/profile"
-  token: string | null = null,    // "eyJhbGciOiJFUzI1NiIs..." or null
-  method = "GET",                 // "GET", "POST", "PUT", "DELETE"
-  body?: FormData | object,       // FormData with the resume file, or { jobId: "..." }
-  keepalive = false,              // finish sending this request even if a user closes page
+  path: string, // "/api/profile"
+  token: string | null = null, // "eyJhbGciOiJFUzI1NiIs..." or null
+  method = "GET", // "GET", "POST", "PUT", "DELETE"
+  body?: FormData | object, // FormData with the resume file, or { jobId: "..." }
+  keepalive = false, // finish sending this request even if a user closes page
 ): Promise<T> {
   const isForm = body instanceof FormData;
   const headers: Record<string, string> = {};

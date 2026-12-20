@@ -1,7 +1,7 @@
 import { request } from "./client";
 import type { Contact, Education, Level, ProfileProject, ProfileRole } from "./profile";
 
-// PROFILE THAT GEMINI PARSES FROM RESUME 
+// PROFILE THAT GEMINI PARSES FROM RESUME
 export interface ResumeProfile {
   level: Level;
   suggested_roles: string[];
