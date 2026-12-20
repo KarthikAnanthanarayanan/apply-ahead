@@ -23,6 +23,7 @@ import { initialsOf } from "./project/lib/format";
 import { prefersReducedMotion, wait } from "./project/lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
+import { trapTab } from "./lib/trapTab";
 import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
 import { JobsPage, SkeletonRows, type Tab } from "./pages/JobsPage";
 
@@ -1679,22 +1680,7 @@ export default function App() {
                 void closeDialog();
                 return;
               }
-              if (event.key !== "Tab") return;
-              const focusable = [
-                ...event.currentTarget.querySelectorAll<HTMLElement>(
-                  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])',
-                ),
-              ];
-              if (focusable.length === 0) return;
-              const first = focusable[0]!;
-              const last = focusable[focusable.length - 1]!;
-              if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
-                event.preventDefault();
-                last.focus();
-              } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-              }
+              trapTab(event);
             }}
           >
             <div id="modal-body">

@@ -127,12 +127,12 @@ export const JobCard = memo(function JobCard({
   const [tailoredIn, setTailoredIn] = useState(() => tailoredAi(job));
   const closeTailor = useCallback(() => {
     setTailoring(false);
-    tailorButton.current?.focus();
+    tailorButton.current?.focus({ preventScroll: true });
   }, []);
   const undoTailor = () => {
     tailoredJobs.set(job.jobId, null);
     setTailoredIn(null);
-    tailorButton.current?.focus();
+    tailorButton.current?.focus({ preventScroll: true });
     request(`/tailor/${encodeURIComponent(job.jobId)}`, tailor!.token, "DELETE").then(
       () => tailor!.toast("Tailoring undone."),
       (err: unknown) => {

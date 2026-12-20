@@ -196,7 +196,7 @@ describe("JobCard's Tailor", () => {
     expect(await screen.findByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
   });
 
-  it("opens the dialog with the prompt, the lift and real links, and after a pick offers Apply", async () => {
+  it("opens the dialog with the prompt and real links, and after a pick offers Apply", async () => {
     const onApply = vi.fn();
     renderCard(false, MATCH, null, session, onApply);
     fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
@@ -208,7 +208,7 @@ describe("JobCard's Tailor", () => {
     expect(chatgpt.getAttribute("target")).toBe("_blank");
     expect(chatgpt.getAttribute("rel")).toBe("noopener");
     expect(screen.getByRole("link", { name: "Claude, opens with your prompt in a new tab" }).getAttribute("href")).toBe(LINKS.claude);
-    expect(screen.getByRole("img", { name: "Tailoring lifts this match from 82 to 88" })).toBeTruthy();
+    expect(screen.queryByText("88")).toBeNull();
     expect(document.querySelector("pre")).toBeNull(); // the prompt isn't shown, only opened
 
     fireEvent.click(chatgpt);
@@ -224,15 +224,14 @@ describe("JobCard's Tailor", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("marks a prompt too long for a link to paste, and shows no rings without a lift", async () => {
+  it("marks a prompt too long for a link to paste", async () => {
     answer = {
       prompt: PROMPT,
       links: { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", prefilled: false },
     };
-    renderCard(false, { ...MATCH, matchScore: 99 }, null, session);
+    renderCard(false, MATCH, null, session);
     fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
     const claude = await screen.findByRole("link", { name: "Claude: your prompt is copied, paste it in the new tab" });
-    expect(screen.queryByRole("img", { name: /Tailoring lifts/ })).toBeNull();
     fireEvent.click(claude);
     expect(session.toast).toHaveBeenCalledWith("Prompt copied. Paste it in Claude.");
   });

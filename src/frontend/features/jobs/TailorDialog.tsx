@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { errorMessage, request } from "../../api/client";
 import type { Job } from "../../api/jobs";
-import { isMatch, type Match } from "../../api/matches";
+import type { Match } from "../../api/matches";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
+import { trapTab } from "../../lib/trapTab";
 import { webLink } from "../../lib/webLink";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 
@@ -26,10 +27,7 @@ export const tailoredJobs = new Map<string, Ai | null>();
 // Jobs whose picture has played: it plays on the dialog's first opening only.
 const playedJobs = new Set<string>();
 
-const CIRCUMFERENCE = 188.5;
-
-// Tailor your resume: a picture (the score now and tailored when tailoring lifts it, the resume being rewritten when
-// there's no score), and the AIs to open the prompt in. A picked AI's link opens it in a new tab (a real link, so it's
+// Tailor your resume: a picture (the resume being rewritten), and the AIs to open the prompt in. A picked AI's link opens it in a new tab (a real link, so it's
 // never blocked) and copies the prompt as a spare; half a second later the dialog says where it opened, with Apply under
 // it.
 export function TailorDialog({
@@ -42,12 +40,13 @@ export function TailorDialog({
   job: Job | Match;
   session: TailorSession;
   onClose: () => void;
-  onSent: (ai: Ai) => void;
+  onSent: (ai: Ai | null) => void;
   onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [tailored, setTailored] = useState<Tailored | null>(null);
   const [error, setError] = useState("");
+  const [tries, setTries] = useState(0);
   const [sentTo, setSentTo] = useState<Ai | null>(() => tailoredAi(job));
   const [picking, setPicking] = useState(false); // Change: the AIs again
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -61,11 +60,11 @@ export function TailorDialog({
     return () => {
       on = false;
     };
-  }, [job.jobId, session.token]);
+  }, [job.jobId, session.token, tries]);
 
   // Focus moves into the dialog as it opens; Escape closes it.
   useEffect(() => {
-    const focus = setTimeout(() => box.current?.focus(), 30);
+    const focus = setTimeout(() => box.current?.focus({ preventScroll: true }), 30);
     const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", closeOnEscape);
     return () => {
@@ -82,21 +81,26 @@ export function TailorDialog({
   const pick = (ai: Ai) => {
     if (!tailored) return;
     copyNow(tailored.prompt);
-    void request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, session.token, "POST").catch(() => {});
+    const before = tailoredAi(job);
+    tailoredJobs.set(job.jobId, ai);
+    onSent(ai);
+    request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, session.token, "POST").catch((err: unknown) => {
+      if (tailoredJobs.get(job.jobId) !== ai) return;
+      timers.current.forEach(clearTimeout);
+      tailoredJobs.set(job.jobId, before);
+      setSentTo(before);
+      onSent(before);
+      session.toast(`This job couldn’t be marked Tailored. ${errorMessage(err)}`);
+    });
     session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
     timers.current.push(
       setTimeout(() => {
-        tailoredJobs.set(job.jobId, ai);
         setSentTo(ai);
         setPicking(false);
-        onSent(ai);
       }, 500),
     );
   };
 
-  // A resume written for the job is assumed to lift its match by 6, up to 99: a modest estimate, the same for every job.
-  const score = isMatch(job) ? job.matchScore : null;
-  const tailoredScore = score === null ? null : Math.min(99, score + 6);
   const [still] = useState(() => !!sentTo || playedJobs.has(job.jobId) || prefersReducedMotion()); // the picture plays once
   useEffect(() => {
     playedJobs.add(job.jobId);
@@ -116,23 +120,32 @@ export function TailorDialog({
   );
   return (
     <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <div ref={box} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1}>
+      <div ref={box} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1} onKeyDown={trapTab}>
         <div id="modal-body">
           <button type="button" className="ibtn tl-x" aria-label="Close" onClick={onClose}>
             <CrossIcon />
           </button>
           <div className="tl-hero">
-            {score !== null && tailoredScore! > score ? (
-              <Lift score={score} tailored={tailoredScore!} still={still} />
-            ) : (
-              <ResumePicture still={still} />
-            )}
+            <ResumePicture still={still} />
           </div>
           <div className="tl-head">
             <h2 id="tl-h">Tailor your resume</h2>
           </div>
-          {error && <p role="alert">{error}</p>}
-          {sentTo && !picking ? (
+          {error && !tailored && !(sentTo && !picking) ? (
+            <div className="tl-sent">
+              <p role="alert">{error}</p>
+              <button
+                type="button"
+                className="choose"
+                onClick={() => {
+                  setError("");
+                  setTries((n) => n + 1);
+                }}
+              >
+                Try again
+              </button>
+            </div>
+          ) : sentTo && !picking ? (
             <div className="tl-sent">
               <div className="tl-sent-row">
                 <TickIcon />
@@ -197,70 +210,7 @@ export function tailoredAi(job: Job): Ai | null {
   return job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null;
 }
 
-// The score now and tailored, side by side. On the dialog's first opening for the job the tailored ring sweeps from the
-// score to its own (1100ms after 200ms) while its number counts up with it, then three sparkles burst from it; with
-// reduced motion, or opened again, it's still.
-function Lift({ score, tailored, still }: { score: number; tailored: number; still: boolean }) {
-  const [shown, setShown] = useState(still ? tailored : score);
-  useEffect(() => {
-    if (still) return;
-    const raf = { id: 0 };
-    const start = performance.now();
-    raf.id = requestAnimationFrame((now) => countLift(now, start, score, tailored, setShown, raf));
-    return () => cancelAnimationFrame(raf.id);
-  }, [still, score, tailored]);
-  return (
-    <div className={`tl-lift${still ? " still" : ""}`} role="img" aria-label={`Tailoring lifts this match from ${score} to ${tailored}`}>
-      <span className="tl-step">
-        <Ring className="tl-r-now" shown={score} style={{ strokeDashoffset: offset(score) }} />
-        <i>now</i>
-      </span>
-      <LiftArrowIcon />
-      <span className="tl-step">
-        <Ring className="tl-r-new" shown={shown} style={{ "--to": offset(tailored) } as CSSProperties}>
-          <i className="tl-spark" aria-hidden="true" />
-          <i className="tl-spark" aria-hidden="true" />
-          <i className="tl-spark" aria-hidden="true" />
-        </Ring>
-        <i>tailored</i>
-      </span>
-    </div>
-  );
-}
-
-function countLift(now: number, start: number, from: number, to: number, setShown: (n: number) => void, raf: { id: number }) {
-  const k = Math.min(1, Math.max(0, (now - start - 200) / 1100));
-  setShown(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 4))));
-  if (k < 1) raf.id = requestAnimationFrame((t) => countLift(t, start, from, to, setShown, raf));
-}
-
-const offset = (score: number) => (CIRCUMFERENCE * (1 - score / 100)).toFixed(1);
-
-function Ring({ className, shown, style, children }: { className: string; shown: number; style: CSSProperties; children?: ReactNode }) {
-  return (
-    <span className={`tl-ring ${className}`}>
-      <svg viewBox="0 0 72 72" aria-hidden="true">
-        <circle cx="36" cy="36" r="30" fill="none" strokeWidth="7" />
-        <circle
-          className="tl-arc"
-          cx="36"
-          cy="36"
-          r="30"
-          fill="none"
-          strokeWidth="7"
-          strokeLinecap="round"
-          strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-          transform="rotate(-90 36 36)"
-          style={style}
-        />
-      </svg>
-      <b>{shown}</b>
-      {children}
-    </span>
-  );
-}
-
-// A job with no score to lift (More roles): the resume itself, plain before and written for this job after.
+// The resume itself, plain before and written for this job after.
 function ResumePicture({ still }: { still: boolean }) {
   return (
     <div className={`tl-doc${still ? " still" : ""}`} aria-hidden="true">

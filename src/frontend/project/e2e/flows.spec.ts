@@ -714,3 +714,170 @@ test("Back from Google's page leaves the Log in button working", async ({ page }
   await google.click();
   await expect(page).toHaveTitle("Google");
 });
+
+const failing = (status: number, error: string) => ({ status, contentType: "application/json", body: JSON.stringify({ error }) });
+const toastSaying = (page: Page, text: string | RegExp) => page.getByRole("status").filter({ hasText: text });
+const tailorDialog = (page: Page) => page.getByRole("dialog", { name: "Tailor your resume" });
+
+test("when Tailor can't be loaded, saved or undone, it says why, the job goes back as it was and can be tried again", async ({ page }) => {
+  await matchedUser(page);
+  await page.route(/\/api\/tailor\//, (route) => route.fulfill(failing(500, "Something went wrong. Please try again.")));
+  await page.goto("/");
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  const dialog = tailorDialog(page);
+  await expect(dialog.getByRole("alert")).toHaveText("Something went wrong. Please try again.");
+  await page.unrouteAll();
+  await page.route(/\/api\/tailor\/[^/]+\/(claude|chatgpt)$/, (route) =>
+    route.fulfill(failing(429, "Too many tailor requests. Try again later.")),
+  );
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  let opened = page.context().waitForEvent("page");
+  await dialog.getByRole("link", { name: /^Claude/ }).click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect(toastSaying(page, "Too many tailor requests. Try again later.")).toBeVisible();
+  await page.waitForTimeout(700);
+  await expect(dialog.getByRole("link", { name: /^Claude/ })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(card(page).getByRole("button", { name: /^Tailor your resume for/ })).toBeVisible();
+
+  await page.unrouteAll();
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  opened = page.context().waitForEvent("page");
+  const saved = page.waitForResponse((response) => response.request().method() === "POST" && /\/tailor\//.test(response.url()));
+  await dialog.getByRole("link", { name: /^ChatGPT/ }).click();
+  await (await opened).close();
+  await page.bringToFront();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(card(page).getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+  expect((await saved).ok()).toBe(true);
+  await page.route(/\/api\/tailor\//, (route) => route.fulfill(failing(500, "Something went wrong. Please try again.")));
+  await card(page)
+    .getByRole("button", { name: /^Undo tailor/ })
+    .click();
+  await expect(toastSaying(page, "Something went wrong. Please try again.")).toBeVisible();
+  await expect(card(page).getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
+});
+
+test("Apply and Tailor change only their own card, keep the scroll position and don't move the page behind a dialog", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await tabNamed(page, "More roles").click();
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(15);
+  await cards(page).nth(8).scrollIntoViewIfNeeded();
+  await page.waitForTimeout(800);
+  const jobId = (await cards(page).nth(8).getAttribute("data-id"))!;
+  const target = page.locator(`article.job[data-id="${jobId}"]`);
+  await page.evaluate((id) => {
+    const changed = ((window as unknown as { changed: Set<string> }).changed = new Set<string>());
+    for (const el of document.querySelectorAll<HTMLElement>("article.job")) {
+      if (el.dataset.id === id) continue;
+      new MutationObserver(() => changed.add(el.dataset.id!)).observe(el, { subtree: true, childList: true, characterData: true });
+    }
+  }, jobId);
+  const place = () =>
+    target.evaluate((el) => [window.scrollY, Math.round(el.getBoundingClientRect().left), Math.round(el.getBoundingClientRect().top)]);
+  const before = await place();
+  await target.getByRole("button", { name: /^Tailor your resume for/ }).click();
+  await expect(tailorDialog(page)).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(await place()).toEqual(before);
+  await page.keyboard.press("Escape");
+  await expect(tailorDialog(page)).toHaveCount(0);
+  expect(await place()).toEqual(before);
+
+  const sent: string[] = [];
+  page.on("request", (request) => request.method() === "POST" && request.url().endsWith("/applied") && sent.push(request.url()));
+  const tabs: Page[] = [];
+  page.context().on("page", (opened) => tabs.push(opened));
+  const applied = await tabCount(page, "clicked");
+  await target.getByRole("link", { name: /^Apply/ }).dblclick();
+  await expect.poll(() => tabs.length).toBeGreaterThan(0);
+  await page.bringToFront();
+  await expect(target).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(before[0]);
+  expect(await page.evaluate(() => [...(window as unknown as { changed: Set<string> }).changed])).toEqual([]);
+  expect(sent).toHaveLength(1);
+  expect(await tabCount(page, "clicked")).toBe(applied + 1);
+  for (const opened of tabs) await opened.close();
+});
+
+test("a Move back that fails puts the job back in Applied and says why; too many requests says so too", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  await page.goto("/");
+  const jobId = (await card(page).getAttribute("data-id"))!;
+  await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
+  await page.reload();
+  await tabNamed(page, "Applied").click();
+  await page.route("**/api/jobs/*/applied", (route) => route.fulfill(failing(429, "Too many apply requests. Try again later.")));
+  await page
+    .locator(`article.job[data-id="${jobId}"]`)
+    .getByRole("button", { name: /^Move back/ })
+    .dblclick();
+  await expect(toastSaying(page, "Too many apply requests. Try again later.")).toBeVisible();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  expect(await tabCount(page, "clicked")).toBe(1);
+});
+
+test("when there are too many requests the list says so, and Try again loads it", async ({ page }) => {
+  await page.route("**/api/jobs/more*", (route) => route.fulfill(failing(429, "Too many requests. Try again later.")));
+  await page.goto("/");
+  await expect(page.getByText(/Too many .*requests/)).toBeVisible();
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(card(page)).toBeVisible();
+});
+
+test("everything on Jobs works from the keyboard, focus is always visible, and dialogs keep it inside until Escape", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const focused = () =>
+    page.evaluate(() => {
+      const el = document.activeElement as HTMLElement;
+      const style = getComputedStyle(el);
+      const search = el.tagName === "INPUT" && el.closest(".search");
+      const ringed = search
+        ? getComputedStyle(search, "::after").opacity !== "0"
+        : style.outlineStyle !== "none" && parseFloat(style.outlineWidth) > 0;
+      return {
+        name: (el.getAttribute("aria-label") ?? el.innerText ?? "").replace(/\s+/g, " ").trim(),
+        tag: el.tagName,
+        ringed,
+      };
+    });
+  const reached: string[] = [];
+  for (let i = 0; i < 24; i++) {
+    await page.keyboard.press("Tab");
+    const at = await focused();
+    if (at.tag === "BODY") break;
+    reached.push(at.name);
+    await expect.poll(async () => (await focused()).ringed, `${at.tag} ${at.name}`).toBe(true);
+  }
+  for (const wanted of [/ApplyAhead/, /Yours/, /^Tailor/, /^Apply/])
+    expect(
+      reached.some((name) => wanted.test(name)),
+      `${wanted} in ${reached.join(" | ")}`,
+    ).toBe(true);
+
+  await tabNamed(page, "Yours").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(tabNamed(page, "More roles")).toHaveAttribute("aria-selected", "true");
+  await expect(card(page)).toBeVisible();
+  const tailor = card(page).getByRole("button", { name: /^Tailor your resume for/ });
+  await tailor.focus();
+  await page.keyboard.press("Enter");
+  await expect(tailorDialog(page).getByRole("link", { name: /^Claude/ })).toBeVisible();
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press(i < 5 ? "Tab" : "Shift+Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(tailorDialog(page)).toHaveCount(0);
+  await expect(tailor).toBeFocused();
+});

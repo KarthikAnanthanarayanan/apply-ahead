@@ -15,7 +15,6 @@ export type Tab = "yours" | "more" | "clicked";
 export const TABS: Tab[] = ["yours", "more", "clicked"];
 
 const PHONE_MAX_PX = 420; // narrower than this, the search prompt is short so it never truncates
-const INTERVIEW_RATE = 78;
 
 interface Search {
   query: string; // what's in the box
@@ -24,8 +23,6 @@ interface Search {
   runNow: () => void;
   clear: () => void;
 }
-
-let statRuns = 0;
 
 export function JobsPage(props: {
   ready: boolean; // a confirmed profile
@@ -138,7 +135,7 @@ export function JobsPage(props: {
               <TypingHeadline id="up-h" className="title" lines={lines} state={lineState} settle />
               <p className="lede">
                 <span className="lede-rest">
-                  <u>Less saturated</u> jobs scored against your profile helped <StatPop /> of users land an interview.
+                  <u>Less saturated</u> jobs scored against your profile.
                 </span>
               </p>
               <div className="cta-row">
@@ -522,51 +519,4 @@ function setPanelOpen(
   setPanel(next ? "opening" : "closing");
   // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
   timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);
-}
-
-// The one number in the pitch counts up from 0 each time the Jobs page opens, once it's on screen (and, the first
-// time, once the intro has finished), then lands with a small pop.
-function StatPop() {
-  const el = useRef<HTMLElement>(null);
-  const [shown, setShown] = useState(INTERVIEW_RATE);
-  useEffect(() => {
-    if (prefersReducedMotion()) return;
-    // On the first visit it waits for the intro to finish, so it isn't missed.
-    const wait = performance.now() + (statRuns++ === 0 ? 2400 : 600);
-    const count = { start: 0, raf: 0 };
-    count.raf = requestAnimationFrame((now) => statFrame(now, wait, el, setShown, count));
-    return () => cancelAnimationFrame(count.raf);
-  }, []);
-  return (
-    <strong ref={el} className="stat-pop">
-      {shown}%
-    </strong>
-  );
-}
-
-function statFrame(
-  now: number,
-  wait: number,
-  el: RefObject<HTMLElement | null>,
-  setShown: (n: number) => void,
-  count: { start: number; raf: number },
-) {
-  const node = el.current;
-  if (!node) return;
-  if (!count.start) {
-    const box = node.getBoundingClientRect();
-    if (now < wait || document.hidden || box.bottom < 0 || box.top > window.innerHeight) {
-      count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
-      return;
-    }
-    count.start = now;
-  }
-  const k = Math.min(1, (now - count.start) / 1700);
-  setShown(Math.round(INTERVIEW_RATE * (1 - Math.pow(1 - k, 3))));
-  if (k < 1) count.raf = requestAnimationFrame((t) => statFrame(t, wait, el, setShown, count));
-  else
-    node.animate([{ transform: "scale(1)" }, { transform: "scale(1.2)" }, { transform: "scale(1)" }], {
-      duration: 560,
-      easing: "cubic-bezier(.22,1,.36,1)",
-    });
 }
