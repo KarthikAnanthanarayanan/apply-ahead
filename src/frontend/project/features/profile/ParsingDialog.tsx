@@ -4,7 +4,6 @@ import { countFormatter } from "../../lib/format";
 
 export interface ParsingState {
   kind: "parsing";
-  file: string;
   step: number;
 }
 
@@ -33,7 +32,6 @@ export function ParsingDialog({ state, employers }: { state: ParsingState; emplo
   return (
     <>
       <h2 id="m-h">Reading your resume</h2>
-      <p className="muted">{state.file}</p>
       <p className="hype" aria-live="polite">
         <span key={turn} className="hype-t">
           <StarIcon />

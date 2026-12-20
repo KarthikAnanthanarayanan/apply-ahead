@@ -931,7 +931,7 @@ export default function App() {
   const startUpload = useCallback(
     async (file: File, accessToken: string) => {
       const run = ++uploadRun.current;
-      openDialog({ kind: "parsing", file: file.name, step: 0 });
+      openDialog({ kind: "parsing", step: 0 });
       const ticker = setInterval(
         () => setDialog((d) => (d?.kind === "parsing" && d.step < PARSING_STEPS.length - 1 ? { ...d, step: d.step + 1 } : d)),
         prefersReducedMotion() ? 150 : 650,

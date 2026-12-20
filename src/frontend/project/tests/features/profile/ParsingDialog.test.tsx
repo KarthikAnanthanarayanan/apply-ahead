@@ -6,7 +6,7 @@ const HYPE_MS = 3200;
 
 afterEach(() => vi.useRealTimers());
 
-const state = { kind: "parsing" as const, file: "liam.pdf", step: 1 };
+const state = { kind: "parsing" as const, step: 1 };
 const hype = (container: HTMLElement) => container.querySelector(".hype")!;
 
 describe("ParsingDialog", () => {
