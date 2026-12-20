@@ -41,7 +41,7 @@ export function AddProfilePage({
         <div className="welcome">
           {needsProfile && (
             <p role="status" className="needs-profile">
-              Create profile by choosing your resume
+              Finish your profile by uploading your resume
             </p>
           )}
           <h1 id="ap-h" className="title">

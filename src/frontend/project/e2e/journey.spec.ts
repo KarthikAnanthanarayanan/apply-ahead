@@ -605,7 +605,7 @@ test("logging in with no profile signs the visitor out again and asks them to cr
   await page.getByRole("menuitem", { name: "Log in" }).click();
   await signInAs(page, user.email);
 
-  await expect(page.getByRole("status").filter({ hasText: "Create profile by choosing your resume" })).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Finish your profile by uploading your resume" })).toBeVisible();
   await expect(page.locator(".nudge-upload .welcome .upl")).toBeVisible(); // Choose your resume pulses
   await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
   await expect(page.locator("#basics")).toContainText("Electrician");
