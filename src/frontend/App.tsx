@@ -193,17 +193,23 @@ async function followSession(
   sessionWatch: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
   setSession: (session: Session | null) => void,
   setAuthReady: (ready: boolean) => void,
+  setAccountError: (error: string) => void,
 ) {
   if (sessionWatch.started) return;
   sessionWatch.started = true;
-  const supabase = await loadSupabase();
-  if (sessionWatch.stopped) return;
-  sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
-  // Back from Google, this waits for the client to exchange the code for a session.
-  const { data: stored } = await supabase.auth.getSession();
-  if (sessionWatch.stopped) return;
-  setSession(stored.session);
-  setAuthReady(true);
+  try {
+    const supabase = await loadSupabase();
+    if (sessionWatch.stopped) return;
+    sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
+    // Back from Google, this waits for the client to exchange the code for a session.
+    const { data: stored, error } = await supabase.auth.getSession();
+    if (sessionWatch.stopped) return;
+    if (error && hasStoredSession()) throw error;
+    setSession(stored.session);
+    setAuthReady(true);
+  } catch {
+    if (!sessionWatch.stopped) setAccountError("We couldn’t reach ApplyAhead. Check your connection and try again.");
+  }
 }
 
 function preloadPages() {
@@ -506,12 +512,13 @@ export default function App() {
   // Supabase client; it loads when a session may exist, or when one appears from signing in on another tab.
   useEffect(() => {
     const sessionWatch = { started: false, stopped: false, subscription: null as { unsubscribe: () => void } | null };
-    if (mayBeSignedIn()) void followSession(sessionWatch, setSession, setAuthReady);
+    if (mayBeSignedIn()) void followSession(sessionWatch, setSession, setAuthReady, setAccountError);
     const listening = new AbortController();
     window.addEventListener(
       "storage",
       (event) => {
-        if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue) void followSession(sessionWatch, setSession, setAuthReady);
+        if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue)
+          void followSession(sessionWatch, setSession, setAuthReady, setAccountError);
       },
       { signal: listening.signal },
     );
@@ -1391,6 +1398,7 @@ export default function App() {
     setFormError("");
   }, []);
   const saveButton = { className: `choose${saving ? " is-busy" : ""}`, "aria-disabled": saving || undefined };
+  const retryAccount = () => (authReady ? setAccountAsk((n) => n + 1) : window.location.reload());
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
 
@@ -1550,7 +1558,7 @@ export default function App() {
                 leaving={leaving}
                 loading={!matchingHere && list.loading && !accountError}
                 error={accountError || (!matchingHere && list.error) || null}
-                retry={accountError ? () => setAccountAsk((n) => n + 1) : retry}
+                retry={accountError ? retryAccount : retry}
                 sentinel={sentinel}
                 onApply={applyToJob}
                 tailor={tailor}
@@ -1571,7 +1579,7 @@ export default function App() {
                     <div className="notice">
                       <h1 className="title title-sm">We couldn’t load your profile</h1>
                       <p role="alert">{accountError}</p>
-                      <button type="button" className="ghost" onClick={() => setAccountAsk((n) => n + 1)}>
+                      <button type="button" className="ghost" onClick={retryAccount}>
                         Try again
                       </button>
                     </div>
@@ -1725,12 +1733,12 @@ export default function App() {
   );
 }
 
-// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
-// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
 async function signOutHere() {
   await (await loadSupabase()).auth.signOut({ scope: "local" });
 }
 
+// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
+// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
 function nudgeUpload() {
   setTimeout(() => {
     const button = document.querySelector<HTMLElement>(".welcome .upl");

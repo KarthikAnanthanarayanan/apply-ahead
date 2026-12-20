@@ -1294,3 +1294,37 @@ test("logging in with a resume read but never confirmed opens it for review, and
   }
   await later.close();
 });
+
+test("when the sign-in service can't be reached, or its code can't be loaded, the page says so and Try again recovers", async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  await expect(actions(page)).toContainText("You have unsaved changes");
+  await page.route(/supabase-js|supabase_supabase/, (route) => route.abort());
+  await page.reload();
+  await expect(page.getByRole("alert")).toHaveText("We couldn’t reach ApplyAhead. Check your connection and try again.");
+  await page.unrouteAll();
+  await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => /^sb-.+-auth-token$/.test(name))!;
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1000 }));
+  });
+  await page.route("**/auth/v1/token**", (route) => route.abort());
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveText("We couldn’t reach ApplyAhead. Check your connection and try again.", {
+    timeout: 60_000,
+  });
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(actions(page)).toContainText("You have unsaved changes");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+});
