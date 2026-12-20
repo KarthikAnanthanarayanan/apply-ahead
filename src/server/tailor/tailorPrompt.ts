@@ -26,7 +26,8 @@ STRUCTURE (top to bottom; omit any section with nothing true in it)
 
 LAYOUT
 - A4, one page, 1.6 cm margins, one column, real selectable text built with code, black only. No tables, text boxes, icons, photos or headers and footers.
-- Serif font (EB Garamond, else Garamond, Georgia, Times New Roman), body 10.5 to 11 pt (up to 11.5 pt to fill a short page: see OUTPUT).
+- Serif font: EB Garamond, else Garamond, Georgia, Times New Roman or Liberation Serif. Search every installed font, TeX's included, before falling back; never a wide one such as Noto Serif or DejaVu Serif. Body and contact line 10.5 to 11 pt (up to 11.5 pt to fill a short page: see OUTPUT).
+- Spacing, never less than: line spacing 1.15; 8 pt clear above every section heading and 3 pt under its line; 4 pt between roles, degrees and projects; 3 pt between name, headline and contact line.
 - Section headings: bold small capitals with one thin line under each: the only lines on the page. Exactly the same gap before every heading.
 - Roles: line 1 **Employer** left, **Mmm YYYY – Mmm YYYY** right; line 2 *Title* left, *City, State* right only if MY PROFILE gives that place, otherwise nothing (never guessed). Several titles at one employer: one italic line each with its own dates and bullets.
 - Education the same way: **Institution** / date; *Qualification (with honours)* / *City, State* only if given; then one bullet for grade, scholarships and honours if given.
@@ -39,8 +40,9 @@ LAYOUT
 OUTPUT (every step, in order, without questions)
 1. Build the PDF.
 2. MEASURE IT, every time: render the page and work out in code how far down the last line of text ends, as a percentage of the height between the top and bottom margins. Never skip this or judge it by eye.
-3. If it's under 90%, the PDF isn't finished: scale everything up evenly (body up to 11.5 pt, line spacing up to 1.3, gaps in proportion, never gaps alone), rebuild and measure again. Repeat until it's at least 90% full or both are at their limit, always on one page.
-4. Only then give me the PDF, with the last measurement beside it: "Page fill: 93%".
+3. If it's under 90%, the PDF isn't finished: scale everything up evenly (line spacing up to 1.3, gaps in proportion, body up to 11.5 pt, never the text or the gaps alone), rebuild and measure again. Repeat until it's at least 90% full or both are at their limit, always on one page.
+4. LOOK AT IT, every time: view the rendered page as an image. No lines touch or overlap, every heading and role has its gap above, headings are small capitals, project tools are italic and not bold. Fix anything wrong and go back to step 2. To make room, use smaller text or cut as above, never tighter spacing than LAYOUT allows.
+5. Only then give me the PDF, with the last measurement beside it: "Page fill: 93%".
 If you can't create files, give the full resume as formatted text.`;
 
 export function buildTailorPrompt({
@@ -87,9 +89,10 @@ export function buildTailorPrompt({
     `Skills: ${profile.skills.join(", ")}`,
     "Experience:",
     ...profile.experience.map((role) => {
-      const dates = role.start
-        ? `${monthYear(role.start)} – ${role.end ? monthYear(role.end) : "Present"}`
-        : role.end && monthYear(role.end);
+      const dates =
+        role.start && role.start !== role.end
+          ? `${monthYear(role.start)} – ${role.end ? monthYear(role.end) : "Present"}`
+          : role.end && monthYear(role.end);
       return (
         `- ${[role.title, role.company && `at ${role.company}`, dates && `(${dates})`].filter(Boolean).join(" ")}` +
         role.highlights.map((highlight) => `\n  - ${highlight}`).join("")
@@ -104,7 +107,7 @@ export function buildTailorPrompt({
     ...(profile.certifications.length ? ["Certifications:", ...profile.certifications.map((certification) => `- ${certification}`)] : []),
     ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
     "",
-    "Before you send the PDF: have you measured how full the page is? Under 90%, scale it up and measure again (OUTPUT, steps 2 and 3).",
+    "Before you send the PDF: have you measured how full the page is, and looked at it? Under 90%, cramped or overlapping, fix it and check again (OUTPUT, steps 2 to 4).",
   ].join("\n");
 }
 
