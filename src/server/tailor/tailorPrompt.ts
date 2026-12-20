@@ -39,8 +39,8 @@ LAYOUT
 OUTPUT (every step, in order, without questions)
 1. Build the PDF.
 2. MEASURE IT, every time: render the page and work out in code how far down the last line of text ends, as a percentage of the height between the top and bottom margins. Never skip this or judge it by eye.
-3. If it's under 80%, the PDF isn't finished: scale everything up evenly (body up to 11.5 pt, line spacing up to 1.3, gaps in proportion, never gaps alone), rebuild and measure again. Repeat until it's about 90% full or both are at their limit, always on one page.
-4. Only then give me the PDF, with the last measurement beside it: "Page fill: 90%".
+3. If it's under 90%, the PDF isn't finished: scale everything up evenly (body up to 11.5 pt, line spacing up to 1.3, gaps in proportion, never gaps alone), rebuild and measure again. Repeat until it's at least 90% full or both are at their limit, always on one page.
+4. Only then give me the PDF, with the last measurement beside it: "Page fill: 93%".
 If you can't create files, give the full resume as formatted text.`;
 
 export function buildTailorPrompt({
@@ -104,7 +104,7 @@ export function buildTailorPrompt({
     ...(profile.certifications.length ? ["Certifications:", ...profile.certifications.map((certification) => `- ${certification}`)] : []),
     ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
     "",
-    "Before you send the PDF: have you measured how full the page is? Under 80%, scale it up and measure again (OUTPUT, steps 2 and 3).",
+    "Before you send the PDF: have you measured how full the page is? Under 90%, scale it up and measure again (OUTPUT, steps 2 and 3).",
   ].join("\n");
 }
 
