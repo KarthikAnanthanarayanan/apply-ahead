@@ -34,10 +34,11 @@ const pageLoaders = {
   add: () => import("./pages/AddProfilePage"),
   profile: () => import("./pages/ProfilePage"),
 };
-const HowPage = lazy(() => pageLoaders.how().then((m) => ({ default: m.HowPage })));
-const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.PrivacyPage })));
-const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage })));
-const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage })));
+const unloaded = () => ({ default: PageNotLoaded });
+const HowPage = lazy(() => pageLoaders.how().then((m) => ({ default: m.HowPage }), unloaded));
+const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.PrivacyPage }), unloaded));
+const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
+const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
 
 type Dialog = ParsingState | SignInState;
 // What a visitor was doing when they were asked to sign in, carried on once they have.
@@ -1768,6 +1769,22 @@ export default function App() {
         </div>
       )}
     </>
+  );
+}
+
+function PageNotLoaded() {
+  return (
+    <section className="profile">
+      <div className="card">
+        <div className="notice">
+          <h1 className="title title-sm">We couldn’t load this page</h1>
+          <p role="alert">Check your connection and try again.</p>
+          <button type="button" className="ghost" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    </section>
   );
 }
 

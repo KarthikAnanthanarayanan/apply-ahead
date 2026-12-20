@@ -1533,3 +1533,22 @@ test("Discard does nothing while the profile is being saved", async ({ page }) =
   await expect(page).toHaveURL(/#jobs$/);
   expect(await savedRoles(token)).toEqual(["Electrician"]);
 });
+
+test("a page whose code can't be loaded says so, with the menu still there, and Try again opens it", async ({ page }) => {
+  const pages = /pages\/(HowPage|PrivacyPage|AddProfilePage)/;
+  for (const [address, heading] of [
+    ["/#how", "How we shortlist jobs"],
+    ["/#privacy", "Privacy Policy"],
+    ["/#profile", "Your dream job is one upload away"],
+  ] as const) {
+    await page.route(pages, (route) => route.abort());
+    await page.goto("about:blank");
+    await page.goto(address);
+    await expect(page.getByRole("heading", { level: 1, name: "We couldn’t load this page" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
+    await page.unrouteAll();
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "We couldn’t load this page" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+});
