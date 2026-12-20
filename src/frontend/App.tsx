@@ -16,7 +16,7 @@ import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/fea
 import { shownCards } from "./features/jobs/JobCard";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
-import { SESSION_KEY_PATTERN, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
+import { SESSION_KEY_PATTERN, currentSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
 import { watchAway } from "./lib/away";
 import { introState, endIntro, startIntro } from "./project/lib/cinematicIntro";
 import { initialsOf } from "./project/lib/format";
@@ -975,7 +975,7 @@ export default function App() {
   );
 
   const onFile = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    async (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file || dialog?.kind === "parsing") return;
@@ -988,12 +988,13 @@ export default function App() {
         showToast(problem);
         return;
       }
-      if (!session) {
+      const current = await currentSession().catch(() => session);
+      if (!current) {
         pendingWork.current = { kind: "file", file };
         openDialog(signInStart);
         return;
       }
-      void startUpload(file, session.access_token);
+      void startUpload(file, current.access_token);
     },
     [dialog?.kind, session, showToast, openDialog, startUpload],
   );

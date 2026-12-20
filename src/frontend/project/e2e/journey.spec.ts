@@ -708,6 +708,23 @@ test("a Word resume is read while the user waits and opens for review; the same 
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 10_000 });
 });
 
+test("an upload uses the session as it is when the file is chosen, not the one the page opened with", async ({ page }) => {
+  const user = await createUser("upload");
+  madeUsers.push(user.id);
+  await storeSession(page, await sessionFor(user.email));
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+  await page.waitForTimeout(1100); // a token is dated to the second, so the next one differs
+  const renewed = await sessionFor(user.email);
+  await page.evaluate((value) => {
+    const key = Object.keys(localStorage).find((name) => /^sb-.+-auth-token$/.test(name))!;
+    localStorage.setItem(key, value);
+  }, JSON.stringify(renewed));
+  const sent = page.waitForRequest((request) => request.url().endsWith("/api/resume") && request.method() === "POST");
+  await upload(page, { name: "jack-obrien.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4") });
+  expect((await sent).headers().authorization === `Bearer ${renewed.access_token}`).toBe(true);
+});
+
 test("a file that isn't a resume is read once, then the user is told it couldn't be read", async ({ page }) => {
   await onAddProfile(page);
   const writer = await page.context().newPage();

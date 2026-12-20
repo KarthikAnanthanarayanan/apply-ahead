@@ -1,4 +1,4 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { config } from "./config";
 
 // What the address said when the page loaded: Google sending someone back with a code, or with an error.
@@ -29,6 +29,11 @@ export function loadSupabase(): Promise<SupabaseClient> {
     }),
   );
   return supabaseClient;
+}
+
+export async function currentSession(): Promise<Session | null> {
+  if (!mayBeSignedIn()) return null;
+  return (await (await loadSupabase()).auth.getSession()).data.session;
 }
 
 // Whether this device may hold a session: a stored one, or the browser just back from Google.
