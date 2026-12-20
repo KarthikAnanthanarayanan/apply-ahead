@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
-import { ApiError, errorMessage, jsonBody, request } from "./api/client";
+import { errorMessage, jsonBody, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
@@ -1031,7 +1031,7 @@ export default function App() {
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile");
-        showToast(err instanceof ApiError && err.status === 400 ? err.message : "We couldn’t save your profile. Please try again.");
+        showToast(err instanceof Error && err.cause === 400 ? err.message : "We couldn’t save your profile. Please try again.");
         return;
       }
       if (run !== profileSaves.current) return; // a newer save is on its way

@@ -1,4 +1,4 @@
-import { ApiError, request } from "./client";
+import { request } from "./client";
 import type { Contact, Education, Level, ProfileProject, ProfileRole } from "./profile";
 
 export interface ResumeProfile {
@@ -23,7 +23,7 @@ export async function fetchLatestResume(token: string): Promise<ResumeStatus | n
   try {
     return await request<ResumeStatus>("/resume", { token });
   } catch (err) {
-    if (err instanceof ApiError && err.status === 404) return null;
+    if (err instanceof Error && err.cause === 404) return null;
     throw err;
   }
 }

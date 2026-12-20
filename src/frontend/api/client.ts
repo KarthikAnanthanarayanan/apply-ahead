@@ -1,14 +1,5 @@
 import { config } from "../lib/config";
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
-
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 
 export async function request<T>(path: string, { token, headers, ...rest }: RequestInit & { token?: string | null } = {}): Promise<T> {
@@ -20,12 +11,12 @@ export async function request<T>(path: string, { token, headers, ...rest }: Requ
       headers: { ...auth, ...(headers as Record<string, string> | undefined) },
     });
   } catch {
-    throw new ApiError("We couldn’t reach ApplyAhead. Check your connection and try again.", 0);
+    throw new Error("We couldn’t reach ApplyAhead. Check your connection and try again.");
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message = (body as { error?: unknown } | null)?.error;
-    throw new ApiError(typeof message === "string" ? message : UNKNOWN_ERROR, response.status);
+    throw new Error(typeof message === "string" ? message : UNKNOWN_ERROR, { cause: response.status });
   }
   return body as T;
 }
