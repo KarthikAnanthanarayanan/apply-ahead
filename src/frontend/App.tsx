@@ -251,6 +251,7 @@ function openedText(job: Job): string {
 const isoNow = () => new Date().toISOString();
 
 const SEEN_KEY = "applyahead.seen";
+const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
 
 export default function App() {
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
@@ -298,7 +299,7 @@ export default function App() {
   const [draft, setDraftState] = useState<Draft>(blankDraft);
   const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
-  const [needsProfile, setNeedsProfile] = useState(false); // they tried to log in with no profile: Create profile says to make one
+  const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [dialogClosing, setDialogClosing] = useState(false);
   const [tab, setTab] = useState<Tab>("more");
@@ -365,10 +366,11 @@ export default function App() {
   // Signing in or out swaps the button the menu hangs from.
   useEffect(() => setMenuOpen(false), [signedIn]);
 
-  // The banner they were sent to Create profile with stays until they leave it or sign in.
-  useEffect(() => {
-    if (view !== "profile" || signedIn) setNeedsProfile(false);
-  }, [view, signedIn]);
+  // The banner they were sent to Create profile with stays until they confirm a profile or sign out.
+  const keepNeedsProfile = useCallback((needs: boolean) => {
+    writeStored("session", NEEDS_PROFILE_KEY, needs ? "1" : null);
+    setNeedsProfile(needs);
+  }, []);
 
   // --- the hero art
 
@@ -843,7 +845,8 @@ export default function App() {
     setReviewing(false);
     setDraftState(blankDraft);
     setSavedDraft(blankDraft);
-  }, []);
+    keepNeedsProfile(false);
+  }, [keepNeedsProfile]);
 
   // Signed in: loads the profile, or the newest parsed resume to review.
   const accountLoadedFor = useRef<string | null>(null);
@@ -1032,6 +1035,7 @@ export default function App() {
         setSavedDraft(confirmed);
         setDraftState(confirmed);
         setReviewing(false);
+        keepNeedsProfile(false);
         setMatchesLoadingFor(userId);
         setMatchesLoadingAsk((n) => n + 1);
         shownCards.clear();
@@ -1041,7 +1045,7 @@ export default function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openDialog, go, loadList, showToast],
+    [token, userId, draft, openDialog, go, loadList, showToast, keepNeedsProfile],
   );
 
   // --- signing in with Google, then carrying on with what the visitor was doing
@@ -1071,8 +1075,8 @@ export default function App() {
 
   // Back from Google, or from its page with the browser's Back button: the visitor is put back where
   // they were, with their draft. Signed in, the upload or the profile they were saving carries on; if not, sign-in
-  // opens again, saying what went wrong, to try again. Log in is only for someone with a profile, or a resume they've
-  // uploaded for one: anyone else is signed out again and sent to Create profile.
+  // opens again, saying what went wrong, to try again. Log in with no profile, or a resume they've uploaded for one,
+  // sends them to Create profile.
   const returnChecked = useRef(false);
   useEffect(() => {
     if (!accountLoaded || returnChecked.current) return;
@@ -1094,13 +1098,10 @@ export default function App() {
       const work: PendingWork = file ? { kind: "file", file } : signInReturn.pending === "basics" ? { kind: "basics" } : null;
       // savedProfile is null when it couldn't be loaded, which doesn't mean they have none.
       if (session && signInReturn.returning && !work && savedProfile && !savedProfile.profile && !resume) {
-        await (await loadSupabase()).auth.signOut({ scope: "local" });
-        // Flushed, so signing out has cleared the draft before theirs is put back.
-        flushSync(() => setSession(null));
         go("profile", () => {
           setDraftState(signInReturn.draft);
           setRestores((n) => n + 1);
-          setNeedsProfile(true);
+          keepNeedsProfile(true);
         });
         nudgeUpload();
         return;

@@ -598,9 +598,10 @@ async function onAddProfile(page: Page) {
   await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
 }
 
-test("logging in with no profile signs the visitor out again and asks them to create one, keeping the basics they filled in", async ({
-  page,
-}) => {
+const finishBanner = (page: Page) => page.getByRole("status").filter({ hasText: "Finish your profile by uploading your resume" });
+
+// A visitor who has logged in with Google, with no profile yet: on Create profile, the banner up.
+async function loggedInWithNoProfile(page: Page) {
   const user = await createUser("login");
   madeUsers.push(user.id);
   await page.goto("/#profile");
@@ -610,15 +611,61 @@ test("logging in with no profile signs the visitor out again and asks them to cr
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   await page.getByRole("menuitem", { name: "Log in" }).click();
   await signInAs(page, user.email);
+  await expect(finishBanner(page)).toBeVisible();
+}
 
-  await expect(page.getByRole("status").filter({ hasText: "Finish your profile by uploading your resume" })).toBeVisible();
+test("logging in with no profile asks for a resume, and the banner stays through tab switches and refreshes until they sign out", async ({
+  page,
+}) => {
+  await loggedInWithNoProfile(page);
   await expect(page.locator(".nudge-upload .welcome .upl")).toBeVisible(); // Choose your resume pulses
   await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
   await expect(page.locator("#basics")).toContainText("Electrician");
-  await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible(); // the signed-out menu
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Profile", exact: true })).toBeVisible();
-  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /^sb-.+-auth-token$/.test(key)))).toEqual([]);
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible(); // still signed in
+
+  const other = await page.context().newPage();
+  await other.goto("about:blank");
+  await page.bringToFront();
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(500);
+  await expect(finishBanner(page)).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await page.reload();
+    await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+    await expect(finishBanner(page)).toBeVisible();
+  }
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Jobs" }).click();
+  await expect(page.locator("article.job").first()).toBeVisible();
+  await page.goBack();
+  await expect(finishBanner(page)).toBeVisible();
+
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Create profile" }).click();
+  await expect(page.getByRole("heading", { name: "Your dream job is one upload away" })).toBeVisible();
+  await expect(finishBanner(page)).toHaveCount(0);
+});
+
+test("a resume uploaded after logging in with no profile is read without signing in again, and confirming it ends the banner", async ({
+  page,
+}) => {
+  await loggedInWithNoProfile(page);
+  const authorized: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/auth/v1/authorize")) authorized.push(request.url());
+  });
+  await upload(page, {
+    name: "jack-obrien.docx",
+    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    buffer: docxOf(RESUME_TEXT.split("\n")),
+  });
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
+  expect(authorized).toEqual([]);
+  await page.getByRole("button", { name: "Find my matches" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => /needsProfile/.test(key)))).toEqual([]);
 });
 
 test("logging in with a profile signs in and goes back to the page they were on", async ({ page }) => {
