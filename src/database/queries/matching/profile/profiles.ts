@@ -32,6 +32,19 @@ export async function saveScoredAt(userId: string, at: string | null): Promise<v
   await databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
 }
 
+// for emails
+export async function loadDigestUsers(): Promise<{ id: string; email: string; name: string | null }[]> {
+  const { rows } = await databasePool().query<{ id: string; email: string; name: string | null }>(
+    `select p.id, u.email, coalesce(nullif(p.contact ->> 'name', ''), u.raw_user_meta_data ->> 'full_name') as name
+     from profiles p
+     join auth.users u on u.id = p.id
+     where p.email_at < now() - interval '4 days'
+     order by p.email_at
+     limit 45`,
+  );
+  return rows;
+}
+
 // load profile for displaying in ui after user confirmed
 export async function loadProfile(userId: string): Promise<ConfirmedProfile | null> {
   const { rows } = await databasePool().query<ConfirmedProfile>(

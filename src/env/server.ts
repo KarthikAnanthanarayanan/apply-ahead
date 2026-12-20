@@ -40,6 +40,7 @@ export const settings = {
   boardRequestRetries: readPositiveInteger("BOARD_REQUEST_RETRIES") ?? 5,
   prospleClientId,
   prospleClientSecret,
+  resendApiKey: appEnv === "production" ? requireEnv("RESEND_API_KEY")[0] : null,
 };
 
 // The values of required settings, in order, or an error naming every one that's unset or blank.

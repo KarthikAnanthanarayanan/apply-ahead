@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { after, before, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import pg from "pg";
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
+import { useDatabaseForTests } from "../../../database/client.js";
 import { settings } from "../../../env/server.js";
+import { sendDigests } from "../../emails/digest.js";
 import {
   PARSE_RESUME,
   PREPARE_MATCHES,
@@ -341,5 +344,121 @@ describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL i
       await boss.deleteQueue(queue);
       await boss.stop({ graceful: false });
     }
+  });
+});
+
+describe("sendDigests", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const realFetch = globalThis.fetch;
+  let sent: { to: string; subject: string; html: string; key: string }[];
+  let failFor: string | null;
+
+  async function newUser(emailAt: string, jobTitles: string[]): Promise<{ id: string; email: string }> {
+    const id = randomUUID();
+    const email = `${id}@example.test`;
+    await client.query("insert into auth.users (id, email) values ($1, $2)", [id, email]);
+    await client.query("insert into public.profiles (id) values ($1)", [id]);
+    await client.query(
+      `insert into pg_temp.profiles (id, contact, wanted_roles, email_at)
+       values ($1, '{"name": "Ana <b> Lee"}', '{}', ${emailAt})`,
+      [id],
+    );
+    const company = await client.query(
+      "insert into companies (name, job_board, company_board_id) values ('Acme', 'lever', $1) returning id",
+      [`test-${id}`],
+    );
+    for (const [i, title] of jobTitles.entries()) {
+      const job = await client.query(
+        `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url)
+         values ($1, 'Smith & Co', $2, $3, 'Sydney', 'New South Wales', 'https://example.com/?a=1&b=2') returning id`,
+        [company.rows[0].id, String(i), title],
+      );
+      await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, $3)", [id, job.rows[0].id, 90 - i]);
+    }
+    return { id, email };
+  }
+
+  const emailedNow = async () =>
+    (await client.query("select id from pg_temp.profiles where email_at = now() order by id")).rows.map((row) => row.id);
+
+  before(() => client.connect());
+  beforeEach(async () => {
+    sent = [];
+    failFor = null;
+    settings.resendApiKey = "test";
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      assert.equal(String(url), "https://api.resend.com/emails");
+      const email = JSON.parse(String(init!.body));
+      if (email.to === failFor) return new Response("{}", { status: 500 });
+      sent.push({ ...email, key: new Headers(init!.headers).get("Idempotency-Key") });
+      return Response.json({ id: "1" });
+    }) as typeof fetch;
+    await client.query("begin");
+    await client.query("create temp table profiles (like public.profiles including defaults) on commit drop");
+    useDatabaseForTests(client);
+  });
+  afterEach(async () => {
+    useDatabaseForTests(null);
+    globalThis.fetch = realFetch;
+    settings.resendApiKey = null;
+    await client.query("rollback");
+  });
+  after(() => client.end());
+
+  it("emails the users last emailed more than 4 days ago, oldest first, with their top 5 new jobs", async () => {
+    const notDue = await newUser("now() - interval '4 days'", ["Nurse"]);
+    const justDue = await newUser("now() - interval '4 days 1 minute'", ["Nurse"]);
+    const longDue = await newUser("now() - interval '30 days'", ["<i>Chef</i>", "Two", "Three", "Four", "Five", "Six"]);
+    const today = new Date().toISOString().slice(0, 10);
+    await sendDigests();
+    assert.deepEqual(
+      sent.map(({ to, subject, key }) => ({ to, subject, key })),
+      [
+        { to: longDue.email, subject: "5 new job matches for you", key: `digest-${longDue.id}-${today}` },
+        { to: justDue.email, subject: "1 new job match for you", key: `digest-${justDue.id}-${today}` },
+      ],
+    );
+    const { html } = sent[0]!;
+    for (const text of [
+      "Hi Ana,",
+      "&lt;i&gt;Chef&lt;/i&gt;",
+      "Smith &amp; Co &middot; Sydney NSW",
+      "90% match",
+      "https://example.com/?a=1&amp;b=2",
+    ])
+      assert.ok(html.includes(text), text);
+    assert.ok(!html.includes("<i>") && !html.includes("Six"));
+    assert.deepEqual(await emailedNow(), [justDue.id, longDue.id].sort());
+    assert.ok(!sent.some(({ to }) => to === notDue.email));
+  });
+
+  it("sends nothing to a user without new open, unapplied jobs, but still sets their email_at", async () => {
+    const user = await newUser("now() - interval '6 days'", ["Old", "Closed", "Applied"]);
+    const update = (set: string, title: string) =>
+      client.query(`update jobs set ${set} where title = $2 and id in (select job_id from job_matches where user_id = $1)`, [
+        user.id,
+        title,
+      ]);
+    await update("posted_at = now() - interval '10 days'", "Old");
+    await update("apply_url = ''", "Closed");
+    await client.query(
+      "update job_matches set applied_at = now() where user_id = $1 and job_id in (select id from jobs where title = 'Applied')",
+      [user.id],
+    );
+    await sendDigests();
+    assert.deepEqual(sent, []);
+    assert.deepEqual(await emailedNow(), [user.id]);
+  });
+
+  it("carries on after one user fails, leaving that user's email_at as it was", async () => {
+    const failing = await newUser("now() - interval '7 days'", ["Nurse"]);
+    const next = await newUser("now() - interval '6 days'", ["Nurse"]);
+    failFor = failing.email;
+    await sendDigests();
+    assert.deepEqual(
+      sent.map(({ to }) => to),
+      [next.email],
+    );
+    assert.deepEqual(await emailedNow(), [next.id]);
   });
 });

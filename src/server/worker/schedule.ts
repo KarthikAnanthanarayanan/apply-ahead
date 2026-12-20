@@ -7,6 +7,7 @@ import { embedJobs } from "../matching/ai/embedding/jobs/embedJobs.js";
 import { cleanseData } from "../cleanse/cleanseData.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { retrainFromUsers } from "../matching/training/retrainFromUsers.js";
+import { sendDigests } from "../emails/digest.js";
 import {
   CLEANSE_DATA,
   DISCOVER_COMPANIES,
@@ -15,6 +16,7 @@ import {
   RECALIBRATE_MATCHING,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
+  SEND_DIGESTS,
   SYNC_JOBS_QUEUES,
 } from "./queues.js";
 import { isLastAttempt, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
@@ -85,4 +87,6 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
 
   // When scheduler puts in nightly message to retrain weights
   await boss.work(RECALIBRATE_MATCHING, () => retrainFromUsers());
+
+  await boss.work(SEND_DIGESTS, () => sendDigests());
 }
