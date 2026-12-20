@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { confirmProfile, createUser, deleteUser, sessionFor, storeSession, test } from "./session";
+import { callApi, confirmProfile, createUser, deleteUser, sessionFor, storeSession, tabCount, test } from "./session";
 
 const madeUsers: string[] = [];
 test.afterEach(async () => {
@@ -142,4 +142,166 @@ test("a refresh keeps a signed-in user's tab, search, filters and the Tailor dia
   await page.reload();
   await expect(card(page)).toBeVisible();
   await expect(dialog).toHaveCount(0);
+});
+
+// Switching tabs, pages and windows.
+
+const cards = (page: Page) => page.locator("article.job");
+const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY));
+
+async function loadSecondPage(page: Page) {
+  await expect(cards(page)).toHaveCount(30);
+  await cards(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(30);
+  await page.waitForTimeout(500);
+}
+
+async function slowLists(page: Page, ms: number) {
+  await page.route(/\/api\/jobs\/(yours|more|applied)\?/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    await route.fallback();
+  });
+}
+
+test("switching back to a tab shows its loaded jobs at once, at the same scroll position", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await loadSecondPage(page);
+  const loaded = await cards(page).count();
+  await tabNamed(page, "More roles").focus();
+  await page.evaluate(() => window.scrollTo(0, 1500));
+  const was = await scrollY(page);
+  await slowLists(page, 3000);
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-tab="more"]')!.click());
+  await expect(page.getByRole("tabpanel")).toHaveAttribute("aria-busy", "true");
+  await page.evaluate(() => document.querySelector<HTMLElement>('[data-tab="yours"]')!.click());
+  expect(await cards(page).count()).toBe(loaded);
+  expect(await scrollY(page)).toBe(was);
+  await page.waitForTimeout(3600);
+  expect(await cards(page).count()).toBe(loaded);
+  expect(await scrollY(page)).toBe(was);
+});
+
+test("going to another page and Back shows the jobs where they were left", async ({ page }) => {
+  await page.goto("/");
+  await loadSecondPage(page);
+  const loaded = await cards(page).count();
+  const was = await scrollY(page);
+  expect(was).toBeGreaterThan(1000);
+  await page.evaluate(() => document.querySelector<HTMLElement>("#nav-how")!.click());
+  await expect(page.getByRole("heading", { name: "How we shortlist jobs" })).toBeVisible();
+  expect(await scrollY(page)).toBe(0);
+  await page.goBack();
+  await expect(cards(page)).toHaveCount(loaded);
+  await expect.poll(() => scrollY(page)).toBe(was);
+});
+
+test("coming back after a long time refreshes the list in place: no jump, nothing closed, no loading screen", async ({ page }) => {
+  await page.clock.install();
+  await matchedUser(page);
+  await page.goto("/");
+  await searchAndFilter(page);
+  await page.getByRole("button", { name: "Filters, 1 on" }).click();
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await searchBox(page).fill("");
+  await loadSecondPage(page);
+  const loaded = await cards(page).count();
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .evaluate((button: HTMLElement) => button.click());
+  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  await expect(dialog).toBeVisible();
+  const was = await scrollY(page);
+  await page.evaluate(() => {
+    const low = ((window as unknown as { low: number }).low = document.querySelectorAll("article.job").length);
+    const note = () => {
+      const now = document.querySelectorAll("article.job").length;
+      if (now < (window as unknown as { low: number }).low) (window as unknown as { low: number }).low = now;
+    };
+    new MutationObserver(note).observe(document.body, {
+      subtree: true,
+      childList: true,
+    });
+    return low;
+  });
+  const listed = page.waitForResponse((response) => /\/api\/jobs\/yours\?.*cursor=/.test(response.url()));
+  await page.clock.fastForward("08:00:00");
+  await listed;
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => (window as unknown as { low: number }).low)).toBe(loaded);
+  expect(await cards(page).count()).toBe(loaded);
+  expect(await scrollY(page)).toBe(was);
+  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("button", { name: /Account menu/ })).toBeVisible();
+});
+
+test("a tab clicked while the account loads stays the one shown, and after a refresh", async ({ page }) => {
+  await matchedUser(page);
+  await page.route(/\/api\/(profile|resume)$/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fallback();
+  });
+  await page.goto("/");
+  await tabNamed(page, "Applied").click();
+  await expect(page.getByRole("heading", { name: "Nothing applied to yet" })).toBeVisible();
+  await expect(tabNamed(page, "Applied")).toHaveAttribute("aria-selected", "true");
+  await page.reload();
+  await tabNamed(page, "More roles").click();
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await expect(tabNamed(page, "More roles")).toHaveAttribute("aria-selected", "true");
+});
+
+test("clicking quickly between tabs shows only the last one's jobs, with counts that match", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  const yours = await callApi<{
+    matches: { jobId: string }[];
+    counts: { yours: number };
+  }>("/jobs/yours", { token });
+  for (const { jobId } of yours.matches.slice(0, 2)) await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
+  let at = 0;
+  await page.route(/\/api\/jobs\/(yours|more|applied)\?/, async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, [1500, 100, 900, 50, 1200][at++ % 5]));
+    await route.fulfill({ response });
+  });
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  for (const name of ["More roles", "Applied", "Yours", "More roles", "Yours", "Applied"]) await tabNamed(page, name).click();
+  await expect(cards(page)).toHaveCount(2);
+  await page.waitForTimeout(3000);
+  await expect(cards(page)).toHaveCount(2);
+  await expect(cards(page).first()).toContainText(/Applied \d/);
+  expect(await tabCount(page, "clicked")).toBe(2);
+});
+
+test("a list on its way when a job is applied to doesn't bring the job back, or count it twice", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await searchAndFilter(page);
+  const before = await tabCount(page, "yours");
+  await tabNamed(page, "Applied").click();
+  await expect(page.getByRole("heading", { name: /Nothing matches/ })).toBeVisible();
+  await page.route(/\/api\/jobs\/yours\?/, async (route) => {
+    const response = await route.fetch();
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.fulfill({ response });
+  });
+  const asked = page.waitForRequest(/\/api\/jobs\/yours\?/);
+  await tabNamed(page, "Yours").click();
+  await asked;
+  const jobId = (await card(page).getAttribute("data-id"))!;
+  const opened = page.context().waitForEvent("page");
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  for (let i = 0; i < 12; i++) {
+    await page.waitForTimeout(400);
+    await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0, { timeout: 1 });
+  }
+  expect(await tabCount(page, "yours")).toBe(before - 1);
+  expect(await tabCount(page, "clicked")).toBe(1);
 });

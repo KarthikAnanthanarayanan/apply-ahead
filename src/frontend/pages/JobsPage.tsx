@@ -54,8 +54,8 @@ export function JobsPage(props: {
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, waiting, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
-  const { filters, totalJobs, onFilters: setFilters } = props;
+  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
+  const { waiting, filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
   useEffect(() => {

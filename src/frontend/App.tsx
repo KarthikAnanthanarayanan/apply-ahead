@@ -46,22 +46,22 @@ const signInStart: SignInState = { kind: "signin", busy: false, error: "" };
 
 // Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
 // are in app.css). Without the API, the new page fades in and rises 8px instead.
-function swapPage(update: () => void) {
+function swapPage(update: () => void, top = 0) {
   if (prefersReducedMotion()) {
-    showSwapped(update);
+    showSwapped(update, top);
     return;
   }
   const doc = document as Document & {
     startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> };
   };
   if (doc.startViewTransition) {
-    const transition = doc.startViewTransition(() => showSwapped(update));
+    const transition = doc.startViewTransition(() => showSwapped(update, top));
     // A page swap started while another animates skips the first, whose promises then reject: not an error.
     transition.ready.catch(() => {});
     transition.finished.catch(() => {});
     return;
   }
-  showSwapped(update);
+  showSwapped(update, top);
   document.getElementById("view")?.animate(
     [
       { opacity: 0, transform: "translateY(8px)" },
@@ -76,9 +76,9 @@ function swapPage(update: () => void) {
   );
 }
 
-function showSwapped(update: () => void) {
+function showSwapped(update: () => void, top: number) {
   flushSync(update);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, top);
 }
 
 const CLIMB_FROM = 0.04;
@@ -230,6 +230,45 @@ interface JobList {
 
 const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: true, error: "", loaded: false };
 
+type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
+
+async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
+  // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
+  // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
+  const params = new URLSearchParams();
+  if (words) params.set("q", words);
+  if (cursor) params.set("cursor", cursor);
+  // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
+  for (const code of listFilters.where) params.append("state", code);
+  for (const mode of listFilters.mode) params.append("mode", mode);
+  for (const type of listFilters.type) params.append("type", type);
+  // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
+  if (auth && t === "more") {
+    // Every other open job, newest first, unscored.
+    const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
+    return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
+  } else if (auth) {
+    // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
+    const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
+    const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
+    const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
+    return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
+  } else {
+    // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
+    const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
+    const feed = t === "more" ? await load : await load.catch(() => null);
+    const clicks = visitorClicks();
+    const applied = new Set(clicks.map(({ job }) => job.jobId));
+    const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
+    return {
+      items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
+      clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
+      nextCursor: t === "more" ? feed!.nextCursor : null,
+      total: feed?.total,
+    };
+  }
+}
+
 // The search rule the server uses too: every word typed is in the title or the company.
 function matchesSearch(job: Job, query: string): boolean {
   const text = `${job.title} ${job.company ?? ""}`.toLowerCase();
@@ -261,6 +300,7 @@ export default function App() {
   // The page being shown or on its way: a page swap renders a moment later (a view transition first captures the old
   // page), and a Back or a link in that moment must compare against where it's going, not where it was.
   const viewTo = useRef(view);
+  const viewScroll = useRef<Partial<Record<View, number>>>({});
 
   useEffect(() => {
     window.history.replaceState({ view: viewTo.current }, "", `#${viewTo.current}`);
@@ -270,8 +310,9 @@ export default function App() {
       () => {
         const next = viewFromHash(window.location.hash);
         if (next === viewTo.current) return;
+        viewScroll.current[viewTo.current] = window.scrollY;
         viewTo.current = next;
-        swapPage(() => setView(next));
+        swapPage(() => setView(next), viewScroll.current[next]);
       },
       { signal: listening.signal },
     );
@@ -285,6 +326,7 @@ export default function App() {
       window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
       return;
     }
+    viewScroll.current[viewTo.current] = window.scrollY;
     viewTo.current = next;
     swapPage(() => {
       before?.();
@@ -309,6 +351,7 @@ export default function App() {
   const [dialogClosing, setDialogClosing] = useState(false);
   const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
   const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
+  const [firstTab] = useState(tab);
   const [tabFor, setTabFor] = useState<boolean | null>(null);
   const [query, setQueryText] = useState(keptView?.words ?? "");
   const [searchWords, setSearchWords] = useState(keptView?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
@@ -512,11 +555,12 @@ export default function App() {
 
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
-    if (tabFor !== null || keptView?.ready !== ready) setTab(ready ? "yours" : "more");
+    if (tabFor !== null || (tab === firstTab && keptView?.ready !== ready)) setTab(ready ? "yours" : "more");
   }
   useEffect(() => {
-    if (accountLoaded) writeStored("session", JOBS_VIEW_KEY, JSON.stringify({ ready, tab, words: searchWords, filters }));
-  }, [accountLoaded, ready, tab, searchWords, filters]);
+    const kept: JobsView = { ready: accountLoaded ? ready : (keptView?.ready ?? true), tab, words: searchWords, filters };
+    writeStored("session", JOBS_VIEW_KEY, JSON.stringify(kept));
+  }, [accountLoaded, ready, tab, searchWords, filters, keptView]);
 
   // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
   const search = useMemo(
@@ -538,94 +582,105 @@ export default function App() {
 
   // --- the job lists
 
-  // Only the list on screen is held. A new tab, filter or search, or coming back to Jobs, reads it from the server again.
+  // Each tab's list is held. A new tab, filter or search, or coming back to Jobs, reads it from the server again.
   const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
-  const listKey = `${listOwner}|${tab}|${filterKey(filters)}|${searchWords}`;
-  const [list, setList] = useState<JobList>(unloadedList);
+  const listsKey = `${listOwner}|${filterKey(filters)}|${searchWords}`;
+  const listKey = `${listsKey}|${tab}`;
+  const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({});
+  const list = lists[tab] ?? unloadedList;
+  const setList = useCallback(
+    (t: Tab, change: (was: JobList) => JobList) => setLists((all) => ({ ...all, [t]: change(all[t] ?? unloadedList) })),
+    [],
+  );
   const [matchCounts, setMatchCounts] = useState<MatchCounts | null>(null);
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => visitorClicks().length);
   const loadRun = useRef(0); // only the latest load is shown
-  const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: searchWords };
+  const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: searchWords, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<SaveResult>>()); // each job's Apply and Move back requests, in order
 
-  const [heldKey, setHeldKey] = useState(listKey);
-  if (heldKey !== listKey) {
-    setHeldKey(listKey);
-    setList(unloadedList);
+  const flyingJobs = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
+  const movesMade = useRef(0);
+
+  const [heldKey, setHeldKey] = useState(listsKey);
+  if (heldKey !== listsKey) {
+    setHeldKey(listsKey);
+    setLists({});
     setMatchCounts(null);
     setFeedTotal(null);
   }
 
   // Loads the list on screen: its first page, or the one after the cursor. The rows already shown stay up meanwhile.
-  const loadList = useCallback(async (cursor: string | null) => {
-    const { key, token: auth, tab: t, filters: listFilters, words } = listContext.current;
-    const run = ++loadRun.current;
-    const replaced = () => loadRun.current !== run || listContext.current.key !== key;
-    setList((was) => ({ ...was, loading: true, error: "" }));
-    try {
-      await Promise.all(saveQueues.current.values()); // so the list read has the jobs just applied to or moved back
-      // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
-      // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
-      const params = new URLSearchParams();
-      if (words) params.set("q", words);
-      if (cursor) params.set("cursor", cursor);
-      // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
-      for (const code of listFilters.where) params.append("state", code);
-      for (const mode of listFilters.mode) params.append("mode", mode);
-      for (const type of listFilters.type) params.append("type", type);
-      // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
-      let page: Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
-      if (auth && t === "more") {
-        // Every other open job, newest first, unscored.
-        const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
-        page = { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
-      } else if (auth) {
-        // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
-        const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
-        const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
-        const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-        page = { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
-      } else {
-        // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
-        const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
-        const feed = t === "more" ? await load : await load.catch(() => null);
-        const clicks = visitorClicks();
-        const applied = new Set(clicks.map(({ job }) => job.jobId));
-        const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
-        page = {
-          items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
-          clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
-          nextCursor: t === "more" ? feed!.nextCursor : null,
-          total: feed?.total,
-        };
+  const loadList = useCallback(
+    async (cursor: string | null): Promise<boolean> => {
+      const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
+      const refresh = !cursor && shown.loaded;
+      const run = ++loadRun.current;
+      const replaced = () => loadRun.current !== run || listContext.current.key !== key;
+      if (!refresh) setList(t, (was) => ({ ...was, loading: true, error: "" }));
+      try {
+        let page = null as ListPage | null;
+        let moves = 0;
+        while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
+          await Promise.all(saveQueues.current.values()); // so the list read has the jobs just applied to or moved back
+          while (flyingJobs.current.size) await wait(100);
+          if (replaced()) return true;
+          if (moves !== movesMade.current) page = null;
+          moves = movesMade.current;
+          const next: ListPage = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
+          if (replaced()) return true;
+          if (moves !== movesMade.current || flyingJobs.current.size) page = null;
+          else page = page ? { ...next, items: [...page.items, ...next.items], clickedAt: { ...page.clickedAt, ...next.clickedAt } } : next;
+        }
+        const read = page;
+        setList(t, (was) => {
+          const earlier = cursor ? was.items : [];
+          const known = new Set(earlier.map((item) => item.jobId));
+          return {
+            items: [...earlier, ...read.items.filter((item) => !known.has(item.jobId))],
+            clickedAt: { ...(cursor ? was.clickedAt : {}), ...read.clickedAt },
+            nextCursor: read.nextCursor,
+            loading: false,
+            error: "",
+            loaded: true,
+          };
+        });
+        if (page.counts) setMatchCounts(page.counts);
+        if (page.total !== undefined) setFeedTotal(page.total);
+        return true;
+      } catch (err) {
+        if (!replaced()) setList(t, (was) => ({ ...was, loading: false, error: refresh ? was.error : errorMessage(err) }));
+        return false;
       }
-      if (replaced()) return;
-      setList((was) => {
-        const earlier = cursor ? was.items : [];
-        const known = new Set(earlier.map((item) => item.jobId));
-        return {
-          items: [...earlier, ...page.items.filter((item) => !known.has(item.jobId))],
-          clickedAt: { ...(cursor ? was.clickedAt : {}), ...page.clickedAt },
-          nextCursor: page.nextCursor,
-          loading: false,
-          error: "",
-          loaded: true,
-        };
-      });
-      if (page.counts) setMatchCounts(page.counts);
-      if (page.total !== undefined) setFeedTotal(page.total);
-    } catch (err) {
-      if (!replaced()) setList((was) => ({ ...was, loading: false, error: errorMessage(err) }));
-    }
-  }, []);
+    },
+    [setList],
+  );
 
   const onJobs = view === "jobs";
   useEffect(() => {
-    if (accountLoaded && onJobs) void loadList(null);
+    if (!accountLoaded || !onJobs) return;
+    if (!listContext.current.list.loaded) {
+      void loadList(null);
+      return;
+    }
+    const timer = setTimeout(() => void loadList(null), 300);
+    return () => clearTimeout(timer);
   }, [accountLoaded, onJobs, listKey, loadList]);
+
+  const tabScroll = useRef<Partial<Record<Tab, number>>>({});
+  useEffect(() => {
+    tabScroll.current = {};
+  }, [listsKey]);
+  const changeTab = useCallback((next: Tab) => {
+    const tabsTop = window.scrollY + (document.querySelector(".tabs")?.getBoundingClientRect().top ?? 0);
+    const from = window.scrollY;
+    tabScroll.current[listContext.current.tab] = from;
+    flushSync(() => setTab(next));
+    const to = tabScroll.current[next];
+    if (to !== undefined && Math.max(from, to) > tabsTop) window.scrollTo(0, to);
+  }, []);
 
   // Whether the user's matches are being prepared, asked apart from the lists, so a new tab, filter or search doesn't
   // touch it. It's kept as the user they're being prepared for, so another's isn't shown.
@@ -688,31 +743,35 @@ export default function App() {
     setMatchesLoadingAsk((n) => n + 1);
   }, [list, loadList]);
 
-  // Takes a job out of the list on screen, if that's the tab's.
-  const removeJob = useCallback((t: Tab, jobId: string) => {
-    if (t === listContext.current.tab) setList((l) => ({ ...l, items: l.items.filter((item) => item.jobId !== jobId) }));
-  }, []);
+  // Takes a job out of the tab's list.
+  const removeJob = useCallback(
+    (t: Tab, jobId: string) => setList(t, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== jobId) })),
+    [setList],
+  );
 
-  // Puts a job into the list on screen, if that's the tab's and the job passes its words and filters, where it belongs
+  // Puts a job into the tab's list, if the job passes its words and filters, where it belongs
   // among the rows already there.
-  const insertJob = useCallback((t: Tab, job: Job | Match, appliedAt?: string) => {
-    const { tab: shown, words, filters: on } = listContext.current;
-    if (t !== shown || !matchesSearch(job, words) || !passesFilters(job, on)) return;
-    setList((l) => {
-      if (!l.loaded) return l;
-      const rest = l.items.filter((item) => item.jobId !== job.jobId);
-      // Where it goes: Yours by score then job id (as the server orders it), More roles newest first, Applied at the top.
-      const after = rest.findIndex((other) =>
-        t === "yours" && isMatch(job) && isMatch(other)
-          ? other.matchScore < job.matchScore || (other.matchScore === job.matchScore && other.jobId < job.jobId)
-          : other.postedAt < job.postedAt,
-      );
-      const at = t === "clicked" ? 0 : after === -1 ? rest.length : after;
-      if (at === rest.length && l.nextCursor) return { ...l, items: rest }; // it belongs on a page not loaded yet
-      const clickedAt = appliedAt ? { ...l.clickedAt, [job.jobId]: appliedAt } : l.clickedAt;
-      return { ...l, items: [...rest.slice(0, at), job, ...rest.slice(at)], clickedAt };
-    });
-  }, []);
+  const insertJob = useCallback(
+    (t: Tab, job: Job | Match, appliedAt?: string) => {
+      const { words, filters: on } = listContext.current;
+      if (!matchesSearch(job, words) || !passesFilters(job, on)) return;
+      setList(t, (l) => {
+        if (!l.loaded) return l;
+        const rest = l.items.filter((item) => item.jobId !== job.jobId);
+        // Where it goes: Yours by score then job id (as the server orders it), More roles newest first, Applied at the top.
+        const after = rest.findIndex((other) =>
+          t === "yours" && isMatch(job) && isMatch(other)
+            ? other.matchScore < job.matchScore || (other.matchScore === job.matchScore && other.jobId < job.jobId)
+            : other.postedAt < job.postedAt,
+        );
+        const at = t === "clicked" ? 0 : after === -1 ? rest.length : after;
+        if (at === rest.length && l.nextCursor) return { ...l, items: rest }; // it belongs on a page not loaded yet
+        const clickedAt = appliedAt ? { ...l.clickedAt, [job.jobId]: appliedAt } : l.clickedAt;
+        return { ...l, items: [...rest.slice(0, at), job, ...rest.slice(at)], clickedAt };
+      });
+    },
+    [setList],
+  );
 
   // A job moved between tabs: their counts follow.
   const moveCount = useCallback((from: Tab, to: Tab, job: Job | Match) => {
@@ -731,11 +790,11 @@ export default function App() {
   // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
   // moved the job since, the job goes back where it was and the toast says why.
   const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
-  const flyingJobs = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
   const moveVersions = useRef(new Map<string, number>()); // each job's latest move
 
   const saveApplied = useCallback(
     (job: Job | Match, applied: boolean): Promise<SaveResult> => {
+      movesMade.current++;
       if (!readyToken) {
         saveVisitorClick(job, applied ? isoNow() : null);
         return Promise.resolve({ ok: true });
@@ -758,6 +817,7 @@ export default function App() {
 
   const moveJob = useCallback(
     (job: Job | Match, from: Tab, to: Tab, appliedAt?: string) => {
+      movesMade.current++;
       removeJob(from, job.jobId);
       insertJob(to, job, appliedAt);
       moveCount(from, to, job);
@@ -836,9 +896,11 @@ export default function App() {
       if (tab !== "clicked" || leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
       const to: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
+      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, false);
       setLeaving((s) => new Set(s).add(job.jobId));
       if (!prefersReducedMotion()) await wait(200);
+      flyingJobs.current.delete(job.jobId);
       setLeaving((s) => {
         const next = new Set(s);
         next.delete(job.jobId);
@@ -913,7 +975,7 @@ export default function App() {
       }
     }
     while (flyingJobs.current.size) await wait(100);
-    if (viewNow.current === "jobs") await loadList(null);
+    if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
   }, [loadList]);
   useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
 
@@ -1421,7 +1483,7 @@ export default function App() {
                 onFilters={setFilters}
                 totalJobs={stats?.jobs ?? null}
                 tab={tab}
-                onTab={setTab}
+                onTab={changeTab}
                 counts={accountLoaded ? tabCounts : null}
                 items={list.items}
                 clickedAt={list.clickedAt}
