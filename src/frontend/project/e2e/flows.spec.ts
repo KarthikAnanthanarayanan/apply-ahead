@@ -957,3 +957,48 @@ test("every address opens its own screen signed out, after a refresh, and with B
   await expect(card(page)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test.describe("the smallest phone and the touch targets", () => {
+  test.use({ viewport: { width: 320, height: 800 }, hasTouch: true, isMobile: true });
+  test("nothing runs off a 320px screen, and every control is at least 44px to touch", async ({ page }) => {
+    const check = async (where: string) => {
+      const found = await page.evaluate((width) => {
+        const wide = document.documentElement.scrollWidth - width;
+        const small: string[] = [];
+        const outside: string[] = [];
+        for (const el of document.querySelectorAll<HTMLElement>("button, a[href], input:not([type=file])")) {
+          const box = el.getBoundingClientRect();
+          if (!box.width || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || box.width < 2) continue;
+          const name = (el.innerText || el.getAttribute("aria-label") || el.id).replace(/\s+/g, " ").slice(0, 40);
+          if (box.right > width + 1 || box.left < -1) outside.push(name);
+          if (getComputedStyle(el).display !== "inline" && (box.height < 43.5 || box.width < 43.5))
+            small.push(`${name} ${box.width}x${box.height}`);
+        }
+        return { wide, small, outside };
+      }, page.viewportSize()!.width);
+      expect(found, where).toEqual({ wide: 0, small: [], outside: [] });
+    };
+    for (const address of ["/#jobs", "/#how", "/#profile", "/#privacy"]) {
+      await page.goto("about:blank");
+      await page.goto(address);
+      await expect(page.locator("#view h1")).toBeAttached();
+      await page.waitForTimeout(1500);
+      await check(address);
+    }
+    const { token } = await matchedUser(page);
+    const first = (await callApi<{ matches: { jobId: string }[] }>("/jobs/yours", { token })).matches[0]!.jobId;
+    await callApi(`/jobs/${first}/applied`, { token, method: "POST" });
+    await page.goto("about:blank");
+    await page.goto("/");
+    await expect(card(page)).toBeVisible();
+    await page.waitForTimeout(1500);
+    await check("Jobs");
+    await page.getByRole("button", { name: /^Filters/ }).click();
+    await page.waitForTimeout(400);
+    await check("Filters");
+    await page.goto("/#profile");
+    await expect(page.getByRole("heading", { name: "Contact" })).toBeVisible();
+    await page.waitForTimeout(800);
+    await check("Profile");
+  });
+});

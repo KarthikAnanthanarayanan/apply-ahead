@@ -39,7 +39,7 @@ h1,h2,h3,p{margin:0}
 .avatar[aria-current="page"] span,.avatar[aria-expanded="true"] span{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--brand)}
 @media (max-width:460px){.brand-name{display:none}.link{font-size:14px}.link .star{display:none}}
 /* the longer "Why you’re ahead" label still fits beside Jobs and Profile on the narrowest phones */
-@media (max-width:360px){.navr,.links{gap:10px}.link{font-size:13px}.cta{padding:0 10px;font-size:13px;gap:4px}}
+@media (max-width:360px){.top{gap:8px;padding:8px}.brand{justify-content:center;margin:0 -8px}.navr,.links{gap:7px}.link{font-size:13px}.cta{padding:0 9px;font-size:13px;gap:4px}}
 
 /* account menu */
 .pmenu-wrap{position:relative;display:inline-flex;align-items:center}
@@ -192,7 +192,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
    segment is the same on every card (the points tailoring adds live in its dialog), and becomes a tick once it's done */
 .pair{display:inline-flex;align-items:stretch;border-radius:var(--r-md);box-shadow:0 1px 2px color-mix(in srgb, var(--brand) 25%, transparent)}
 .pair .apply{border-radius:0 var(--r-md) var(--r-md) 0;box-shadow:none}
-.pair .tailor{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:112px;padding:0 12px;border:0;border-radius:var(--r-md) 0 0 var(--r-md);background:var(--tint-2);color:var(--brand);font:700 13px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 160ms var(--ease)}
+.pair .tailor{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:112px;padding:0 12px;border:0;border-radius:var(--r-md) 0 0 var(--r-md);background:var(--tint-2);color:var(--brand-press);font:700 13px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 160ms var(--ease)}
 .pair .tailor svg{flex:none}
 .pair .tailor span{font-weight:600}
 .pair .tailor.done{color:var(--good)}
@@ -549,7 +549,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .where{display:flex;flex-wrap:wrap;gap:10px}
 .where:has(> .fl){display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 .chipbox{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-.tag{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere;min-height:36px;padding:0 4px 0 14px;border-radius:var(--r-full);background:var(--tint);color:var(--navy);font-weight:500}
+.tag{display:inline-flex;align-items:center;gap:2px;max-width:100%;overflow-wrap:anywhere;min-height:36px;padding:4px 4px 4px 14px;border-radius:22px;background:var(--tint);color:var(--navy);font-weight:500}
 .tag button{flex:none;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-full);background:transparent;color:var(--navy);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
 .chipbox input{flex:1 1 180px;min-width:120px;max-width:100%;min-height:40px;padding:0 14px;border:1px dashed var(--line-strong);border-radius:var(--r-full);outline:none;background:none;font:400 16px var(--body);color:var(--ink)}
 .chipbox input:focus{border-style:solid;border-color:var(--brand);box-shadow:var(--focus)}
@@ -561,7 +561,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .lvl .seg[aria-checked="true"]{background:var(--tint);border-color:var(--brand);color:var(--navy);box-shadow:inset 0 0 0 .5px var(--brand)}
 /* Roles on the profile: removable tokens on top, one single-choice control beneath, each obviously what it is */
 .pgroup .field > .h3{font:400 12.5px/1.3 var(--body);color:var(--mute)}
-.pgroup .tag{min-height:36px;gap:3px;padding:0 5px 0 14px;border:0;background:var(--tint);color:var(--navy)}
+.pgroup .tag{min-height:36px;gap:3px;padding:4px 5px 4px 14px;border:0;background:var(--tint);color:var(--navy)}
 .pgroup .tag button{width:26px;height:26px;color:color-mix(in srgb, var(--navy) 62%, var(--tint))}
 .pgroup .tag button::after,.pgroup .addlink::after,:is(.pgroup,.basics) .lvl .seg::after{content:"";position:absolute}
 .pgroup .tag button::after{inset:-9px}
@@ -848,3 +848,10 @@ label.ghost:focus-within,label.choose:focus-within{outline:2px solid var(--brand
 ::view-transition-new(rescore){animation:vt-fade 320ms 160ms linear both}
 ::view-transition-old(rescore):only-child{animation:vt-hold 360ms linear both}
 ::view-transition-new(rescore):only-child{animation:vt-in 360ms var(--ease) both}
+@media (pointer:coarse){
+  .cta,.link,.choose.sm,.apply,.pair .tailor,.tl-again,.addlink,.chipbox .addlink,.pgroup .addlink,.ibtn,.fbtn,.fchip,.flabel,.ask,.lvl .seg,:is(.pgroup,.basics) .lvl .seg,.chipbox input,.pgroup .chipbox input,.file .ghost,.refile,.doc-toc .toc-link,.tag,.pgroup .tag{min-height:44px}
+  .brand,.link,.ibtn,.fbtn,.ask{min-width:44px}
+  .tag,.pgroup .tag{padding-right:0}
+  .tag button,.pgroup .tag button{width:44px;height:44px;margin-block:-4px}
+}
+@media (max-width:360px){.tabs{grid-auto-columns:auto}.search{gap:6px;padding:0 6px 0 12px}.tabs{padding:4px 2px}.tabs .seg{min-width:44px;padding:0 3px;font-size:12.5px}.tab-n{min-width:18px;margin-left:3px;padding:0 4px}}

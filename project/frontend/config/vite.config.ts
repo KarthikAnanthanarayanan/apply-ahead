@@ -21,7 +21,7 @@ export default defineConfig(({ mode, command }) => {
   // has arrived. Not for someone who may be signed in (a stored Supabase session): their More roles leaves out their
   // matches. The app's own request for the same URL (App's job lists, no search or filters) takes the preloaded response.
   const feed = JSON.stringify(`${env.VITE_API_URL ?? ""}/api/jobs/more?`);
-  const feedPreload = `<script>try{if(!Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token/.test(k)})){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";l.href=${feed};document.head.appendChild(l)}}catch(e){}</script>`;
+  const feedPreload = `<script>try{if(/^(#jobs)?$/.test(location.hash)&&!Object.keys(localStorage).some(function(k){return /^sb-.+-auth-token/.test(k)})){var l=document.createElement("link");l.rel="preload";l.as="fetch";l.crossOrigin="anonymous";l.href=${feed};document.head.appendChild(l)}}catch(e){}</script>`;
   const proxy = { "/api": { target: process.env.API_PROXY_TARGET ?? "http://localhost:3001", changeOrigin: true } };
   return {
     root,
