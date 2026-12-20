@@ -1,17 +1,18 @@
 import { request } from "./client";
 import type { Contact, Education, Level, ProfileProject, ProfileRole } from "./profile";
 
+// PROFILE THAT GEMINI PARSES FROM RESUME 
 export interface ResumeProfile {
   level: Level;
-  suggested_roles: string[]; // 3-5 distinct titles; a student's intern titles first
+  suggested_roles: string[];
   years_experience: number | null;
   skills: string[];
   experience: ProfileRole[];
   education: Education[];
   projects: ProfileProject[];
-  contact?: Contact; // missing on a resume read before contact details were
+  contact?: Contact;
   achievements?: string[];
-  certifications?: string[]; // missing on a resume read before certifications were
+  certifications?: string[];
 }
 
 export interface ResumeStatus {
