@@ -719,7 +719,11 @@ export default function App() {
       const now = await request<{ loading: boolean }>("/jobs/loading", readyToken).catch(() => null);
       if (stopped) return;
       const ended = !!now && !now.loading && wereMatchesLoading.current;
-      if (ended) await loadList(null);
+      if (ended) {
+        const shown = listContext.current.tab;
+        setLists((all) => ({ [shown]: all[shown] }));
+        await loadList(null);
+      }
       if (stopped) return;
       if (now) setMatchesLoadingFor(now.loading ? userId : null);
       if (ended) {

@@ -1347,3 +1347,29 @@ test("a Tailor dialog open far down the list doesn't open by itself after a refr
   await page.waitForTimeout(500);
   await expect(tailorDialog(page)).toHaveCount(0);
 });
+
+test("Yours never says there are no matches when they were got ready while another tab was open", async ({ page }) => {
+  await matchedUser(page);
+  let loading = true;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading } }));
+  await page.route(/\/api\/jobs\/yours\?/, async (route) => {
+    if (loading) return route.fulfill({ json: { matches: [], nextCursor: null, counts: { yours: 0, more: 10, applied: 0 } } });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    return route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator(".scan")).toHaveAttribute("data-state", "busy");
+  await tabNamed(page, "More roles").click();
+  await expect(card(page)).toBeVisible();
+  loading = false;
+  await expect(page.locator(".scan")).toHaveAttribute("data-state", "done");
+  await page.evaluate(() => {
+    const note = () => {
+      if (document.body.innerText.includes("No strong matches yet")) (window as unknown as { wrong: boolean }).wrong = true;
+    };
+    new MutationObserver(note).observe(document.body, { subtree: true, childList: true });
+  });
+  await tabNamed(page, "Yours").click();
+  await expect(page.getByRole("img", { name: /Match score/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { wrong?: boolean }).wrong)).toBeUndefined();
+});
