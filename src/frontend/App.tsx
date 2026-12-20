@@ -293,6 +293,16 @@ const SEEN_KEY = "applyahead.seen";
 const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
 const JOBS_VIEW_KEY = "applyahead:jobsView";
 
+const DRAFT_KEY = "applyahead:draft";
+const UPLOAD_KEY = "applyahead:upload";
+
+type KeptDraft = { userId: string | null; draft: Draft; reviewing: boolean };
+
+function keptDraft(userId: string | null): KeptDraft | null {
+  const kept = JSON.parse(readStored("session", DRAFT_KEY) ?? "null") as KeptDraft | null;
+  return kept?.userId === userId ? kept : null;
+}
+
 type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
 
 export default function App() {
@@ -343,7 +353,7 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [draft, setDraftState] = useState<Draft>(blankDraft);
+  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? blankDraft);
   const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
@@ -368,7 +378,7 @@ export default function App() {
   const token = session?.access_token ?? null;
   const userId = session?.user.id ?? null;
   const signedIn = !!session;
-  const ready = !!session && !!savedProfile?.profile && !reviewing;
+  const ready = !!session && !!savedProfile?.profile;
   const readyToken = ready ? token : null; // signed in with a confirmed profile: the tabs list the user's matches
   const hasProfile = !!session && (!!savedProfile?.profile || reviewing);
   const userMetadata = session?.user.user_metadata;
@@ -928,8 +938,10 @@ export default function App() {
   useEffect(() => {
     if (!authReady) return;
     if (!userId || !token) {
+      if (accountLoadedFor.current) resetSignedOut();
+      else keepNeedsProfile(false);
       accountLoadedFor.current = null;
-      resetSignedOut();
+      setAccountError("");
       setAccountLoaded(true);
       return;
     }
@@ -944,16 +956,17 @@ export default function App() {
         accountLoadedFor.current = userId;
         setSavedProfile(loadedProfile);
         setResume(latestResume);
+        const kept = keptDraft(userId);
         const fromResume = latestResume?.status === "ready" ? latestResume.profile : null;
         if (loadedProfile.profile) {
           const fromProfile = draftFromProfile(loadedProfile.profile);
-          setDraftState(fromProfile);
+          setDraftState(kept?.draft ?? fromProfile);
           setSavedDraft(fromProfile);
-          setReviewing(false);
+          setReviewing(!!kept?.reviewing);
         } else if (fromResume) {
-          setDraftState(draftFromResume(fromResume));
+          setDraftState(kept?.draft ?? draftFromResume(fromResume));
           setReviewing(true);
-        }
+        } else if (kept) setDraftState(kept.draft);
         setAccountLoaded(true);
       } catch (err) {
         if (!cancelled) setAccountError(errorMessage(err));
@@ -962,7 +975,13 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, token, accountAsk, resetSignedOut]);
+  }, [authReady, userId, token, accountAsk, resetSignedOut, keepNeedsProfile]);
+
+  useEffect(() => {
+    if (!accountLoaded) return;
+    const unsaved = reviewing || draftChanged(draft, savedDraft);
+    writeStored("session", DRAFT_KEY, unsaved ? JSON.stringify({ userId, draft, reviewing } satisfies KeptDraft) : null);
+  }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
   const refreshAfterAway = useCallback(async () => {
     if (accountLoadedFor.current) {
@@ -1008,7 +1027,7 @@ export default function App() {
   // --- resume upload
 
   const startUpload = useCallback(
-    async (file: File, accessToken: string) => {
+    async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
       openDialog({ kind: "parsing", step: 0 });
       const ticker = setInterval(
@@ -1016,9 +1035,13 @@ export default function App() {
         prefersReducedMotion() ? 150 : 650,
       );
       try {
-        const form = new FormData();
-        form.append("file", file);
-        await request("/resume", accessToken, "POST", form);
+        if (file) {
+          writeStored("session", UPLOAD_KEY, "sending");
+          const form = new FormData();
+          form.append("file", file);
+          await request("/resume", accessToken, "POST", form);
+        }
+        writeStored("session", UPLOAD_KEY, "reading");
         let status: ResumeStatus | null = null;
         for (let poll = 0; poll < 120; poll++) {
           await wait(1500);
@@ -1045,6 +1068,7 @@ export default function App() {
         if (run === uploadRun.current) void closeDialog(() => showToast(errorMessage(err)));
       } finally {
         clearInterval(ticker);
+        setTimeout(() => writeStored("session", UPLOAD_KEY, null), 500);
       }
     },
     [openDialog, closeDialog, showToast, go],
@@ -1168,6 +1192,12 @@ export default function App() {
     const signInReturn = takeSignInReturn();
     if (!signInReturn) {
       if (problem) showToast(problem);
+      const upload = session && readStored("session", UPLOAD_KEY);
+      if (upload && (upload === "reading" || resume?.status === "parsing")) void startUpload(null, session.access_token);
+      else if (upload) {
+        writeStored("session", UPLOAD_KEY, null);
+        showToast("Your upload was interrupted. Choose your resume again.");
+      }
       return;
     }
     void (async () => {
@@ -1336,7 +1366,7 @@ export default function App() {
     setFormError("");
   }, []);
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
-  const saveBar = view === "profile" && ready && draftChanged(draft, savedDraft) && !dialog;
+  const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
 
   const menuItems = signedIn
     ? [

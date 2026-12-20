@@ -96,8 +96,13 @@ async function searchAndFilter(page: Page) {
   await searchBox(page).fill("electrician");
   await searchBox(page).press("Enter");
   await page.getByRole("button", { name: /^Filters/ }).click();
+  const filtered = page.waitForResponse(/[?&]type=full_time/);
   await page.getByRole("group", { name: "Job type" }).getByRole("button", { name: "Full-time" }).click();
   await page.getByRole("button", { name: /^Filters/ }).click();
+  const answer = (await (await filtered).json()) as { total?: number; counts?: { yours: number } };
+  const count = answer.counts?.yours ?? answer.total!;
+  const shown = count >= 1000 ? `${(count / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(count);
+  await expect(page.getByRole("tab", { selected: true })).toContainText(shown);
 }
 
 async function expectSearchAndFilter(page: Page) {
@@ -304,4 +309,116 @@ test("a list on its way when a job is applied to doesn't bring the job back, or 
   }
   expect(await tabCount(page, "yours")).toBe(before - 1);
   expect(await tabCount(page, "clicked")).toBe(1);
+});
+
+// Work in progress.
+
+async function pdfOf(page: Page, text: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
+  const writer = await page.context().newPage();
+  await writer.setContent("<pre></pre>");
+  await writer.locator("pre").evaluate((el, value) => (el.textContent = value), text);
+  const buffer = await writer.pdf({ format: "A4" });
+  await writer.close();
+  return { name: "resume.pdf", mimeType: "application/pdf", buffer };
+}
+
+const RESUME = `Jack O'Brien
+A-Grade Electrician, Ipswich QLD, jack.obrien.sparky@example.com
+
+EXPERIENCE
+Electrician / Leading Hand, Stowe Australia, Brisbane (2021 - present)
+- Lead a crew of 4 on commercial fit-outs up to $3M, including the Springfield Central office tower
+- Install and test switchboards, LV distribution and emergency lighting to AS/NZS 3000
+Electrician, Ipswich Electrical Services (2018 - 2021)
+- Domestic and light commercial installs, solar PV connections and fault finding
+
+QUALIFICATIONS
+Certificate III in Electrotechnology Electrician, TAFE Queensland, 2018
+
+SKILLS
+Switchboard installation, cable termination, PLC basics, fault finding, reading drawings, solar PV, data cabling`;
+const chooseFile = (page: Page) => page.locator('input[type="file"]').first();
+const actions = (page: Page) => page.getByRole("region", { name: "Actions" });
+const keptOnDevice = (page: Page) => page.evaluate(() => JSON.stringify({ ...sessionStorage }) + JSON.stringify({ ...localStorage }));
+
+test("a refresh keeps the basics a visitor has typed", async ({ page }) => {
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "No resume handy? Fill in the basics" }).click();
+  await page.locator("#b-role").fill("Electrician");
+  await page.locator("#b-role").press("Enter");
+  await page.locator("#b-inst").fill("TAFE Queensland");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Remove Electrician" })).toBeVisible();
+  await expect(page.locator("#b-inst")).toHaveValue("TAFE Queensland");
+});
+
+test("a refresh keeps unsaved profile edits, Discard drops them, and signing out leaves none on the device", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  await page.locator("#c-phone").fill("0400 555 303");
+  await page.reload();
+  await expect(actions(page)).toContainText("You have unsaved changes");
+  await expect(page.locator("#c-phone")).toHaveValue("0400 555 303");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+  await actions(page).getByRole("button", { name: "Discard" }).click();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await expect(actions(page)).toHaveCount(0);
+
+  await page.locator("#c-phone").fill("0400 555 303");
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Signed out." })).toBeVisible();
+  const kept = await keptOnDevice(page);
+  for (const secret of ["0400 555 303", "Stowe", "access_token", "Jack"]) expect(kept.includes(secret), secret).toBe(false);
+});
+
+test("refreshing while a resume is being read carries on reading it, and a refresh keeps edits made in its review", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const file = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  const sent = page.waitForResponse((response) => response.url().endsWith("/api/resume") && response.request().method() === "POST");
+  await chooseFile(page).setInputFiles(file);
+  await sent;
+  await page.reload();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  await page.locator("#c-location").fill("Ipswich QLD");
+  await page.reload();
+  await expect(actions(page)).toContainText("Looks right?");
+  await expect(page.locator("#c-location")).toHaveValue("Ipswich QLD");
+  await page.reload();
+  await expect(page.locator("#c-location")).toHaveValue("Ipswich QLD");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});
+
+test("refreshing before a resume has been sent says to choose it again", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const file = await pdfOf(page, RESUME);
+  await page.route("**/api/resume", (route) => (route.request().method() === "POST" ? undefined : route.fallback()));
+  await chooseFile(page).setInputFiles(file);
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("status").filter({ hasText: "Your upload was interrupted. Choose your resume again." })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.reload();
+  await expect(chooseFile(page)).toBeAttached();
+  await page.waitForTimeout(500);
+  await expect(page.getByText("Your upload was interrupted")).toHaveCount(0);
+});
+
+test("replacing a resume keeps the user's matches on Jobs, and its review survives a refresh", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Jobs" }).click();
+  await expect(page.getByRole("img", { name: /Match score/ }).first()).toBeVisible();
+  await expect(tabNamed(page, "Yours")).toHaveAttribute("aria-selected", "true");
+  await page.goBack();
+  await expect(actions(page)).toContainText("Looks right?");
+  await page.reload();
+  await expect(actions(page)).toContainText("Looks right?");
 });
