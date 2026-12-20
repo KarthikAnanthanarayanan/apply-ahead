@@ -1,5 +1,6 @@
 export type Level = "entry" | "mid" | "senior";
 
+// EDUCATION
 export interface Education {
   qualification: string;
   institution: string | null;
@@ -9,10 +10,11 @@ export interface Education {
   grade?: string | null; // "WAM 95.40"; missing on a profile saved before grades
 }
 
+// CONTACT
 export const CONTACT_FIELDS = ["name", "phone", "email", "location", "linkedin", "github", "website"] as const;
-export type Contact = Partial<Record<(typeof CONTACT_FIELDS)[number], string | null>>; // a field the resume didn't give is null or missing
+export type Contact = Partial<Record<(typeof CONTACT_FIELDS)[number], string | null>>; 
 
-// start and end are "YYYY-MM" or "YYYY"; a null end is the current role.
+// EXPERIENCE
 export interface ProfileRole {
   title: string;
   company: string | null;
@@ -21,16 +23,18 @@ export interface ProfileRole {
   highlights: string[];
 }
 
+// PROJECT
 export interface ProfileProject {
   name: string;
   description: string;
   tools: string[];
 }
 
+// FINAL PROFILE (GEMINI RESUME + USER EDITS)
 export interface ConfirmedProfile {
   wanted_roles: string[]; // 1-5
   level: Level;
-  years_experience: number | null; // from the resume, not shown: what matching reads
+  years_experience: number | null; 
   skills: string[];
   education: Education[];
   experience: ProfileRole[];
@@ -40,7 +44,8 @@ export interface ConfirmedProfile {
   certifications: string[];
 }
 
+// AFTER SAVED & MATCHES ARE GOTTON
 export interface SavedProfile {
   profile: ConfirmedProfile | null;
-  matches: number; // the jobs in Yours
+  matches: number;
 }
