@@ -1082,3 +1082,168 @@ test("a resume chosen before signing in doesn't stay on the device when they nev
   await expect(card(later)).toBeVisible();
   await expect.poll(kept).toBe(false);
 });
+
+test("every filter asks for its own jobs, several together, and shows which are on", async ({ page }) => {
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  const panel = page.getByRole("group", { name: "Filter jobs" });
+  const chips = panel.getByRole("group").getByRole("button");
+  const names = (await chips.allInnerTexts()).filter((name) => name !== "Clear filters");
+  expect(names).toEqual([
+    ...["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"],
+    ...["On-site", "Hybrid", "Remote"],
+    ...["Full-time", "Part-time", "Casual", "Fixed-term", "Internship", "Graduate program"],
+  ]);
+  const asked = new Set<string>();
+  for (const name of names) {
+    const chip = panel.getByRole("button", { name, exact: true });
+    const request = page.waitForRequest((sent) => /\/api\/jobs\/more\?.*(state|mode|type)=/.test(sent.url()));
+    await chip.click();
+    asked.add(new URL((await request).url()).searchParams.toString());
+    await expect(chip).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Filters, 1 on" })).toBeVisible();
+    await chip.click();
+    await expect(chip).toHaveAttribute("aria-pressed", "false");
+  }
+  expect(asked.size).toBe(names.length);
+  const both = page.waitForRequest(/state=VIC.*mode=hybrid|mode=hybrid.*state=VIC/);
+  await panel.getByRole("button", { name: "VIC", exact: true }).click();
+  await panel.getByRole("button", { name: "Hybrid", exact: true }).click();
+  await both;
+  await expect(page.getByRole("button", { name: "Filters, 2 on" })).toBeVisible();
+});
+
+test("the same job applied to and moved back in two tabs ends in one place, with no error", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  const other = await page.context().newPage();
+  await page.goto("/");
+  await other.goto("/");
+  const jobId = (await card(page).getAttribute("data-id"))!;
+  await expect(other.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  for (const tab of [page, other]) {
+    await tab.bringToFront();
+    const row = tab.locator(`article.job[data-id="${jobId}"]`);
+    const saved = tab.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "POST");
+    const opened = tab.context().waitForEvent("page");
+    await row.getByRole("link", { name: /^Apply/ }).click();
+    await (await opened).close();
+    await tab.bringToFront();
+    expect((await saved).ok()).toBe(true);
+    await expect(row).toHaveCount(0);
+  }
+  for (const tab of [page, other]) {
+    await tab.bringToFront();
+    await tabNamed(tab, "Applied").click();
+    await expect(tab.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  }
+  for (const tab of [page, other]) {
+    await tab.bringToFront();
+    const row = tab.locator(`article.job[data-id="${jobId}"]`);
+    const saved = tab.waitForResponse((response) => response.url().endsWith("/applied") && response.request().method() === "DELETE");
+    await row.getByRole("button", { name: /^Move back/ }).click();
+    expect((await saved).ok()).toBe(true);
+    await expect(row).toHaveCount(0);
+  }
+  const applied = await callApi<{ matches: unknown[] }>("/jobs/applied", { token });
+  expect(applied.matches).toEqual([]);
+});
+
+test("with reduced motion nothing moves: no flying card, no typing headline, no sweeping scores", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await matchedUser(page);
+  for (const address of ["/#jobs", "/#how", "/#profile"]) {
+    await page.goto("about:blank");
+    await page.goto(address);
+    await expect(page.locator("#view h1")).toBeVisible();
+    await page.waitForTimeout(1000);
+    const moving = await page.evaluate(() =>
+      document
+        .getAnimations()
+        .filter((animation) => animation.playState === "running" && Number(animation.effect?.getComputedTiming().duration) > 20)
+        .map((animation) => (animation as CSSAnimation).animationName ?? "transition"),
+    );
+    expect(moving, address).toEqual([]);
+  }
+  await page.goto("/#jobs");
+  const opened = page.context().waitForEvent("page");
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  await expect(page.locator(".fly")).toHaveCount(0);
+});
+
+test("the footer opens the privacy policy, its contents links go to their section, and Back to jobs returns", async ({ page }) => {
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.getByRole("link", { name: "Privacy Policy" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Privacy Policy" })).toBeVisible();
+  const contents = page.getByRole("navigation", { name: "On this page" }).getByRole("button");
+  for (const name of await contents.allInnerTexts()) {
+    await contents.filter({ hasText: name }).click();
+    await expect(page.getByRole("heading", { level: 2, name })).toBeInViewport();
+  }
+  await page.getByRole("link", { name: "Back to jobs" }).click();
+  await expect(card(page)).toBeVisible();
+});
+
+test("the menu, Log in, adding the basics and the profile all work from the keyboard", async ({ page }) => {
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const menu = page.getByRole("button", { name: "Profile", exact: true });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("menuitem", { name: "Log in" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Create profile" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await expect(menu).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Log in" })).toBeVisible();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press(i < 3 ? "Tab" : "Shift+Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(menu).toBeFocused();
+
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#b-role")).toBeFocused();
+  await page.keyboard.type("Electrician");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Electrician" })).toBeVisible();
+
+  await matchedUser(page);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await expect(page.getByRole("heading", { name: "Contact" })).toBeVisible();
+  const reached = new Set<string>();
+  for (let i = 0; i < 70; i++) {
+    await page.keyboard.press("Tab");
+    const name = await page.evaluate(() => {
+      const el = document.activeElement as HTMLInputElement;
+      return el === document.body
+        ? ""
+        : (el.getAttribute("aria-label") ?? (el.innerText || el.placeholder || el.labels?.[0]?.innerText || el.type) ?? "").trim();
+    });
+    if (!name) break;
+    reached.add(name);
+  }
+  const all = [...reached].join(" | ");
+  for (const wanted of [/Remove Electrician/, /Add/, /Phone/, /Institution/, /Privacy Policy/]) expect(all).toMatch(wanted);
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).focus();
+  await page.keyboard.press("Enter");
+  const save = actions(page).getByRole("button", { name: "Save and rescore" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/#jobs$/);
+});

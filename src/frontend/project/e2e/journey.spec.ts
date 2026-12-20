@@ -668,6 +668,23 @@ test("a resume uploaded after logging in with no profile is read without signing
   expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => /needsProfile/.test(key)))).toEqual([]);
 });
 
+test("basics filled in before signing in are saved once back from Google, and their matches open", async ({ page }) => {
+  const user = await createUser("basics");
+  madeUsers.push(user.id);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "No resume handy? Fill in the basics" }).click();
+  await page.locator("#b-role").fill("Electrician");
+  await page.locator("#b-role").press("Enter");
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
+  await signInAs(page, user.email);
+  await expect(page).toHaveURL(/#jobs$/);
+  await expect(page.getByRole("img", { name: /Match score \d+ out of 100/ }).first()).toBeVisible({ timeout: 2 * 60 * 1000 });
+  const { access_token: token } = await sessionFor(user.email);
+  const saved = await callApi<{ profile: { wanted_roles: string[] } }>("/profile", { token });
+  expect(saved.profile.wanted_roles).toEqual(["Electrician"]);
+});
+
 test("logging in with a profile signs in and goes back to the page they were on", async ({ page }) => {
   const user = await createUser("login");
   madeUsers.push(user.id);
