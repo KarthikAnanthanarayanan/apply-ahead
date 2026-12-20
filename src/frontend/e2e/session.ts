@@ -4,8 +4,8 @@ import { isLocalUrl } from "../../env/frontend";
 import { baseURL, frontendEnv, serverEnv } from "./env";
 
 // Sessions for the e2e user, created server-side through the local Supabase's admin API, so the tests never sign in
-// through Google. Local only: env.ts refuses a non-local URL before Playwright starts, and this
-// checks again before the service-role key is used.
+// through Google. Local only: env.ts refuses a non-local frontend URL before Playwright starts, and this
+// checks SUPABASE_URL before the service-role key is used.
 const supabaseUrl = serverEnv.SUPABASE_URL ?? "";
 if (!isLocalUrl(supabaseUrl) || serverEnv.APP_ENV === "production") {
   throw new Error(`Refusing to create an e2e session against ${supabaseUrl || "an unset SUPABASE_URL"}: local Supabase only.`);

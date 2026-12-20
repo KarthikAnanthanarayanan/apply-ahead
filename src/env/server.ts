@@ -1,8 +1,6 @@
 import path from "node:path";
 import dotenv from "dotenv";
 
-// Which secrets/server/.env.<name> the server, worker, scripts and tests load: local (the Docker Supabase) unless
-// APP_ENV names production. Imported for its side effect before anything reads process.env or connects.
 const appEnv = process.env.APP_ENV?.trim() || "local";
 if (appEnv !== "local" && appEnv !== "production") throw new Error(`APP_ENV must be local or production, got "${appEnv}"`);
 const envFile = path.resolve(import.meta.dirname, `../../secrets/server/.env.${appEnv}`);
@@ -18,29 +16,18 @@ const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requir
   "PROSPLE_CLIENT_SECRET",
 );
 
-// Every tuning setting, an optional one with its default (connection and deployment settings, such
-// as DATABASE_URL and CORS_ORIGINS, are read where they're used). Read once when the process starts, so a missing
-// or unusable one stops the API or worker straight away instead of failing a nightly step or a user's request later.
-// Plain values: a test changes one by assigning to it.
+// Every setitng for concurrency etc.
 export const settings = {
   geminiApiKey,
   geminiModel,
   geminiEmbeddingModel: process.env.GEMINI_EMBEDDING_MODEL?.trim() || "gemini-embedding-2",
   geminiRequestTimeoutMs: readPositiveInteger("GEMINI_REQUEST_TIMEOUT_MS") ?? 120_000,
   geminiEmbedTextsPerMinute: readPositiveInteger("GEMINI_EMBED_TEXTS_PER_MINUTE") ?? 1_000,
-  // Paid Tier 1's binding limit is its spend limit of $10 per rolling 10 minutes: 150 parse requests a minute at
-  // Flash-Lite's worst case (a 30,000 character resume, about $0.004 a request) is $6, leaving the rest for embeddings.
   geminiGenerateRequestsPerMinute: readPositiveInteger("GEMINI_GENERATE_REQUESTS_PER_MINUTE") ?? 150,
-  // Every parse the worker runs at once (resumeParseConcurrency) can be in flight, with room to spare.
   geminiGenerateMaxInFlight: readPositiveInteger("GEMINI_GENERATE_MAX_IN_FLIGHT") ?? 60,
-  // Resumes the worker parses at once, each a different user's: 50 people uploading together each wait only for
-  // their own parse. Kept at or below geminiGenerateMaxInFlight.
   resumeParseConcurrency: readPositiveInteger("RESUME_PARSE_CONCURRENCY") ?? 50,
-  // prepare-matches jobs the worker runs at once. A job's matching takes about 0.1 s of the database, which is busy from 2
-  // at once; the rest overlaps their Gemini waits (with ~0.4 s embeddings, 16 jobs took 2.8 s at 4, 1.9 s at 8, 1.9 s at 12).
   prepareMatchesConcurrency: readPositiveInteger("PREPARE_MATCHES_CONCURRENCY") ?? 8,
   ingestSaveBatchSize: readPositiveInteger("INGEST_SAVE_BATCH_SIZE") ?? 50,
-  // At most this many companies of one board synced at once, for a database too small for withBoardTurn's (null: no cap).
   syncConcurrencyMax: readPositiveInteger("SYNC_CONCURRENCY_MAX"),
   syncInsertBatchSize: readPositiveInteger("SYNC_INSERT_BATCH_SIZE") ?? 500,
   syncOwnHostConcurrency: readPositiveInteger("SYNC_OWN_HOST_CONCURRENCY") ?? 5,
@@ -88,9 +75,10 @@ export function assertLocalSettings(env: Record<string, string | undefined>): vo
     const value = env[name]?.trim();
     if (!value) continue;
     const hosts = hostsOf(value, env);
-    if (hosts.length > 0 && hosts.every(isLocalHost)) continue;
-    problems.push(name === "DATABASE_URL" ? `${name} isn't local` : `${name} is ${value}`);
+    const isLocal = hosts.length > 0 && hosts.every(isLocalHost);
+    if (!isLocal) problems.push(name === "DATABASE_URL" ? `${name} isn't local` : `${name} is ${value}`);
   }
+
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start locally: ${problems.join("; ")}. Outside APP_ENV=production only 127.0.0.1 or localhost may be used: ` +
@@ -121,6 +109,7 @@ export function assertProductionSettings(env: Record<string, string | undefined>
       problems.push(`${name} is ${value}`);
     }
   }
+
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start in production: ${problems.join("; ")}. No URL may be on this machine, and SUPABASE_URL must be https: ` +

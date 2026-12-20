@@ -73,7 +73,8 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
       );
       // cases where the reader doesn't reply but actually has an error
       reader.on("error", reject); // process never started
-      reader.on("exit", () => // process that was running failed but didn't return error
+      reader.on("exit", () =>
+        // process that was running failed but didn't return error
         reject(new Error(timedOut ? `reading it took longer than ${TIMEOUT_MS / 1000}s` : "it needed too much memory")),
       );
       reader.send({ bytes, format });
@@ -88,10 +89,11 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
 }
 
 // reader process and the above function doesn't run as its only defined when a file loads in that process
-if (process.argv[2] === READER) { // flag telling to run this code to run in process so it doesn't run in main worker
+if (process.argv[2] === READER) {
+  // flag telling to run this code to run in process so it doesn't run in main worker
   setInterval(() => process.memoryUsage.rss() > MAX_READER_BYTES && process.exit(), 50).unref(); // exit rpcoess if too big file
-  
-  process.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => { 
+
+  process.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
     extractText(bytes, format).then(
       (text) => process.send!({ ok: true, text }),
       (err: unknown) => process.send!({ ok: false, reason: (err as Error).message }),

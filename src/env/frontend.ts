@@ -1,16 +1,16 @@
-// Outside --mode production the frontend, and the e2e tests that drive it, may only talk to the local Supabase and the
-// local API. The Vite config and the e2e setup call this before anything connects; it mirrors src/env/server.ts.
-
 export function assertLocalUrls(context: string, env: Record<string, string | undefined>): void {
   const problems: string[] = [];
+
+  // see if req exists
   for (const name of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_API_URL", "API_PROXY_TARGET", "E2E_BASE_URL"]) {
     const value = env[name]?.trim();
     if (!value) {
-      if (["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"].includes(name)) problems.push(`${name} isn't set`);
+      if (["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"].includes(name)) problems.push(`${name} isn't set`); // value for a required key isn't set
     } else if (name !== "VITE_SUPABASE_ANON_KEY" && !isLocalUrl(value)) {
-      problems.push(`${name} is ${value}`);
+      problems.push(`${name} is ${value}`); // wrong mode, this is prod non-local settings u are using
     }
   }
+
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start ${context}: ${problems.join("; ")}. Outside --mode production only 127.0.0.1 or localhost may be ` +
@@ -23,9 +23,13 @@ export function assertProductionUrls(env: Record<string, string | undefined>): v
   const problems: string[] = [];
   for (const name of ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY", "VITE_API_URL", "VITE_SITE_URL"]) {
     const value = env[name]?.trim();
-    if (!value) problems.push(`${name} isn't set`);
-    else if (name.endsWith("_URL") && (URL.parse(value)?.protocol !== "https:" || isLocalUrl(value))) problems.push(`${name} is ${value}`);
+    if (!value) {
+      problems.push(`${name} isn't set`);
+    } else if (name !== "VITE_SUPABASE_ANON_KEY" && (URL.parse(value)?.protocol !== "https:" || isLocalUrl(value))) {
+      problems.push(`${name} is ${value}`);
+    }
   }
+
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to build for production: ${problems.join("; ")}. Every URL must be https and not on this machine: fix ` +
