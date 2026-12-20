@@ -129,4 +129,22 @@ describe("education and dates", () => {
       { start: null, end: null },
     ]);
   });
+
+  it("keeps every date as typed: with no spaces, with to, on its own, or one it can't read", () => {
+    const typed = ["2021-2023", "Feb 2024-Jul 2025", "2021 to 2023", "Feb 2024 -present", "2023", "2021-07 - 2022-03", "Summer 2022"];
+    const sent = profileFromDraft({
+      ...draftFromProfile(saved),
+      experience: typed.map((d) => ({ title: "Nurse", company: "", dates: d, points: [] })),
+    });
+    expect(draftFromProfile(sent).experience.map((r) => r.dates)).toEqual([
+      "2021 – 2023",
+      "Feb 2024 – Jul 2025",
+      "2021 – 2023",
+      "Feb 2024 – Present",
+      "2023",
+      "Jul 2021 – Mar 2022",
+      "Summer 2022",
+    ]);
+    expect(profileFromDraft(draftFromProfile(sent)).experience).toEqual(sent.experience);
+  });
 });

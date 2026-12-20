@@ -162,8 +162,12 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
     ],
     experience: draft.experience
       .map((role) => {
-        // "Feb 2024 – Present" back into start and end; a missing or "Present" end is the current role.
-        const [start = "", end = ""] = role.dates.split(/\s+[–—-]\s+|\s*[–—]\s*/).map((part) => part.trim());
+        // "Feb 2024 – Present" back into start and end; an empty or "Present" end is the current role.
+        const dates = role.dates
+          .replace(/(\d{4})\s*-\s*(?=[a-z]|\d{4})/gi, "$1 – ")
+          .split(/\s+(?:[–—-]|to)\s+|\s*[–—]\s*/i)
+          .map((part) => part.trim());
+        const [start = "", end = ""] = dates.length === 1 ? ["", ...dates] : dates;
         return {
           title: role.title.trim(),
           company: role.company.trim() || null,
@@ -186,8 +190,8 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
   };
 }
 
-// One date as typed ("Jul 2026", "July 2026", "07/2026", "2026-07", "2026") into "YYYY-MM" or "YYYY"; null if it isn't one.
-function readDate(text: string): string | null {
+// One date as typed ("Jul 2026", "July 2026", "07/2026", "2026-07", "2026") into "YYYY-MM" or "YYYY"; as typed if it isn't one.
+function readDate(text: string): string {
   const t = text.trim();
   const iso = /^(\d{4})(?:-(\d{1,2}))?$/.exec(t);
   if (iso) return iso[2] ? `${iso[1]}-${iso[2].padStart(2, "0")}` : iso[1]!;
@@ -196,5 +200,5 @@ function readDate(text: string): string | null {
   const named = /^([a-z]{3})[a-z]*\.?\s+(\d{4})$/i.exec(t);
   const month = named ? MONTHS.findIndex((m) => m.toLowerCase() === named[1]!.toLowerCase()) : -1;
   if (named && month >= 0) return `${named[2]}-${String(month + 1).padStart(2, "0")}`;
-  return null;
+  return t;
 }
