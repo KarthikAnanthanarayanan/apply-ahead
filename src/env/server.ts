@@ -9,6 +9,7 @@ dotenv.config({ path: envFile, quiet: true });
 
 appEnv === "production" ? assertProductionSettings(process.env) : assertLocalSettings(process.env);
 
+// keys required by 
 const [geminiApiKey, geminiModel, prospleClientId, prospleClientSecret] = requireEnv(
   "GEMINI_API_KEY",
   "GEMINI_MODEL",
@@ -88,17 +89,7 @@ export function assertLocalSettings(env: Record<string, string | undefined>): vo
 
 export function assertProductionSettings(env: Record<string, string | undefined>): void {
   const problems: string[] = [];
-  for (const name of [
-    "SUPABASE_URL",
-    "SUPABASE_SERVICE_ROLE_KEY",
-    "SUPABASE_JWT_KEYS",
-    "DATABASE_URL",
-    "CORS_ORIGINS",
-    "GEMINI_API_KEY",
-    "GEMINI_MODEL",
-    "PROSPLE_CLIENT_ID",
-    "PROSPLE_CLIENT_SECRET",
-  ]) {
+  for (const name of ["SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_JWT_KEYS", "DATABASE_URL", "CORS_ORIGINS"]) {
     const value = env[name]?.trim();
     if (!value) {
       problems.push(`${name} isn't set`);

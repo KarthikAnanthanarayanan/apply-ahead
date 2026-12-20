@@ -77,10 +77,6 @@ describe("assertProductionSettings", () => {
     SUPABASE_JWT_KEYS: "{}",
     DATABASE_URL: "postgresql://user:secret@db.example.com:5432/postgres",
     CORS_ORIGINS: "https://example.com",
-    GEMINI_API_KEY: "key",
-    GEMINI_MODEL: "model",
-    PROSPLE_CLIENT_ID: "id",
-    PROSPLE_CLIENT_SECRET: "secret",
   };
 
   it("passes when everything is set and both URLs are remote", () => {
