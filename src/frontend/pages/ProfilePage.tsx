@@ -218,6 +218,7 @@ export function ProfilePage({
                       placeholder="Project title"
                       value={title}
                       onChange={(e) => changeProject(projects, setDraft, i, e.target.value, body)}
+                      onBlur={() => title !== title.trimEnd() && changeProject(projects, setDraft, i, title.trimEnd(), body)}
                     />
                   </div>
                   <label className="sr" htmlFor={`p${i}d`}>
@@ -347,12 +348,12 @@ function removeItem(
 
 // A project's title (the part before its first colon) and description.
 function projectParts(desc: string): [string, string] {
-  const titled = /^([^:]{1,60}):\s*(.*)$/s.exec(desc);
-  return titled ? [titled[1]!.trim(), titled[2]!] : ["", desc];
+  const titled = /^([^:]{1,60}):\s?(.*)$/s.exec(desc);
+  return titled ? [titled[1]!, titled[2]!] : ["", desc];
 }
 
 function changeProject(projects: Draft["projects"], setDraft: (patch: Partial<Draft>) => void, i: number, title: string, body: string) {
-  const tidyTitle = title.replace(/:/g, " ").trim(); // a colon would end the title early
+  const tidyTitle = title.replace(/:/g, " ").trimStart(); // a colon would end the title early
   const desc = tidyTitle ? `${tidyTitle}: ${body}` : body;
   setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc } : p)) });
 }

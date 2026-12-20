@@ -29,7 +29,7 @@ let statRuns = 0;
 
 export function JobsPage(props: {
   ready: boolean; // a confirmed profile
-  waiting: boolean; // signed in, the account still loading
+  waiting: boolean;
   name: string;
   search: Search;
   filters: Filters;

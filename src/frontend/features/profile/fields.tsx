@@ -30,6 +30,7 @@ export function ChipsField({
   const addButton = useRef<HTMLButtonElement>(null);
   const chips = draft[field];
   const noun = field === "roles" ? "role" : "skill";
+  const max = field === "roles" ? MAX_ROLES : MAX_SKILLS;
   const showInput = !onProfile || adding || chips.length === 0;
 
   return (
@@ -97,15 +98,19 @@ export function ChipsField({
           </button>
         )}
       </div>
+      {showInput && chips.length >= max && text.trim() && (
+        <p role="alert" className="err">
+          You can have up to {max} {field}. Remove one to add another.
+        </p>
+      )}
     </div>
   );
 }
 
 function addChip(field: "roles" | "skills", text: string, chips: string[], setDraft: SetDraft, setText: (text: string) => void) {
   const chip = text.trim();
-  if (!chip) return;
-  const full = chips.length >= (field === "roles" ? MAX_ROLES : MAX_SKILLS);
-  const kept = full || chips.some((c) => c.toLowerCase() === chip.toLowerCase());
+  if (!chip || chips.length >= (field === "roles" ? MAX_ROLES : MAX_SKILLS)) return;
+  const kept = chips.some((c) => c.toLowerCase() === chip.toLowerCase());
   setDraft({ [field]: kept ? chips : [...chips, chip] });
   setText("");
 }

@@ -1109,6 +1109,8 @@ export default function App() {
 
   // Once the profile is saved and its matches queued to be prepared, Jobs opens on Yours and every list loads again, saying
   // the matches are being prepared. If the save fails, the profile page stays with the draft to save again.
+  const submitting = useRef(false);
+  const [saving, setSaving] = useState(false);
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
       if (toSave.roles.length === 0) {
@@ -1124,6 +1126,9 @@ export default function App() {
         openDialog(signInStart);
         return;
       }
+      if (submitting.current) return;
+      submitting.current = true;
+      setSaving(true);
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
@@ -1132,8 +1137,11 @@ export default function App() {
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile");
-        showToast(err instanceof Error && err.cause === 400 ? err.message : "We couldn’t save your profile. Please try again.");
+        showToast(err instanceof Error && !(Number(err.cause) >= 500) ? err.message : "We couldn’t save your profile. Please try again.");
         return;
+      } finally {
+        submitting.current = false;
+        setSaving(false);
       }
       if (run !== profileSaves.current) return; // a newer save is on its way
       // Inside the page swap, so the bar the save was made from is still in the old page's picture.
@@ -1371,6 +1379,7 @@ export default function App() {
     setDraftState((d) => ({ ...d, ...patch }));
     setFormError("");
   }, []);
+  const saveButton = { className: `choose${saving ? " is-busy" : ""}`, "aria-disabled": saving || undefined };
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
 
@@ -1572,6 +1581,7 @@ export default function App() {
                 draft={draft}
                 setDraft={setDraft}
                 error={formError}
+                saving={saving}
                 needsProfile={needsProfile}
                 onFile={onFile}
                 onCreate={() => void submitProfile("create")}
@@ -1613,7 +1623,7 @@ export default function App() {
             {reviewBar ? (
               <>
                 <span>Looks right?</span>
-                <button type="button" className="choose" onClick={() => void submitProfile("confirm")}>
+                <button type="button" {...saveButton} onClick={() => void submitProfile("confirm")}>
                   Find my matches
                 </button>
               </>
@@ -1630,7 +1640,7 @@ export default function App() {
                 >
                   Discard
                 </button>
-                <button type="button" className="choose" onClick={() => void submitProfile("save")}>
+                <button type="button" {...saveButton} onClick={() => void submitProfile("save")}>
                   Save and rescore
                 </button>
               </>

@@ -10,6 +10,7 @@ export function AddProfilePage({
   draft,
   setDraft,
   error,
+  saving,
   needsProfile,
   onFile,
   onCreate,
@@ -17,6 +18,7 @@ export function AddProfilePage({
   draft: Draft;
   setDraft: (patch: Partial<Draft>) => void;
   error: string;
+  saving: boolean;
   needsProfile: boolean; // they tried to log in, with no profile yet
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
   onCreate: () => void; // Create my profile from the basics
@@ -92,7 +94,7 @@ export function AddProfilePage({
                 {error}
               </p>
             )}
-            <button type="button" className="choose" onClick={onCreate}>
+            <button type="button" className={`choose${saving ? " is-busy" : ""}`} aria-disabled={saving || undefined} onClick={onCreate}>
               Create my profile
             </button>
           </div>

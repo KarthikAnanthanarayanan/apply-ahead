@@ -417,6 +417,108 @@ test("replacing a resume keeps the user's matches on Jobs, and its review surviv
   await expect(actions(page)).toContainText("Looks right?");
 });
 
+test("a project's title and description can be typed with spaces, and are saved as typed", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await page.getByRole("textbox", { name: "Project title" }).pressSequentially("Home solar monitor");
+  await page.getByRole("textbox", { name: "Description" }).pressSequentially("Logs power use: every minute.");
+  await expect(page.getByRole("textbox", { name: "Project title" })).toHaveValue("Home solar monitor");
+  await page.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByRole("button", { name: "Edit project 1" })).toHaveText("Home solar monitor · Logs power use: every minute.");
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  const { profile } = await callApi<{ profile: { projects: { name: string; description: string }[] } }>("/profile", { token });
+  expect(profile.projects[0]).toMatchObject({
+    name: "Home solar monitor",
+    description: "Home solar monitor: Logs power use: every minute.",
+  });
+});
+
+test("adding a role or skill past the limit says so and keeps what was typed", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Add a role" }).click();
+  for (const role of ["Solar Installer", "Lift Mechanic", "Cable Jointer"]) {
+    await page.locator("#p-role").fill(role);
+    await page.locator("#p-role").press("Enter");
+  }
+  await expect(page.getByRole("button", { name: "Remove Cable Jointer" })).toBeVisible();
+  const input = page.locator("#p-role");
+  await input.fill("Rigger");
+  await input.press("Enter");
+  await expect(page.getByRole("alert")).toHaveText("You can have up to 5 roles. Remove one to add another.");
+  await expect(input).toHaveValue("Rigger");
+  await page.getByRole("button", { name: "Remove Lift Mechanic" }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("saving with no roles left says to add one, and nothing is sent", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  const sent: string[] = [];
+  page.on("request", (request) => request.url().endsWith("/profile/confirm") && sent.push(request.url()));
+  for (const role of ["Leading Hand Electrician", "Electrician"])
+    await page.getByRole("button", { name: `Remove ${role}`, exact: true }).click();
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Add at least one role first" })).toBeVisible();
+  await expect(actions(page)).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+test("double clicking Save sends the profile once, and a failed save keeps the edits to try again", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  await page.goto("/#profile");
+  await page.locator("#c-phone").fill("0400 555 303");
+  let sent = 0;
+  let failing = true;
+  await page.route("**/api/profile/confirm", async (route) => {
+    sent++;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    await (failing ? route.abort("internetdisconnected") : route.fallback());
+  });
+  const save = actions(page).getByRole("button", { name: /^Sav/ });
+  await save.dblclick();
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await expect(
+    page.getByRole("status").filter({ hasText: "We couldn’t reach ApplyAhead. Check your connection and try again." }),
+  ).toBeVisible();
+  expect(sent).toBe(1);
+  await expect(page.locator("#c-phone")).toHaveValue("0400 555 303");
+  failing = false;
+  await save.click();
+  await expect(page).toHaveURL(/#jobs$/);
+  expect(sent).toBe(2);
+  const { profile } = await callApi<{ profile: { contact: { phone: string } } }>("/profile", { token });
+  expect(profile.contact.phone).toBe("0400 555 303");
+});
+
+test("very long and empty fields are refused with a reason or saved, and never break the page", async ({ page }) => {
+  await matchedUser(page);
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  await page.goto("/#profile");
+  await page.locator("#c-name").fill("N".repeat(70_000));
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "The request body is too large." })).toBeVisible();
+  await expect(actions(page)).toContainText("You have unsaved changes");
+  await page.locator("#c-name").fill("N".repeat(300));
+  await page.getByRole("button", { name: "Add a role" }).click();
+  await page.locator("#p-role").fill("R".repeat(100));
+  await page.locator("#p-role").press("Enter");
+  expect(await wide()).toBeLessThanOrEqual(0);
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await page.goto("/#profile");
+  await expect(page.locator("#c-name")).toHaveValue("N".repeat(300));
+  await expect(page.locator(".tag").filter({ hasText: "RRR" })).toBeInViewport();
+  const tag = (await page.locator(".tag").filter({ hasText: "RRR" }).boundingBox())!;
+  expect(tag.x + tag.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  expect(await wide()).toBeLessThanOrEqual(0);
+  await page.locator("#c-name").fill("");
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+});
+
 async function signedInOnce(page: Page): Promise<void> {
   const user = await createUser("flows");
   madeUsers.push(user.id);
