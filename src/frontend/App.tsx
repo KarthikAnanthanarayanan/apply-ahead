@@ -990,7 +990,7 @@ export default function App() {
           setSavedDraft(fromProfile);
           setReviewing(!!kept?.reviewing);
         } else if (fromResume) {
-          setDraftState(kept?.draft ?? draftFromResume(fromResume));
+          setDraftState(kept?.reviewing ? kept.draft : draftFromResume(fromResume));
           setReviewing(true);
         } else if (kept) setDraftState(kept.draft);
         setAccountLoaded(true);

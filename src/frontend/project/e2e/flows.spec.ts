@@ -1492,3 +1492,24 @@ test("signing out on another tab stops a resume being read, and leaves nothing f
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Electrician");
 });
+
+test("a resume that finishes after the page gave up on it opens for review, not the basics typed before it", async ({ page }) => {
+  const { token } = await newUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await page.locator("#b-role").fill("Nurse");
+  await page.locator("#b-role").press("Enter");
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toBeVisible();
+  await page.route(/\/api\/resume$/, (route) =>
+    route.request().method() === "GET" ? route.fulfill(failing(500, "Something went wrong. Please try again.")) : route.fallback(),
+  );
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(toastSaying(page, "Something went wrong. Please try again.")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(async () => (await callApi<{ status: string }>("/resume", { token })).status, { timeout: 60_000 }).toBe("ready");
+  await page.unrouteAll();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(actions(page)).toContainText("Looks right?");
+  await expect(page.getByRole("button", { name: /^Remove .*Electrician/ }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
+});
