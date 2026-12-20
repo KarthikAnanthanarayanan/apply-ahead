@@ -1328,3 +1328,22 @@ test("when the sign-in service can't be reached, or its code can't be loaded, th
   await expect(actions(page)).toContainText("You have unsaved changes");
   await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
 });
+
+test("a Tailor dialog open far down the list doesn't open by itself after a refresh", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(cards(page)).toHaveCount(30);
+  await cards(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(30);
+  await cards(page)
+    .nth(40)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  await expect(tailorDialog(page)).toBeVisible();
+  await page.reload();
+  await expect(cards(page)).toHaveCount(30);
+  await cards(page).last().scrollIntoViewIfNeeded();
+  await expect.poll(() => cards(page).count()).toBeGreaterThan(45);
+  await page.waitForTimeout(500);
+  await expect(tailorDialog(page)).toHaveCount(0);
+});

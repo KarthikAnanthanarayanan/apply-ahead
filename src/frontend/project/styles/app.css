@@ -189,7 +189,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .how-btn .star{color:var(--brand)}
 .apply{flex:0 0 auto;min-height:40px;padding:0 16px}
 /* On the card, tailoring and applying are one control read left to right: a small tailor segment, then Apply. The
-   segment is the same on every card (the points tailoring adds live in its dialog), and becomes a tick once it's done */
+   segment is the same on every card, and becomes a tick once it's done */
 .pair{display:inline-flex;align-items:stretch;border-radius:var(--r-md);box-shadow:0 1px 2px color-mix(in srgb, var(--brand) 25%, transparent)}
 .pair .apply{border-radius:0 var(--r-md) var(--r-md) 0;box-shadow:none}
 .pair .tailor{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:112px;padding:0 12px;border:0;border-radius:var(--r-md) 0 0 var(--r-md);background:var(--tint-2);color:var(--brand-press);font:700 13px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 160ms var(--ease)}

@@ -6,12 +6,14 @@ import { isMatch, type Match } from "../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
 import { readStored, writeStored } from "../../lib/storage";
 import { webLink } from "../../lib/webLink";
+import { cardOf } from "../../project/features/jobs/flyToTab";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 import { TailorDialog, tailoredAi, tailoredJobs, type TailorSession } from "./TailorDialog";
 
 const CIRCUMFERENCE = 188.5;
 const TAILORING_KEY = "applyahead:tailoring";
+let tailoringBefore = readStored("session", TAILORING_KEY);
 
 // Cards already shown once, so showing them again (a tab switched back, a list redrawn) doesn't replay their entrance.
 // Cleared when the scores change.
@@ -118,7 +120,12 @@ export const JobCard = memo(function JobCard({
             : "2+ months ago";
   const applied = appliedOn !== null;
   const tailorButton = useRef<HTMLButtonElement>(null);
-  const [tailoring, setTailoring] = useState(() => !!tailor && readStored("session", TAILORING_KEY) === job.jobId);
+  const [tailoring, setTailoring] = useState(() => !!tailor && tailoringBefore === job.jobId);
+  useEffect(() => {
+    if (!tailor || tailoringBefore === null) return;
+    if (!cardOf(tailoringBefore)) writeStored("session", TAILORING_KEY, null);
+    tailoringBefore = null;
+  }, [tailor]);
   useEffect(() => {
     if (!tailoring) return;
     writeStored("session", TAILORING_KEY, job.jobId);
