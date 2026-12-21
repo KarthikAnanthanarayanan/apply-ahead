@@ -96,7 +96,11 @@ function details(
     // One description box per project: the name leads it, as on a resume.
     projects: projects.map((project) => {
       const named = project.name && !project.description.toLowerCase().startsWith(project.name.toLowerCase());
-      return { name: project.name, desc: named ? `${project.name}: ${project.description}` : project.description, tools: project.tools };
+      return {
+        name: project.name,
+        desc: named || !project.name ? `${project.name}: ${project.description}` : project.description,
+        tools: project.tools,
+      };
     }),
   };
 }
@@ -176,11 +180,11 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
           highlights: role.points.map((point) => point.trim()).filter(Boolean),
         };
       })
-      .filter((role) => role.title || role.company),
+      .filter((role) => role.title || role.company || role.start || role.end || role.highlights.length),
     projects: draft.projects
       .map((project) => {
-        const description = project.desc.trim();
-        const lead = /^([^:]{1,60}):\s/.exec(description);
+        const description = project.desc.trim().replace(/^:\s*/, "");
+        const lead = /^([^:]{1,60}):(?:\s|$)/.exec(project.desc.trim());
         return { name: lead ? lead[1]!.trim() : project.name, description, tools: project.tools };
       })
       .filter((project) => project.description),

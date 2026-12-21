@@ -1806,3 +1806,34 @@ test("a role just added stays open, with its dates, after a look at another tab"
   await page.locator("#e2d").fill("2021 – 2022");
   await expect(actions(page)).toContainText("You have unsaved changes");
 });
+
+test("a project's description can start with a link, and a title that's cleared stays cleared", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  const saved = async () =>
+    (await callApi<{ profile: { projects: { name: string; description: string }[] } }>("/profile", { token })).profile.projects.map(
+      ({ name, description }) => [name, description],
+    );
+  const save = async () => {
+    await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+    await expect(page).toHaveURL(/#jobs$/);
+    await page.goto("/#profile");
+  };
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Add project" }).click();
+  await page.getByRole("textbox", { name: "Description" }).pressSequentially("https://github.com/me/x");
+  await expect(page.getByRole("textbox", { name: "Project title" })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Description" })).toHaveValue("https://github.com/me/x");
+  await save();
+  expect(await saved()).toEqual([["", "https://github.com/me/x"]]);
+  await page.reload();
+  await page.getByRole("button", { name: "Edit project 1" }).click();
+  await expect(page.getByRole("textbox", { name: "Project title" })).toHaveValue("");
+  await page.getByRole("textbox", { name: "Project title" }).fill("Scraper");
+  await save();
+  expect(await saved()).toEqual([["Scraper", "Scraper: https://github.com/me/x"]]);
+  await page.reload();
+  await page.getByRole("button", { name: "Edit project 1" }).click();
+  await page.getByRole("textbox", { name: "Project title" }).fill("");
+  await save();
+  expect(await saved()).toEqual([["", "https://github.com/me/x"]]);
+});

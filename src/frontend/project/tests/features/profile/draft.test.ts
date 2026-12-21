@@ -82,6 +82,28 @@ describe("profile draft", () => {
     expect(sent.projects).toHaveLength(1);
   });
 
+  it("keeps a role with only dates or points, and a project with a title or a description on its own as typed", () => {
+    const draft = draftFromProfile(saved);
+    const sent = profileFromDraft({
+      ...draft,
+      experience: [
+        { title: "", company: "", dates: "2021 – 2022", points: [] },
+        { title: "", company: "", dates: "", points: ["Led a crew"] },
+      ],
+      projects: [
+        { name: "", desc: ": https://github.com/me/x", tools: [] },
+        { name: "Old title", desc: "Solar monitor: ", tools: [] },
+        { name: "", desc: ": ", tools: [] },
+      ],
+    });
+    expect(sent.experience).toHaveLength(2);
+    expect(sent.projects.map(({ name, description }) => [name, description])).toEqual([
+      ["", "https://github.com/me/x"],
+      ["Solar monitor", "Solar monitor:"],
+    ]);
+    expect(profileFromDraft(draftFromProfile(sent)).projects).toEqual(sent.projects);
+  });
+
   it("notices changes but not blank rows or spacing", () => {
     const draft = draftFromProfile(saved);
     expect(draftChanged(draft, draftFromProfile(saved))).toBe(false);
