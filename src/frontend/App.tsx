@@ -1213,6 +1213,7 @@ export default function App() {
       const run = ++profileSaves.current;
       try {
         const latest = kind === "create" ? await request<SavedProfile>("/profile", accessToken) : null;
+        if (run !== profileSaves.current) return;
         if (latest?.profile) {
           takeProfile(latest);
           keepNeedsProfile(false);

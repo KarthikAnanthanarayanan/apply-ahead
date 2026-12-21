@@ -1831,6 +1831,41 @@ test("too many achievements or certifications, or half a year, are refused with 
   await expect(page).toHaveURL(/#jobs$/);
 });
 
+test("signing out while Create my profile checks for one leaves nothing of it", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await page.locator("#b-role").fill("Nurse");
+  await page.locator("#b-role").press("Enter");
+  await saveAs(session.access_token, ["Electrician"]);
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route(/\/api\/profile$/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  const answered = page.waitForResponse(/\/api\/profile$/);
+  release();
+  await answered;
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toMatch(/Electrician|Nurse/);
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Create profile" }).click();
+  await expect(chooseFile(page)).toBeAttached();
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await expect(page.locator("#b-role")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+});
+
 test("a project's description can start with a link, and a title that's cleared stays cleared", async ({ page }) => {
   const { token } = await matchedUser(page);
   const saved = async () =>
