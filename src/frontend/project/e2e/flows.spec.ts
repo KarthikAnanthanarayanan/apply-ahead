@@ -1662,6 +1662,25 @@ test("when the browser won't store an application, a visitor is told and the job
   await expect(page.locator('.tabs [data-tab="clicked"] .tab-n')).toHaveCount(0);
 });
 
+test("an open page whose account is swapped for another's keeps nothing of the first person's", async ({ page }) => {
+  const first = await createUser("flows");
+  const second = await createUser("flows");
+  madeUsers.push(first.id, second.id);
+  const session = await sessionFor(first.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await storeSession(page, await sessionFor(second.email), true);
+  await comeBack(page);
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await expect(page.locator("#b-role")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Leading Hand");
+});
+
 test("signing out clears which jobs were tailored and seen", async ({ page }) => {
   const user = await createUser("flows");
   madeUsers.push(user.id);
