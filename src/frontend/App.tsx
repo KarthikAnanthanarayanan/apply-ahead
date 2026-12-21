@@ -805,6 +805,8 @@ export default function App() {
   // A job moved between tabs: their counts follow.
   const moveCount = useCallback((from: Tab, to: Tab, job: Job | Match) => {
     const { who, words, filters: on } = listContext.current;
+    const yours = Number(to === "yours") - Number(from === "yours");
+    if (who !== "v" && yours) setSavedProfile((s) => s && { ...s, matches: Math.max(0, s.matches + yours) });
     if (who === "v") {
       if (to === "clicked") setVisitorApplied((n) => n + 1);
       if (from === "clicked") setVisitorApplied((n) => Math.max(0, n - 1));
@@ -1632,7 +1634,13 @@ export default function App() {
                 goHow={() => go("how")}
               />
             )}
-            {view === "how" && <HowPage stats={stats} shortlisted={ready ? (savedProfile?.matches ?? 0) : null} waiting={!accountLoaded} />}
+            {view === "how" && (
+              <HowPage
+                stats={stats}
+                shortlisted={ready && !matchesLoading ? (savedProfile?.matches ?? 0) : null}
+                waiting={!accountLoaded || matchesLoading}
+              />
+            )}
             {view === "profile" && !accountLoaded && (
               <section className="profile" aria-busy={!accountError}>
                 <div className="card">

@@ -1709,3 +1709,27 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   await expect(page.locator("article.job").filter({ hasText: "Tailored" })).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem("applyahead.seen"))).toBeNull();
 });
+
+test("the count on Why you're ahead follows Apply, and shows none while matches are being prepared", async ({ page }) => {
+  await matchedUser(page);
+  await page.context().route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ contentType: "text/html", body: "job" }));
+  const shortlisted = page.locator(".stat").filter({ hasText: "shortlisted for you" }).locator("b");
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const before = await tabCount(page, "yours");
+  const saved = page.waitForResponse((response) => response.url().endsWith("/applied"));
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await page.bringToFront();
+  await saved;
+  await comeBack(page);
+  await expect.poll(() => tabCount(page, "yours")).toBe(before - 1);
+  await page.getByRole("button", { name: "Why you’re ahead" }).click();
+  await expect(shortlisted).toHaveText((before - 1).toLocaleString("en-AU"));
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading: true } }));
+  await page.getByRole("button", { name: "Jobs", exact: true }).click();
+  await expect(page.locator(".scan")).toHaveAttribute("data-state", "busy");
+  await page.getByRole("button", { name: "Why you’re ahead" }).click();
+  await expect(shortlisted).toHaveText("—");
+});
