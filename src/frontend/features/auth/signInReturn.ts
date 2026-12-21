@@ -22,10 +22,11 @@ export async function saveSignInReturn(work: PendingWork): Promise<void> {
 export async function takeSignInReturn(): Promise<SignInReturn | null> {
   const saved = JSON.parse(readStored("session", KEY) ?? "null") as SignInReturn | null;
   writeStored("session", KEY, null);
+  if (saved && saved.kind !== "file") return saved;
 
   const stashed = await withStore<{ file: File; at: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
   if (stashed && (saved?.kind === "file" || Date.now() - stashed.at > MAX_AGE_MS))
     await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
 
-  return saved?.kind === "file" ? { kind: "file", file: stashed?.file ?? null } : saved;
+  return saved && { kind: "file", file: stashed?.file ?? null };
 }
