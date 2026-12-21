@@ -9,11 +9,12 @@ export function visitorClicks() {
 }
 
 // Puts a job in the list, applied at `at`, or takes it out (null).
-export function saveVisitorClick(job: Job, at: string | null): void {
+export function saveVisitorClick(job: Job, at: string | null): boolean {
   const clicks = read();
   if (at) clicks[job.jobId] = { at, job };
   else delete clicks[job.jobId];
   writeStored("local", KEY, Object.keys(clicks).length ? JSON.stringify(clicks) : null);
+  return !!read()[job.jobId] === !!at;
 }
 
 // A visitor's Applied list lives on their device: each job they moved there with Apply, and when.

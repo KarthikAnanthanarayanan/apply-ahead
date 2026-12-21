@@ -825,8 +825,8 @@ export default function App() {
     (job: Job | Match, applied: boolean): Promise<SaveResult> => {
       movesMade.current++;
       if (!readyToken) {
-        saveVisitorClick(job, applied ? isoNow() : null);
-        return Promise.resolve({ ok: true });
+        const saved = saveVisitorClick(job, applied ? isoNow() : null);
+        return Promise.resolve(saved ? { ok: true } : { ok: false, error: "Your browser didn’t let us save this job to Applied." });
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before

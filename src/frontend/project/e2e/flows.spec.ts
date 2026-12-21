@@ -1642,6 +1642,26 @@ test("what's typed while a profile is being saved is kept, still to save", async
   await expect(actions(page)).toContainText("You have unsaved changes");
 });
 
+test("when the browser won't store an application, a visitor is told and the job goes back", async ({ page }) => {
+  await page.addInitScript(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "applyahead:clicked") throw new DOMException("full", "QuotaExceededError");
+      set.call(this, key, value);
+    };
+  });
+  await page.context().route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ contentType: "text/html", body: "job" }));
+  await page.goto("/");
+  const title = await card(page).getByRole("heading").innerText();
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await page.bringToFront();
+  await expect(toastSaying(page, "Your browser didn’t let us save this job to Applied.")).toBeVisible();
+  await expect(card(page).getByRole("heading")).toHaveText(title);
+  await expect(page.locator('.tabs [data-tab="clicked"] .tab-n')).toHaveCount(0);
+});
+
 test("signing out clears which jobs were tailored and seen", async ({ page }) => {
   const user = await createUser("flows");
   madeUsers.push(user.id);
