@@ -992,6 +992,7 @@ export default function App() {
     wasSignedIn.current = true;
     if (accountLoadedFor.current === userId) return;
     if (accountLoadedFor.current) resetSignedOut();
+    accountLoadedFor.current = null;
     let cancelled = false;
     setAccountLoaded(false);
     setAccountError("");

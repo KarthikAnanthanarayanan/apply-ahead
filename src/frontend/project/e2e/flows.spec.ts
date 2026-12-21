@@ -1974,3 +1974,25 @@ test("an old answer arriving after a save doesn't bring the old profile back", a
   await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
 });
+
+test("an account swapped and swapped back before it loads still opens", async ({ page }) => {
+  const first = await createUser("flows");
+  const second = await createUser("flows");
+  madeUsers.push(first.id, second.id);
+  const [mine, theirs] = [await sessionFor(first.email), await sessionFor(second.email)];
+  await confirmProfile(mine.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, mine, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await page.route(/\/api\/profile$/, (route) =>
+    route.request().headers().authorization === `Bearer ${theirs.access_token}` ? undefined : route.fallback(),
+  );
+  await storeSession(page, theirs, true);
+  await comeBack(page);
+  await expect(page.getByText("Loading your profile")).toBeAttached();
+  await storeSession(page, mine, true);
+  await comeBack(page);
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+});
