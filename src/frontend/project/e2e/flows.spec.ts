@@ -1896,3 +1896,22 @@ test("a project's description can start with a link, and a title that's cleared 
   await save();
   expect(await saved()).toEqual([["", "https://github.com/me/x"]]);
 });
+
+test("a middle click on Apply in the Tailor dialog moves the job to Applied too", async ({ page }) => {
+  await matchedUser(page);
+  await page.context().route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ contentType: "text/html", body: "page" }));
+  await page.goto("/");
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  await tailorDialog(page)
+    .getByRole("link", { name: /ChatGPT/ })
+    .click();
+  await page.bringToFront();
+  await tailorDialog(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click({ button: "middle" });
+  await page.bringToFront();
+  await expect(toastSaying(page, "Saved to Applied.")).toBeVisible();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+});

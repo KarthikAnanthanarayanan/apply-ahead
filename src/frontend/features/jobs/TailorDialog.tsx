@@ -167,6 +167,11 @@ export function TailorDialog({
                     onApply(job, event);
                     onClose();
                   }}
+                  onAuxClick={(event) => {
+                    if (event.button !== 1) return;
+                    onApply(job, event);
+                    onClose();
+                  }}
                 >
                   Apply
                   <OutIcon />
