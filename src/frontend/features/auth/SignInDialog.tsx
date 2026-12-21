@@ -8,8 +8,7 @@ export interface SignInProps {
   onClose: () => void;
 }
 
-// "Log in" from the header, or the first time a profile is saved: with Google, nothing to type. The button
-// carries Google's own mark, as its sign-in branding asks.
+// The modal that appears when you press login in profile
 export function SignInDialog(props: SignInProps) {
   return (
     <>
