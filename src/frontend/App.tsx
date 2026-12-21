@@ -768,12 +768,13 @@ export default function App() {
     }
     const applied =
       visitorApplied && visitorClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
+    const rows = lists.more?.loaded && !lists.more.nextCursor ? lists.more.items.length : null;
     return {
       yours: 0,
-      more: feedTotal === null ? (lastCounts.current?.more ?? 0) : Math.max(0, feedTotal - applied),
+      more: rows !== null ? rows : feedTotal === null ? (lastCounts.current?.more ?? 0) : Math.max(0, feedTotal - applied),
       clicked: applied,
     };
-  }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied]);
+  }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
 
   const retry = useCallback(() => {

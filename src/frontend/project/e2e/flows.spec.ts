@@ -1915,3 +1915,24 @@ test("a middle click on Apply in the Tailor dialog moves the job to Applied too"
   await expect(toastSaying(page, "Saved to Applied.")).toBeVisible();
   await expect.poll(() => tabCount(page, "clicked")).toBe(1);
 });
+
+test("a visitor's More roles count is the list's length when one of their applied jobs has closed", async ({ page }) => {
+  await page.goto("/");
+  const { jobs } = await callApi<{ jobs: { jobId: string; title: string }[] }>("/jobs/more");
+  const words = jobs[0]!.title;
+  await page.evaluate(
+    (job) => localStorage.setItem("applyahead:clicked", JSON.stringify({ closed: { at: new Date().toISOString(), job } })),
+    { ...jobs[0]!, jobId: "closed" },
+  );
+  await page.reload();
+  await searchBox(page).fill(words);
+  await searchBox(page).press("Enter");
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  const { total } = await callApi<{ total: number }>(`/jobs/more?q=${encodeURIComponent(words)}`);
+  for (let i = 0; i < 40 && (await page.locator("article.job").count()) < total; i++) {
+    await page.mouse.wheel(0, 4000);
+    await page.waitForTimeout(200);
+  }
+  await expect(page.locator("article.job")).toHaveCount(total);
+  await expect.poll(() => tabCount(page, "more")).toBe(total);
+});
