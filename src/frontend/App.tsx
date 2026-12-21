@@ -375,8 +375,7 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [signedOutDraft] = useState(() => keptDraft(null)?.draft ?? blankDraft);
-  const [draft, setDraftState] = useState<Draft>(signedOutDraft);
+  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? blankDraft);
   const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
@@ -1207,7 +1206,7 @@ export default function App() {
         return;
       }
       if (!accessToken) {
-        pendingWork.current = { kind: "basics" };
+        pendingWork.current = { kind: "basics", draft: toSave };
         openDialog(signInStart);
         return;
       }
@@ -1311,15 +1310,14 @@ export default function App() {
         }
         return;
       }
-      const file = signInReturn.file;
-      const work: PendingWork = file
-        ? { kind: "file", file }
-        : signInReturn.kind === "basics" && !savedProfile?.profile
-          ? { kind: "basics" }
-          : null;
+      const work: PendingWork =
+        signInReturn.kind === "file" && signInReturn.file
+          ? { kind: "file", file: signInReturn.file }
+          : signInReturn.kind === "basics" && !savedProfile?.profile
+            ? signInReturn
+            : null;
       if (session && signInReturn.kind === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
         go("profile", () => {
-          setDraftState(signedOutDraft);
           setRestores((n) => n + 1);
           keepNeedsProfile(true);
         });
@@ -1336,7 +1334,7 @@ export default function App() {
         work?.kind !== "basics" && (savedProfile?.profile || resume?.profile)
           ? undefined
           : () => {
-              setDraftState(signedOutDraft);
+              if (work?.kind === "basics") setDraftState(work.draft);
               setRestores((n) => n + 1);
             },
       );
@@ -1346,7 +1344,7 @@ export default function App() {
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
-      else if (work?.kind === "basics") void submitProfile("create", session.access_token, signedOutDraft);
+      else if (work?.kind === "basics") void submitProfile("create", session.access_token, work.draft);
     })();
     // Runs once, when the first load is done; it reads the page's state at that moment.
   }, [accountLoaded]);
