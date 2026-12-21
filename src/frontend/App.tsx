@@ -10,14 +10,7 @@ import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem } from "./features/auth/signIn";
 import { SignInDialog } from "./features/auth/SignInDialog";
-import {
-  forgetOldResume,
-  forgetSignInReturn,
-  type PendingWork,
-  saveSignInReturn,
-  takeSignInReturn,
-  takeStashedResume,
-} from "./features/auth/signInReturn";
+import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
@@ -1270,7 +1263,7 @@ export default function App() {
   useEffect(() => {
     if (!session || dialog?.kind !== "signin" || dialog.busy) return;
     if (!accountLoaded || accountLoadedFor.current !== session.user.id) return;
-    forgetSignInReturn();
+    void takeSignInReturn();
     const work = pendingWork.current;
     pendingWork.current = null;
     if (work?.kind === "file") {
@@ -1306,26 +1299,25 @@ export default function App() {
     for (const key of ["code", "error", "error_code", "error_description", "error_uri", "sb"]) address.searchParams.delete(key);
     if (address.search !== searchBefore)
       window.history.replaceState(window.history.state, "", `${address.pathname}${address.search}${address.hash}`);
-    const signInReturn = takeSignInReturn();
-    if (!signInReturn) {
-      void forgetOldResume();
-      if (problem) showToast(problem);
-      const upload = session && readStored("session", UPLOAD_KEY);
-      if (upload && (upload === "reading" || resume?.status === "parsing")) void startUpload(null, session.access_token);
-      else if (upload) {
-        writeStored("session", UPLOAD_KEY, null);
-        showToast("Your upload was interrupted. Choose your resume again.");
-      }
-      return;
-    }
     void (async () => {
-      const file = signInReturn === "file" ? await takeStashedResume() : null;
+      const signInReturn = await takeSignInReturn();
+      if (!signInReturn) {
+        if (problem) showToast(problem);
+        const upload = session && readStored("session", UPLOAD_KEY);
+        if (upload && (upload === "reading" || resume?.status === "parsing")) void startUpload(null, session.access_token);
+        else if (upload) {
+          writeStored("session", UPLOAD_KEY, null);
+          showToast("Your upload was interrupted. Choose your resume again.");
+        }
+        return;
+      }
+      const file = signInReturn.file;
       const work: PendingWork = file
         ? { kind: "file", file }
-        : signInReturn === "basics" && !savedProfile?.profile
+        : signInReturn.kind === "basics" && !savedProfile?.profile
           ? { kind: "basics" }
           : null;
-      if (session && signInReturn === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
+      if (session && signInReturn.kind === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
         go("profile", () => {
           setDraftState(signedOutDraft);
           setRestores((n) => n + 1);
@@ -1336,7 +1328,7 @@ export default function App() {
       }
       const settled = !!session && !work;
       if (settled) {
-        if (signInReturn === "file") showToast("Signed in. Choose your resume again to upload it.");
+        if (signInReturn.kind === "file") showToast("Signed in. Choose your resume again to upload it.");
         else showToast(`Signed in as ${session.user.email}.`);
       }
       go(
@@ -1350,7 +1342,7 @@ export default function App() {
       );
       if (!session) {
         pendingWork.current = work;
-        openDialog({ ...signInStart, error: problem ?? "", fromLogin: signInReturn === "login" });
+        openDialog({ ...signInStart, error: problem ?? "", fromLogin: signInReturn.kind === "login" });
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
@@ -1366,7 +1358,7 @@ export default function App() {
       "pageshow",
       (event) => {
         if (!event.persisted) return;
-        forgetSignInReturn();
+        void takeSignInReturn();
         updateSignIn({ busy: false });
       },
       { signal: listening.signal },
@@ -1830,7 +1822,7 @@ export default function App() {
                       });
                       if (error) throw error;
                     } catch {
-                      forgetSignInReturn();
+                      void takeSignInReturn();
                       updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
                     }
                   }}

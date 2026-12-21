@@ -18,29 +18,11 @@ export async function saveSignInReturn(work: PendingWork): Promise<void> {
 }
 
 // Get the stored resume from above and reset it to null to delete it
-export function takeSignInReturn(): SignInReturn | null {
-  const kind = readStored("session", KEY);
+export async function takeSignInReturn(): Promise<{ kind: SignInReturn; file: File | null } | null> {
+  const kind = readStored("session", KEY) as SignInReturn | null;
   writeStored("session", KEY, null);
-  return kind as SignInReturn | null;
-}
-
-export function forgetSignInReturn(): void {
-  writeStored("session", KEY, null);
-  void takeStashedResume();
-}
-
-// The resume chosen before signing in, removed from the browser as it's read; null if there isn't one.
-export async function takeStashedResume(): Promise<File | null> {
-  try {
-    const stashed = await withStore<{ file: File } | undefined>("readonly", (store) => store.get(RESUME));
-    await withStore("readwrite", (store) => store.delete(RESUME));
-    return stashed?.file ?? null;
-  } catch {
-    return null;
-  }
-}
-
-export async function forgetOldResume(now = Date.now()): Promise<void> {
-  const stashed = await withStore<{ at: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
-  if (stashed && now - stashed.at > MAX_AGE_MS) await takeStashedResume();
+  const stashed = await withStore<{ file: File; at: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
+  if (stashed && (kind === "file" || Date.now() - stashed.at > MAX_AGE_MS))
+    await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
+  return kind ? { kind, file: kind === "file" ? (stashed?.file ?? null) : null } : null;
 }
