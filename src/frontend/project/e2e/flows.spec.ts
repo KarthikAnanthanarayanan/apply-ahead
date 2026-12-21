@@ -124,7 +124,7 @@ test("a refresh keeps a visitor's tab, search and filters", async ({ page }) => 
   await expect(card(page)).toContainText("Full-time");
 });
 
-test("a refresh keeps a signed-in user's tab, search, filters and the Tailor dialog they had open", async ({ page }) => {
+test("a refresh keeps a signed-in user's tab, search and filters", async ({ page }) => {
   await matchedUser(page);
   await page.goto("/");
   await searchAndFilter(page);
@@ -134,18 +134,6 @@ test("a refresh keeps a signed-in user's tab, search, filters and the Tailor dia
     await expect(tabNamed(page, name)).toHaveAttribute("aria-selected", "true");
     await expectSearchAndFilter(page);
   }
-  await card(page)
-    .getByRole("button", { name: /^Tailor your resume for/ })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
-  await expect(dialog).toBeVisible();
-  await page.reload();
-  await expect(dialog).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(dialog).toHaveCount(0);
-  await page.reload();
-  await expect(card(page)).toBeVisible();
-  await expect(dialog).toHaveCount(0);
 });
 
 const cards = (page: Page) => page.locator("article.job");
@@ -1327,25 +1315,6 @@ test("when the sign-in service can't be reached, or its code can't be loaded, th
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(actions(page)).toContainText("You have unsaved changes");
   await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
-});
-
-test("a Tailor dialog open far down the list doesn't open by itself after a refresh", async ({ page }) => {
-  await matchedUser(page);
-  await page.goto("/");
-  await expect(cards(page)).toHaveCount(30);
-  await cards(page).last().scrollIntoViewIfNeeded();
-  await expect.poll(() => cards(page).count()).toBeGreaterThan(30);
-  await cards(page)
-    .nth(40)
-    .getByRole("button", { name: /^Tailor your resume for/ })
-    .click();
-  await expect(tailorDialog(page)).toBeVisible();
-  await page.reload();
-  await expect(cards(page)).toHaveCount(30);
-  await cards(page).last().scrollIntoViewIfNeeded();
-  await expect.poll(() => cards(page).count()).toBeGreaterThan(45);
-  await page.waitForTimeout(500);
-  await expect(tailorDialog(page)).toHaveCount(0);
 });
 
 test("Yours never says there are no matches when they were got ready while another tab was open", async ({ page }) => {

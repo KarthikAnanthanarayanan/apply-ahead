@@ -212,28 +212,22 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* the picture is the resume itself: plain before, written for this job after */
 .tl-doc{display:flex;align-items:center;gap:16px}
 .tl-pg{position:relative;flex:none;width:78px;height:98px}
-.tl-doc>svg{flex:none;color:var(--line-strong);animation:fade 320ms var(--ease) 320ms both}
+.tl-doc>svg{flex:none;color:var(--line-strong)}
 .tl-old .tl-sheet{transform:rotate(-5deg);box-shadow:0 6px 14px color-mix(in srgb, var(--navy) 10%, transparent),0 0 0 1px var(--line)}
 .tl-old .tl-sheet i:nth-child(1){background:var(--line-strong)}
-.tl-new .tl-sheet{transform:rotate(4deg);animation-delay:440ms}
+.tl-new .tl-sheet{transform:rotate(4deg)}
 /* once the picture has played, a single sheen crosses the two buttons: this is where to go next */
 .tl-ai a{position:relative;overflow:hidden}
 .tl-ai a::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 36%,color-mix(in srgb, var(--surface) 38%, transparent) 50%,transparent 64%);transform:translateX(-120%);animation:tlSheen 900ms var(--ease-io) 1900ms both;pointer-events:none}
 .tl-ai a+a::after{animation-delay:2060ms}
 @keyframes tlSheen{to{transform:translateX(120%)}}
-.tl-sheet{position:absolute;inset:0;display:grid;align-content:start;gap:7px;padding:14px 12px;border-radius:11px;background:var(--surface);box-shadow:0 14px 28px color-mix(in srgb, var(--brand) 24%, transparent),0 0 0 1px color-mix(in srgb, var(--brand) 10%, var(--line));transform:rotate(-5deg);animation:tlDoc 560ms var(--spring) both}
+.tl-sheet{position:absolute;inset:0;display:grid;align-content:start;gap:7px;padding:14px 12px;border-radius:11px;background:var(--surface);box-shadow:0 14px 28px color-mix(in srgb, var(--brand) 24%, transparent),0 0 0 1px color-mix(in srgb, var(--brand) 10%, var(--line));transform:rotate(-5deg)}
 .tl-sheet i{display:block;height:6px;border-radius:3px;background:linear-gradient(var(--brand),var(--brand)) left/0 100% no-repeat var(--line)}
 .tl-sheet i:nth-child(1){width:56%;height:9px;margin-bottom:4px;background:var(--navy)}
 .tl-sheet i:nth-child(3){width:82%}.tl-sheet i:nth-child(5){width:90%}.tl-sheet i:nth-child(6){width:64%}
-.tl-sheet .hl{animation:tlFill 520ms var(--ease) 900ms both}
-.tl-sheet .hl:nth-child(5){animation-delay:1100ms}.tl-sheet .hl:nth-child(6){animation-delay:1300ms}
-.tl-pg>svg{position:absolute;top:-15px;right:-17px;width:30px;height:30px;color:var(--brand);filter:drop-shadow(0 4px 8px color-mix(in srgb, var(--brand) 35%, transparent));animation:tlStar 700ms var(--spring) 1550ms both}
-.tl-new::after{content:"";position:absolute;right:-15px;bottom:12px;width:12px;height:12px;background:var(--brand);opacity:.55;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:tlStar 700ms var(--spring) 1720ms both}
-@keyframes tlDoc{from{opacity:0;transform:translateY(10px) rotate(0) scale(.92)}}
-@keyframes tlFill{to{background-size:100% 100%}}
-@keyframes tlStar{from{opacity:0;transform:scale(.2) rotate(-60deg)}}
-.tl-doc.still .tl-sheet,.tl-doc.still svg,.tl-doc.still .tl-new::after{animation:none}
-.tl-doc.still .hl{animation:none;background-size:100% 100%}
+.tl-sheet .hl{background-size:100% 100%}
+.tl-pg>svg{position:absolute;top:-15px;right:-17px;width:30px;height:30px;color:var(--brand);filter:drop-shadow(0 4px 8px color-mix(in srgb, var(--brand) 35%, transparent))}
+.tl-new::after{content:"";position:absolute;right:-15px;bottom:12px;width:12px;height:12px;background:var(--brand);opacity:.55;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
 /* the pitch: what tailoring gets them, in one bold line and one quiet one */
 .tl-prompt{position:relative;border-radius:var(--r-md);background:var(--wash)}
 .tl-p-body{position:relative;max-height:66px;overflow:hidden;margin:0;padding:12px 46px 0 14px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.55 var(--body);color:var(--slate)}
@@ -370,27 +364,16 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 @media (pointer:coarse){.tabs .seg{min-height:44px}}
 
 .list{display:flex;flex-direction:column}
-.job{position:relative;isolation:isolate;margin:0 -16px;padding:22px 16px;border-radius:var(--r-lg);display:flex;flex-direction:column;gap:14px;opacity:0;transform:translateY(14px);transition:opacity 420ms var(--ease),transform 560ms var(--ease)}
-.job:not(.in){will-change:transform,opacity}
+.job{position:relative;isolation:isolate;margin:0 -16px;padding:22px 16px;border-radius:var(--r-lg);display:flex;flex-direction:column;gap:14px}
 .job::before{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;background:var(--line);transition:opacity var(--t-press) linear}
 /* the row's hover and press tint is a layer that fades (opacity only) */
 .job::after{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:color-mix(in srgb, var(--brand) 4%, var(--surface));opacity:0;transition:opacity var(--t-press) linear;pointer-events:none}
-.job.arrive:not(.in){transform:translateY(22px) scale(.985)}
-.job.in{opacity:1;transform:none}
-.job.in.instant{transition:none}
-.job.arrive.in::after{z-index:0;background:none;border:1.5px solid var(--brand);animation:flash 1300ms var(--ease) 120ms both}
-@keyframes flash{0%{opacity:0}20%,55%{opacity:.85}100%{opacity:0}}
 .job.leaving{transition:opacity 200ms var(--ease-exit),transform 200ms var(--ease-exit)!important;opacity:0!important;transform:translateX(24px)!important}
 .head{display:flex;flex-wrap:wrap;align-items:flex-start;gap:14px 18px}
 .tile,.lock{flex:0 0 52px;width:52px;height:52px;margin-top:2px;display:flex;align-items:center;justify-content:center}
 .ring{position:relative;width:52px;height:52px}
 .ring svg{display:block;width:52px;height:52px}
 .ring circle{stroke-width:6px}
-/* each time a score scrolls into view, its arc sweeps round from empty until it reaches the score */
-.tile .ring:not(.sweep) .arc{stroke-dashoffset:188.5}
-.tile .ring.sweep .arc{animation:arcSweep 1400ms var(--ease) 100ms both}
-.tile .ring.sweep.instant .arc{animation:none}
-@keyframes arcSweep{from{stroke-dashoffset:188.5}}
 .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--body);font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
 .lock{padding:0;border:0;border-radius:var(--r-full);background:transparent;color:var(--brand);cursor:pointer}
 .lock .lock-ring{position:absolute;inset:0;width:100%;height:100%}
@@ -413,11 +396,8 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 @media (hover:hover){.job .tease:hover .tease-t{background:var(--navy);color:var(--surface);box-shadow:0 3px 10px color-mix(in srgb, var(--navy) 35%, transparent);animation:none;transform:scale(1.1)}.tease:hover .t-num{color:var(--navy)}}
 .job .tease:focus-visible .tease-t{background:var(--navy);color:var(--surface);box-shadow:0 3px 10px color-mix(in srgb, var(--navy) 35%, transparent);animation:none;transform:scale(1.1)}
 .tease:focus-visible .t-num{color:var(--navy)}
-/* the pill pulses twice, straight in and out, as its row arrives on screen */
-.tease-t.beat{animation:dance 1s ease-in-out 2}
 /* after "See score": Choose your resume pulses three times as the page arrives, then rests */
 .nudge-upload .welcome .upl{z-index:1;animation:jump 1.1s 3}
-@keyframes dance{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes jump{0%,100%{transform:none;animation-timing-function:var(--ease-out)}38%{transform:translateY(-8px) scale(1.24);box-shadow:0 22px 34px -12px color-mix(in srgb, var(--brand) 55%, transparent);animation-timing-function:var(--ease-io)}72%{transform:scale(.96);animation-timing-function:ease-out}86%{transform:scale(1.03);animation-timing-function:ease-in-out}}
 /* sign in: one calm sheet, two provider buttons */
 .dialog:has(.signin){max-width:360px;padding:24px}
@@ -736,8 +716,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
   .avatar[aria-current="page"]:hover span,.avatar[aria-expanded="true"]:hover span{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--brand)}
   .search:hover,.input:hover,.select:hover,.chipbox input:hover,.lvl .seg:hover{border-color:color-mix(in srgb, var(--slate) 58%, var(--surface))}
   .input:focus,.select:focus,.chipbox input:focus,.lvl .seg[aria-checked="true"]:hover{border-color:var(--brand)}
-  .job.in:hover::after{opacity:1}
-  .job.arrive.in:hover::after{opacity:0}
+  .job:hover::after{opacity:1}
   .job:hover::before,.job:hover + .job::before{opacity:0}
   .row-btns .ibtn{opacity:.6}
   .item:hover .row-btns .ibtn,.row-btns .ibtn:focus-visible{opacity:1}
@@ -748,13 +727,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .choose,.apply,.cta{overflow:hidden}
 .ripple{position:absolute;border-radius:50%;background:currentColor;opacity:.24;transform:scale(0);pointer-events:none;animation:ripple 620ms var(--ease) forwards}
 @keyframes ripple{to{transform:scale(1);opacity:0}}
-/* job chips arrive one after another as their row appears */
-.job.in:not(.instant) .mc{animation:chipIn 440ms var(--ease) both}
-.job.in:not(.instant) .mc:nth-child(1){animation-delay:140ms}
-.job.in:not(.instant) .mc:nth-child(2){animation-delay:200ms}
-.job.in:not(.instant) .mc:nth-child(3){animation-delay:260ms}
-.job.in:not(.instant) .mc:nth-child(n+4){animation-delay:320ms}
-@keyframes chipIn{from{opacity:0;transform:translateY(6px) scale(.94)}}
 /* things lean in when you point at them */
 .brand svg{transition:transform 320ms var(--spring)}
 .tile .ring,.tease .ring,.apply svg,.ask svg,.search>svg,.how-btn .star,.avatar span,.pbtn .chev{transition:transform 220ms var(--ease)}
@@ -801,7 +773,6 @@ main:has(#view:empty) + .footer,main:has(#view > [aria-busy="true"]) + .footer{v
   .hdr::after{animation:none;opacity:1}
   .rk-reveal{animation:none;stroke-dashoffset:0}
   .intro,.hw-in,.tw-caret{display:none}
-  .job{opacity:1!important;transform:none!important}
   .art{transition:none;transform:none!important}
   ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
 }

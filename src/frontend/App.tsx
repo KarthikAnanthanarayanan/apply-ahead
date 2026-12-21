@@ -13,7 +13,6 @@ import { SignInDialog } from "./features/auth/SignInDialog";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
 import { NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
-import { shownCards } from "./features/jobs/JobCard";
 import { tailoredJobs } from "./features/jobs/TailorDialog";
 import {
   blankDraft,
@@ -1246,7 +1245,6 @@ export default function App() {
         keepNeedsProfile(false);
         setMatchesLoadingFor(userId);
         setMatchesLoadingAsk((n) => n + 1);
-        shownCards.clear();
         setTab("yours");
         setQueryText("");
         setSearchWords("");

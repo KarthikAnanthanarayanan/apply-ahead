@@ -5,7 +5,6 @@ import type { Match } from "../../api/matches";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../../project/components/Icons";
 import { trapTab } from "../../lib/trapTab";
 import { webLink } from "../../lib/webLink";
-import { prefersReducedMotion } from "../../project/lib/reducedMotion";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
 export interface TailorSession {
@@ -24,21 +23,12 @@ type Ai = "ChatGPT" | "Claude";
 // The jobs tailored this session and the AI each was opened in, over the lists loaded before (saved on the server).
 export const tailoredJobs = new Map<string, Ai | null>();
 
-// Jobs whose picture has played: it plays on the dialog's first opening only.
-const playedJobs = new Set<string>();
-
 // Tailor your resume: a picture (the resume being rewritten), and the AIs to open the prompt in. A picked AI's link opens it in a new tab (a real link, so it's
-// never blocked) and copies the prompt as a spare; half a second later the dialog says where it opened, with Apply under
-// it.
-export function TailorDialog({
-  job,
-  session,
-  onClose,
-  onSent,
-  onApply,
-}: {
+// never blocked) and copies the prompt as a spare.
+export function TailorDialog(props: {
   job: Job | Match;
   session: TailorSession;
+  tailoredIn: Ai | null;
   onClose: () => void;
   onSent: (ai: Ai | null) => void;
   onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
@@ -47,75 +37,60 @@ export function TailorDialog({
   const [tailored, setTailored] = useState<Tailored | null>(null);
   const [error, setError] = useState("");
   const [tries, setTries] = useState(0);
-  const [sentTo, setSentTo] = useState<Ai | null>(() => tailoredAi(job));
   const [picking, setPicking] = useState(false); // Change: the AIs again
-  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const jobId = props.job.jobId;
+  const token = props.session.token;
+  const onClose = props.onClose;
 
   useEffect(() => {
     let on = true;
-    request<Tailored>(`/tailor/${encodeURIComponent(job.jobId)}`, session.token).then(
+    request<Tailored>(`/tailor/${encodeURIComponent(jobId)}`, token).then(
       (answer) => on && setTailored(answer),
       (err: unknown) => on && setError(errorMessage(err)),
     );
     return () => {
       on = false;
     };
-  }, [job.jobId, session.token, tries]);
+  }, [jobId, token, tries]);
 
   // Focus moves into the dialog as it opens; Escape closes it.
   useEffect(() => {
-    const focus = setTimeout(() => box.current?.focus({ preventScroll: true }), 30);
+    box.current?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      clearTimeout(focus);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
+    return () => document.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
-
-  useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach(clearTimeout);
-  }, []);
 
   const pick = (ai: Ai) => {
     if (!tailored) return;
     copyNow(tailored.prompt);
-    const before = tailoredAi(job);
-    tailoredJobs.set(job.jobId, ai);
-    onSent(ai);
-    request(`/tailor/${encodeURIComponent(job.jobId)}/${ai.toLowerCase()}`, session.token, "POST").catch((err: unknown) => {
-      if (tailoredJobs.get(job.jobId) !== ai) return;
-      timers.current.forEach(clearTimeout);
-      tailoredJobs.set(job.jobId, before);
-      setSentTo(before);
-      onSent(before);
-      session.toast(`This job couldn’t be marked Tailored. ${errorMessage(err)}`);
+    const before = props.tailoredIn;
+    tailoredJobs.set(jobId, ai);
+    props.onSent(ai);
+    setPicking(false);
+    request(`/tailor/${encodeURIComponent(jobId)}/${ai.toLowerCase()}`, token, "POST").catch((err: unknown) => {
+      if (tailoredJobs.get(jobId) !== ai) return;
+      tailoredJobs.set(jobId, before);
+      props.onSent(before);
+      props.session.toast(`This job couldn’t be marked Tailored. ${errorMessage(err)}`);
     });
-    session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
-    timers.current.push(
-      setTimeout(() => {
-        setSentTo(ai);
-        setPicking(false);
-      }, 500),
-    );
+    props.session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
   };
 
-  const [still] = useState(() => !!sentTo || playedJobs.has(job.jobId) || prefersReducedMotion()); // the picture plays once
-  useEffect(() => {
-    playedJobs.add(job.jobId);
-  }, [job.jobId]);
+  const apply = (event: MouseEvent<HTMLAnchorElement>) => {
+    props.onApply(props.job, event);
+    onClose();
+  };
+
+  const view = props.tailoredIn && !picking ? "sent" : error && !tailored ? "failed" : "choose";
+  const applyUrl = webLink(props.job.applyUrl);
+  const prefilled = tailored?.links.prefilled ?? true;
   // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone), or paste first when the prompt was too long
   // for the link.
-  const applyUrl = webLink(job.applyUrl);
-  const prefilled = tailored?.links.prefilled ?? true;
-  const key = window.matchMedia?.("(pointer:coarse)").matches ? (
+  const [verb, keyName] = window.matchMedia?.("(pointer:coarse)").matches ? ["tap", "Send"] : ["press", "Enter ⏎"];
+  const key = (
     <>
-      tap <kbd>Send</kbd>
-    </>
-  ) : (
-    <>
-      press <kbd>Enter ⏎</kbd>
+      {verb} <kbd>{keyName}</kbd>
     </>
   );
   return (
@@ -126,12 +101,12 @@ export function TailorDialog({
             <CrossIcon />
           </button>
           <div className="tl-hero">
-            <ResumePicture still={still} />
+            <ResumePicture />
           </div>
           <div className="tl-head">
             <h2 id="tl-h">Tailor your resume</h2>
           </div>
-          {error && !tailored && !(sentTo && !picking) ? (
+          {view === "failed" ? (
             <div className="tl-sent">
               <p role="alert">{error}</p>
               <button
@@ -145,12 +120,12 @@ export function TailorDialog({
                 Try again
               </button>
             </div>
-          ) : sentTo && !picking ? (
+          ) : view === "sent" ? (
             <div className="tl-sent">
               <div className="tl-sent-row">
                 <TickIcon />
                 <span>
-                  <b>Opened in {sentTo}</b>
+                  <b>Opened in {props.tailoredIn}</b>
                   {!prefilled && <i>Paste, then {key} there</i>}
                 </span>
                 <button type="button" className="tl-again" onClick={() => setPicking(true)}>
@@ -163,15 +138,8 @@ export function TailorDialog({
                   href={applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={(event) => {
-                    onApply(job, event);
-                    onClose();
-                  }}
-                  onAuxClick={(event) => {
-                    if (event.button !== 1) return;
-                    onApply(job, event);
-                    onClose();
-                  }}
+                  onClick={apply}
+                  onAuxClick={(event) => event.button === 1 && apply(event)}
                 >
                   Apply
                   <OutIcon />
@@ -217,9 +185,9 @@ export function tailoredAi(job: Job): Ai | null {
 }
 
 // The resume itself, plain before and written for this job after.
-function ResumePicture({ still }: { still: boolean }) {
+function ResumePicture() {
   return (
-    <div className={`tl-doc${still ? " still" : ""}`} aria-hidden="true">
+    <div className="tl-doc" aria-hidden="true">
       <span className="tl-pg tl-old">
         <span className="tl-sheet">
           <i />

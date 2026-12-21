@@ -24,7 +24,7 @@ const postedChip = (postedAt: string) =>
   [...renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelectorAll(".mc")].find((tag) =>
     tag.textContent!.startsWith("Posted"),
   );
-const posted = (postedAt: string) => postedChip(postedAt)?.textContent ?? null;
+const posted = (postedAt: string) => postedChip(postedAt)!.textContent;
 const postedColour = (postedAt: string) => postedChip(postedAt)!.getAttribute("data-c");
 
 function renderCard(
@@ -68,7 +68,6 @@ describe("JobCard's facts", () => {
     expect(posted(ago(56))).toBe("Posted 8 weeks ago");
     expect(posted(ago(57))).toBe("Posted 2+ months ago");
     expect(posted(new Date(Date.now() + 5 * 60_000).toISOString())).toBe("Posted Today"); // a moment ahead of the clock
-    expect(posted("not a date")).toBeNull();
   });
 
   it("colours the posted chip green for three days, then sand", () => {
