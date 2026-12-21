@@ -1949,3 +1949,28 @@ test("the count on Why you're ahead appears there once the matches are ready", a
   loading = false;
   await expect(shortlisted).toHaveText(/^\d[\d,]*$/, { timeout: 15_000 });
 });
+
+test("an old answer arriving after a save doesn't bring the old profile back", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  const old = await callApi<object>("/profile", { token });
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  const release = await holdSave(page);
+  let answer = () => {};
+  const later = new Promise<void>((resolve) => (answer = resolve));
+  await page.route(/\/api\/profile$/, async (route) => {
+    await later;
+    await route.fulfill({ json: old });
+  });
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await comeBack(page);
+  await page.waitForTimeout(300);
+  release();
+  await expect(page).toHaveURL(/#jobs$/);
+  answer();
+  await page.waitForTimeout(500);
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+});

@@ -1049,6 +1049,7 @@ export default function App() {
       if (data.session) {
         await Promise.all(saveQueues.current.values());
         while (flyingJobs.current.size) await wait(100);
+        if (submitting.current) return;
         const saves = profileSaves.current;
         const moves = movesMade.current;
         const saved = await request<SavedProfile>("/profile", data.session.access_token);
