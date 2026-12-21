@@ -2012,3 +2012,11 @@ test("a page brought back after signing out elsewhere opens signed out", async (
   await expect(toastSaying(page, "You’ve been signed out.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
 });
+
+test("a PDF whose name has no ending is read like any other", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const { buffer } = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  await chooseFile(page).setInputFiles({ name: "My Resume", mimeType: "application/pdf", buffer });
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+});

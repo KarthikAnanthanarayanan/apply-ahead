@@ -22,6 +22,7 @@ import {
   draftFromResume,
   draftProblem,
   profileFromDraft,
+  RESUME_ACCEPT,
   type Draft,
 } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
@@ -1166,7 +1167,7 @@ export default function App() {
       if (!file || dialog?.kind === "parsing") return;
       const problem = /\.doc$/i.test(file.name)
         ? "That’s an older Word file. Save it as .docx or PDF and choose it again."
-        : !/\.(pdf|docx)$/i.test(file.name)
+        : !/\.(pdf|docx)$/i.test(file.name) && !RESUME_ACCEPT.split(",").includes(file.type)
           ? "That file isn’t a PDF or Word document."
           : file.size === 0
             ? "That file is empty. Choose another."
