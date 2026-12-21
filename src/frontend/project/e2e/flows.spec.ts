@@ -1807,6 +1807,30 @@ test("a role just added stays open, with its dates, after a look at another tab"
   await expect(actions(page)).toContainText("You have unsaved changes");
 });
 
+test("too many achievements or certifications, or half a year, are refused with the reason, and nothing is sent", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  const sent: string[] = [];
+  page.on("request", (request) => request.url().endsWith("/profile/confirm") && sent.push(request.url()));
+  const save = () => actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  const lines = (count: number) => Array.from({ length: count }, (_, i) => `Licence ${i + 1}`).join("\n");
+  await page.locator("#p-cert").fill(lines(9));
+  await save();
+  await expect(toastSaying(page, "You can have up to 8 certifications. Remove 1 to save.")).toBeVisible();
+  await page.locator("#p-cert").fill(lines(8));
+  await page.locator("#p-ach").fill(lines(14));
+  await save();
+  await expect(toastSaying(page, "You can have up to 12 achievements. Remove 2 to save.")).toBeVisible();
+  await page.locator("#p-ach").fill(lines(12));
+  await page.getByRole("textbox", { name: /year/i }).fill("26");
+  await save();
+  await expect(toastSaying(page, "Write the graduation year in full, like 2026.")).toBeVisible();
+  expect(sent).toEqual([]);
+  await page.getByRole("textbox", { name: /year/i }).fill("2026");
+  await save();
+  await expect(page).toHaveURL(/#jobs$/);
+});
+
 test("a project's description can start with a link, and a title that's cleared stays cleared", async ({ page }) => {
   const { token } = await matchedUser(page);
   const saved = async () =>

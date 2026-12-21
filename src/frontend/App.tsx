@@ -15,7 +15,15 @@ import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/j
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
 import { tailoredJobs } from "./features/jobs/TailorDialog";
-import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
+import {
+  blankDraft,
+  draftChanged,
+  draftFromProfile,
+  draftFromResume,
+  draftProblem,
+  profileFromDraft,
+  type Draft,
+} from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
 import { SESSION_KEY_PATTERN, currentSession, hasStoredSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
 import { watchAway } from "./lib/away";
@@ -1184,11 +1192,11 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
-      if (toSave.roles.length === 0) {
-        const problem = "Add at least one role first";
+      const problem = toSave.roles.length === 0 ? "Add at least one role first" : draftProblem(toSave);
+      if (problem) {
         if (kind === "create") {
           setFormError(problem);
-          document.getElementById("b-role")?.focus();
+          if (toSave.roles.length === 0) document.getElementById("b-role")?.focus();
         } else showToast(problem);
         return;
       }

@@ -11,6 +11,8 @@ import type { ResumeProfile } from "../../api/resume";
 
 export const MAX_ROLES = 5;
 export const MAX_SKILLS = 30; // as the server takes
+const MAX_ACHIEVEMENTS = 12;
+const MAX_CERTIFICATIONS = 8;
 export const RESUME_ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -132,6 +134,16 @@ export function draftFromResume(resume: ResumeProfile): Draft {
     skills: resume.skills,
     ...details(resume.education, resume.experience, resume.projects, resume.contact, resume.achievements, resume.certifications),
   };
+}
+
+export function draftProblem(draft: Draft): string | null {
+  const { achievements, certifications, education } = profileFromDraft(draft);
+  const extraAchievements = achievements!.length - MAX_ACHIEVEMENTS;
+  if (extraAchievements > 0) return `You can have up to ${MAX_ACHIEVEMENTS} achievements. Remove ${extraAchievements} to save.`;
+  const extraCertifications = certifications!.length - MAX_CERTIFICATIONS;
+  if (extraCertifications > 0) return `You can have up to ${MAX_CERTIFICATIONS} certifications. Remove ${extraCertifications} to save.`;
+  const year = education![0]?.graduation_year;
+  return year && (year < 1950 || year > 2100) ? "Write the graduation year in full, like 2026." : null;
 }
 
 // Compares what each would save, so blank rows and spacing don't count as a change.
