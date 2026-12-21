@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useReducer } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { blankDraft, type Draft } from "../../../../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../../../../features/profile/fields";
 
@@ -78,5 +78,19 @@ describe("EducationField", () => {
     expect(screen.getByRole("status")).toHaveTextContent("studying");
     fireEvent.change(year, { target: { value: String(new Date().getFullYear()) } });
     expect(screen.getByRole("status")).toHaveTextContent("completed");
+  });
+
+  it("takes this year as still studying until November, as the server does", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2027, 2, 1));
+    render(<Harness start={{}} field="education" />);
+    const year = screen.getByLabelText("Graduation year");
+    fireEvent.change(year, { target: { value: "2027" } });
+    expect(screen.getByRole("status")).toHaveTextContent("studying");
+    vi.setSystemTime(new Date(2027, 10, 1));
+    fireEvent.change(year, { target: { value: "2026" } });
+    fireEvent.change(year, { target: { value: "2027" } });
+    expect(screen.getByRole("status")).toHaveTextContent("completed");
+    vi.useRealTimers();
   });
 });

@@ -194,8 +194,9 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             value={draft.gradYear}
             onChange={(e) => {
               const gradYear = e.target.value.replace(/\D/g, "").slice(0, 4);
-              // A year later than this one means still studying.
-              setDraft({ gradYear, completed: !Number(gradYear) || Number(gradYear) <= new Date().getFullYear() });
+              // A year later than this one, or this one until November, means still studying.
+              const finished = new Date().getFullYear() - (new Date().getMonth() >= 10 ? 0 : 1);
+              setDraft({ gradYear, completed: !Number(gradYear) || Number(gradYear) <= finished });
             }}
           />
         </div>
