@@ -693,6 +693,7 @@ export default function App() {
   );
 
   const onJobs = view === "jobs";
+  const countShown = onJobs || view === "how";
   useEffect(() => {
     if (!accountLoaded || !onJobs) return;
     if (!listContext.current.list.loaded) {
@@ -727,7 +728,7 @@ export default function App() {
   // Asked when Jobs opens, then every few seconds until they're ready. Then the list loads again before the banner says
   // so, so its rows and counts are the new ones, and How's count of matches loads too.
   useEffect(() => {
-    if (!accountLoaded || !onJobs || !readyToken) return;
+    if (!accountLoaded || !countShown || !readyToken) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ask = async () => {
@@ -758,7 +759,7 @@ export default function App() {
       stopped = true;
       clearTimeout(timer);
     };
-  }, [accountLoaded, onJobs, readyToken, userId, matchesLoadingAsk, loadList]);
+  }, [accountLoaded, onJobs, countShown, readyToken, userId, matchesLoadingAsk, loadList]);
 
   // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);

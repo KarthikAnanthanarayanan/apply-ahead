@@ -1936,3 +1936,16 @@ test("a visitor's More roles count is the list's length when one of their applie
   await expect(page.locator("article.job")).toHaveCount(total);
   await expect.poll(() => tabCount(page, "more")).toBe(total);
 });
+
+test("the count on Why you're ahead appears there once the matches are ready", async ({ page }) => {
+  await matchedUser(page);
+  let loading = true;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading } }));
+  await page.goto("/");
+  await expect(page.locator(".scan")).toHaveAttribute("data-state", "busy");
+  await page.getByRole("button", { name: "Why you’re ahead" }).click();
+  const shortlisted = page.locator(".stat").filter({ hasText: "shortlisted for you" }).locator("b");
+  await expect(shortlisted).toHaveText("—");
+  loading = false;
+  await expect(shortlisted).toHaveText(/^\d[\d,]*$/, { timeout: 15_000 });
+});
