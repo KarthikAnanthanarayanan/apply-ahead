@@ -29,9 +29,7 @@ export function filterCount(filters: Filters): number {
   return filters.where.length + filters.mode.length + filters.type.length;
 }
 
-// The rule the server's job_passes uses too: any value within a group, every group across them. A remote job passes
-// every location, since it can be done from anywhere; otherwise the job's location names the state, by its code
-// ("Sydney NSW") or in full when it names no town ("Queensland").
+// Should this job be included for these set of filters?
 export function passesFilters(job: Job, filters: Filters): boolean {
   const { where, mode, type } = filters;
   return (
