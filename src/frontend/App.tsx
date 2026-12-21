@@ -1012,20 +1012,48 @@ export default function App() {
     writeStored("session", DRAFT_KEY, unsaved ? JSON.stringify({ userId, draft, reviewing } satisfies KeptDraft) : null);
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
-  const refreshAfterAway = useCallback(async () => {
+  const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing });
+  profileNow.current = { savedProfile, draft, savedDraft, reviewing };
+  const takeProfile = useCallback((saved: SavedProfile) => {
+    const now = profileNow.current;
+    setSavedProfile(saved);
+    if (!saved.profile) return;
+    const fromProfile = draftFromProfile(saved.profile);
+    setSavedDraft(fromProfile);
+    if (!now.reviewing && (!now.savedProfile?.profile || !draftChanged(now.draft, now.savedDraft))) setDraftState(fromProfile);
+  }, []);
+  const refreshProfile = useCallback(async () => {
     if (accountLoadedFor.current) {
       const { data, error } = await (await loadSupabase()).auth.getSession();
       if (error) throw error;
       if (data.session) {
+        await Promise.all(saveQueues.current.values());
+        while (flyingJobs.current.size) await wait(100);
         const saves = profileSaves.current;
+        const moves = movesMade.current;
         const saved = await request<SavedProfile>("/profile", data.session.access_token);
-        if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves) setSavedProfile(saved);
+        if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves && movesMade.current === moves)
+          takeProfile(saved);
       }
     }
+  }, [takeProfile]);
+  const refreshAfterAway = useCallback(async () => {
+    await refreshProfile();
     while (flyingJobs.current.size) await wait(100);
     if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
-  }, [loadList]);
+  }, [loadList, refreshProfile]);
   useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
+  useEffect(() => {
+    const listening = new AbortController();
+    document.addEventListener(
+      "visibilitychange",
+      () => {
+        if (document.visibilityState === "visible") void refreshProfile().catch(() => undefined);
+      },
+      { signal: listening.signal },
+    );
+    return () => listening.abort();
+  }, [refreshProfile]);
 
   // --- dialogs
 

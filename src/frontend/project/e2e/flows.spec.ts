@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { callApi, confirmProfile, createUser, deleteUser, sessionFor, signInAs, storeSession, tabCount, test } from "./session";
+import { callApi, confirmProfile, createUser, deleteUser, PROFILE, sessionFor, signInAs, storeSession, tabCount, test } from "./session";
 
 const madeUsers: string[] = [];
 test.afterEach(async () => {
@@ -1551,4 +1551,28 @@ test("a page whose code can't be loaded says so, with the menu still there, and 
     await expect(page.getByRole("heading", { level: 1, name: "We couldn’t load this page" })).toHaveCount(0);
     await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
   }
+});
+
+const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
+const saveAs = (token: string, roles: string[]) => confirmProfile(token, { ...PROFILE, wanted_roles: roles });
+
+test("coming back to a page opened before the profile was changed elsewhere shows the new one, and never saves over it", async ({
+  page,
+}) => {
+  const { token } = await newUser(page);
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: /No resume handy/ })).toBeVisible();
+  await saveAs(token, ["Electrician"]);
+  await comeBack(page);
+  await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
+  await expect(actions(page)).toHaveCount(0);
+  await saveAs(token, ["Electrician", "Leading Hand Electrician"]);
+  await comeBack(page);
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await expect(actions(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove Electrician", exact: true }).click();
+  await comeBack(page);
+  await page.waitForTimeout(500);
+  await expect(actions(page)).toContainText("You have unsaved changes");
+  await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toHaveCount(0);
 });
