@@ -1590,3 +1590,68 @@ test("Create my profile on a page opened before one was made elsewhere opens tha
   await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
   expect(await savedRoles(token)).toEqual(["Electrician"]);
 });
+
+const holdSave = async (page: Page) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/api/profile/confirm", async (route) => {
+    await held;
+    await route.fallback();
+  });
+  return () => release();
+};
+
+test("signing out while a profile is being saved leaves none of it on the page or the device", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  const release = await holdSave(page);
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  const answered = page.waitForResponse("**/api/profile/confirm");
+  release();
+  await answered;
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Electrician");
+  await page.getByRole("button", { name: "Profile", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Create profile" }).click();
+  await expect(chooseFile(page)).toBeAttached();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
+});
+
+test("signing out clears which jobs were tailored and seen", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.context().route(/chatgpt\.com|claude\.ai/, (route) => route.fulfill({ contentType: "text/html", body: "AI" }));
+  await page.goto("/");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("applyahead.seen"))).not.toBeNull();
+  await tabNamed(page, "More roles").click();
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  await tailorDialog(page)
+    .getByRole("link", { name: /ChatGPT/ })
+    .click();
+  await page.bringToFront();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("article.job").filter({ hasText: "Tailored" })).toHaveCount(1);
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  await expect(page.locator("article.job").filter({ hasText: "Tailored" })).toHaveCount(0);
+  expect(await page.evaluate(() => sessionStorage.getItem("applyahead.seen"))).toBeNull();
+});

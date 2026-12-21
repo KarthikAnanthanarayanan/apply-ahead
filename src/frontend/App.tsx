@@ -14,6 +14,7 @@ import { forgetOldResume, forgetSignInReturn, saveSignInReturn, takeSignInReturn
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
+import { tailoredJobs } from "./features/jobs/TailorDialog";
 import { blankDraft, draftChanged, draftFromProfile, draftFromResume, profileFromDraft, type Draft } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
 import { SESSION_KEY_PATTERN, currentSession, hasStoredSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
@@ -944,6 +945,10 @@ export default function App() {
 
   const resetSignedOut = useCallback(() => {
     uploadRun.current++;
+    profileSaves.current++;
+    tailoredJobs.clear();
+    seenJobIds.clear();
+    writeStored("session", SEEN_KEY, null);
     setDialog((current) => (current?.kind === "parsing" ? null : current));
     setSavedProfile(null);
     setResume(null);
