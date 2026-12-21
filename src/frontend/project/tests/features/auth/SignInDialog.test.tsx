@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SignInDialog, type SignInState } from "../../../../features/auth/SignInDialog";
 
-const state = (patch: Partial<SignInState> = {}): SignInState => ({ kind: "signin", busy: false, error: "", ...patch });
+const state = (patch: Partial<SignInState> = {}): SignInState => ({ busy: false, error: "", ...patch });
 
 function renderSignIn(signIn: SignInState) {
   const onGoogle = vi.fn();

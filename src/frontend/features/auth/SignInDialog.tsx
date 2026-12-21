@@ -1,7 +1,6 @@
 import { CrossIcon, GoogleIcon } from "../../project/components/Icons";
 
 export interface SignInState {
-  kind: "signin";
   busy: boolean; // on the way to Google
   error: string;
   returning?: boolean; // opened from the header's Log in, not to save a profile

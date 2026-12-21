@@ -50,11 +50,11 @@ const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.P
 const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
 const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
 
-type Dialog = ParsingState | SignInState;
+type Dialog = ParsingState | ({ kind: "signin" } & SignInState);
 // What a visitor was doing when they were asked to sign in, carried on once they have.
 type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 
-const signInStart: SignInState = { kind: "signin", busy: false, error: "" };
+const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
 // Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
 // are in app.css). Without the API, the new page fades in and rises 8px instead.
