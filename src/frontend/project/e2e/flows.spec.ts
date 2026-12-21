@@ -2029,3 +2029,19 @@ test("an answer cut off partway says the connection failed, and Try again loads 
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(card(page)).toBeVisible();
 });
+
+test("a middle click on ChatGPT marks the job Tailored too", async ({ page }) => {
+  await matchedUser(page);
+  await page.context().route(/chatgpt\.com|claude\.ai/, (route) => route.fulfill({ contentType: "text/html", body: "AI" }));
+  await page.goto("/");
+  await card(page)
+    .getByRole("button", { name: /^Tailor your resume for/ })
+    .click();
+  await tailorDialog(page)
+    .getByRole("link", { name: /ChatGPT/ })
+    .click({ button: "middle" });
+  await page.bringToFront();
+  await expect(tailorDialog(page)).toContainText("Opened in ChatGPT");
+  await page.keyboard.press("Escape");
+  await expect(card(page)).toContainText("Tailored");
+});

@@ -190,6 +190,7 @@ export function TailorDialog({
                     target="_blank"
                     rel="noopener"
                     onClick={() => pick(ai)}
+                    onAuxClick={(event) => event.button === 1 && pick(ai)}
                   >
                     {ai}
                     <OutIcon />
