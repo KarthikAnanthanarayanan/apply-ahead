@@ -1,6 +1,7 @@
 import { config } from "../lib/config";
 
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
+const UNREACHABLE = "We couldn’t reach ApplyAhead. Check your connection and try again.";
 
 export async function request<T>(
   path: string, // "/api/profile"
@@ -23,13 +24,14 @@ export async function request<T>(
       keepalive,
     });
   } catch {
-    throw new Error("We couldn’t reach ApplyAhead. Check your connection and try again.");
+    throw new Error(UNREACHABLE);
   }
   const answer: unknown = await response.json().catch(() => null);
   if (!response.ok) {
     const message = (answer as { error?: unknown } | null)?.error;
     throw new Error(typeof message === "string" ? message : UNKNOWN_ERROR, { cause: response.status });
   }
+  if (answer === null && response.status !== 202 && response.status !== 204) throw new Error(UNREACHABLE);
   return answer as T;
 }
 

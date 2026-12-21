@@ -2020,3 +2020,12 @@ test("a PDF whose name has no ending is read like any other", async ({ page }) =
   await chooseFile(page).setInputFiles({ name: "My Resume", mimeType: "application/pdf", buffer });
   await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
 });
+
+test("an answer cut off partway says the connection failed, and Try again loads it", async ({ page }) => {
+  await page.route(/\/api\/jobs\/more/, (route) => route.fulfill({ contentType: "application/json", body: '{"jobs":[{"jobId":' }));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toHaveText("We couldn’t reach ApplyAhead. Check your connection and try again.");
+  await page.unrouteAll();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(card(page)).toBeVisible();
+});
