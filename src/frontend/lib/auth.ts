@@ -41,6 +41,11 @@ export async function currentSession(): Promise<Session | null> {
   return (await (await loadSupabase()).auth.getSession()).data.session;
 }
 
+export async function freshToken(userId: string | null, token: string): Promise<string> {
+  const session = await currentSession().catch(() => null);
+  return session?.user.id === userId ? session!.access_token : token;
+}
+
 export function hasStoredSession(): boolean {
   try {
     return Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key));

@@ -26,7 +26,7 @@ import {
   type Draft,
 } from "./features/profile/draft";
 import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
-import { SESSION_KEY_PATTERN, currentSession, hasStoredSession, loadSupabase, mayBeSignedIn, signInCallback } from "./lib/auth";
+import { currentSession, freshToken, hasStoredSession, loadSupabase, mayBeSignedIn, SESSION_KEY_PATTERN, signInCallback } from "./lib/auth";
 import { watchAway } from "./lib/away";
 import { introState, endIntro, startIntro } from "./project/lib/cinematicIntro";
 import { initialsOf } from "./project/lib/format";
@@ -844,7 +844,8 @@ export default function App() {
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
       const queued = before
-        .then(() => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, readyToken, applied ? "POST" : "DELETE"))
+        .then(() => freshToken(userId, readyToken))
+        .then((auth) => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, auth, applied ? "POST" : "DELETE"))
         .then(
           (): SaveResult => ({ ok: true }),
           (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
@@ -855,7 +856,7 @@ export default function App() {
       });
       return queued;
     },
-    [readyToken],
+    [userId, readyToken],
   );
 
   const moveJob = useCallback(
@@ -1217,7 +1218,8 @@ export default function App() {
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
       try {
-        const latest = kind === "create" ? await request<SavedProfile>("/profile", accessToken) : null;
+        const auth = await freshToken(userId, accessToken);
+        const latest = kind === "create" ? await request<SavedProfile>("/profile", auth) : null;
         if (run !== profileSaves.current) return;
         if (latest?.profile) {
           takeProfile(latest);
@@ -1225,7 +1227,7 @@ export default function App() {
           showToast("You already have a profile, so we’ve opened it.");
           return;
         }
-        await request("/profile/confirm", accessToken, "POST", body);
+        await request("/profile/confirm", auth, "POST", body);
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile");

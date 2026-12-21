@@ -2045,3 +2045,44 @@ test("a middle click on ChatGPT marks the job Tailored too", async ({ page }) =>
   await page.keyboard.press("Escape");
   await expect(card(page)).toContainText("Tailored");
 });
+
+test("Apply and Save just after the session runs out renew it first, and work", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.context().route(/^https?:\/\/(?!localhost|127\.)/, (route) => route.fulfill({ contentType: "text/html", body: "job" }));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const used = new Set<string>([session.access_token]);
+  await page.route(/\/applied$|\/profile\/confirm$/, async (route) => {
+    const token = route.request().headers().authorization!.slice(7);
+    if (used.has(token)) return route.fulfill(failing(401, "Sign in to continue."));
+    used.add(token);
+    return route.fallback();
+  });
+  const runOut = () =>
+    page.evaluate(() => {
+      const key = Object.keys(localStorage).find((name) => /^sb-.+-auth-token$/.test(name))!;
+      localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key)!), expires_at: 1000 }));
+    });
+  await runOut();
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await page.bringToFront();
+  await expect(toastSaying(page, "Saved to Applied.")).toBeVisible();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  await page.waitForTimeout(1200);
+  expect(await tabCount(page, "clicked")).toBe(1);
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  await runOut();
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  expect(await savedRoles(session.access_token)).toEqual(["Electrician"]);
+});
