@@ -672,6 +672,7 @@ export default function App() {
             loaded: true,
           };
         });
+        if (!auth) setVisitorApplied(visitorClicks().length);
         if (page.counts) setMatchCounts(page.counts);
         if (page.total !== undefined) setFeedTotal(page.total);
         return true;

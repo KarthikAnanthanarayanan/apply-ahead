@@ -1733,3 +1733,19 @@ test("the count on Why you're ahead follows Apply, and shows none while matches 
   await page.getByRole("button", { name: "Why you’re ahead" }).click();
   await expect(shortlisted).toHaveText("—");
 });
+
+test("a visitor's Applied count includes a job applied to in another tab", async ({ page }) => {
+  await page.context().route(/^https?:\/\/(?!localhost)/, (route) => route.fulfill({ contentType: "text/html", body: "job" }));
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(card(other)).toBeVisible();
+  await page.goto("/");
+  await card(page)
+    .getByRole("link", { name: /^Apply/ })
+    .click();
+  await page.bringToFront();
+  await expect.poll(() => tabCount(page, "clicked")).toBe(1);
+  await tabNamed(other, "Applied").click();
+  await expect(card(other)).toBeVisible();
+  await expect.poll(() => tabCount(other, "clicked")).toBe(1);
+});
