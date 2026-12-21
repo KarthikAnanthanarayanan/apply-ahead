@@ -1029,7 +1029,8 @@ export default function App() {
     if (!saved.profile) return;
     const fromProfile = draftFromProfile(saved.profile);
     setSavedDraft(fromProfile);
-    if (!now.reviewing && (!now.savedProfile?.profile || !draftChanged(now.draft, now.savedDraft))) setDraftState(fromProfile);
+    const changed = draftChanged(fromProfile, now.savedDraft) && !draftChanged(now.draft, now.savedDraft);
+    if (!now.reviewing && (!now.savedProfile?.profile || changed)) setDraftState(fromProfile);
   }, []);
   const refreshProfile = useCallback(async () => {
     if (accountLoadedFor.current) {

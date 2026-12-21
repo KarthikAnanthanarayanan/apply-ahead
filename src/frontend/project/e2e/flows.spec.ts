@@ -1791,3 +1791,18 @@ test("an upload that fails after signing in leaves the saved profile as it was",
     await page.reload();
   }
 });
+
+test("a role just added stays open, with its dates, after a look at another tab", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Add experience" }).click();
+  await page.getByRole("button", { name: "Add experience" }).click();
+  await page.locator("#e2t").fill(" ");
+  const read = page.waitForResponse((response) => response.url().endsWith("/api/profile"));
+  await comeBack(page);
+  await read;
+  await page.waitForTimeout(500);
+  await expect(page.locator("#e2t")).toBeVisible();
+  await page.locator("#e2d").fill("2021 – 2022");
+  await expect(actions(page)).toContainText("You have unsaved changes");
+});
