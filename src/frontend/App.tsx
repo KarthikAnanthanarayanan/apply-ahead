@@ -1221,7 +1221,7 @@ export default function App() {
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setSavedDraft(confirmed);
-        setDraftState(confirmed);
+        setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
         setReviewing(false);
         keepNeedsProfile(false);
         setMatchesLoadingFor(userId);

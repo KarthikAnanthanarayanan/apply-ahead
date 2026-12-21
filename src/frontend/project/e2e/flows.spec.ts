@@ -1627,6 +1627,21 @@ test("signing out while a profile is being saved leaves none of it on the page o
   await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(0);
 });
 
+test("what's typed while a profile is being saved is kept, still to save", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: "Remove Leading Hand Electrician" }).click();
+  const release = await holdSave(page);
+  await actions(page).getByRole("button", { name: "Save and rescore" }).click();
+  await page.locator("#c-location").fill("Ipswich QLD");
+  release();
+  await expect(page).toHaveURL(/#jobs$/);
+  await page.getByRole("button", { name: /Account menu/ }).click();
+  await page.getByRole("menuitem", { name: "Your profile" }).click();
+  await expect(page.locator("#c-location")).toHaveValue("Ipswich QLD");
+  await expect(actions(page)).toContainText("You have unsaved changes");
+});
+
 test("signing out clears which jobs were tailored and seen", async ({ page }) => {
   const user = await createUser("flows");
   madeUsers.push(user.id);
