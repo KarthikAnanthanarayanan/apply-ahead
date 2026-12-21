@@ -1805,7 +1805,9 @@ export default function App() {
               {dialog.kind === "parsing" && <ParsingDialog state={dialog} employers={stats?.employers ?? null} />}
               {dialog.kind === "signin" && (
                 <SignInDialog
-                  state={dialog}
+                  busy={dialog.busy}
+                  error={dialog.error}
+                  returning={dialog.returning}
                   onGoogle={async () => {
                     // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.

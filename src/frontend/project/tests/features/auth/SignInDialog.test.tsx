@@ -1,19 +1,17 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SignInDialog, type SignInState } from "../../../../features/auth/SignInDialog";
+import { SignInDialog } from "../../../../features/auth/SignInDialog";
 
-const state = (patch: Partial<SignInState> = {}): SignInState => ({ busy: false, error: "", ...patch });
-
-function renderSignIn(signIn: SignInState) {
+function renderSignIn(busy = false, error = "", returning = false) {
   const onGoogle = vi.fn();
-  render(<SignInDialog state={signIn} onGoogle={onGoogle} onClose={() => {}} />);
+  render(<SignInDialog busy={busy} error={error} returning={returning} onGoogle={onGoogle} onClose={() => {}} />);
   return onGoogle;
 }
 
 describe("SignInDialog", () => {
   it("offers only Google, and nothing to type", async () => {
-    const onGoogle = renderSignIn(state());
+    const onGoogle = renderSignIn();
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(onGoogle).toHaveBeenCalledOnce();
     expect(screen.getAllByRole("button", { name: /^Continue with/ })).toHaveLength(1);
@@ -21,18 +19,18 @@ describe("SignInDialog", () => {
   });
 
   it("is Log in when opened from the header", () => {
-    renderSignIn(state({ returning: true }));
+    renderSignIn(false, "", true);
     expect(screen.getByRole("heading", { name: "Log in" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
   });
 
   it("asks someone saving a profile to sign in to save it", () => {
-    renderSignIn(state());
+    renderSignIn();
     expect(screen.getByRole("heading", { name: "Sign in to save your profile" })).toBeInTheDocument();
   });
 
   it("says where it's going and ignores more clicks while on its way", async () => {
-    const onGoogle = renderSignIn(state({ busy: true }));
+    const onGoogle = renderSignIn(true);
     expect(screen.getByRole("status")).toHaveTextContent("Taking you to Google…");
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(onGoogle).not.toHaveBeenCalled();
@@ -40,7 +38,7 @@ describe("SignInDialog", () => {
   });
 
   it("shows what went wrong last time, with the button there to try again", () => {
-    renderSignIn(state({ error: "Sign-in was cancelled. Continue with Google to try again." }));
+    renderSignIn(false, "Sign-in was cancelled. Continue with Google to try again.");
     expect(screen.getByRole("alert")).toHaveTextContent("Sign-in was cancelled.");
     expect(screen.getByRole("button", { name: "Continue with Google" })).not.toHaveAttribute("aria-disabled");
   });
