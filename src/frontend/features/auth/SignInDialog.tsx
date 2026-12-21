@@ -8,12 +8,12 @@ export interface SignInState {
 
 // "Log in" from the header, or the first time a profile is saved: with Google, nothing to type. The button
 // carries Google's own mark, as its sign-in branding asks.
-export function SignInDialog({ busy, error, returning, onGoogle, onClose }: SignInState & { onGoogle: () => void; onClose: () => void }) {
+export function SignInDialog(props: SignInState & { onGoogle: () => void; onClose: () => void }) {
   return (
     <>
       <div className="signin-head">
-        <h2 id="m-h">{returning ? "Log in" : "Sign in to save your profile"}</h2>
-        <button type="button" className="ibtn" aria-label="Close" onClick={onClose}>
+        <h2 id="m-h">{props.returning ? "Log in" : "Sign in to save your profile"}</h2>
+        <button type="button" className="ibtn" aria-label="Close" onClick={props.onClose}>
           <CrossIcon />
         </button>
       </div>
@@ -21,22 +21,22 @@ export function SignInDialog({ busy, error, returning, onGoogle, onClose }: Sign
         <button
           type="button"
           className="ghost prov"
-          aria-disabled={busy || undefined}
-          onClick={() => !busy && onGoogle()}
+          aria-disabled={props.busy || undefined}
+          onClick={() => !props.busy && props.onGoogle()}
           data-autofocus
         >
           <GoogleIcon />
           Continue with Google
         </button>
       </div>
-      {busy && (
+      {props.busy && (
         <p role="status" className="muted small signin-note">
           Taking you to Google…
         </p>
       )}
-      {error && !busy && (
+      {props.error && !props.busy && (
         <p role="alert" className="err small signin-note">
-          {error}
+          {props.error}
         </p>
       )}
     </>
