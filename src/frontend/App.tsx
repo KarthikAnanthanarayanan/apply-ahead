@@ -1194,6 +1194,13 @@ export default function App() {
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
       try {
+        const latest = kind === "create" ? await request<SavedProfile>("/profile", accessToken) : null;
+        if (latest?.profile) {
+          takeProfile(latest);
+          keepNeedsProfile(false);
+          showToast("You already have a profile, so we’ve opened it.");
+          return;
+        }
         await request("/profile/confirm", accessToken, "POST", body);
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
@@ -1221,7 +1228,7 @@ export default function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openDialog, go, loadList, showToast, keepNeedsProfile],
+    [token, userId, draft, openDialog, go, loadList, showToast, keepNeedsProfile, takeProfile],
   );
 
   // --- signing in with Google, then carrying on with what the visitor was doing

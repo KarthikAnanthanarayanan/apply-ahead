@@ -1576,3 +1576,17 @@ test("coming back to a page opened before the profile was changed elsewhere show
   await expect(actions(page)).toContainText("You have unsaved changes");
   await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toHaveCount(0);
 });
+
+test("Create my profile on a page opened before one was made elsewhere opens that one instead of replacing it", async ({ page }) => {
+  const { token } = await newUser(page);
+  await page.goto("/#profile");
+  await page.getByRole("button", { name: /No resume handy/ }).click();
+  await page.locator("#b-role").fill("Nurse");
+  await page.locator("#b-role").press("Enter");
+  await saveAs(token, ["Electrician"]);
+  await page.getByRole("button", { name: "Create my profile" }).click();
+  await expect(page.getByRole("button", { name: "Remove Electrician", exact: true })).toBeVisible();
+  await expect(toastSaying(page, "You already have a profile, so we’ve opened it.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Nurse" })).toHaveCount(0);
+  expect(await savedRoles(token)).toEqual(["Electrician"]);
+});
