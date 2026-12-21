@@ -169,4 +169,15 @@ describe("education and dates", () => {
     ]);
     expect(profileFromDraft(draftFromProfile(sent)).experience).toEqual(sent.experience);
   });
+
+  it("keeps a short end year, and everything in a date with more than two parts", () => {
+    const typed = ["2021-22", "Dec 2022 – Feb 2023, Dec 2023 – Feb 2024"];
+    const sent = profileFromDraft({
+      ...draftFromProfile(saved),
+      experience: typed.map((d) => ({ title: "Nurse", company: "", dates: d, points: [] })),
+    });
+    expect(draftFromProfile(sent).experience.map((r) => r.dates)).toEqual(["2021 – 22", typed[1]]);
+    const fromResume = draftFromProfile({ ...saved, experience: [role("2021-22", "2023")] });
+    expect(fromResume.experience[0]!.dates).toBe("2021-22 – 2023");
+  });
 });

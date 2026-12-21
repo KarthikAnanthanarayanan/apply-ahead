@@ -113,7 +113,7 @@ function monthYear(value: string | null): string {
   const at = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
   if (!at) return value;
   const month = at[2] ? MONTHS[Number(at[2]) - 1] : undefined;
-  return month ? `${month} ${at[1]}` : at[1]!;
+  return month ? `${month} ${at[1]}` : at[2] ? value : at[1]!;
 }
 
 export function draftFromProfile(profile: ConfirmedProfile): Draft {
@@ -180,10 +180,11 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
       .map((role) => {
         // "Feb 2024 – Present" back into start and end; an empty or "Present" end is the current role.
         const dates = role.dates
-          .replace(/(\d{4})\s*-\s*(?=[a-z]|\d{4})/gi, "$1 – ")
+          .replace(/(\d{4})\s*-\s*(?=[a-z]|\d{4}|(?:1[3-9]|[2-9]\d)$)/gi, "$1 – ")
           .split(/\s+(?:[–—-]|to)\s+|\s*[–—]\s*/i)
           .map((part) => part.trim());
-        const [start = "", end = ""] = dates.length === 1 ? ["", ...dates] : dates;
+        const [start = "", ...rest] = dates.length === 1 ? ["", ...dates] : dates;
+        const end = rest.join(" – ");
         return {
           title: role.title.trim(),
           company: role.company.trim() || null,
