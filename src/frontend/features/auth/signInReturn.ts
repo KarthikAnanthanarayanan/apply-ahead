@@ -1,4 +1,4 @@
-import { readStored, writeStored } from "../../lib/storage";
+import { readStored, withStore, writeStored } from "../../lib/storage";
 
 // What user was doing before google sign in: upload resume | fill out basics | login
 export type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
@@ -7,7 +7,6 @@ export type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | nu
 type SignInReturn = "file" | "basics" | "login"; // like an enum pointer to PendingWork
 
 const KEY = "applyahead:signInReturn"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
-const STORE = "pending"; // IndexedDB store (like a table) that holds the resume
 const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
 const MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes; a resume left longer than this is deleted
 
@@ -18,7 +17,7 @@ export async function saveSignInReturn(work: PendingWork): Promise<void> {
   writeStored("session", KEY, work?.kind ?? "login");
 }
 
-// The saved return, once: it's removed as it's read. A resume is fetched by takeStashedResume.
+// Get the stored resume from above and reset it to null to delete it
 export function takeSignInReturn(): SignInReturn | null {
   const kind = readStored("session", KEY);
   writeStored("session", KEY, null);
@@ -44,19 +43,4 @@ export async function takeStashedResume(): Promise<File | null> {
 export async function forgetOldResume(now = Date.now()): Promise<void> {
   const stashed = await withStore<{ at: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
   if (stashed && now - stashed.at > MAX_AGE_MS) await takeStashedResume();
-}
-
-function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open("applyahead", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const db = open.result;
-      const request = use(db.transaction(STORE, mode).objectStore(STORE));
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.transaction?.addEventListener("complete", () => db.close());
-    };
-  });
 }
