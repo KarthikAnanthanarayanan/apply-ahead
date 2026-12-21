@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { SignInDialog } from "../../../../features/auth/SignInDialog";
 
-function renderSignIn(busy = false, error = "", returning = false) {
+function renderSignIn(busy = false, error = "", fromLogin = false) {
   const onGoogle = vi.fn();
-  render(<SignInDialog busy={busy} error={error} returning={returning} onGoogle={onGoogle} onClose={() => {}} />);
+  render(<SignInDialog busy={busy} error={error} fromLogin={fromLogin} onGoogle={onGoogle} onClose={() => {}} />);
   return onGoogle;
 }
 

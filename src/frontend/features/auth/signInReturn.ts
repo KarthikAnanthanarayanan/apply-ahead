@@ -1,36 +1,28 @@
-import type { View } from "../../lib/router";
 import { readStored, writeStored } from "../../lib/storage";
-import type { Draft } from "../profile/draft";
 
-// What a visitor was doing when they were asked to sign in, carried on once they have.
+// What user was doing before google sign in: upload resume | fill out basics | login
 export type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 
-// Where someone was when they left for Google, and what they were doing, so the page can carry on when
-// they come back. It's kept for the tab (sessionStorage); a resume they chose waits in the browser's IndexedDB,
-// which holds files too big for sessionStorage.
-interface SignInReturn {
-  view: View;
-  draft: Draft;
-  pending: "file" | "basics" | null; // a resume to upload, or the basics to save as their profile
-  returning: boolean; // opened from the header's Log in
-}
+// What they were doing is stored in session storage and file if exsits is stored in indexedDb
+type SignInReturn = "file" | "basics" | "login"; // like an enum pointer to PendingWork
 
-const KEY = "applyahead:signInReturn";
-const STORE = "pending";
-const RESUME = "resume";
-const MAX_AGE_MS = 30 * 60 * 1000;
+const KEY = "applyahead:signInReturn"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
+const STORE = "pending"; // IndexedDB store (like a table) that holds the resume
+const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
+const MAX_AGE_MS = 30 * 60 * 1000; // 30 minutes; a resume left longer than this is deleted
 
-export async function saveSignInReturn(view: View, draft: Draft, returning: boolean, work: PendingWork): Promise<void> {
+// save draft (basics) OR resume
+export async function saveSignInReturn(work: PendingWork): Promise<void> {
   if (work?.kind === "file")
     await withStore("readwrite", (store) => store.put({ file: work.file, at: Date.now() }, RESUME)).catch(() => {});
-  writeStored("session", KEY, JSON.stringify({ view, draft, pending: work?.kind ?? null, returning }));
+  writeStored("session", KEY, work?.kind ?? "login");
 }
 
 // The saved return, once: it's removed as it's read. A resume is fetched by takeStashedResume.
 export function takeSignInReturn(): SignInReturn | null {
-  const text = readStored("session", KEY);
+  const kind = readStored("session", KEY);
   writeStored("session", KEY, null);
-  return text === null ? null : JSON.parse(text);
+  return kind as SignInReturn | null;
 }
 
 export function forgetSignInReturn(): void {

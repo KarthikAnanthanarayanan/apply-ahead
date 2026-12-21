@@ -3,7 +3,7 @@ import { CrossIcon, GoogleIcon } from "../../project/components/Icons";
 export interface SignInProps {
   busy: boolean; // on the way to Google
   error: string;
-  returning?: boolean; // opened from the header's Log in, not to save a profile
+  fromLogin?: boolean; // opened from the header's Log in, not to save a profile
   onGoogle: () => void;
   onClose: () => void;
 }
@@ -13,7 +13,7 @@ export function SignInDialog(props: SignInProps) {
   return (
     <>
       <div className="signin-head">
-        <h2 id="m-h">{props.returning ? "Log in" : "Sign in to save your profile"}</h2>
+        <h2 id="m-h">{props.fromLogin ? "Log in" : "Sign in to save your profile"}</h2>
         <button type="button" className="ibtn" aria-label="Close" onClick={props.onClose}>
           <CrossIcon />
         </button>

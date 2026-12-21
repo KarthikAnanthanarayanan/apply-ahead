@@ -57,7 +57,7 @@ const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.P
 const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
 const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
 
-type SignInState = { kind: "signin"; busy: boolean; error: string; returning?: boolean };
+type SignInState = { kind: "signin"; busy: boolean; error: string; fromLogin?: boolean };
 type Dialog = ParsingState | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
@@ -382,7 +382,8 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? blankDraft);
+  const [signedOutDraft] = useState(() => keptDraft(null)?.draft ?? blankDraft);
+  const [draft, setDraftState] = useState<Draft>(signedOutDraft);
   const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
@@ -1318,15 +1319,15 @@ export default function App() {
       return;
     }
     void (async () => {
-      const file = signInReturn.pending === "file" ? await takeStashedResume() : null;
+      const file = signInReturn === "file" ? await takeStashedResume() : null;
       const work: PendingWork = file
         ? { kind: "file", file }
-        : signInReturn.pending === "basics" && !savedProfile?.profile
+        : signInReturn === "basics" && !savedProfile?.profile
           ? { kind: "basics" }
           : null;
-      if (session && signInReturn.returning && !work && savedProfile && !savedProfile.profile && !resume) {
+      if (session && signInReturn === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
         go("profile", () => {
-          setDraftState(signInReturn.draft);
+          setDraftState(signedOutDraft);
           setRestores((n) => n + 1);
           keepNeedsProfile(true);
         });
@@ -1335,25 +1336,25 @@ export default function App() {
       }
       const settled = !!session && !work;
       if (settled) {
-        if (signInReturn.pending === "file") showToast("Signed in. Choose your resume again to upload it.");
+        if (signInReturn === "file") showToast("Signed in. Choose your resume again to upload it.");
         else showToast(`Signed in as ${session.user.email}.`);
       }
       go(
-        settled && !savedProfile?.profile ? "profile" : signInReturn.view,
+        settled && !savedProfile?.profile ? "profile" : view,
         work?.kind !== "basics" && (savedProfile?.profile || resume?.profile)
           ? undefined
           : () => {
-              setDraftState(signInReturn.draft);
+              setDraftState(signedOutDraft);
               setRestores((n) => n + 1);
             },
       );
       if (!session) {
         pendingWork.current = work;
-        openDialog({ ...signInStart, error: problem ?? "", returning: signInReturn.returning });
+        openDialog({ ...signInStart, error: problem ?? "", fromLogin: signInReturn === "login" });
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
-      else if (work?.kind === "basics") void submitProfile("create", session.access_token, signInReturn.draft);
+      else if (work?.kind === "basics") void submitProfile("create", session.access_token, signedOutDraft);
     })();
     // Runs once, when the first load is done; it reads the page's state at that moment.
   }, [accountLoaded]);
@@ -1513,7 +1514,7 @@ export default function App() {
           icon: LogInIcon,
           run: () => {
             pendingWork.current = null;
-            openDialog({ ...signInStart, returning: true });
+            openDialog({ ...signInStart, fromLogin: true });
           },
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
@@ -1813,12 +1814,12 @@ export default function App() {
                 <SignInDialog
                   busy={dialog.busy}
                   error={dialog.error}
-                  returning={dialog.returning}
+                  fromLogin={dialog.fromLogin}
                   onGoogle={async () => {
                     // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
                     updateSignIn({ busy: true, error: "" });
-                    await saveSignInReturn(view, draft, !!dialog.returning, pendingWork.current);
+                    await saveSignInReturn(pendingWork.current);
                     // Leaves for Google, which sends the browser back to this page.
                     const { origin, pathname, hash } = window.location;
                     try {
