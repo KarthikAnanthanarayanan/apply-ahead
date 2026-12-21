@@ -1749,3 +1749,24 @@ test("a visitor's Applied count includes a job applied to in another tab", async
   await expect(card(other)).toBeVisible();
   await expect.poll(() => tabCount(other, "clicked")).toBe(1);
 });
+
+test("basics waiting here don't confirm a resume no one has reviewed, when signing in on another tab", async ({ page }) => {
+  const user = await newUser(page);
+  await page.goto("/#profile");
+  await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+  await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+  const session = await sessionFor(user.email);
+  const visitor = await page
+    .context()
+    .browser()!
+    .newContext({ baseURL: new URL(page.url()).origin, viewport: page.viewportSize() });
+  const waiting = await visitor.newPage();
+  await askToCreate(waiting, "Nurse");
+  const other = await visitor.newPage();
+  await other.goto("/#privacy");
+  await storeSession(other, session, true);
+  await expect(actions(waiting)).toContainText("Looks right?");
+  await expect(waiting).toHaveURL(/#profile$/);
+  expect(await savedRoles(session.access_token)).toBeUndefined();
+  await visitor.close();
+});

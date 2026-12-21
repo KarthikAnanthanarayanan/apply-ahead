@@ -1254,11 +1254,12 @@ export default function App() {
       return;
     }
     void closeDialog(() => {
-      if (work?.kind === "basics" && !savedProfile?.profile) {
+      const basics = work?.kind === "basics" && !savedProfile?.profile;
+      if (basics && !resume?.profile) {
         void submitProfile("create", session.access_token);
         return;
       }
-      go("jobs");
+      go(basics ? "profile" : "jobs");
       showToast(`Signed in as ${session.user.email}.`);
     });
     // It reads the pending work at the moment the account has loaded.
