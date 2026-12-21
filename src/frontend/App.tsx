@@ -8,7 +8,7 @@ import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
-import { callbackProblem, SIGN_IN_FAILED } from "./features/auth/signIn";
+import { callbackProblem } from "./features/auth/signIn";
 import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
 import { forgetOldResume, forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
@@ -1809,7 +1809,7 @@ export default function App() {
                       if (error) throw error;
                     } catch {
                       forgetSignInReturn();
-                      updateSignIn({ busy: false, error: SIGN_IN_FAILED });
+                      updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
                     }
                   }}
                   onClose={() => void closeDialog()}

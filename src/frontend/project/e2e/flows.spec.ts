@@ -1464,7 +1464,7 @@ test("when Google's sign-in can't be started the dialog says so, and the button 
   await page.getByRole("menuitem", { name: "Log in" }).click();
   const google = page.getByRole("dialog").getByRole("button", { name: "Continue with Google" });
   await google.click();
-  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("We couldn’t sign you in. Please try again.");
+  await expect(page.getByRole("dialog").getByRole("alert")).toHaveText("We couldn’t sign you in. Refresh the page and try again.");
   await page.unroute(/supabase-js|supabase_supabase/);
   await google.click();
   await expect(page).toHaveTitle("Google");
