@@ -1056,7 +1056,7 @@ export default function App() {
         const saved = await request<SavedProfile>("/profile", data.session.access_token);
         if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves && movesMade.current === moves)
           takeProfile(saved);
-      }
+      } else setSession(null);
     }
   }, [takeProfile]);
   const refreshAfterAway = useCallback(async () => {

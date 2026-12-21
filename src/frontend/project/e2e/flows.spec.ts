@@ -1996,3 +1996,19 @@ test("an account swapped and swapped back before it loads still opens", async ({
   await comeBack(page);
   await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
 });
+
+test("a page brought back after signing out elsewhere opens signed out", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/#privacy");
+  await storeSession(page, session, true);
+  await page.goto("about:blank");
+  await page.goto("/#profile");
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+  await page.evaluate(() => localStorage.clear());
+  await comeBack(page);
+  await expect(toastSaying(page, "You’ve been signed out.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toHaveCount(0);
+});
