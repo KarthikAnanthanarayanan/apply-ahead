@@ -1770,3 +1770,24 @@ test("basics waiting here don't confirm a resume no one has reviewed, when signi
   expect(await savedRoles(session.access_token)).toBeUndefined();
   await visitor.close();
 });
+
+test("an upload that fails after signing in leaves the saved profile as it was", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const { access_token: token } = await sessionFor(user.email);
+  await confirmProfile(token);
+  await page.goto("/#profile");
+  const file = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  await page.route(/\/api\/resume$/, (route) =>
+    route.request().method() === "POST" ? route.fulfill(failing(429, "That’s five resumes today.")) : route.fallback(),
+  );
+  await chooseFile(page).setInputFiles(file);
+  await expect(page.getByRole("dialog").getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
+  await signInAs(page, user.email);
+  await expect(toastSaying(page, "That’s five resumes today.")).toBeVisible();
+  for (let i = 0; i < 2; i++) {
+    await expect(page.getByRole("button", { name: "Remove Leading Hand Electrician" })).toBeVisible();
+    await expect(actions(page)).toHaveCount(0);
+    await page.reload();
+  }
+});

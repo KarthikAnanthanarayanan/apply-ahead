@@ -1317,7 +1317,7 @@ export default function App() {
       }
       go(
         settled && !savedProfile?.profile ? "profile" : signInReturn.view,
-        settled && (savedProfile?.profile || resume?.profile)
+        work?.kind !== "basics" && (savedProfile?.profile || resume?.profile)
           ? undefined
           : () => {
               setDraftState(signInReturn.draft);
