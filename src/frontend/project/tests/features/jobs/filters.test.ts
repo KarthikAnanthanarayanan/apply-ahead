@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "../../../../api/jobs";
-import { filterCount, filterKey, NO_FILTERS, passesFilters, type Filters } from "../../../../features/jobs/filters";
+import { filterCount, NO_FILTERS, passesFilters, type Filters } from "../../../../features/jobs/filters";
 import { saveVisitorClick, visitorClicks } from "../../../../features/jobs/visitorClicks";
 
 const job = (patch: Partial<Job>) =>
@@ -53,8 +53,7 @@ describe("passesFilters", () => {
 });
 
 describe("the filters themselves", () => {
-  it("count, and key the same whatever the order picked", () => {
+  it("count", () => {
     expect(filterCount(on({ where: ["VIC"], type: ["internship"] }))).toBe(2);
-    expect(filterKey(on({ where: ["NSW", "VIC"] }))).toBe(filterKey(on({ where: ["VIC", "NSW"] })));
   });
 });

@@ -1,7 +1,7 @@
 import type { EmploymentType, Job, WorkMode } from "../../api/jobs";
 import { WORK_MODE_LABELS } from "../../project/features/jobs/jobLabels";
 
-// Filters only hide jobs: they never change a score, since where or how someone works is their call, not the match's.
+// Filters for hiding jobs
 export const STATE_CODES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
 type StateCode = (typeof STATE_CODES)[number];
 const STATE_NAMES: Record<StateCode, string> = {
@@ -27,11 +27,6 @@ export const NO_FILTERS: Filters = { where: [], mode: [], type: [] };
 
 export function filterCount(filters: Filters): number {
   return filters.where.length + filters.mode.length + filters.type.length;
-}
-
-// The same filters always give the same key, whatever order they were picked in.
-export function filterKey(filters: Filters): string {
-  return [filters.where, filters.mode, filters.type].map((values) => [...values].sort().join(",")).join(";");
 }
 
 // The rule the server's job_passes uses too: any value within a group, every group across them. A remote job passes

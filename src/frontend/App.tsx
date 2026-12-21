@@ -11,7 +11,7 @@ import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignO
 import { callbackProblem } from "./features/auth/signIn";
 import { SignInDialog } from "./features/auth/SignInDialog";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
-import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
+import { NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
 import { tailoredJobs } from "./features/jobs/TailorDialog";
@@ -617,7 +617,7 @@ export default function App() {
 
   // Each tab's list is held. A new tab, filter or search, or coming back to Jobs, reads it from the server again.
   const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
-  const listsKey = `${listOwner}|${filterKey(filters)}|${searchWords}`;
+  const listsKey = `${listOwner}|${JSON.stringify(filters)}|${searchWords}`;
   const listKey = `${listsKey}|${tab}`;
   const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({});
   const list = lists[tab] ?? unloadedList;
