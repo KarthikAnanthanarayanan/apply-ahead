@@ -9,7 +9,7 @@ import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem } from "./features/auth/signIn";
-import { SignInDialog, type SignInState } from "./features/auth/SignInDialog";
+import { SignInDialog } from "./features/auth/SignInDialog";
 import { forgetOldResume, forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
@@ -50,7 +50,8 @@ const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.P
 const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
 const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
 
-type Dialog = ParsingState | ({ kind: "signin" } & SignInState);
+type SignInState = { kind: "signin"; busy: boolean; error: string; returning?: boolean };
+type Dialog = ParsingState | SignInState;
 // What a visitor was doing when they were asked to sign in, carried on once they have.
 type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 

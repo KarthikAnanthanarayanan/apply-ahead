@@ -1,14 +1,16 @@
 import { CrossIcon, GoogleIcon } from "../../project/components/Icons";
 
-export interface SignInState {
+export interface SignInProps {
   busy: boolean; // on the way to Google
   error: string;
   returning?: boolean; // opened from the header's Log in, not to save a profile
+  onGoogle: () => void;
+  onClose: () => void;
 }
 
 // "Log in" from the header, or the first time a profile is saved: with Google, nothing to type. The button
 // carries Google's own mark, as its sign-in branding asks.
-export function SignInDialog(props: SignInState & { onGoogle: () => void; onClose: () => void }) {
+export function SignInDialog(props: SignInProps) {
   return (
     <>
       <div className="signin-head">
