@@ -10,7 +10,14 @@ import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem } from "./features/auth/signIn";
 import { SignInDialog } from "./features/auth/SignInDialog";
-import { forgetOldResume, forgetSignInReturn, saveSignInReturn, takeSignInReturn, takeStashedResume } from "./features/auth/signInReturn";
+import {
+  forgetOldResume,
+  forgetSignInReturn,
+  type PendingWork,
+  saveSignInReturn,
+  takeSignInReturn,
+  takeStashedResume,
+} from "./features/auth/signInReturn";
 import { filterKey, NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { shownCards } from "./features/jobs/JobCard";
@@ -52,8 +59,6 @@ const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.P
 
 type SignInState = { kind: "signin"; busy: boolean; error: string; returning?: boolean };
 type Dialog = ParsingState | SignInState;
-// What a visitor was doing when they were asked to sign in, carried on once they have.
-type PendingWork = { kind: "file"; file: File } | { kind: "basics" } | null;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
@@ -1813,11 +1818,7 @@ export default function App() {
                     // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
                     updateSignIn({ busy: true, error: "" });
-                    const work = pendingWork.current;
-                    await saveSignInReturn(
-                      { view, draft, pending: work?.kind ?? null, returning: !!dialog.returning },
-                      work?.kind === "file" ? work.file : null,
-                    );
+                    await saveSignInReturn(view, draft, !!dialog.returning, pendingWork.current);
                     // Leaves for Google, which sends the browser back to this page.
                     const { origin, pathname, hash } = window.location;
                     try {

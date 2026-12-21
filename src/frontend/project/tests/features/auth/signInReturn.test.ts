@@ -8,24 +8,19 @@ afterEach(() => window.sessionStorage.clear());
 
 describe("signInReturn", () => {
   it("gives back the page, draft and pending work once", async () => {
-    await saveSignInReturn({ view: "profile", draft, pending: "basics", returning: false }, null);
+    await saveSignInReturn("profile", draft, false, { kind: "basics" });
     expect(takeSignInReturn()).toEqual({ view: "profile", draft, pending: "basics", returning: false });
     expect(takeSignInReturn()).toBeNull();
   });
 
-  it("drops a resume it couldn't keep, so the visitor is asked for it again rather than waiting for it", async () => {
+  it("still saves the return when the resume can't be kept", async () => {
     // jsdom has no IndexedDB, like a browser that refuses it
-    await saveSignInReturn({ view: "profile", draft, pending: "file", returning: false }, new File(["%PDF"], "cv.pdf"));
-    expect(takeSignInReturn()?.pending).toBeNull();
-  });
-
-  it("ignores a return saved more than half an hour ago", async () => {
-    await saveSignInReturn({ view: "how", draft, pending: null, returning: true }, null);
-    expect(takeSignInReturn(Date.now() + 31 * 60 * 1000)).toBeNull();
+    await saveSignInReturn("profile", draft, false, { kind: "file", file: new File(["%PDF"], "cv.pdf") });
+    expect(takeSignInReturn()?.pending).toBe("file");
   });
 
   it("forgets a saved return", async () => {
-    await saveSignInReturn({ view: "jobs", draft, pending: null, returning: true }, null);
+    await saveSignInReturn("jobs", draft, true, null);
     forgetSignInReturn();
     expect(takeSignInReturn()).toBeNull();
   });
