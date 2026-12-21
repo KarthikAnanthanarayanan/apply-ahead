@@ -17,12 +17,14 @@ export async function saveSignInReturn(work: PendingWork): Promise<void> {
   writeStored("session", KEY, work?.kind ?? "login");
 }
 
-// Get the stored resume from above and reset it to null to delete it
+// Get stored then delete data
 export async function takeSignInReturn(): Promise<{ kind: SignInReturn; file: File | null } | null> {
   const kind = readStored("session", KEY) as SignInReturn | null;
   writeStored("session", KEY, null);
+
   const stashed = await withStore<{ file: File; at: number } | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
   if (stashed && (kind === "file" || Date.now() - stashed.at > MAX_AGE_MS))
     await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
+
   return kind ? { kind, file: kind === "file" ? (stashed?.file ?? null) : null } : null;
 }
