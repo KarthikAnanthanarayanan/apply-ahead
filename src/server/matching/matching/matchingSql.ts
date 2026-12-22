@@ -6,7 +6,7 @@ export const MIN_YOURS = 250;
 export async function scoreJobs(params: unknown[], query = queryInParallel): Promise<string> {
   const at = new Date().toISOString();
   await query(SCORE_ALL, params).catch((err) => {
-    if (err.constraint !== "job_matches_job_id_fkey") throw err;
+    if (err.constraint !== "job_matches_job_id_fkey" && err.code !== "40P01") throw err;
     return query(SCORE_ALL, params);
   });
   return at;

@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
 import { closeDatabasePool } from "../../../../database/client.js";
+import { scoreJobs } from "../matchingSql.js";
 import { scoreMatches } from "../scoreMatches.js";
 
 const { DATABASE_URL } = process.env;
@@ -77,6 +78,19 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
       await client.query("delete from companies where id = $1", [company.rows[0]!.id]);
       await client.query("delete from role_summaries where summary = $1", [user]);
     }
+  });
+
+  it("scores again after a deadlock with the nightly sync, once, and passes on any other error", async () => {
+    let runs = 0;
+    const failing = (code: string) => async () => {
+      if (++runs === 1) throw Object.assign(new Error("failed"), { code });
+      return { rows: [] } as never;
+    };
+    assert.equal(typeof (await scoreJobs([], failing("40P01"))), "string");
+    assert.equal(runs, 2);
+    runs = 0;
+    await assert.rejects(scoreJobs([], failing("42601")));
+    assert.equal(runs, 1);
   });
 
   it("locks the matches in one order, so a run that meets other writes waits for them instead of deadlocking", async () => {
