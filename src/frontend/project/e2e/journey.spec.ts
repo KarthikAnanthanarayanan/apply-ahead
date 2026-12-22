@@ -549,7 +549,7 @@ test("a profile too long for a link still opens ChatGPT and Claude with the prom
     ["ChatGPT", "https://chatgpt.com/?q="],
     ["Claude", "https://claude.ai/new?q="],
   ] as const) {
-    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai}, opens with your prompt`) }).getAttribute("href"))!;
+    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai} ?, opens with your prompt`) }).getAttribute("href"))!;
     expect(href.startsWith(start) && href.length - start.length <= 16_000 && href.includes("Ran+the+electrical+fit-out"), ai).toBe(true);
   }
   await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
