@@ -85,7 +85,7 @@ import {
   signOutHere,
   takeSignInReturn,
 } from "./pages/auth/helpers/auth";
-import { readClicks, saveClick } from "./pages/auth/helpers/storage";
+import { readClicks, saveClick, saveClicks } from "./pages/auth/helpers/storage";
 import { JobsPage, SkeletonRows, TryAgain } from "./pages/jobs/view/JobsPage";
 import "./pages/jobs/view/app.css";
 
@@ -1059,8 +1059,10 @@ function App() {
             wasSignedIn.current = false;
             const { error } = await (await loadSupabase()).auth.signOut();
             if (error) await signOutHere();
+            saveClicks([]);
             resetSignedOut();
             setSession(null);
+            void loadList(null);
             go("jobs");
             showToast("Signed out.");
           },

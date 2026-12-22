@@ -1679,6 +1679,34 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   expect(await page.evaluate(() => sessionStorage.getItem("seen"))).toBeNull();
 });
 
+test("signing out before making a profile leaves none of their applied jobs for the next person", async ({ page }) => {
+  await newUser(page);
+  const next = await createUser("flows");
+  madeUsers.push(next.id);
+  const session = await sessionFor(next.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/");
+  const opened = page.waitForEvent("popup");
+  await card(page).locator("a.apply").click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect.poll(() => tabCount(page, "applied")).toBe(1);
+  await tabOf(page, "applied").click();
+  await expect(card(page)).toBeVisible();
+  await page.locator("#avatar").click();
+  await menuItem(page, "Sign out").click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('.tabs [data-tab="applied"] .tab-n')).toHaveCount(0);
+  await storeSession(page, session, true);
+  await page.reload();
+  await expect(tabOf(page, "yours")).toHaveAttribute("data-selected", "true");
+  await expect(card(page)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("applyahead:clicked"))).toBe("[]");
+  const { matches } = await callApi<{ matches: unknown[] }>("/jobs/applied", { token: session.access_token });
+  expect(matches).toEqual([]);
+});
+
 test("jobs a visitor applied to are in Applied once they sign in, and no longer kept on the device", async ({ page }) => {
   const user = await createUser("flows");
   madeUsers.push(user.id);
