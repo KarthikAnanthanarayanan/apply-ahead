@@ -133,7 +133,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       );
       assert.ok(!(await viewIds("yours")).includes(jobs.unknown!));
       assert.ok(!(await viewIds("applied")).includes(jobs.unknown!));
-      const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
+      const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs where apply_url is distinct from ''")).rows[0]!.n;
       assert.deepEqual(await countMatchViews(alice, {}), { yours: 2, more: all - 2, applied: 0 });
       const more = await loadFeedRows({}, 100000, null, alice);
       assert.ok(
@@ -154,7 +154,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       assert.deepEqual(await viewIds("applied"), [jobs.remote]);
       const others = (
         await client.query<{ n: number }>(
-          "select count(*)::int as n from jobs j where j.id not in (select job_id from job_matches where user_id = $1)",
+          "select count(*)::int as n from jobs j where j.apply_url is distinct from '' and j.id not in (select job_id from job_matches where user_id = $1)",
           [alice],
         )
       ).rows[0]!.n;
