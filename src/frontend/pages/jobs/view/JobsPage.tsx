@@ -269,7 +269,6 @@ export function JobsPage(props: JobsPageProps) {
               onApply={props.onApply}
               onMoveBack={props.onMoveBack}
               onAddProfile={props.seeScore}
-              locked={!ready}
               tailor={props.tailor}
             />
           ))}

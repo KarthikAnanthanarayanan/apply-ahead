@@ -2,31 +2,19 @@ import { memo, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
-import { isMatch } from "../../../api/matches";
-import { webLink } from "../helpers/webLink";
 import { JobCardView } from "../view/JobCardView";
 import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./TailorModal";
 
-export const JobCard = memo(function JobCard({
-  job,
-  appliedOn,
-  onApply,
-  onMoveBack,
-  onAddProfile,
-  locked,
-  tailor,
-}: {
+export const JobCard = memo(function JobCard(props: {
   job: Job;
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
   onApply: (job: Job) => void;
   onMoveBack: (job: Job) => void;
   onAddProfile: () => void; // a visitor's "See score"
-  locked: boolean; // a visitor's row: its score waits for a profile
   tailor: TailorSession | null; // signed in with a confirmed profile: a job not applied to has Tailor beside Apply
 }) {
-  // metadata
-  const match = isMatch(job) ? job : null;
-  const company = job.company?.trim() ?? "";
+  const job = props.job;
+  const tailor = props.tailor;
   const tailorButton = useRef<HTMLButtonElement>(null);
   const [tailoring, setTailoring] = useState(false);
   const [tailoredIn, setTailoredIn] = useState(() => tailoredAi(job));
@@ -51,25 +39,28 @@ export const JobCard = memo(function JobCard({
 
   return (
     <JobCardView
-      job={job}
-      score={match && match.matchScore}
-      company={company}
-      appliedOn={appliedOn}
-      locked={locked}
-      tailor={!!tailor}
-      tailoredIn={tailoredIn}
-      tailorButton={tailorButton}
-      applyUrl={webLink(job.applyUrl)}
-      onApply={() => onApply(job)}
-      onTailor={() => (locked ? onAddProfile() : setTailoring(true))}
-      onUndoTailor={undoTailor}
-      onMoveBack={() => onMoveBack(job)}
-      onAddProfile={onAddProfile}
+      job={job} // the job to show
+      appliedOn={props.appliedOn} // "4 Dec" on the Applied tab, otherwise null
+      ready={!!tailor} // true if they can tailor: signed in with a confirmed profile
+      tailoredIn={tailoredIn} // "ChatGPT" or "Claude" if already tailored, otherwise null
+      tailorButton={tailorButton} // ref to the Tailor button, to put focus back on it
+      onApply={() => props.onApply(job)} // Apply clicked: move the job to Applied
+      onTailor={() => setTailoring(true)} // Tailor clicked: open the modal
+      onUndoTailor={undoTailor} // "Undo tailor" clicked
+      onMoveBack={() => props.onMoveBack(job)} // "Move back" clicked: take it out of Applied
+      onAddProfile={props.onAddProfile} // "See score" clicked: go to Add your profile
     >
       {tailoring &&
         tailor &&
         createPortal(
-          <TailorModal job={job} session={tailor} tailoredIn={tailoredIn} onClose={closeTailor} onSent={setTailoredIn} onApply={onApply} />,
+          <TailorModal
+            job={job}
+            session={tailor}
+            tailoredIn={tailoredIn}
+            onClose={closeTailor}
+            onSent={setTailoredIn}
+            onApply={props.onApply}
+          />,
           document.body,
         )}
     </JobCardView>

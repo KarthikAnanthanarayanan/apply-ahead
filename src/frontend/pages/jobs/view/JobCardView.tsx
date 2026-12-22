@@ -1,20 +1,18 @@
 import type { ReactNode, RefObject } from "react";
 import type { Job, TailorAi } from "../../../api/jobs";
+import { isMatch } from "../../../api/matches";
 import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
+import { webLink } from "../helpers/webLink";
 
 const CIRCUMFERENCE = 188.5;
 
 export function JobCardView(props: {
   job: Job;
-  score: number | null; // a match's score; null for a job with none
-  company: string;
   appliedOn: string | null;
-  locked: boolean;
-  tailor: boolean;
+  ready: boolean;
   tailoredIn: TailorAi | null;
   tailorButton: RefObject<HTMLButtonElement | null>;
-  applyUrl: string | null;
   onApply: () => void;
   onTailor: () => void;
   onUndoTailor: () => void;
@@ -22,18 +20,21 @@ export function JobCardView(props: {
   onAddProfile: () => void;
   children: ReactNode;
 }) {
+  // metadata
   const job = props.job;
-  const company = props.company;
+  const score = isMatch(job) ? job.matchScore : null;
+  const company = job.company?.trim() ?? "";
+  const applyUrl = webLink(job.applyUrl);
   const applied = props.appliedOn !== null;
   const type = job.employmentType && EMPLOYMENT_TYPE_LABELS[job.employmentType];
   const mode = job.workMode && WORK_MODE_LABELS[job.workMode];
   const days = Math.floor((Date.now() - Date.parse(job.postedAt)) / (24 * 60 * 60 * 1000));
 
   // apply components because its used 2wice instead of once (in tailor apply and apply)
-  const applyLink = props.applyUrl && (
+  const applyLink = applyUrl && (
     <a
       className={`apply${applied ? " apply-again" : ""}`}
-      href={props.applyUrl}
+      href={applyUrl}
       target="_blank"
       rel="noopener noreferrer"
       onClick={(event) => (event.detail > 1 ? event.preventDefault() : props.onApply())}
@@ -47,10 +48,10 @@ export function JobCardView(props: {
   return (
     <article className="job" data-id={job.jobId}>
       <div className="head">
-        {props.locked ? (
+        {!props.ready ? (
           <Teaser onClick={props.onAddProfile} />
-        ) : props.score !== null ? (
-          <ScoreRing score={props.score} />
+        ) : score !== null ? (
+          <ScoreRing score={score} />
         ) : (
           applied && <div className="tile" />
         )}
@@ -91,14 +92,14 @@ export function JobCardView(props: {
         <div className="act">
           {/* Tailoring and applying are one control, read left to right: tailor, then apply. A visitor's Tailor leads to
               Add your profile, as "See score" does. */}
-          {(props.tailor || props.locked) && !applied ? (
+          {!applied ? (
             <div className="pair">
               <button
                 ref={props.tailorButton}
                 type="button"
                 className={`tailor${props.tailoredIn ? " done" : ""}`}
-                title={props.locked ? "Add your resume to tailor it" : props.tailoredIn ? "Tailored" : "Tailor your resume"}
-                onClick={props.onTailor}
+                title={!props.ready ? "Add your resume to tailor it" : props.tailoredIn ? "Tailored" : "Tailor your resume"}
+                onClick={props.ready ? props.onTailor : props.onAddProfile}
               >
                 {props.tailoredIn ? <TickIcon /> : <SparkIcon />}
                 <span>{props.tailoredIn ? "Tailored" : "Tailor"}</span>
@@ -108,7 +109,7 @@ export function JobCardView(props: {
           ) : (
             applyLink
           )}
-          {props.tailor && props.tailoredIn && !applied && (
+          {props.ready && props.tailoredIn && !applied && (
             <button type="button" className="textbtn meta-undo" onClick={props.onUndoTailor}>
               Undo tailor
             </button>
