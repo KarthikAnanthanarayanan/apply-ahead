@@ -19,17 +19,13 @@ describe("signInCallback", () => {
     expect(await signInCallbackAt("/?code=abc#profile")).toEqual({ kind: "code" });
   });
 
-  it("finds an error in the query or the fragment, the query first", async () => {
-    expect(await signInCallbackAt("/#error=access_denied&error_description=Nope")).toEqual({
+  it("finds an error in the query, not the fragment", async () => {
+    expect(await signInCallbackAt("/?error=access_denied&error_description=Nope")).toEqual({
       kind: "error",
       error: "access_denied",
       description: "Nope",
     });
-    expect(await signInCallbackAt("/?error=server_error&error_description=A#error=access_denied")).toEqual({
-      kind: "error",
-      error: "server_error",
-      description: "A",
-    });
+    expect(await signInCallbackAt("/#error=access_denied&error_description=Nope")).toEqual({ kind: "none" });
   });
 });
 
