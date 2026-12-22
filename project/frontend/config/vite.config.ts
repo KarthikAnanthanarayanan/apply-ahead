@@ -31,6 +31,14 @@ export default defineConfig(({ mode, command }) => {
     plugins: [
       react(),
       {
+        name: "one-app",
+        apply: "serve",
+        transformIndexHtml: {
+          order: "pre",
+          handler: (html) => html.replace("/frontend/App.tsx", `/@fs/${frontend.replace(/\\/g, "/").replace(/^\//, "")}App.tsx`),
+        },
+      },
+      {
         name: "site-files",
         transformIndexHtml: (html) => html.replace("<!-- site-tags -->", absoluteTags(siteUrl)),
         generateBundle() {
