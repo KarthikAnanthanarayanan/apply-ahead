@@ -4,8 +4,6 @@ import type { ConfirmedProfile } from "../../../api/profile";
 import { draftChanged, EMPTY_PROFILE, RESUME_ACCEPT } from "../helpers/draft";
 import { BasicChipsField, EducationField, LevelField, type SetDraft } from "../components/basic";
 
-// The basics start open when there's a draft already, e.g. back from signing in, and only opening them by hand moves
-// focus to them (sign-in may still be open on top).
 export function AddProfilePage({
   draft,
   setDraft,

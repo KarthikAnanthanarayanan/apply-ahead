@@ -1,6 +1,6 @@
 type Kind = "local" | "session";
 
-const STORE = "pending"; // IndexedDB store (like a table) that holds the resume
+const STORE = "pending"; // the IndexedDB store holding a resume that's waiting for them to sign in
 
 export function readStored(kind: Kind, key: string): string | null {
   return storageFor(kind)?.getItem(key) ?? null;
@@ -22,14 +22,16 @@ function storageFor(kind: Kind): Storage | null {
   }
 }
 
+// await withStore("readwrite", (store) => store.put(file, "resume"));
 export function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open("applyahead", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+    const open = indexedDB.open("applyahead", 1); // create browser db called applyahead v1
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE); // tableName in postgres for pending resumes
+
     open.onerror = () => reject(open.error);
     open.onsuccess = () => {
       const db = open.result;
-      const request = use(db.transaction(STORE, mode).objectStore(STORE));
+      const request = use(db.transaction(STORE, mode).objectStore(STORE)); // supplies connection for parameter request to be executed
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
       request.transaction?.addEventListener("complete", () => db.close());
