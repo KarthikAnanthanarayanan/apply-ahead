@@ -671,7 +671,12 @@ test("basics filled in before signing in are saved once back from Google, and th
   await page.locator("#b-role").press("Enter");
   await page.locator("button", { hasText: "Create my profile" }).click();
   await expect(page.locator(".modal h2", { hasText: "Sign in to save your profile" })).toBeVisible();
+  await page.route("**/api/profile/confirm", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2_000));
+    await route.fallback();
+  });
   await signInAs(page, user.email);
+  await expect(page.locator(".needs-profile")).toHaveText("Creating your profile…");
   await expect(page).toHaveURL(/#jobs$/);
   await expect(page.locator("article.job .tile .num").first()).toHaveText(/^\d+$/, { timeout: 2 * 60 * 1000 });
   const { access_token: token } = await sessionFor(user.email);

@@ -29,7 +29,9 @@ export function AddProfilePage({
     <section className="profile">
       <div className="card">
         <div className="welcome">
-          {needsProfile && <p className="needs-profile">Finish your profile by uploading your resume</p>}
+          {needsProfile && (
+            <p className="needs-profile">{saving ? "Creating your profile…" : "Finish your profile by uploading your resume"}</p>
+          )}
           <h1 className="title">Your dream job is one upload away</h1>
           <p className="lede">
             Add your resume and we’ll do the searching for <u>you</u>.
