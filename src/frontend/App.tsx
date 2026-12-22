@@ -552,7 +552,7 @@ function App() {
     async (job: Job, applied: boolean): Promise<string | null> => {
       movesMade.current++;
       if (!readyToken) {
-        return saveClick(job, applied) ? null : "Your browser didn’t let us save this job to Applied.";
+        return saveClick(job, applied, userId) ? null : "Your browser didn’t let us save this job to Applied.";
       }
       return inOrder(saveQueues.current, job.jobId, async () => {
         const auth = await freshToken(userId, readyToken);
@@ -1060,7 +1060,7 @@ function App() {
             wasSignedIn.current = false;
             const { error } = await (await loadSupabase()).auth.signOut();
             if (error) await signOutHere();
-            saveClicks([]);
+            saveClicks(readClicks().filter((click) => click.by !== userId));
             resetSignedOut();
             setSession(null);
             void loadList(null);

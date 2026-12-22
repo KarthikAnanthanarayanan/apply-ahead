@@ -48,7 +48,7 @@ export function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectSto
 
 const KEY = "applyahead:clicked"; // localStorage key for a signed-out user's applied jobs
 
-type Click = { job: Job; at: string }; // the job, and when they applied
+type Click = { job: Job; at: string; by?: string | null }; // the job, and when they applied
 
 export function readClicks(): Click[] {
   const clicks = readStored<Click[]>("local", KEY);
@@ -60,8 +60,8 @@ export function saveClicks(clicks: Click[]): void {
 }
 
 // Adds the job to a visitor's Applied, or takes it out. false when the browser didn't save it.
-export function saveClick(job: Job, applied: boolean): boolean {
+export function saveClick(job: Job, applied: boolean, by?: string | null): boolean {
   const others = readClicks().filter((click) => click.job.jobId !== job.jobId);
-  saveClicks(applied ? [{ job, at: new Date().toISOString() }, ...others] : others);
+  saveClicks(applied ? [{ job, at: new Date().toISOString(), by }, ...others] : others);
   return readClicks().some((click) => click.job.jobId === job.jobId) === applied;
 }

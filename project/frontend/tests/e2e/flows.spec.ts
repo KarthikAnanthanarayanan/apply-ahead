@@ -1717,6 +1717,33 @@ test("signing out before making a profile leaves none of their applied jobs for 
   expect(matches).toEqual([]);
 });
 
+test("signing out before making a profile keeps the jobs applied to before logging in", async ({ page }) => {
+  const apply = async () => {
+    const jobId = (await card(page).getAttribute("data-id"))!;
+    const opened = page.waitForEvent("popup");
+    await card(page).locator("a.apply").click();
+    await (await opened).close();
+    await page.bringToFront();
+    await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+    return jobId;
+  };
+  await page.goto("/");
+  const before = await apply();
+  await newUser(page);
+  await page.reload();
+  await expect(page.locator("#avatar")).toBeVisible();
+  await expect(card(page)).toBeVisible();
+  await apply();
+  await expect.poll(() => tabCount(page, "applied")).toBe(2);
+  await page.locator("#avatar").click();
+  await menuItem(page, "Sign out").click();
+  await expect(toastSaying(page, "Signed out.")).toBeVisible();
+  await expect.poll(() => tabCount(page, "applied")).toBe(1);
+  await tabOf(page, "applied").click();
+  await expect(cards(page)).toHaveCount(1);
+  await expect(card(page)).toHaveAttribute("data-id", before);
+});
+
 test("jobs a visitor applied to are in Applied once they sign in, and no longer kept on the device", async ({ page }) => {
   const user = await createUser("flows");
   madeUsers.push(user.id);
