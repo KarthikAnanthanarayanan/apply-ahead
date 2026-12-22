@@ -1169,7 +1169,7 @@ function App() {
         <div id="view">
           <Suspense
             fallback={
-              <div className="card narrow">
+              <div className="card narrow" data-busy="true">
                 <SkeletonRows />
               </div>
             }
