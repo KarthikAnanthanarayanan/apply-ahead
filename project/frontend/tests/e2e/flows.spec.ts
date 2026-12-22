@@ -126,31 +126,47 @@ async function expectSearchAndFilter(page: Page) {
   await expect(page.locator(".fbtn-n")).toHaveText("1");
 }
 
-test("a refresh keeps a visitor's tab, search and filters", async ({ page }) => {
+async function expectNoSearchOrFilter(page: Page) {
+  await expect(card(page)).toBeVisible();
+  await expect(searchBox(page)).toHaveValue("");
+  await expect(page.locator(".fbtn")).toHaveAttribute("data-on", "false");
+}
+
+test("a refresh puts a visitor back on More roles with no search or filters", async ({ page }) => {
   await page.goto("/");
   await searchAndFilter(page);
   await tabOf(page, "applied").click();
   await page.reload();
-  await expect(tabOf(page, "applied")).toHaveAttribute("data-selected", "true");
-  await expectSearchAndFilter(page);
-  await tabOf(page, "more").click();
-  await page.reload();
   await expect(tabOf(page, "more")).toHaveAttribute("data-selected", "true");
-  await expectSearchAndFilter(page);
-  await expect(card(page).locator("h3")).toContainText(/electrician/i);
-  await expect(card(page)).toContainText("Full-time");
+  await expectNoSearchOrFilter(page);
 });
 
-test("a refresh keeps a signed-in user's tab, search and filters", async ({ page }) => {
+test("a refresh puts a signed-in user back on Yours with no search or filters", async ({ page }) => {
   await matchedUser(page);
   await page.goto("/");
   await searchAndFilter(page);
-  for (const tab of ["applied", "more", "yours"] as const) {
-    await tabOf(page, tab).click();
-    await page.reload();
-    await expect(tabOf(page, tab)).toHaveAttribute("data-selected", "true");
-    await expectSearchAndFilter(page);
-  }
+  await tabOf(page, "more").click();
+  await page.reload();
+  await expect(tabOf(page, "yours")).toHaveAttribute("data-selected", "true");
+  await expectNoSearchOrFilter(page);
+});
+
+test("the search and filters are still there back from Google, whether sign-in was cancelled or worked", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  await confirmProfile((await sessionFor(user.email)).access_token);
+  await page.goto("/");
+  await searchAndFilter(page);
+  await logInTo(page, "error=access_denied&error_description=The+user+denied+access");
+  await expect(page.locator(".modal .err")).toHaveText(/cancel/i);
+  await expectSearchAndFilter(page);
+  await page.unrouteAll();
+  await signInAs(page, user.email);
+  await expect(page.locator("#avatar")).toBeVisible();
+  await expect(tabOf(page, "yours")).toHaveAttribute("data-selected", "true");
+  await expectSearchAndFilter(page);
+  await page.reload();
+  await expectNoSearchOrFilter(page);
 });
 
 const cards = (page: Page) => page.locator("article.job");
@@ -242,7 +258,7 @@ test("coming back after a long time refreshes the list in place: no jump, nothin
   await expect(page.locator("#avatar")).toBeVisible();
 });
 
-test("a tab clicked while the account loads stays the one shown, and after a refresh", async ({ page }) => {
+test("a tab clicked while the account loads stays the one shown", async ({ page }) => {
   await matchedUser(page);
   await page.route(/\/api\/(profile|resume)$/, async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 1500));
@@ -254,8 +270,8 @@ test("a tab clicked while the account loads stays the one shown, and after a ref
   await expect(tabOf(page, "applied")).toHaveAttribute("data-selected", "true");
   await page.reload();
   await tabOf(page, "more").click();
-  await page.reload();
   await expect(card(page)).toBeVisible();
+  await expect(page.locator("#avatar")).toBeVisible();
   await expect(tabOf(page, "more")).toHaveAttribute("data-selected", "true");
 });
 
@@ -391,7 +407,7 @@ test("refreshing while a resume is being read carries on reading it, and a refre
   await expect(page.locator(".modal")).toHaveCount(0);
 });
 
-test("refreshing before a resume has been sent says to choose it again", async ({ page }) => {
+test("refreshing before a resume has been sent leaves Create profile ready to choose it again", async ({ page }) => {
   await newUser(page);
   await page.goto("/#profile");
   const file = await pdfOf(page, RESUME);
@@ -399,12 +415,9 @@ test("refreshing before a resume has been sent says to choose it again", async (
   await chooseFile(page).setInputFiles(file);
   await expect(page.locator(".modal h2", { hasText: "Reading your resume" })).toBeVisible();
   await page.reload();
-  await expect(toastSaying(page, "Your upload was interrupted. Choose your resume again.")).toBeVisible();
-  await expect(page.locator(".modal")).toHaveCount(0);
-  await page.reload();
   await expect(chooseFile(page)).toBeAttached();
   await page.waitForTimeout(500);
-  await expect(page.getByText("Your upload was interrupted")).toHaveCount(0);
+  await expect(page.locator(".modal")).toHaveCount(0);
 });
 
 test("replacing a resume keeps the user's matches on Jobs, and its review survives a refresh", async ({ page }) => {

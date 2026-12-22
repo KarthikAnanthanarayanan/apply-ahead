@@ -2,6 +2,7 @@ import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { config } from "../../../api/client";
 import { readStored, withStore, writeStored } from "./storage";
 import type { ConfirmedProfile } from "../../../api/profile";
+import type { Filters } from "../../jobs/helpers/filters";
 
 // What google and supabase send back after signin/login
 export type SignInCallback = { kind: "none" } | { kind: "code" } | { kind: "error"; error: string; description: string };
@@ -84,9 +85,14 @@ const KEY = "signInReturn"; // sessionStorage key that SignInReturn is saved und
 const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
 
 // save draft (basics) OR resume
-export async function saveSignInReturn(work: PendingWork): Promise<void> {
+export async function saveSignInReturn(work: PendingWork, words: string, filters: Filters): Promise<void> {
   if (work?.kind === "file") await withStore("readwrite", (store) => store.put(work.file, RESUME)).catch(() => {});
-  writeStored("session", KEY, JSON.stringify(work?.kind === "file" ? { kind: "file" } : (work ?? { kind: "login" })));
+  const pending = work?.kind === "file" ? { kind: "file" } : (work ?? { kind: "login" });
+  writeStored("session", KEY, JSON.stringify({ ...pending, words, filters }));
+}
+
+export function searchBeforeSignIn(): { words: string; filters: Filters } | null {
+  return JSON.parse(readStored("session", KEY) ?? "null");
 }
 
 // Get stored then delete data

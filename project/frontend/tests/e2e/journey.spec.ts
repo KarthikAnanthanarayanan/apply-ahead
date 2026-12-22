@@ -661,7 +661,7 @@ test("a resume uploaded after logging in with no profile is read without signing
   expect(authorized).toEqual([]);
   await page.locator(".fbar button", { hasText: "Find my matches" }).click();
   await expect(page).toHaveURL(/#jobs$/);
-  expect(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => /needsProfile/.test(key)))).toEqual([]);
+  await expect(finishBanner(page)).toHaveCount(0);
 });
 
 test("basics filled in before signing in are saved once back from Google, and their matches open", async ({ page }) => {

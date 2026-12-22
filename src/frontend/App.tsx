@@ -9,7 +9,7 @@ import { fetchLatestResume, type ResumeStatus } from "./api/profile";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
 import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
-import { callbackProblem, type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/auth";
+import { callbackProblem, type PendingWork, saveSignInReturn, searchBeforeSignIn, takeSignInReturn } from "./pages/auth/helpers/auth";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
 import { cardOf, closeUp, flyCard, trapTab, viewFromHash, wait, watchAway, whenShown, type View } from "./pages/jobs/helpers/page";
 import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
@@ -128,14 +128,8 @@ type SaveResult = { ok: true } | { ok: false; error: string };
 
 type KeptDraft = { userId: string | null; draft: ConfirmedProfile; reviewing: boolean };
 
-type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
-
 const SEEN_KEY = "seen";
-const NEEDS_PROFILE_KEY = "needsProfile";
-const JOBS_VIEW_KEY = "jobsView";
-
 const DRAFT_KEY = "draft";
-const UPLOAD_KEY = "upload";
 
 function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -196,16 +190,15 @@ function App() {
   const [draft, setDraftState] = useState<ConfirmedProfile>(() => keptDraft(null)?.draft ?? EMPTY_PROFILE);
   const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
-  const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [modal, setModal] = useState<Modal | null>(null);
   const [modalClosing, setModalClosing] = useState(false);
-  const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
-  const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
+  const [keptSearch] = useState(searchBeforeSignIn);
+  const [tab, setTab] = useState<Tab>(accountLoaded ? "more" : "yours");
   const [firstTab] = useState(tab);
   const [tabFor, setTabFor] = useState<boolean | null>(null);
-  const [query, setQueryText] = useState(keptView?.words ?? "");
-  const [searchWords, setSearchWords] = useState(keptView?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
-  const [filters, setFilters] = useState<Filters>(keptView?.filters ?? {});
+  const [query, setQueryText] = useState(keptSearch?.words ?? "");
+  const [searchWords, setSearchWords] = useState(keptSearch?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
+  const [filters, setFilters] = useState<Filters>(keptSearch?.filters ?? {});
   const [stats, setStats] = useState<Stats | null>(null);
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
@@ -267,12 +260,6 @@ function App() {
 
   // Signing in or out swaps the button the menu hangs from.
   useEffect(() => setMenuOpen(false), [signedIn]);
-
-  // The banner they were sent to Create profile with stays until they confirm a profile or sign out.
-  const keepNeedsProfile = useCallback((needs: boolean) => {
-    writeStored("session", NEEDS_PROFILE_KEY, needs ? "1" : null);
-    setNeedsProfile(needs);
-  }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 4 · hero art
@@ -426,12 +413,8 @@ function App() {
 
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
-    if (tabFor !== null || (tab === firstTab && keptView?.ready !== ready)) setTab(ready ? "yours" : "more");
+    if (tabFor !== null || tab === firstTab) setTab(ready ? "yours" : "more");
   }
-  useEffect(() => {
-    const kept: JobsView = { ready: accountLoaded ? ready : (keptView?.ready ?? true), tab, words: searchWords, filters };
-    writeStored("session", JOBS_VIEW_KEY, JSON.stringify(kept));
-  }, [accountLoaded, ready, tab, searchWords, filters, keptView]);
 
   // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
   const search = useMemo(
@@ -818,8 +801,7 @@ function App() {
     setQueryText("");
     setSearchWords("");
     setFilters({});
-    keepNeedsProfile(false);
-  }, [keepNeedsProfile]);
+  }, []);
 
   // Signed in: loads the profile, or the newest parsed resume to review.
   const accountLoadedFor = useRef<string | null>(null);
@@ -828,7 +810,6 @@ function App() {
     if (!authReady) return;
     if (!userId || !token) {
       if (accountLoadedFor.current) resetSignedOut();
-      else keepNeedsProfile(false);
       accountLoadedFor.current = null;
       setAccountError("");
       setAccountLoaded(true);
@@ -871,7 +852,7 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [authReady, userId, token, accountAsk, resetSignedOut, keepNeedsProfile, showToast]);
+  }, [authReady, userId, token, accountAsk, resetSignedOut, showToast]);
 
   useEffect(() => {
     if (!accountLoaded || accountLoadedFor.current !== userId) return;
@@ -960,12 +941,10 @@ function App() {
       openModal({ kind: "parsing" });
       try {
         if (file) {
-          writeStored("session", UPLOAD_KEY, "sending");
           const form = new FormData();
           form.append("file", file);
           await request("/resume", accessToken, "POST", form);
         }
-        writeStored("session", UPLOAD_KEY, "reading");
         let status: ResumeStatus | null = null;
         let missed = 0;
         for (let poll = 0; poll < 120; poll++) {
@@ -996,8 +975,6 @@ function App() {
         );
       } catch (err) {
         if (run === uploadRun.current) void closeModal(() => showToast(errorMessage(err)));
-      } finally {
-        setTimeout(() => writeStored("session", UPLOAD_KEY, null), 500);
       }
     },
     [openModal, closeModal, showToast, go],
@@ -1067,7 +1044,6 @@ function App() {
         if (run !== profileSaves.current) return;
         if (latest?.profile) {
           takeProfile(latest);
-          keepNeedsProfile(false);
           showToast("You already have a profile, so we’ve opened it.");
           return;
         }
@@ -1087,7 +1063,6 @@ function App() {
         setSavedDraft(confirmed);
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
         setReviewing(false);
-        keepNeedsProfile(false);
         setMatchesLoadingFor(userId);
         setMatchesLoadingAsk((n) => n + 1);
         setTab("yours");
@@ -1096,7 +1071,7 @@ function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openModal, go, loadList, showToast, keepNeedsProfile, takeProfile],
+    [token, userId, draft, openModal, go, loadList, showToast, takeProfile],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1147,12 +1122,7 @@ function App() {
       const signInReturn = await takeSignInReturn();
       if (!signInReturn) {
         if (problem) showToast(problem);
-        const upload = session && readStored("session", UPLOAD_KEY);
-        if (upload && (upload === "reading" || resume?.status === "parsing")) void startUpload(null, session.access_token);
-        else if (upload) {
-          writeStored("session", UPLOAD_KEY, null);
-          showToast("Your upload was interrupted. Choose your resume again.");
-        }
+        if (session && resume?.status === "parsing") void startUpload(null, session.access_token);
         return;
       }
       const work: PendingWork =
@@ -1162,10 +1132,7 @@ function App() {
             ? signInReturn
             : null;
       if (session && signInReturn.kind === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
-        go("profile", () => {
-          setRestores((n) => n + 1);
-          keepNeedsProfile(true);
-        });
+        go("profile", () => setRestores((n) => n + 1));
         nudgeUpload();
         return;
       }
@@ -1526,7 +1493,7 @@ function App() {
                 setDraft={setDraft}
                 error={formError}
                 saving={saving}
-                needsProfile={needsProfile}
+                needsProfile={signedIn}
                 onFile={onFile}
                 onCreate={() => void submitProfile("create")}
               />
@@ -1648,7 +1615,7 @@ function App() {
                     // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
                     updateSignIn({ busy: true, error: "" });
-                    await saveSignInReturn(pendingWork.current);
+                    await saveSignInReturn(pendingWork.current, searchWords, filters);
                     // Leaves for Google, which sends the browser back to this page.
                     const { origin, pathname, hash } = window.location;
                     try {

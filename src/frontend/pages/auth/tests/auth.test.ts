@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { callbackProblem, CANCELLED, NO_EMAIL, saveSignInReturn, SIGN_IN_FAILED, takeSignInReturn } from "../helpers/auth";
+import {
+  callbackProblem,
+  CANCELLED,
+  NO_EMAIL,
+  saveSignInReturn,
+  searchBeforeSignIn,
+  SIGN_IN_FAILED,
+  takeSignInReturn,
+} from "../helpers/auth";
 import { EMPTY_PROFILE } from "../helpers/draft";
 
 afterEach(() => window.history.replaceState(null, "", "/"));
@@ -68,19 +76,26 @@ describe("signInReturn", () => {
   afterEach(() => window.sessionStorage.clear());
 
   it("gives back the basics with their draft once", async () => {
-    await saveSignInReturn({ kind: "basics", draft });
-    expect(await takeSignInReturn()).toEqual({ kind: "basics", draft });
+    await saveSignInReturn({ kind: "basics", draft }, "", {});
+    expect(await takeSignInReturn()).toMatchObject({ kind: "basics", draft });
     expect(await takeSignInReturn()).toBeNull();
   });
 
   it("gives back login when nothing was pending", async () => {
-    await saveSignInReturn(null);
-    expect(await takeSignInReturn()).toEqual({ kind: "login" });
+    await saveSignInReturn(null, "", {});
+    expect(await takeSignInReturn()).toMatchObject({ kind: "login" });
+  });
+
+  it("holds the search and filters until the return is taken", async () => {
+    await saveSignInReturn(null, "electrician", { type: ["full_time"] });
+    expect(searchBeforeSignIn()).toMatchObject({ words: "electrician", filters: { type: ["full_time"] } });
+    await takeSignInReturn();
+    expect(searchBeforeSignIn()).toBeNull();
   });
 
   it("still saves the return when the resume can't be kept", async () => {
     // jsdom has no IndexedDB, like a browser that refuses it
-    await saveSignInReturn({ kind: "file", file: new File(["%PDF"], "cv.pdf") });
+    await saveSignInReturn({ kind: "file", file: new File(["%PDF"], "cv.pdf") }, "", {});
     expect(await takeSignInReturn()).toEqual({ kind: "file", file: null });
   });
 });
