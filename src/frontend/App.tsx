@@ -4,12 +4,12 @@ import type { Session } from "@supabase/supabase-js";
 import { errorMessage, request } from "./api/client";
 import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
-import type { SavedProfile } from "./api/profile";
+import type { ConfirmedProfile, SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
 import { callbackProblem } from "./pages/auth/helpers/signIn";
-import { SignInModal } from "./pages/auth/components/SignInModal";
+import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
 import { cardOf } from "./pages/jobs/helpers/flyToTab";
@@ -21,7 +21,7 @@ import {
   draftProblem,
   profileFromDraft,
   RESUME_ACCEPT,
-  type Draft,
+  EMPTY_PROFILE,
 } from "./pages/auth/helpers/draft";
 import { ParsingModal } from "./pages/auth/components/ParsingModal";
 import {
@@ -111,13 +111,13 @@ function PageNotLoaded() {
 // types, storage keys
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-type SignInState = { kind: "signin"; busy: boolean; error: string; fromLogin?: boolean };
+type SignInState = { kind: "signin" } & Pick<SignInProps, "busy" | "error" | "fromLogin">;
 type Modal = { kind: "parsing" } | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
 interface JobList {
-  items: (Job | Match)[];
+  items: Job[];
   clickedAt: Record<string, string>; // jobId to when it was applied to, on the Applied tab
   nextCursor: string | null;
   loading: boolean;
@@ -131,15 +131,15 @@ type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?:
 
 type SaveResult = { ok: true } | { ok: false; error: string };
 
-type KeptDraft = { userId: string | null; draft: Draft; reviewing: boolean };
+type KeptDraft = { userId: string | null; draft: ConfirmedProfile; reviewing: boolean };
 
 type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
 
 const SEEN_KEY = "applyahead.seen";
 const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
-const JOBS_VIEW_KEY = "applyahead:jobsView";
+const JOBS_VIEW_KEY = "applyahead:jobsView:2";
 
-const DRAFT_KEY = "applyahead:draft";
+const DRAFT_KEY = "applyahead:draft:2";
 const UPLOAD_KEY = "applyahead:upload";
 
 export default function App() {
@@ -198,8 +198,8 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? {});
-  const [savedDraft, setSavedDraft] = useState<Draft>({}); // the saved profile, to tell what's changed
+  const [draft, setDraftState] = useState<ConfirmedProfile>(() => keptDraft(null)?.draft ?? EMPTY_PROFILE);
+  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [modal, setModal] = useState<Modal | null>(null);
@@ -542,18 +542,16 @@ export default function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
-  const lastCounts = useRef<Record<Tab, number> | null>(null);
-  const tabCounts = useMemo<Record<Tab, number> | null>(() => {
-    if (listOwner !== "v") {
-      return matchCounts ? { yours: matchCounts.yours, more: matchCounts.more, clicked: matchCounts.applied } : lastCounts.current;
-    }
+  const lastCounts = useRef<MatchCounts | null>(null);
+  const tabCounts = useMemo<MatchCounts | null>(() => {
+    if (listOwner !== "v") return matchCounts ?? lastCounts.current;
     const applied =
       visitorApplied && readClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
     const rows = lists.more?.loaded && !lists.more.nextCursor ? lists.more.items.length : null;
     return {
       yours: 0,
       more: rows !== null ? rows : feedTotal === null ? (lastCounts.current?.more ?? 0) : Math.max(0, feedTotal - applied),
-      clicked: applied,
+      applied,
     };
   }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
@@ -571,7 +569,7 @@ export default function App() {
   // Puts a job into the tab's list, if the job passes its words and filters, where it belongs
   // among the rows already there.
   const insertJob = useCallback(
-    (t: Tab, job: Job | Match, appliedAt?: string) => {
+    (t: Tab, job: Job, appliedAt?: string) => {
       const { words, filters: on } = listContext.current;
       if (!matchesSearch(job, words) || !passesFilters(job, on)) return;
       setList(t, (l) => {
@@ -583,7 +581,7 @@ export default function App() {
             ? other.matchScore < job.matchScore || (other.matchScore === job.matchScore && other.jobId < job.jobId)
             : other.postedAt < job.postedAt,
         );
-        const at = t === "clicked" ? 0 : after === -1 ? rest.length : after;
+        const at = t === "applied" ? 0 : after === -1 ? rest.length : after;
         if (at === rest.length && l.nextCursor) return { ...l, items: rest }; // it belongs on a page not loaded yet
         const clickedAt = appliedAt ? { ...l.clickedAt, [job.jobId]: appliedAt } : l.clickedAt;
         return { ...l, items: [...rest.slice(0, at), job, ...rest.slice(at)], clickedAt };
@@ -593,17 +591,17 @@ export default function App() {
   );
 
   // A job moved between tabs: their counts follow.
-  const moveCount = useCallback((from: Tab, to: Tab, job: Job | Match) => {
+  const moveCount = useCallback((from: Tab, to: Tab, job: Job) => {
     const { who, words, filters: on } = listContext.current;
     const yours = Number(to === "yours") - Number(from === "yours");
     if (who !== "v" && yours) setSavedProfile((s) => s && { ...s, matches: Math.max(0, s.matches + yours) });
     if (who === "v") {
-      if (to === "clicked") setVisitorApplied((n) => n + 1);
-      if (from === "clicked") setVisitorApplied((n) => Math.max(0, n - 1));
+      if (to === "applied") setVisitorApplied((n) => n + 1);
+      if (from === "applied") setVisitorApplied((n) => Math.max(0, n - 1));
       return;
     }
     if (!matchesSearch(job, words) || !passesFilters(job, on)) return;
-    setMatchCounts((c) => c && { ...c, [countField(from)]: Math.max(0, c[countField(from)] - 1), [countField(to)]: c[countField(to)] + 1 });
+    setMatchCounts((c) => c && { ...c, [from]: Math.max(0, c[from] - 1), [to]: c[to] + 1 });
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -615,7 +613,7 @@ export default function App() {
   const moveVersions = useRef(new Map<string, number>()); // each job's latest move
 
   const saveApplied = useCallback(
-    (job: Job | Match, applied: boolean): Promise<SaveResult> => {
+    (job: Job, applied: boolean): Promise<SaveResult> => {
       movesMade.current++;
       if (!readyToken) {
         const others = readClicks().filter((click) => click.job.jobId !== job.jobId);
@@ -641,7 +639,7 @@ export default function App() {
   );
 
   const moveJob = useCallback(
-    (job: Job | Match, from: Tab, to: Tab, appliedAt?: string) => {
+    (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
       movesMade.current++;
       removeJob(from, job.jobId);
       insertJob(to, job, appliedAt);
@@ -653,7 +651,7 @@ export default function App() {
   // A request failed: the job goes from the tab it was moved to (went) back to the one it came from (back), unless it
   // has been moved again since.
   const rollBack = useCallback(
-    (job: Job | Match, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
+    (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
       moveJob(job, went, back, appliedAt);
@@ -662,15 +660,15 @@ export default function App() {
   );
 
   const moveToApplied = useCallback(
-    async (job: Job | Match) => {
+    async (job: Job) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
       const appliedAt = isoNow();
       const saving = saveApplied(job, true);
-      moveJob(job, from, "clicked", appliedAt);
+      moveJob(job, from, "applied", appliedAt);
       showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
-      if (!result.ok) rollBack(job, version, result.error, "clicked", from);
+      if (!result.ok) rollBack(job, version, result.error, "applied", from);
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
@@ -678,8 +676,8 @@ export default function App() {
   // Runs in Apply's click (or middle click): the link opens the job's page whatever happens here. On Applied it only
   // opens the page again.
   const applyToJob = useCallback(
-    (job: Job | Match) => {
-      if (tab === "clicked") {
+    (job: Job) => {
+      if (tab === "applied") {
         showToast(`${openedText(job)} again.`);
         return;
       }
@@ -690,15 +688,15 @@ export default function App() {
 
   // Move back: the card goes from Applied to Yours when it has a score, or More roles when it doesn't.
   const moveBack = useCallback(
-    async (job: Job | Match, appliedAt: string | null) => {
-      if (tab !== "clicked") return;
+    async (job: Job, appliedAt: string | null) => {
+      if (tab !== "applied") return;
       const to: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
       const saving = saveApplied(job, false);
-      moveJob(job, "clicked", to);
+      moveJob(job, "applied", to);
       showToast("Moved back to your jobs.");
       const result = await saving;
-      if (!result.ok) rollBack(job, version, result.error, to, "clicked", appliedAt ?? isoNow());
+      if (!result.ok) rollBack(job, version, result.error, to, "applied", appliedAt ?? isoNow());
     },
     [tab, saveApplied, moveJob, showToast, rollBack],
   );
@@ -717,8 +715,8 @@ export default function App() {
     setSavedProfile(null);
     setResume(null);
     setReviewing(false);
-    setDraftState({});
-    setSavedDraft({});
+    setDraftState(EMPTY_PROFILE);
+    setSavedDraft(EMPTY_PROFILE);
     setQueryText("");
     setSearchWords("");
     setFilters({});
@@ -939,12 +937,12 @@ export default function App() {
   const submitting = useRef(false);
   const [saving, setSaving] = useState(false);
   const submitProfile = useCallback(
-    async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
-      const problem = !toSave.roles?.length ? "Add at least one role first" : draftProblem(toSave);
+    async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
+      const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
       if (problem) {
         if (kind === "create") {
           setFormError(problem);
-          if (!toSave.roles?.length) document.getElementById("b-role")?.focus();
+          if (!toSave.wanted_roles.length) document.getElementById("b-role")?.focus();
         } else showToast(problem);
         return;
       }
@@ -1221,7 +1219,7 @@ export default function App() {
   // 21 · profile save bar
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const setDraft = useCallback((patch: Partial<Draft>) => {
+  const setDraft = useCallback((patch: Partial<ConfirmedProfile>) => {
     setDraftState((d) => ({ ...d, ...patch }));
     setFormError("");
   }, []);
@@ -1648,7 +1646,7 @@ async function readPage(t: Tab, auth: string | null, words: string, listFilters:
     return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
   } else if (auth) {
     // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
-    const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
+    const tabPath = t === "applied" ? "/jobs/applied" : "/jobs/yours";
     const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
     const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
     return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
@@ -1658,7 +1656,7 @@ async function readPage(t: Tab, auth: string | null, words: string, listFilters:
     const feed = t === "more" ? await load : await load.catch(() => null);
     const clicks = readClicks();
     const applied = new Set(clicks.map(({ job }) => job.jobId));
-    const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
+    const kept = t === "applied" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
     return {
       items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
       clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
@@ -1680,10 +1678,6 @@ function matchesSearch(job: Job, query: string): boolean {
   return [...new Set(words)]
     .slice(0, 8)
     .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
-}
-
-function countField(t: Tab): keyof MatchCounts {
-  return t === "clicked" ? "applied" : t;
 }
 
 function nextVersion(versions: Map<string, number>, jobId: string) {

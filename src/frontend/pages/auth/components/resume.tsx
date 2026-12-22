@@ -1,17 +1,17 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { CrossIcon } from "../../jobs/components/Icons";
-import { MAX_ROLES, MAX_SKILLS, type Draft } from "../helpers/draft";
-import { addChip, type SetDraft } from "./basic";
+import { MAX_ROLES, MAX_SKILLS } from "../helpers/draft";
+import { addChip, type ChipsFieldProps } from "./basic";
 
-export function ResumeChipsField(props: { id: string; field: "roles" | "skills"; draft: Draft; setDraft: SetDraft; placeholder: string }) {
+export function ResumeChipsField(props: ChipsFieldProps) {
   const [text, setText] = useState("");
   const [adding, setAdding] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const chips = props.draft[props.field] ?? [];
-  const max = props.field === "roles" ? MAX_ROLES : MAX_SKILLS;
+  const chips = props.draft[props.field];
+  const max = props.field === "wanted_roles" ? MAX_ROLES : MAX_SKILLS;
   const showInput = adding || chips.length === 0;
 
   return (
@@ -74,7 +74,7 @@ export function ResumeChipsField(props: { id: string; field: "roles" | "skills";
       </div>
       {showInput && chips.length >= max && text.trim() && (
         <p className="err">
-          You can have up to {max} {props.field}. Remove one to add another.
+          You can have up to {max} {props.field === "wanted_roles" ? "roles" : "skills"}. Remove one to add another.
         </p>
       )}
     </div>

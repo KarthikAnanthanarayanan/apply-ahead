@@ -1,18 +1,22 @@
 import type { RefObject } from "react";
+import type { TailorAi } from "../../../api/jobs";
 import { trapTab } from "../helpers/trapTab";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "./Icons";
+import type { Tailored } from "./TailorModal";
+
+export const AI_LABELS: Record<TailorAi, string> = { chatgpt: "ChatGPT", claude: "Claude" };
 
 export function TailorModalView(props: {
   box: RefObject<HTMLDivElement | null>;
   view: "failed" | "sent" | "choose";
   error: string;
-  sentTo: string | null;
-  links: { chatgpt: string; claude: string } | null; // null while the prompt loads
+  sentTo: TailorAi | null;
+  links: Tailored | null; // null while the prompt loads
   applyUrl: string | null;
   onClose: () => void;
   onTryAgain: () => void;
   onChange: () => void;
-  onPick: (ai: "ChatGPT" | "Claude") => void;
+  onPick: (ai: TailorAi) => void;
   onApply: () => void;
 }) {
   const links = props.links;
@@ -48,7 +52,7 @@ export function TailorModalView(props: {
               <div className="tl-sent-row">
                 <TickIcon />
                 <span>
-                  <b>Opened in {props.sentTo}</b>
+                  <b>Opened in {props.sentTo && AI_LABELS[props.sentTo]}</b>
                 </span>
                 <button type="button" className="tl-again" onClick={props.onChange}>
                   Change
@@ -71,17 +75,17 @@ export function TailorModalView(props: {
           ) : (
             <>
               <div className="tl-ai">
-                {(["ChatGPT", "Claude"] as const).map((ai) => (
+                {(["chatgpt", "claude"] as const).map((ai) => (
                   <a
                     key={ai}
                     className={links ? undefined : "is-busy"}
-                    href={links ? (ai === "ChatGPT" ? links.chatgpt : links.claude) : undefined}
+                    href={links ? links[ai] : undefined}
                     target="_blank"
                     rel="noopener"
                     onClick={() => props.onPick(ai)}
                     onAuxClick={(event) => event.button === 1 && props.onPick(ai)}
                   >
-                    {ai}
+                    {AI_LABELS[ai]}
                     <OutIcon />
                   </a>
                 ))}

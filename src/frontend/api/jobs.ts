@@ -1,4 +1,5 @@
 export type WorkMode = "on_site" | "hybrid" | "remote";
+export type TailorAi = "claude" | "chatgpt";
 export type EmploymentType = "internship" | "graduate" | "full_time" | "part_time" | "contract" | "casual";
 
 // The job card: one shape for every list.
@@ -12,7 +13,7 @@ export interface Job {
   workMode: WorkMode | null;
   employmentType: EmploymentType | null;
   postedAt: string;
-  tailoredIn?: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
+  tailoredIn?: TailorAi | null; // the AI the user opened the job's Tailor prompt in
 }
 
 export interface Stats {

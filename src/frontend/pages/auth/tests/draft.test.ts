@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ConfirmedProfile } from "../../../api/profile";
-import { draftChanged, draftFromProfile, profileFromDraft } from "../helpers/draft";
+import { draftChanged, draftFromProfile, draftFromResume, draftProblem, profileFromDraft } from "../helpers/draft";
 
 const saved: ConfirmedProfile = {
   wanted_roles: ["Registered Nurse"],
@@ -41,143 +41,158 @@ const saved: ConfirmedProfile = {
   certifications: ["Basic Life Support certificate, 2024"],
 };
 
+const role = (start: string | null, end: string | null) => ({ title: "Nurse", company: null, start, end, highlights: [] });
+
 describe("profile draft", () => {
-  it("shows a saved profile in the page's fields", () => {
+  it("shows a saved profile in the page's fields, with dates as month and year", () => {
     const draft = draftFromProfile(saved);
-    expect(draft.level).toBe("entry");
-    expect([draft.degree, draft.institution, draft.gradYear, draft.completed]).toEqual([
-      "Bachelor of Nursing",
-      "Western Sydney University",
-      "2026",
-      false,
+    expect(draft.education).toEqual(saved.education);
+    expect(draft.experience.map((r) => [r.start, r.end])).toEqual([
+      ["Jul 2025", "Oct 2025"],
+      ["Feb 2023", ""],
     ]);
-    expect(draft.moreEducation).toEqual([saved.education![1]]);
-    expect(draft.experience!.map((role) => role.dates)).toEqual(["Jul 2025 – Oct 2025", "Feb 2023 – Present"]);
-    expect(draft.projects![0]!.desc).toBe("Falls prevention audit: Reviewed falls risk checks on a 30-bed wing.");
+    expect(draft.projects).toEqual(saved.projects);
   });
 
   it("sends back what it was given when nothing changed", () => {
-    const sent = profileFromDraft(draftFromProfile(saved));
-    expect([sent.years_experience, sent.skills]).toEqual([saved.years_experience, saved.skills]);
-    expect(sent.education).toEqual(saved.education);
-    expect(sent.experience).toEqual(saved.experience);
-    expect([sent.contact, sent.achievements, sent.certifications]).toEqual([saved.contact, saved.achievements, saved.certifications]);
-    expect(sent.projects).toEqual([
-      {
-        name: "Falls prevention audit",
-        description: "Falls prevention audit: Reviewed falls risk checks on a 30-bed wing.",
-        tools: ["Clinical audit"],
-      },
-    ]);
+    expect(profileFromDraft(draftFromProfile(saved))).toEqual(saved);
   });
 
-  it("drops blank roles, points and projects", () => {
+  it("drops blank roles, highlights and projects", () => {
     const draft = draftFromProfile(saved);
     const sent = profileFromDraft({
       ...draft,
-      experience: [...draft.experience!, { title: "", company: "", dates: "", points: [] }],
-      projects: [...draft.projects!, { name: "", desc: "  ", tools: [] }],
+      experience: [...draft.experience, { title: " ", company: "", start: "", end: "", highlights: ["", " "] }],
+      projects: [...draft.projects, { name: "", description: "  ", tools: [] }],
     });
-    expect(sent.experience).toHaveLength(2);
-    expect(sent.projects).toHaveLength(1);
+    expect(sent.experience).toEqual(saved.experience);
+    expect(sent.projects).toEqual(saved.projects);
   });
 
-  it("keeps a role with only dates or points, and a project with a title or a description on its own as typed", () => {
-    const draft = draftFromProfile(saved);
+  it("keeps a role with only a start or highlights, and a project with only a name or a description", () => {
     const sent = profileFromDraft({
-      ...draft,
+      ...draftFromProfile(saved),
       experience: [
-        { title: "", company: "", dates: "2021 – 2022", points: [] },
-        { title: "", company: "", dates: "", points: ["Led a crew"] },
+        { title: "", company: null, start: "2021", end: null, highlights: [] },
+        { title: "", company: null, start: null, end: null, highlights: [" Led a crew "] },
       ],
       projects: [
-        { name: "", desc: ": https://github.com/me/x", tools: [] },
-        { name: "Old title", desc: "Solar monitor: ", tools: [] },
-        { name: "", desc: ": ", tools: [] },
+        { name: "", description: "https://github.com/me/x", tools: [] },
+        { name: " Solar monitor ", description: "", tools: [] },
       ],
     });
-    expect(sent.experience).toHaveLength(2);
-    expect(sent.projects.map(({ name, description }) => [name, description])).toEqual([
-      ["", "https://github.com/me/x"],
-      ["Solar monitor", "Solar monitor:"],
+    expect(sent.experience.map((r) => [r.start, r.highlights])).toEqual([
+      ["2021", []],
+      [null, ["Led a crew"]],
     ]);
-    expect(profileFromDraft(draftFromProfile(sent)).projects).toEqual(sent.projects);
+    expect(sent.projects.map((p) => [p.name, p.description])).toEqual([
+      ["", "https://github.com/me/x"],
+      ["Solar monitor", ""],
+    ]);
+  });
+
+  it("takes a project name off the front of its description", () => {
+    const draft = draftFromProfile({
+      ...saved,
+      projects: [
+        { name: "Solar monitor", description: "solar monitor: Tracks panel output", tools: [] },
+        { name: "Solar monitor", description: "Solar monitor tracks panel output", tools: [] },
+      ],
+    });
+    expect(draft.projects.map((p) => p.description)).toEqual(["Tracks panel output", "Solar monitor tracks panel output"]);
   });
 
   it("notices changes but not blank rows or spacing", () => {
     const draft = draftFromProfile(saved);
     expect(draftChanged(draft, draftFromProfile(saved))).toBe(false);
-    expect(draftChanged({ ...draft, projects: [...draft.projects!, { name: "", desc: "", tools: [] }] }, draft)).toBe(false);
-    expect(draftChanged({ ...draft, gradYear: "2027" }, draft)).toBe(true);
+    expect(draftChanged({ ...draft, projects: [...draft.projects, { name: "", description: "", tools: [] }] }, draft)).toBe(false);
+    expect(draftChanged({ ...draft, achievements: [" Dean's Merit List 2025 "] }, draft)).toBe(false);
+    expect(draftChanged({ ...draft, education: [{ ...draft.education[0]!, graduation_year: 2027 }] }, draft)).toBe(true);
     expect(draftChanged({ ...draft, level: "mid" }, draft)).toBe(true);
+  });
+
+  it("fills a resume's missing lists and keeps at most five roles", () => {
+    const draft = draftFromResume({
+      level: "mid",
+      suggested_roles: ["a", "b", "c", "d", "e", "f"],
+      years_experience: null,
+      skills: [],
+      experience: [role("2026-07", null)],
+      education: [],
+      projects: [],
+    });
+    expect(draft.wanted_roles).toEqual(["a", "b", "c", "d", "e"]);
+    expect([draft.contact, draft.achievements, draft.certifications]).toEqual([{}, [], []]);
+    expect(draft.experience[0]).toMatchObject({ start: "Jul 2026", end: "" });
+  });
+
+  it("names the first problem that stops a save", () => {
+    const draft = draftFromProfile(saved);
+    expect(draftProblem(draft)).toBeNull();
+    expect(draftProblem({ ...draft, achievements: Array.from({ length: 13 }, (_, i) => `Award ${i}`) })).toBe(
+      "You can have up to 12 achievements. Remove 1 to save.",
+    );
+    expect(draftProblem({ ...draft, education: [{ ...draft.education[0]!, graduation_year: 26 }] })).toBe(
+      "Write the graduation year in full, like 2026.",
+    );
   });
 });
 
-const role = (start: string | null, end: string | null) => ({ title: "Nurse", company: null, start, end, highlights: [] });
-
 describe("education and dates", () => {
-  it("writes the first education back as its parts, leaving out an empty one", () => {
+  it("writes the first education back trimmed, leaving out an empty one", () => {
     const draft = draftFromProfile(saved);
-    expect(
-      profileFromDraft({ ...draft, degree: "Bachelor of Accounting", institution: " ", gradYear: "2021", completed: true }).education![0],
-    ).toEqual({
-      qualification: "Bachelor of Accounting",
-      institution: null,
-      graduation_year: 2021,
-      completed: true,
-      grade: "Credit average",
-    });
-    expect(profileFromDraft({ ...draft, degree: "", institution: "", gradYear: "", grade: "", moreEducation: [] }).education).toEqual([]);
+    const first = { qualification: " Bachelor of Accounting ", institution: " ", graduation_year: 2021, completed: true, grade: "" };
+    expect(profileFromDraft({ ...draft, education: [first] }).education).toEqual([
+      { qualification: "Bachelor of Accounting", institution: null, graduation_year: 2021, completed: true, grade: null },
+    ]);
+    const blank = { qualification: "", institution: null, graduation_year: null, completed: true, grade: null };
+    expect(profileFromDraft({ ...draft, education: [blank, saved.education[1]!] }).education).toEqual([saved.education[1]]);
   });
 
-  it("shows dates as month and year, with Present for the current role", () => {
+  it("keeps the graduation month only while there is a year", () => {
+    const first = { ...saved.education[0]!, graduation_month: 11 };
+    expect(profileFromDraft({ ...saved, education: [first] }).education[0]!.graduation_month).toBe(11);
+    expect(profileFromDraft({ ...saved, education: [{ ...first, graduation_year: null }] }).education[0]).not.toHaveProperty(
+      "graduation_month",
+    );
+  });
+
+  it("shows dates as month and year, and a date it can't read as it is", () => {
     const draft = draftFromProfile({
       ...saved,
-      experience: [role("2026-07", null), role("2019", "2021-12"), role(null, "2026"), role(null, null)],
+      experience: [role("2026-07", null), role("2019", "2021-12"), role(null, "2026"), role("2021-22", "Summer 2023")],
     });
-    expect(draft.experience!.map((r) => r.dates)).toEqual(["Jul 2026 – Present", "2019 – Dec 2021", "2026", ""]);
-  });
-
-  it("reads typed dates back into YYYY-MM or YYYY, with Present as the current role", () => {
-    const dates = ["Feb 2024 – present", "January 2017 - Jun 2021", "03/2020 – 2022", ""];
-    const sent = profileFromDraft({
-      ...draftFromProfile(saved),
-      experience: dates.map((d) => ({ title: "Nurse", company: "", dates: d, points: [] })),
-    });
-    expect(sent.experience!.map(({ start, end }) => ({ start, end }))).toEqual([
-      { start: "2024-02", end: null },
-      { start: "2017-01", end: "2021-06" },
-      { start: "2020-03", end: "2022" },
-      { start: null, end: null },
+    expect(draft.experience.map((r) => [r.start, r.end])).toEqual([
+      ["Jul 2026", ""],
+      ["2019", "Dec 2021"],
+      ["", "2026"],
+      ["2021-22", "Summer 2023"],
     ]);
   });
 
-  it("keeps every date as typed: with no spaces, with to, on its own, or one it can't read", () => {
-    const typed = ["2021-2023", "Feb 2024-Jul 2025", "2021 to 2023", "Feb 2024 -present", "2023", "2021-07 - 2022-03", "Summer 2022"];
+  it("reads a typed Start and End into YYYY-MM or YYYY, with a blank or present End as the current role", () => {
+    const typed: [string, string][] = [
+      ["Feb 2024", "present"],
+      ["January 2017", "Jun 2021"],
+      [" 03/2020 ", "2022"],
+      ["2021-7", "Current"],
+      ["Sept. 2019", "now"],
+      ["Summer 2022", ""],
+      ["", ""],
+    ];
     const sent = profileFromDraft({
-      ...draftFromProfile(saved),
-      experience: typed.map((d) => ({ title: "Nurse", company: "", dates: d, points: [] })),
+      ...saved,
+      experience: typed.map(([start, end]) => role(start, end)),
     });
-    expect(draftFromProfile(sent).experience!.map((r) => r.dates)).toEqual([
-      "2021 – 2023",
-      "Feb 2024 – Jul 2025",
-      "2021 – 2023",
-      "Feb 2024 – Present",
-      "2023",
-      "Jul 2021 – Mar 2022",
-      "Summer 2022",
+    expect(sent.experience.map((r) => [r.start, r.end])).toEqual([
+      ["2024-02", null],
+      ["2017-01", "2021-06"],
+      ["2020-03", "2022"],
+      ["2021-07", null],
+      ["2019-09", null],
+      ["Summer 2022", null],
+      [null, null],
     ]);
     expect(profileFromDraft(draftFromProfile(sent)).experience).toEqual(sent.experience);
-  });
-
-  it("keeps a short end year, and everything in a date with more than two parts", () => {
-    const typed = ["2021-22", "Dec 2022 – Feb 2023, Dec 2023 – Feb 2024"];
-    const sent = profileFromDraft({
-      ...draftFromProfile(saved),
-      experience: typed.map((d) => ({ title: "Nurse", company: "", dates: d, points: [] })),
-    });
-    expect(draftFromProfile(sent).experience!.map((r) => r.dates)).toEqual(["2021 – 22", typed[1]]);
-    const fromResume = draftFromProfile({ ...saved, experience: [role("2021-22", "2023")] });
-    expect(fromResume.experience![0]!.dates).toBe("2021-22 – 2023");
   });
 });

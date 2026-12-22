@@ -1,6 +1,6 @@
 import { CrossIcon, GoogleIcon } from "../../jobs/components/Icons";
 
-interface SignInProps {
+export interface SignInProps {
   busy: boolean; // on the way to Google
   error: string;
   fromLogin?: boolean; // opened from the header's Log in, not to save a profile

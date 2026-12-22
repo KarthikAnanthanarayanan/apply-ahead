@@ -2,9 +2,9 @@ import { useState, type ChangeEvent } from "react";
 import type { ResumeStatus } from "../../../api/resume";
 import { UploadIcon } from "../../jobs/components/Icons";
 import { DoneRow, Section } from "../components/ProfileSection";
-import { CONTACT_FIELDS } from "../../../api/profile";
-import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../helpers/draft";
-import { EducationField, LevelField } from "../components/basic";
+import { CONTACT_FIELDS, type ConfirmedProfile, type ProfileProject, type ProfileRole } from "../../../api/profile";
+import { RESUME_ACCEPT } from "../helpers/draft";
+import { EducationField, LevelField, type SetDraft } from "../components/basic";
 import { ResumeChipsField } from "../components/resume";
 
 // What each contact box asks for, in the order the resume's header gives them.
@@ -19,9 +19,10 @@ const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
 };
 
 const ROLE_INPUTS = [
-  { key: "title", id: "t", placeholder: "Job title" },
-  { key: "company", id: "c", placeholder: "Company" },
-  { key: "dates", id: "d", placeholder: "e.g. Feb 2024 – present" },
+  { key: "title", id: "t", placeholder: "Job title", className: "input" },
+  { key: "company", id: "c", placeholder: "Company", className: "input" },
+  { key: "start", id: "s", placeholder: "Start, e.g. Feb 2024", className: "select" },
+  { key: "end", id: "e", placeholder: "End, blank if current", className: "select" },
 ] as const;
 
 export function ProfilePage({
@@ -33,8 +34,8 @@ export function ProfilePage({
   barShown,
   onFile,
 }: {
-  draft: Draft;
-  setDraft: (patch: Partial<Draft>) => void;
+  draft: ConfirmedProfile;
+  setDraft: SetDraft;
   name: string;
   initials: string;
   resume: ResumeStatus | null; // the account's latest upload (read, being read or failed)
@@ -42,9 +43,9 @@ export function ProfilePage({
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   const [editingRole, setEditingRole] = useState<number | null>(null);
-  const roles = draft.experience ?? [];
+  const roles = draft.experience;
   const [editingProject, setEditingProject] = useState<number | null>(null);
-  const projects = draft.projects ?? [];
+  const projects = draft.projects;
   return (
     <section className="profile">
       <div className="card phead">
@@ -67,14 +68,14 @@ export function ProfilePage({
                 className="input"
                 id={`c-${field}`}
                 placeholder={CONTACT_LABELS[field]}
-                value={draft.contact?.[field] ?? ""}
+                value={draft.contact[field] ?? ""}
                 onChange={(e) => setDraft({ contact: { ...draft.contact, [field]: e.target.value } })}
               />
             ))}
           </div>
         </Section>
         <Section title="Roles">
-          <ResumeChipsField id="p-role" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" />
+          <ResumeChipsField id="p-role" field="wanted_roles" draft={draft} setDraft={setDraft} placeholder="Role title" />
           <LevelField draft={draft} setDraft={setDraft} />
         </Section>
         <Section title="Skills">
@@ -89,10 +90,10 @@ export function ProfilePage({
               editingRole === i ? (
                 <li key={i} className="item">
                   <div className="where">
-                    {ROLE_INPUTS.map(({ key, id, placeholder }) => (
+                    {ROLE_INPUTS.map(({ key, id, placeholder, className }) => (
                       <input
                         key={key}
-                        className={key === "dates" ? "select" : "input"}
+                        className={className}
                         id={`e${i}${id}`}
                         placeholder={placeholder}
                         value={role[key] ?? ""}
@@ -105,8 +106,8 @@ export function ProfilePage({
                     id={`e${i}p`}
                     rows={4}
                     placeholder="What you did, one per line"
-                    value={(role.points ?? []).join("\n")}
-                    onChange={(e) => changeRole(roles, setDraft, i, { points: e.target.value.split("\n") })}
+                    value={role.highlights.join("\n")}
+                    onChange={(e) => changeRole(roles, setDraft, i, { highlights: e.target.value.split("\n") })}
                   />
                   <DoneRow
                     onRemove={() => removeItem("experience", draft, setDraft, setEditingRole, i)}
@@ -120,7 +121,7 @@ export function ProfilePage({
                       <strong>{role.title || "Untitled role"}</strong>
                       {role.company?.trim() && <span className="muted"> · {role.company}</span>}
                     </span>
-                    <span className="when">{role.dates}</span>
+                    <span className="when">{role.start?.trim() ? `${role.start} – ${role.end || "Present"}` : role.end}</span>
                   </button>
                 </li>
               ),
@@ -130,7 +131,7 @@ export function ProfilePage({
             type="button"
             className="addlink"
             onClick={() => {
-              setDraft({ experience: [...roles, {}] });
+              setDraft({ experience: [...roles, { title: "", company: null, start: null, end: null, highlights: [] }] });
               setEditingRole(roles.length);
               focusSoon(`e${roles.length}t`);
             }}
@@ -140,10 +141,8 @@ export function ProfilePage({
         </Section>
         <Section title="Projects" list>
           <ol className="items">
-            {projects.map((project, i) => {
-              // A project is kept as "Title: description", as a resume's projects are read; the two are edited apart.
-              const [title, body] = projectParts(project.desc ?? "");
-              return editingProject === i ? (
+            {projects.map((project, i) =>
+              editingProject === i ? (
                 <li key={i} className="item">
                   <div className="where">
                     <input
@@ -151,9 +150,8 @@ export function ProfilePage({
                       id={`p${i}`}
                       maxLength={60}
                       placeholder="Project title"
-                      value={title}
-                      onChange={(e) => changeProject(projects, setDraft, i, e.target.value, body)}
-                      onBlur={() => title !== title.trimEnd() && changeProject(projects, setDraft, i, title.trimEnd(), body)}
+                      value={project.name}
+                      onChange={(e) => changeProject(projects, setDraft, i, { name: e.target.value })}
                     />
                   </div>
                   <textarea
@@ -161,8 +159,8 @@ export function ProfilePage({
                     id={`p${i}d`}
                     rows={3}
                     placeholder="Description"
-                    value={body}
-                    onChange={(e) => changeProject(projects, setDraft, i, title, e.target.value)}
+                    value={project.description}
+                    onChange={(e) => changeProject(projects, setDraft, i, { description: e.target.value })}
                   />
                   <DoneRow
                     onRemove={() => removeItem("projects", draft, setDraft, setEditingProject, i)}
@@ -173,25 +171,25 @@ export function ProfilePage({
                 <li key={i} className="item">
                   <button type="button" className="rowbtn" onClick={() => setEditingProject(i)}>
                     <span>
-                      {title ? (
+                      {project.name ? (
                         <>
-                          <strong>{title}</strong>
-                          {body.trim() && <span className="muted"> · {body}</span>}
+                          <strong>{project.name}</strong>
+                          {project.description.trim() && <span className="muted"> · {project.description}</span>}
                         </>
                       ) : (
-                        body || "Untitled project"
+                        project.description || "Untitled project"
                       )}
                     </span>
                   </button>
                 </li>
-              );
-            })}
+              ),
+            )}
           </ol>
           <button
             type="button"
             className="addlink"
             onClick={() => {
-              setDraft({ projects: [...projects, {}] });
+              setDraft({ projects: [...projects, { name: "", description: "", tools: [] }] });
               setEditingProject(projects.length);
               focusSoon(`p${projects.length}`);
             }}
@@ -205,7 +203,7 @@ export function ProfilePage({
             id="p-ach"
             rows={3}
             placeholder="Awards, scholarships and leadership, one per line"
-            value={(draft.achievements ?? []).join("\n")}
+            value={draft.achievements.join("\n")}
             onChange={(e) => setDraft({ achievements: e.target.value.split("\n") })}
           />
         </Section>
@@ -215,7 +213,7 @@ export function ProfilePage({
             id="p-cert"
             rows={3}
             placeholder="Certifications, one per line, e.g. AWS Certified Solutions Architect – Associate, 2025"
-            value={(draft.certifications ?? []).join("\n")}
+            value={draft.certifications.join("\n")}
             onChange={(e) => setDraft({ certifications: e.target.value.split("\n") })}
           />
         </Section>
@@ -231,34 +229,19 @@ function focusSoon(id: string) {
 
 function removeItem(
   key: "experience" | "projects",
-  draft: Draft,
-  setDraft: (patch: Partial<Draft>) => void,
+  draft: ConfirmedProfile,
+  setDraft: SetDraft,
   setEditing: (i: number | null) => void,
   i: number,
 ) {
-  setDraft({ [key]: (draft[key] ?? []).filter((_, j) => j !== i) });
+  setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
   setEditing(null);
 }
 
-// A project's title (the part before its first colon) and description.
-function projectParts(desc: string): [string, string] {
-  const titled = /^([^:]{0,60}):(?:\s(.*))?$/s.exec(desc);
-  return titled ? [titled[1]!, titled[2] ?? ""] : ["", desc];
+function changeProject(projects: ProfileProject[], setDraft: SetDraft, i: number, patch: Partial<ProfileProject>) {
+  setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 }
 
-function changeProject(
-  projects: NonNullable<Draft["projects"]>,
-  setDraft: (patch: Partial<Draft>) => void,
-  i: number,
-  title: string,
-  body: string,
-) {
-  const tidyTitle = title.replace(/:/g, " ").trimStart(); // a colon would end the title early
-  const desc = `${tidyTitle}: ${body}`;
-  const named = title !== projectParts(projects[i]!.desc ?? "")[0];
-  setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc, name: named ? tidyTitle.trim() : p.name } : p)) });
-}
-
-function changeRole(roles: RoleDraft[], setDraft: (patch: Partial<Draft>) => void, i: number, patch: Partial<RoleDraft>) {
+function changeRole(roles: ProfileRole[], setDraft: SetDraft, i: number, patch: Partial<ProfileRole>) {
   setDraft({ experience: roles.map((r, j) => (j === i ? { ...r, ...patch } : r)) });
 }

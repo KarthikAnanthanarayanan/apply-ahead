@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../../jobs/components/Icons";
-import { draftChanged, RESUME_ACCEPT, type Draft } from "../helpers/draft";
-import { BasicChipsField, EducationField, LevelField } from "../components/basic";
+import type { ConfirmedProfile } from "../../../api/profile";
+import { draftChanged, EMPTY_PROFILE, RESUME_ACCEPT } from "../helpers/draft";
+import { BasicChipsField, EducationField, LevelField, type SetDraft } from "../components/basic";
 
 // The basics start open when there's a draft already, e.g. back from signing in, and only opening them by hand moves
 // focus to them (sign-in may still be open on top).
@@ -14,15 +15,15 @@ export function AddProfilePage({
   onFile,
   onCreate,
 }: {
-  draft: Draft;
-  setDraft: (patch: Partial<Draft>) => void;
+  draft: ConfirmedProfile;
+  setDraft: SetDraft;
   error: string;
   saving: boolean;
   needsProfile: boolean; // they tried to log in, with no profile yet
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
   onCreate: () => void; // Create my profile from the basics
 }) {
-  const [open, setOpen] = useState(() => draftChanged(draft, {}));
+  const [open, setOpen] = useState(() => draftChanged(draft, EMPTY_PROFILE));
   const [closing, setClosing] = useState(false);
   const openedByHand = useRef(false);
   const basics = useRef<HTMLElement>(null);
@@ -72,7 +73,13 @@ export function AddProfilePage({
       </div>
       {open && (
         <section ref={basics} className={`pcard basics${closing ? " closing" : ""}`} id="basics">
-          <BasicChipsField id="b-role" field="roles" draft={draft} setDraft={setDraft} placeholder="e.g. Software Engineer, then Enter" />
+          <BasicChipsField
+            id="b-role"
+            field="wanted_roles"
+            draft={draft}
+            setDraft={setDraft}
+            placeholder="e.g. Software Engineer, then Enter"
+          />
           <LevelField draft={draft} setDraft={setDraft} />
           <EducationField prefix="b" draft={draft} setDraft={setDraft} />
           <div className="saverow">

@@ -1,13 +1,13 @@
 import { readStored, withStore, writeStored } from "./storage";
-import type { Draft } from "./draft";
+import type { ConfirmedProfile } from "../../../api/profile";
 
 // What user was doing before google sign in: upload resume | fill out basics | login
-export type PendingWork = { kind: "file"; file: File } | { kind: "basics"; draft: Draft } | null;
+export type PendingWork = { kind: "file"; file: File } | { kind: "basics"; draft: ConfirmedProfile } | null;
 
 // What they were doing is stored in session storage and file if exsits is stored in indexedDb
-type SignInReturn = { kind: "file"; file: File | null } | { kind: "basics"; draft: Draft } | { kind: "login" }; // like an enum pointer to PendingWork
+type SignInReturn = { kind: "file"; file: File | null } | { kind: "basics"; draft: ConfirmedProfile } | { kind: "login" }; // like an enum pointer to PendingWork
 
-const KEY = "applyahead:signInReturn"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
+const KEY = "applyahead:signInReturn:2"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
 const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
 
 // save draft (basics) OR resume

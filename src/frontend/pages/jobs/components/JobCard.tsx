@@ -2,7 +2,7 @@ import { memo, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
-import { isMatch, type Match } from "../../../api/matches";
+import { isMatch } from "../../../api/matches";
 import { webLink } from "../helpers/webLink";
 import { JobCardView } from "./JobCardView";
 import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./TailorModal";
@@ -16,10 +16,10 @@ export const JobCard = memo(function JobCard({
   locked,
   tailor,
 }: {
-  job: Job | Match;
+  job: Job;
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
-  onApply: (job: Job | Match) => void;
-  onMoveBack: (job: Job | Match) => void;
+  onApply: (job: Job) => void;
+  onMoveBack: (job: Job) => void;
   onAddProfile: () => void; // a visitor's "See score"
   locked: boolean; // a visitor's row: its score waits for a profile
   tailor: TailorSession | null; // signed in with a confirmed profile: a job not applied to has Tailor beside Apply

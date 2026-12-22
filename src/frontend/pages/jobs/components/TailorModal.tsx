@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, request } from "../../../api/client";
-import type { Job } from "../../../api/jobs";
-import type { Match } from "../../../api/matches";
-import { TailorModalView } from "./TailorModalView";
+import type { Job, TailorAi } from "../../../api/jobs";
+import { AI_LABELS, TailorModalView } from "./TailorModalView";
 import { webLink } from "../helpers/webLink";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
@@ -12,22 +11,20 @@ export interface TailorSession {
 }
 
 // response for GET /api/tailor/:jobId
-interface Tailored {
+export interface Tailored {
   chatgpt: string;
   claude: string;
 }
 
-type Ai = "ChatGPT" | "Claude";
-
-export const tailoredJobs = new Map<string, Ai | null>(); // jobs tailored this session (jobId: claude...)
+export const tailoredJobs = new Map<string, TailorAi | null>(); // jobs tailored this session (jobId: claude...)
 
 export function TailorModal(props: {
-  job: Job | Match;
+  job: Job;
   session: TailorSession;
-  tailoredIn: Ai | null;
+  tailoredIn: TailorAi | null;
   onClose: () => void;
-  onSent: (ai: Ai | null) => void;
-  onApply: (job: Job | Match) => void;
+  onSent: (ai: TailorAi | null) => void;
+  onApply: (job: Job) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [tailored, setTailored] = useState<Tailored | null>(null);
@@ -54,19 +51,19 @@ export function TailorModal(props: {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [onClose]);
 
-  const pick = (ai: Ai) => {
+  const pick = (ai: TailorAi) => {
     if (!tailored) return;
     const before = props.tailoredIn;
     tailoredJobs.set(jobId, ai);
     props.onSent(ai);
     setPicking(false);
-    request(`/tailor/${encodeURIComponent(jobId)}/${ai.toLowerCase()}`, token, "POST").catch((err: unknown) => {
+    request(`/tailor/${encodeURIComponent(jobId)}/${ai}`, token, "POST").catch((err: unknown) => {
       if (tailoredJobs.get(jobId) !== ai) return;
       tailoredJobs.set(jobId, before);
       props.onSent(before);
       props.session.toast(`This job couldn’t be marked Tailored. ${errorMessage(err)}`);
     });
-    props.session.toast(`Opened ${ai} with your prompt.`);
+    props.session.toast(`Opened ${AI_LABELS[ai]} with your prompt.`);
   };
 
   const apply = () => {
@@ -95,8 +92,8 @@ export function TailorModal(props: {
 }
 
 // The AI the job's prompt was opened in: this session's pick, else the one saved.
-export function tailoredAi(job: Job): Ai | null {
+export function tailoredAi(job: Job): TailorAi | null {
   const picked = tailoredJobs.get(job.jobId);
   if (picked !== undefined) return picked;
-  return job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null;
+  return job.tailoredIn ?? null;
 }

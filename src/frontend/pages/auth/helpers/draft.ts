@@ -1,12 +1,4 @@
-import {
-  CONTACT_FIELDS,
-  type ConfirmedProfile,
-  type Contact,
-  type Education,
-  type Level,
-  type ProfileProject,
-  type ProfileRole,
-} from "../../../api/profile";
+import { CONTACT_FIELDS, type ConfirmedProfile, type Level } from "../../../api/profile";
 import type { ResumeProfile } from "../../../api/resume";
 
 // There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut
@@ -25,70 +17,18 @@ export const LEVEL_CHOICES: { label: string; level: Level }[] = [
   { label: "Senior", level: "senior" },
 ];
 
-export interface RoleDraft {
-  title?: string;
-  company?: string;
-  dates?: string;
-  points?: string[];
-}
-
-export interface Draft {
-  roles?: string[];
-  level?: Level;
-  yearsExperience?: number | null; // from the resume, not on the page, saved with the profile for matching
-  skills?: string[];
-  institution?: string;
-  degree?: string; // the qualification
-  gradYear?: string;
-  gradMonth?: number | null; // 1-12, kept from the resume as it is
-  completed?: boolean; // false: the year is when they expect to finish
-  grade?: string; // "WAM 95.40"
-  moreEducation?: Education[]; // entries after the first, kept as they are
-  experience?: RoleDraft[];
-  projects?: { name?: string; desc?: string; tools?: string[] }[];
-  contact?: Partial<Record<(typeof CONTACT_FIELDS)[number], string>>;
-  achievements?: string[]; // one per line as typed
-  certifications?: string[]; // one per line as typed
-}
-
-function details(
-  education: Education[],
-  experience: ProfileRole[],
-  projects: ProfileProject[],
-  contact: Contact = {},
-  achievements: string[] = [],
-  certifications: string[] = [],
-) {
-  const [first, ...more] = education;
-  return {
-    degree: first?.qualification ?? "",
-    institution: first?.institution ?? "",
-    gradYear: first?.graduation_year ? String(first.graduation_year) : "",
-    gradMonth: first?.graduation_month ?? null,
-    completed: first?.completed ?? true,
-    grade: first?.grade ?? "",
-    moreEducation: more,
-    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, contact[field] ?? ""])),
-    achievements,
-    certifications,
-    experience: experience.map((role) => ({
-      title: role.title,
-      company: role.company ?? "",
-      // "Jul 2026 – Present": the role's dates as the page shows them.
-      dates: role.start ? `${monthYear(role.start)} – ${role.end ? monthYear(role.end) : "Present"}` : monthYear(role.end),
-      points: role.highlights,
-    })),
-    // One description box per project: the name leads it, as on a resume.
-    projects: projects.map((project) => {
-      const named = project.name && !project.description.toLowerCase().startsWith(project.name.toLowerCase());
-      return {
-        name: project.name,
-        desc: named || !project.name ? `${project.name}: ${project.description}` : project.description,
-        tools: project.tools,
-      };
-    }),
-  };
-}
+export const EMPTY_PROFILE: ConfirmedProfile = {
+  wanted_roles: [],
+  level: "entry",
+  years_experience: null,
+  skills: [],
+  education: [],
+  experience: [],
+  projects: [],
+  contact: {},
+  achievements: [],
+  certifications: [],
+};
 
 // "2026-07" reads "Jul 2026", "2026" reads "2026".
 function monthYear(value: string | null): string {
@@ -99,94 +39,92 @@ function monthYear(value: string | null): string {
   return month ? `${month} ${at[1]}` : at[2] ? value : at[1]!;
 }
 
-export function draftFromProfile(profile: ConfirmedProfile): Draft {
+export function draftFromProfile(profile: ConfirmedProfile): ConfirmedProfile {
   return {
-    roles: profile.wanted_roles,
-    level: profile.level,
-    yearsExperience: profile.years_experience,
-    skills: profile.skills,
-    ...details(profile.education, profile.experience, profile.projects, profile.contact, profile.achievements, profile.certifications),
+    ...profile,
+    experience: profile.experience.map((role) => ({ ...role, start: monthYear(role.start), end: monthYear(role.end) })),
+    projects: profile.projects.map((project) => {
+      const titled = project.name && project.description.toLowerCase().startsWith(`${project.name.toLowerCase()}:`);
+      return titled ? { ...project, description: project.description.slice(project.name.length + 1).trim() } : project;
+    }),
   };
 }
 
-export function draftFromResume(resume: ResumeProfile): Draft {
-  return {
-    roles: resume.suggested_roles.slice(0, MAX_ROLES),
+export function draftFromResume(resume: ResumeProfile): ConfirmedProfile {
+  return draftFromProfile({
+    wanted_roles: resume.suggested_roles.slice(0, MAX_ROLES),
     level: resume.level,
-    yearsExperience: resume.years_experience,
+    years_experience: resume.years_experience,
     skills: resume.skills,
-    ...details(resume.education, resume.experience, resume.projects, resume.contact, resume.achievements, resume.certifications),
-  };
+    education: resume.education,
+    experience: resume.experience,
+    projects: resume.projects,
+    contact: resume.contact ?? {},
+    achievements: resume.achievements ?? [],
+    certifications: resume.certifications ?? [],
+  });
 }
 
-export function draftProblem(draft: Draft): string | null {
+export function draftProblem(draft: ConfirmedProfile): string | null {
   const { achievements, certifications, education } = profileFromDraft(draft);
-  const extraAchievements = achievements!.length - MAX_ACHIEVEMENTS;
+  const extraAchievements = achievements.length - MAX_ACHIEVEMENTS;
   if (extraAchievements > 0) return `You can have up to ${MAX_ACHIEVEMENTS} achievements. Remove ${extraAchievements} to save.`;
-  const extraCertifications = certifications!.length - MAX_CERTIFICATIONS;
+  const extraCertifications = certifications.length - MAX_CERTIFICATIONS;
   if (extraCertifications > 0) return `You can have up to ${MAX_CERTIFICATIONS} certifications. Remove ${extraCertifications} to save.`;
-  const year = education![0]?.graduation_year;
+  const year = education[0]?.graduation_year;
   return year && (year < 1950 || year > 2100) ? "Write the graduation year in full, like 2026." : null;
 }
 
 // Compares what each would save, so blank rows and spacing don't count as a change.
-export function draftChanged(draft: Draft, original: Draft): boolean {
+export function draftChanged(draft: ConfirmedProfile, original: ConfirmedProfile): boolean {
   return JSON.stringify(profileFromDraft(draft)) !== JSON.stringify(profileFromDraft(original));
 }
 
-export function profileFromDraft(draft: Draft): ConfirmedProfile {
-  const qualification = (draft.degree ?? "").trim();
-  const institution = (draft.institution ?? "").trim();
-  const year = Number(draft.gradYear ?? "");
-  const grade = (draft.grade ?? "").trim();
+export function profileFromDraft(draft: ConfirmedProfile): ConfirmedProfile {
+  const [first, ...more] = draft.education;
+  const qualification = (first?.qualification ?? "").trim();
+  const institution = (first?.institution ?? "").trim();
+  const year = first?.graduation_year ?? null;
+  const grade = (first?.grade ?? "").trim();
   return {
-    wanted_roles: draft.roles ?? [],
-    level: draft.level ?? "entry",
-    years_experience: draft.yearsExperience ?? null,
-    skills: draft.skills ?? [],
+    wanted_roles: draft.wanted_roles,
+    level: draft.level,
+    years_experience: draft.years_experience,
+    skills: draft.skills,
     education: [
       ...(qualification || institution || year || grade
         ? [
             {
               qualification,
               institution: institution || null,
-              graduation_year: year || null,
-              ...(year && draft.gradMonth ? { graduation_month: draft.gradMonth } : {}),
-              completed: draft.completed ?? true,
+              graduation_year: year,
+              ...(year && first?.graduation_month ? { graduation_month: first.graduation_month } : {}),
+              completed: first?.completed ?? true,
               grade: grade || null,
             },
           ]
         : []),
-      ...(draft.moreEducation ?? []),
+      ...more,
     ],
-    experience: (draft.experience ?? [])
+    experience: draft.experience
       .map((role) => {
-        // "Feb 2024 – Present" back into start and end; an empty or "Present" end is the current role.
-        const dates = (role.dates ?? "")
-          .replace(/(\d{4})\s*-\s*(?=[a-z]|\d{4}|(?:1[3-9]|[2-9]\d)$)/gi, "$1 – ")
-          .split(/\s+(?:[–—-]|to)\s+|\s*[–—]\s*/i)
-          .map((part) => part.trim());
-        const [start = "", ...rest] = dates.length === 1 ? ["", ...dates] : dates;
-        const end = rest.join(" – ");
+        const start = (role.start ?? "").trim();
+        const end = (role.end ?? "").trim();
         return {
-          title: (role.title ?? "").trim(),
+          title: role.title.trim(),
           company: (role.company ?? "").trim() || null,
           start: start ? readDate(start) : null,
           end: !end || /^(present|current|now)$/i.test(end) ? null : readDate(end),
-          highlights: (role.points ?? []).map((point) => point.trim()).filter(Boolean),
+          highlights: role.highlights.map((point) => point.trim()).filter(Boolean),
         };
       })
       .filter((role) => role.title || role.company || role.start || role.end || role.highlights.length),
-    projects: (draft.projects ?? [])
-      .map((project) => {
-        const description = (project.desc ?? "").trim().replace(/^:\s*/, "");
-        const lead = /^([^:]{1,60}):(?:\s|$)/.exec((project.desc ?? "").trim());
-        return { name: lead ? lead[1]!.trim() : (project.name ?? ""), description, tools: project.tools ?? [] };
-      })
-      .filter((project) => project.description),
-    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, (draft.contact?.[field] ?? "").trim() || null])),
-    achievements: (draft.achievements ?? []).map((line) => line.trim()).filter(Boolean),
-    certifications: (draft.certifications ?? []).map((line) => line.trim()).filter(Boolean),
+    projects: draft.projects
+      .map((project) => ({ name: project.name.trim(), description: project.description.trim(), tools: project.tools }))
+      .filter((project) => project.name || project.description),
+    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, (draft.contact[field] ?? "").trim() || null])),
+    achievements: draft.achievements.map((line) => line.trim()).filter(Boolean),
+    certifications: draft.certifications.map((line) => line.trim()).filter(Boolean),
   };
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { EmploymentType, Job, WorkMode } from "../../../api/jobs";
-import type { Match } from "../../../api/matches";
+import type { MatchCounts } from "../../../api/matches";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
 import { TypingHeadline } from "../components/TypingHeadline";
 import { filterCount, WORK_MODES, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../helpers/filters";
@@ -11,8 +11,16 @@ import { SkeletonRows } from "../components/SkeletonRows";
 import type { TailorSession } from "../components/TailorModal";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
 
-export type Tab = "yours" | "more" | "clicked";
-const TABS: Tab[] = ["yours", "more", "clicked"];
+export type Tab = keyof MatchCounts;
+const TABS: Tab[] = ["yours", "more", "applied"];
+const TAB_LABELS: Record<Tab, string> = { yours: "Yours", more: "More roles", applied: "Applied" };
+
+type Panel = "closed" | "opening" | "open" | "closing";
+
+interface PillPosition {
+  x: number;
+  w: number;
+}
 
 const PHONE_MAX_PX = 420; // narrower than this, the search prompt is short so it never truncates
 
@@ -24,7 +32,7 @@ interface Search {
   clear: () => void;
 }
 
-export function JobsPage(props: {
+interface JobsPageProps {
   ready: boolean; // a confirmed profile
   waiting: boolean;
   name: string;
@@ -34,8 +42,8 @@ export function JobsPage(props: {
   totalJobs: number | null; // open jobs, from /stats
   tab: Tab;
   onTab: (tab: Tab) => void;
-  counts: Record<Tab, number> | null;
-  items: (Job | Match)[];
+  counts: MatchCounts | null;
+  items: Job[];
   clickedAt: Record<string, string>;
   matching: boolean; // the profile's save is matching: the list waits for its rows
   matchesLoading: boolean; // the user's matches are being prepared: the headline and the banner under it say so
@@ -43,13 +51,15 @@ export function JobsPage(props: {
   error: string | null;
   retry: () => void;
   sentinel: RefObject<HTMLDivElement | null>;
-  onApply: (job: Job | Match) => void;
+  onApply: (job: Job) => void;
   tailor: TailorSession | null; // signed in with a confirmed profile: cards offer Tailor
-  onMoveBack: (job: Job | Match) => void;
+  onMoveBack: (job: Job) => void;
   goProfile: () => void;
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
-}) {
+}
+
+export function JobsPage(props: JobsPageProps) {
   const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, loading, error, sentinel, matchesLoading } = props;
   const { waiting, filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
@@ -79,7 +89,7 @@ export function JobsPage(props: {
   // a blue count of its jobs for the search and filters.
   const pill = useRef<HTMLSpanElement>(null);
   const tabList = useRef<HTMLDivElement>(null);
-  const pillWas = useRef<{ x: number; w: number } | null>(null);
+  const pillWas = useRef<PillPosition | null>(null);
 
   useLayoutEffect(() => placePill(pill.current, tabList.current, pillWas, true), [tab]);
 
@@ -96,7 +106,7 @@ export function JobsPage(props: {
   // A change of state starts the headline again from its first line; a changed count waits for its line to come round.
   const lineState = !ready ? "visitor" : matchesLoading ? "matching" : "ready";
 
-  const waitingForRows = matching && tab !== "clicked"; // an empty list fills once the jobs are scored
+  const waitingForRows = matching && tab !== "applied"; // an empty list fills once the jobs are scored
   const showSkeleton = items.length === 0 && (waitingForRows || loading);
   return (
     <>
@@ -167,7 +177,7 @@ export function JobsPage(props: {
                 event.currentTarget.focus({ preventScroll: true });
               }}
             >
-              {{ yours: "Yours", more: "More roles", clicked: "Applied" }[id]}
+              {TAB_LABELS[id]}
               {counts && counts[id] > 0 && (
                 <span className="tab-n">
                   {/* 1,000 and up reads as "16.2k" */}
@@ -218,7 +228,7 @@ export function JobsPage(props: {
                   Clear filters
                 </button>
               </div>
-            ) : tab === "clicked" && !search.words ? (
+            ) : tab === "applied" && !search.words ? (
               <div className="notice">
                 <h3>Nothing applied to yet</h3>
                 <p>Jobs you open with Apply land here, so you can keep track of where you’ve been.</p>
@@ -250,7 +260,7 @@ export function JobsPage(props: {
               job={job}
               appliedOn={
                 // "4 Dec": the day it was marked applied, in Sydney time
-                tab === "clicked" && clickedAt[job.jobId]
+                tab === "applied" && clickedAt[job.jobId]
                   ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Sydney" }).format(
                       new Date(clickedAt[job.jobId]!),
                     )
@@ -278,12 +288,7 @@ export function JobsPage(props: {
 }
 
 // Puts the pill under the selected tab, sliding there from where it was when slide is set.
-function placePill(
-  pill: HTMLSpanElement | null,
-  tabList: HTMLDivElement | null,
-  was: RefObject<{ x: number; w: number } | null>,
-  slide: boolean,
-) {
+function placePill(pill: HTMLSpanElement | null, tabList: HTMLDivElement | null, was: RefObject<PillPosition | null>, slide: boolean) {
   const selected = tabList?.querySelector<HTMLElement>('[data-selected="true"]');
   if (!pill || !selected) return;
   const to = { x: selected.offsetLeft, w: selected.offsetWidth };
@@ -324,14 +329,10 @@ function SearchBox({
   search: Search;
   prompt: string;
   // The job filters and the button that opens them.
-  box: {
-    filters: Filters;
-    onFilters: (filters: Filters) => void;
-    button: RefObject<HTMLButtonElement | null>;
-  };
+  box: Pick<JobsPageProps, "filters" | "onFilters"> & { button: RefObject<HTMLButtonElement | null> };
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [filterPanel, setFilterPanel] = useState<"closed" | "opening" | "open" | "closing">("closed");
+  const [filterPanel, setFilterPanel] = useState<Panel>("closed");
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const open = filterPanel === "opening" || filterPanel === "open";
@@ -435,11 +436,7 @@ function SearchBox({
   );
 }
 
-function setPanelOpen(
-  next: boolean,
-  timer: RefObject<ReturnType<typeof setTimeout> | undefined>,
-  setPanel: (panel: "closed" | "opening" | "open" | "closing") => void,
-) {
+function setPanelOpen(next: boolean, timer: RefObject<ReturnType<typeof setTimeout> | undefined>, setPanel: (panel: Panel) => void) {
   clearTimeout(timer.current);
   setPanel(next ? "opening" : "closing");
   // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.

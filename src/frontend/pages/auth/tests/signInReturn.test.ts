@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { EMPTY_PROFILE } from "../helpers/draft";
 import { saveSignInReturn, takeSignInReturn } from "../helpers/signInReturn";
 
-const draft = { roles: ["Electrician"], institution: "TAFE NSW" };
+const draft = {
+  ...EMPTY_PROFILE,
+  wanted_roles: ["Electrician"],
+  education: [{ qualification: "", institution: "TAFE NSW", graduation_year: null, completed: true, grade: null }],
+};
 
 afterEach(() => window.sessionStorage.clear());
 

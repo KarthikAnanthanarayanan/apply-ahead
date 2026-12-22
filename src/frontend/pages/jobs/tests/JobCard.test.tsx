@@ -29,7 +29,7 @@ const aiLink = (ai: string) => screen.getByText(ai) as HTMLAnchorElement;
 
 function renderCard(
   locked: boolean,
-  job: Job | Match = JOB,
+  job: Job = JOB,
   appliedOn: string | null = null,
   tailor: TailorSession | null = null,
   onApply = vi.fn(),
@@ -148,7 +148,7 @@ describe("JobCard's Tailor", () => {
   });
 
   it("says Tailored for a job tailored this session or saved as tailored", () => {
-    tailoredJobs.set(MATCH.jobId, "Claude");
+    tailoredJobs.set(MATCH.jobId, "claude");
     renderCard(false, MATCH, null, session);
     expect(tailorButton()!.className).toBe("tailor done");
     cleanup();
@@ -192,7 +192,7 @@ describe("JobCard's Tailor", () => {
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
     expect(tailorButton()!.className).toBe("tailor done");
-    expect(tailoredJobs.get("j1")).toBe("ChatGPT");
+    expect(tailoredJobs.get("j1")).toBe("chatgpt");
     expect(fetch).toHaveBeenCalledWith("/api/tailor/j1/chatgpt", expect.objectContaining({ method: "POST" }));
 
     fireEvent.click(document.querySelector(".tl-apply")!);

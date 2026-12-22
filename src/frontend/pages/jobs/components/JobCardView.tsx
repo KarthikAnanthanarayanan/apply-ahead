@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from "react";
-import type { Job } from "../../../api/jobs";
+import type { Job, TailorAi } from "../../../api/jobs";
 import { OutIcon, SparkIcon, TickIcon } from "./Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
 
@@ -12,7 +12,7 @@ export function JobCardView(props: {
   appliedOn: string | null;
   locked: boolean;
   tailor: boolean;
-  tailoredIn: string | null;
+  tailoredIn: TailorAi | null;
   tailorButton: RefObject<HTMLButtonElement | null>;
   applyUrl: string | null;
   onApply: () => void;
