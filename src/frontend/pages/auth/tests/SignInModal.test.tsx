@@ -1,13 +1,32 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SignInModal } from "../components/SignInModal";
+import { ModalBox, SignInModal } from "../components/SignInModal";
 
 function renderSignIn(busy = false, error = "", fromLogin = false) {
   const onGoogle = vi.fn();
   const { container } = render(<SignInModal busy={busy} error={error} fromLogin={fromLogin} onGoogle={onGoogle} onClose={() => {}} />);
   return { onGoogle, container };
 }
+
+describe("ModalBox", () => {
+  it("isn't closed by the second tap of a double tap that opened it, only by a later one outside", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const onClose = vi.fn();
+    const { container } = render(
+      <ModalBox kind="signin" closing={false} onClose={onClose}>
+        Log in
+      </ModalBox>,
+    );
+    vi.advanceTimersByTime(300);
+    fireEvent.click(container.querySelector(".modal")!);
+    expect(onClose).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(700);
+    fireEvent.click(container.querySelector(".modal")!);
+    expect(onClose).toHaveBeenCalledOnce();
+    vi.useRealTimers();
+  });
+});
 
 describe("SignInModal", () => {
   it("offers only Google, and nothing to type", async () => {

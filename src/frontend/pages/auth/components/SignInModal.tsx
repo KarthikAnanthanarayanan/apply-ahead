@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CrossIcon, GoogleIcon } from "../../jobs/components/Icons";
 
 export interface SignInProps {
@@ -40,6 +40,7 @@ export function SignInModal(props: SignInProps) {
 // The box a modal opens in. Escape or a click outside closes it, unless onClose is null.
 export function ModalBox(props: { kind: string; closing: boolean; onClose: (() => void) | null; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
+  const [openedAt] = useState(Date.now);
 
   // Focus moves into the box as it opens or changes, so Escape reaches it.
   useEffect(() => {
@@ -51,7 +52,7 @@ export function ModalBox(props: { kind: string; closing: boolean; onClose: (() =
     <div
       className={`modal${props.closing ? " closing" : ""}`}
       onClick={(event) => {
-        if (event.target === event.currentTarget) props.onClose?.();
+        if (event.target === event.currentTarget && Date.now() - openedAt > 500) props.onClose?.();
       }}
     >
       <div
