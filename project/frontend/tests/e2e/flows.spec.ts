@@ -1679,6 +1679,16 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   expect(await page.evaluate(() => sessionStorage.getItem("seen"))).toBeNull();
 });
 
+test("a page left open while a new version goes live can still sign in", async ({ page }) => {
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(6000);
+  await page.route("**/*", (route) => (route.request().resourceType() === "script" ? route.fulfill({ status: 404 }) : route.fallback()));
+  const google = page.waitForRequest("**/auth/v1/authorize**", { timeout: 15_000 });
+  await logInTo(page, "error=access_denied");
+  await google;
+});
+
 test("signing out before making a profile leaves none of their applied jobs for the next person", async ({ page }) => {
   await newUser(page);
   const next = await createUser("flows");

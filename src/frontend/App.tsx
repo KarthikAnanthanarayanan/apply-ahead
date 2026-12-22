@@ -148,6 +148,7 @@ const ProfilePage = lazyPage(pageLoaders.profile);
 // downloads every page's code ahead of time
 function preloadPages() {
   Object.values(pageLoaders).forEach((load) => void load());
+  void loadSupabase().catch(() => {});
 }
 
 // what they see when a page's code can't be downloaded
