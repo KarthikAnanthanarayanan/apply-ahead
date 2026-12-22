@@ -7,7 +7,7 @@ import { RESUME_ACCEPT } from "../helpers/draft";
 import { EducationField, LevelField, type SetDraft } from "../components/basic";
 import { ResumeChipsField } from "../components/resume";
 
-// What each contact box asks for, in the order the resume's header gives them.
+// Just grey placeholder text for CONTACT & ROLE boxes
 const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
   name: "Full name",
   phone: "Phone",
@@ -17,7 +17,6 @@ const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
   github: "GitHub link",
   website: "Website or portfolio",
 };
-
 const ROLE_INPUTS = [
   { key: "title", id: "t", placeholder: "Job title", className: "input" },
   { key: "company", id: "c", placeholder: "Company", className: "input" },
