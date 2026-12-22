@@ -1464,6 +1464,17 @@ test("a page whose code can't be loaded says so, with the menu still there, and 
   }
 });
 
+test("a page whose code is slow to load shows placeholders, not an empty card", async ({ page }) => {
+  await page.route(/\/view\/HowPage\.tsx/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fallback();
+  });
+  await page.goto("/#how");
+  await expect(page.locator("#view .skel").first()).toBeVisible();
+  await expect(heading(page, "Shortlisted for you")).toBeVisible();
+  await expect(page.locator("#view .skel")).toHaveCount(0);
+});
+
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event("visibilitychange", { bubbles: true })));
 const saveAs = (token: string, roles: string[]) => confirmProfile(token, { ...PROFILE, wanted_roles: roles });
 

@@ -1160,7 +1160,13 @@ function App() {
           dangerouslySetInnerHTML={{ __html: HERO_ART }}
         />
         <div id="view">
-          <Suspense fallback={null}>
+          <Suspense
+            fallback={
+              <div className="card narrow">
+                <SkeletonRows />
+              </div>
+            }
+          >
             {view === "jobs" && (
               <JobsPage
                 ready={ready}
