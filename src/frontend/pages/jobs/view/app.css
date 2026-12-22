@@ -795,4 +795,5 @@ label.ghost:focus-within,label.choose:focus-within{outline:2px solid var(--brand
   .tag,.pgroup .tag{padding-right:0}
   .tag button,.pgroup .tag button{width:44px;height:44px;margin-block:-4px}
 }
-@media (max-width:360px){.tabs{grid-auto-columns:auto}.search{gap:6px;padding:0 6px 0 12px}.tabs{padding:4px 2px}.tabs .seg{min-width:44px;padding:0 3px;font-size:12.5px}.tab-n{min-width:18px;margin-left:3px;padding:0 4px}}
+@media (max-width:440px){.tabs{grid-auto-columns:auto}.tabs .seg{padding:0 6px;font-size:14px}.tab-n{margin-left:4px;padding:0 5px}}
+@media (max-width:360px){.search{gap:6px;padding:0 6px 0 12px}.tabs{padding:4px 2px}.tabs .seg{min-width:44px;padding:0 3px;font-size:12.5px}.tab-n{min-width:18px;margin-left:3px;padding:0 4px}}
