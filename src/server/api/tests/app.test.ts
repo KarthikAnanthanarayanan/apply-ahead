@@ -336,7 +336,7 @@ describe("public routes", () => {
 
   it("limits job list requests per address, so one address can't use up another's", async () => {
     const api = app();
-    for (let i = 0; i < 600; i++) assert.equal((await listJobs(api, "1.1.1.1")).status, 200);
+    for (let i = 0; i < 4_000; i++) assert.equal((await listJobs(api, "1.1.1.1")).status, 200);
     const limited = await listJobs(api, "1.1.1.1");
     assert.equal(limited.status, 429);
     assert.equal((await listJobs(api, "2.2.2.2")).status, 200);

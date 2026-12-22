@@ -70,7 +70,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   }
 
   // 1. PUBLIC ROUTES: anyone, signed in or not. They come before section 2, so the sign-in check doesn't run for them.
-  const feedRate = rateLimit("job list", 600, MINUTE);
+  const feedRate = rateLimit("job list", 4_000, MINUTE);
   const statsRate = rateLimit("stats", 300, MINUTE);
 
   app.get("/api/jobs/more", feedRate, getMore);
