@@ -69,7 +69,7 @@ export async function callApi<T>(path: string, { token, ...init }: RequestInit &
 }
 
 // A tab's count as its label shows it: "More roles, 79 jobs" is 79, no count is 0.
-export async function tabCount(page: Page, tab: "yours" | "more" | "clicked"): Promise<number> {
+export async function tabCount(page: Page, tab: "yours" | "more" | "applied"): Promise<number> {
   const label = await page.locator(`.tabs [data-tab="${tab}"]`).innerText();
   const count = /(\d+(?:\.\d)?)(k?)/.exec(label);
   return count ? Math.round(Number(count[1]) * (count[2] ? 1000 : 1)) : 0;
@@ -131,7 +131,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) }),
   );
   const exchanged = page.waitForResponse("**/auth/v1/token?grant_type=pkce**");
-  await page.getByRole("dialog").getByRole("button", { name: "Continue with Google" }).click();
+  await page.locator(".modal button", { hasText: "Continue with Google" }).click();
   await exchanged;
   await page.unroute("**/auth/v1/authorize**");
   await page.unroute("**/auth/v1/token?grant_type=pkce**");
