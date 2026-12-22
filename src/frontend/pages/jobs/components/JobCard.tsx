@@ -4,7 +4,7 @@ import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
 import { isMatch } from "../../../api/matches";
 import { webLink } from "../helpers/webLink";
-import { JobCardView } from "./JobCardView";
+import { JobCardView } from "../view/JobCardView";
 import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./TailorModal";
 
 export const JobCard = memo(function JobCard({

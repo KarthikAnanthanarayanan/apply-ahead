@@ -1,8 +1,8 @@
 import type { RefObject } from "react";
 import type { TailorAi } from "../../../api/jobs";
 import { trapTab } from "../helpers/trapTab";
-import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "./Icons";
-import type { Tailored } from "./TailorModal";
+import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../components/Icons";
+import type { Tailored } from "../components/TailorModal";
 
 export const AI_LABELS: Record<TailorAi, string> = { chatgpt: "ChatGPT", claude: "Claude" };
 

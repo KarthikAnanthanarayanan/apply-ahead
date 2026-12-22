@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import type { Job, TailorAi } from "../../../api/jobs";
-import { OutIcon, SparkIcon, TickIcon } from "./Icons";
+import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
 
 const CIRCUMFERENCE = 188.5;
