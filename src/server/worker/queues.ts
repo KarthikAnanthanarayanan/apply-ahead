@@ -18,7 +18,6 @@ export const SCHEDULES: Record<string, string> = {
   [RECALIBRATE_MATCHING]: "0 1 * * *",
   [DISPATCH_JOB_SYNCS]: "0 3 * * *",
   [EMBED_JOBS]: "0 7 * * *",
-  [SEND_DIGESTS]: "0 8 * * *",
   [DISCOVER_COMPANIES]: "0 10 * * 6",
 };
 
