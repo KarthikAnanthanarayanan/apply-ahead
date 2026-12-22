@@ -82,8 +82,8 @@ export async function uploadResumeFile(userId: string, bytes: Uint8Array, conten
 }
 
 // The user's resume file, or null when there's none.
-export async function downloadResumeFile(userId: string): Promise<Uint8Array | null> {
-  const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(userId);
+export async function downloadResumeFile(userId: string, fileHash?: string): Promise<Uint8Array | null> {
+  const { data: file, error } = await supabase.storage.from(RESUME_BUCKET).download(userId, { cacheNonce: fileHash });
   if (error && error.statusCode === "404") return null;
   if (error) throw new Error(`Could not download resume: ${error.message}`);
   return new Uint8Array(await file.arrayBuffer());

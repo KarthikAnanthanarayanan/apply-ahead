@@ -112,6 +112,23 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     assert.ok(await downloadResumeFile(user));
   });
 
+  it("reads a replaced resume while the cache in front of Storage still serves the one before", async () => {
+    const calls = gemini(() => answerWith(PROFILE));
+    const throughGemini = globalThis.fetch;
+    const cached = new Map<string, Response>();
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input instanceof Request ? input.url : input);
+      if (!url.includes("/storage/v1/object/") || (init?.method ?? "GET") !== "GET") return throughGemini(input, init);
+      if (!cached.has(url)) cached.set(url, await throughGemini(input, init));
+      return cached.get(url)!.clone();
+    }) as typeof fetch;
+    await resume(pdfOf(RESUME_TEXT));
+    await parse();
+    await resume(pdfOf(`${RESUME_TEXT}\nReplaced`));
+    await parse();
+    assert.deepEqual([calls.count, await status()], [2, "ready"]);
+  });
+
   it("still fails the job, to be retried, when Gemini fails and the resume is there", async () => {
     gemini(() => new Response("{}", { status: 500 }));
     await resume(pdfOf(RESUME_TEXT));

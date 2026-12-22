@@ -18,7 +18,7 @@ const notAResume = new Error("not a resume");
 export async function parseResume(userId: string, lastAttempt: boolean): Promise<void> {
   const { file_hash } = (await loadResume(userId))!;
   try {
-    const bytes = (await downloadResumeFile(userId))!;
+    const bytes = (await downloadResumeFile(userId, file_hash))!;
     if (createHash("sha256").update(bytes).digest("hex") !== file_hash) throw new Error("another resume is being uploaded");
     const text = await readResumeText(bytes, detectFormat(bytes)!).catch(() => "");
     // just some validation
