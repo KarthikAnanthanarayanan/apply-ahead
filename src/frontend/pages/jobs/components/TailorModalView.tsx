@@ -64,7 +64,7 @@ export function TailorModalView(props: {
                   href={props.applyUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={props.onApply}
+                  onClick={(event) => (event.detail > 1 ? event.preventDefault() : props.onApply())}
                   onAuxClick={(event) => event.button === 1 && props.onApply()}
                 >
                   Apply

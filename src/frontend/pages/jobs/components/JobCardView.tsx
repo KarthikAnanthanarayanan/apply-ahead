@@ -36,7 +36,7 @@ export function JobCardView(props: {
       href={props.applyUrl}
       target="_blank"
       rel="noopener noreferrer"
-      onClick={props.onApply}
+      onClick={(event) => (event.detail > 1 ? event.preventDefault() : props.onApply())}
       onAuxClick={(e) => e.button === 1 && props.onApply()}
     >
       {applied ? "Open again" : "Apply"}
@@ -115,7 +115,7 @@ export function JobCardView(props: {
           )}
           {appliedChip("applied-m", props.appliedOn)}
           {applied && (
-            <button type="button" className="textbtn meta-undo" onClick={props.onMoveBack}>
+            <button type="button" className="textbtn meta-undo" onClick={(event) => event.detail < 2 && props.onMoveBack()}>
               Move back
             </button>
           )}
