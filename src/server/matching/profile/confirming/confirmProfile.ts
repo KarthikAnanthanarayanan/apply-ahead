@@ -19,7 +19,8 @@ export async function confirmProfile(
   // The saved profile (not Gemini's)
   const previous = await loadProfileForMatching(userId);
   // Nothing to save or embed if previous profile is unchanged
-  const unchanged = previous?.profile_hash === hash && previous.role_summaries.every(Boolean);
+  const saved = ConfirmedProfileSchema.safeParse(await loadProfile(userId)).data;
+  const unchanged = previous?.profile_hash === hash && previous.role_summaries.every(Boolean) && !!saved && profileHash(saved) === hash;
   if (!unchanged) {
     await saveProfile(userId, confirmed); // throws on a database error: the route answers 500
     await queuePreparation(userId); // and so does a failed queueing

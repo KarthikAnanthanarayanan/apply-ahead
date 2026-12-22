@@ -160,6 +160,22 @@ describe("confirmProfile", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, 
     assert.deepEqual(await preparedState(user), { profile_hash: null, embedded: false, scored: false });
   });
 
+  it("saves a change taken back while the profile before it was still being prepared", async () => {
+    const { queued, confirm, prepare, saved } = await newUser();
+    await confirm(ACCOUNTANT);
+    const embedding = globalThis.fetch;
+    let changed: Promise<unknown> | null = null;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).includes(":batchEmbedContents")) await (changed ??= confirm({ ...ACCOUNTANT, skills: ["MYOB"] }));
+      return embedding(input, init);
+    }) as typeof fetch;
+    await prepare();
+    assert.deepEqual((await saved()).skills, ["MYOB"]);
+    await confirm(ACCOUNTANT);
+    assert.deepEqual(await saved(), ACCOUNTANT);
+    assert.equal(queued.length, 3);
+  });
+
   it("saves, embeds and queues nothing when the profile is as prepared, and scores again", async () => {
     const { user, queued, confirm, prepare } = await newUser();
     await confirm(ACCOUNTANT);
