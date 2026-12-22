@@ -1,8 +1,8 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import "./project/styles/tokens.css";
-import "./project/styles/app.css";
+import "./pages/jobs/view/tokens.css";
+import "./pages/jobs/view/app.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

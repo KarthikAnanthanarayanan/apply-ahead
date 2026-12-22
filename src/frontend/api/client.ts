@@ -1,4 +1,4 @@
-import { config } from "../lib/config";
+import { config } from "./config";
 
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 const UNREACHABLE = "We couldn’t reach ApplyAhead. Check your connection and try again.";

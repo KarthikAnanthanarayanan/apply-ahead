@@ -6,14 +6,14 @@ import type { Job, Stats } from "./api/jobs";
 import { isMatch, type Match, type MatchCounts } from "./api/matches";
 import type { SavedProfile } from "./api/profile";
 import { fetchLatestResume, type ResumeStatus } from "./api/resume";
-import { HERO_ART } from "./project/components/heroArt";
-import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
-import { callbackProblem } from "./features/auth/signIn";
-import { SignInDialog } from "./project/features/auth/SignInDialog";
-import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
-import { passesFilters, type Filters } from "./features/jobs/filters";
-import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
-import { tailoredJobs } from "./features/jobs/TailorDialog";
+import { HERO_ART } from "./pages/jobs/components/heroArt";
+import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
+import { callbackProblem } from "./pages/auth/helpers/signIn";
+import { SignInDialog } from "./pages/auth/components/SignInDialog";
+import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
+import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
+import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./pages/jobs/helpers/flyToTab";
+import { tailoredJobs } from "./pages/jobs/components/TailorDialog";
 import {
   draftChanged,
   draftFromProfile,
@@ -22,26 +22,34 @@ import {
   profileFromDraft,
   RESUME_ACCEPT,
   type Draft,
-} from "./features/profile/draft";
-import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./project/features/profile/ParsingDialog";
-import { currentSession, freshToken, hasStoredSession, loadSupabase, mayBeSignedIn, SESSION_KEY_PATTERN, signInCallback } from "./lib/auth";
-import { watchAway } from "./lib/away";
-import { introState, endIntro, startIntro } from "./project/lib/cinematicIntro";
-import { initialsOf } from "./project/lib/format";
-import { prefersReducedMotion, wait } from "./project/lib/reducedMotion";
-import { viewFromHash, type View } from "./lib/router";
-import { readStored, writeStored } from "./lib/storage";
-import { trapTab } from "./lib/trapTab";
-import { readClicks, saveClicks } from "./features/jobs/visitorClicks";
-import { JobsPage, type Tab } from "./pages/JobsPage";
-import { SkeletonRows } from "./project/features/jobs/SkeletonRows";
+} from "./pages/auth/helpers/draft";
+import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./pages/auth/components/ParsingDialog";
+import {
+  currentSession,
+  freshToken,
+  hasStoredSession,
+  loadSupabase,
+  mayBeSignedIn,
+  SESSION_KEY_PATTERN,
+  signInCallback,
+} from "./pages/auth/helpers/auth";
+import { watchAway } from "./pages/jobs/helpers/away";
+import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
+import { initialsOf } from "./pages/jobs/helpers/format";
+import { prefersReducedMotion, wait } from "./pages/jobs/helpers/reducedMotion";
+import { viewFromHash, type View } from "./pages/jobs/helpers/router";
+import { readStored, writeStored } from "./pages/auth/helpers/storage";
+import { trapTab } from "./pages/jobs/helpers/trapTab";
+import { readClicks, saveClicks } from "./pages/jobs/helpers/visitorClicks";
+import { JobsPage, type Tab } from "./pages/jobs/view/JobsPage";
+import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
 const pageLoaders = {
-  how: () => import("./project/pages/HowPage"),
-  privacy: () => import("./project/pages/PrivacyPage"),
-  add: () => import("./pages/AddProfilePage"),
-  profile: () => import("./pages/ProfilePage"),
+  how: () => import("./pages/info/view/HowPage"),
+  privacy: () => import("./pages/info/view/PrivacyPage"),
+  add: () => import("./pages/auth/view/AddProfilePage"),
+  profile: () => import("./pages/auth/view/ProfilePage"),
 };
 const unloaded = () => ({ default: PageNotLoaded });
 const HowPage = lazy(() => pageLoaders.how().then((m) => ({ default: m.HowPage }), unloaded));
@@ -745,7 +753,7 @@ export default function App() {
         request<SavedProfile>("/profile", readyToken).then(
           (saved) => {
             setSavedProfile(saved);
-            if (saved.matches > 0) void import("./project/lib/celebrate").then((m) => m.celebrate());
+            if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
           },
           () => undefined,
         );
