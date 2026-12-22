@@ -32,6 +32,7 @@ export async function request<T>(
       headers,
       body: isForm ? body : JSON.stringify(body),
       keepalive,
+      signal: AbortSignal.timeout?.(isForm ? 120_000 : 30_000), // no answer by then counts as unreachable
     });
   } catch {
     throw new Error(UNREACHABLE);
