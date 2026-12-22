@@ -6,29 +6,42 @@ import { LEVEL_CHOICES, MAX_ROLES, MAX_SKILLS } from "../helpers/draft";
 
 export type SetDraft = (patch: Partial<ConfirmedProfile>) => void;
 
-export type ChipsFieldProps = {
+const NEW_EDUCATION: Education = { qualification: "", institution: null, graduation_year: null, completed: true, grade: null };
+
+// The roles or skills as chips, with a box to type more. With a label the box is always there; without one, + Add opens it.
+export function ChipsField(props: {
   id: string;
   field: "wanted_roles" | "skills";
+  label?: string;
   draft: ConfirmedProfile;
   setDraft: SetDraft;
   placeholder: string;
-};
-
-const NEW_EDUCATION: Education = { qualification: "", institution: null, graduation_year: null, completed: true, grade: null };
-
-export function BasicChipsField(props: ChipsFieldProps) {
+}) {
   const [text, setText] = useState("");
+  const [adding, setAdding] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
   const chips = props.draft[props.field];
   const noun = props.field === "wanted_roles" ? "role" : "skill";
   const max = props.field === "wanted_roles" ? MAX_ROLES : MAX_SKILLS;
+  const showInput = !!props.label || adding || chips.length === 0;
+
+  const addChip = () => {
+    const chip = text.trim();
+    if (!chip || chips.length >= max) return;
+    const kept = chips.some((c) => c.toLowerCase() === chip.toLowerCase());
+    if (!kept) props.setDraft({ [props.field]: [...chips, chip] });
+    setText("");
+  };
 
   return (
     <div className="field" ref={root}>
-      <label className="h3" htmlFor={props.id}>
-        {props.field === "wanted_roles" ? "Roles" : "Skills"}
-      </label>
+      {props.label && (
+        <label className="h3" htmlFor={props.id}>
+          {props.label}
+        </label>
+      )}
       <div className="chipbox">
         {chips.map((chip, i) => (
           <span key={chip} className="tag">
@@ -38,53 +51,60 @@ export function BasicChipsField(props: ChipsFieldProps) {
               onClick={() => {
                 flushSync(() => props.setDraft({ [props.field]: chips.filter((c) => c !== chip) }));
                 const buttons = root.current?.querySelectorAll<HTMLElement>(".tag button");
-                (buttons?.[i] ?? buttons?.[i - 1] ?? input.current)?.focus();
+                (buttons?.[i] ?? buttons?.[i - 1] ?? addButton.current ?? input.current)?.focus();
               }}
             >
               <CrossIcon />
             </button>
           </span>
         ))}
-        <input
-          ref={input}
-          id={props.id}
-          value={text}
-          placeholder={chips.length ? `+ Add a ${noun}` : props.placeholder}
-          autoComplete="off"
-          onChange={(e) => setText(e.target.value)}
-          onBlur={() => addChip(props.field, text, chips, props.setDraft, setText)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              addChip(props.field, text, chips, props.setDraft, setText);
-            } else if (e.key === "Backspace" && !text && chips.length) {
-              props.setDraft({ [props.field]: chips.slice(0, -1) });
-            }
-          }}
-        />
+        {showInput ? (
+          <input
+            ref={input}
+            id={props.id}
+            value={text}
+            placeholder={props.label && chips.length ? `+ Add a ${noun}` : props.placeholder}
+            autoComplete="off"
+            onChange={(e) => setText(e.target.value)}
+            onBlur={() => {
+              addChip();
+              setTimeout(() => document.activeElement !== input.current && setAdding(false), 120);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                addChip();
+              } else if (e.key === "Escape" && adding) {
+                e.preventDefault();
+                setText("");
+                flushSync(() => setAdding(false));
+                addButton.current?.focus();
+              } else if (e.key === "Backspace" && !text && chips.length) {
+                props.setDraft({ [props.field]: chips.slice(0, -1) });
+              }
+            }}
+          />
+        ) : (
+          <button
+            type="button"
+            className="addlink"
+            ref={addButton}
+            onClick={() => {
+              flushSync(() => setAdding(true));
+              input.current?.focus();
+            }}
+          >
+            + Add
+          </button>
+        )}
       </div>
-      {chips.length >= max && text.trim() && (
+      {showInput && chips.length >= max && text.trim() && (
         <p className="err">
           You can have up to {max} {noun}s. Remove one to add another.
         </p>
       )}
     </div>
   );
-}
-
-// makes a new chip for roles/skills where shape is the same
-export function addChip(
-  field: ChipsFieldProps["field"],
-  text: string,
-  chips: string[],
-  setDraft: SetDraft,
-  setText: (text: string) => void,
-) {
-  const chip = text.trim();
-  if (!chip || chips.length >= (field === "wanted_roles" ? MAX_ROLES : MAX_SKILLS)) return;
-  const kept = chips.some((c) => c.toLowerCase() === chip.toLowerCase());
-  setDraft({ [field]: kept ? chips : [...chips, chip] });
-  setText("");
 }
 
 export function LevelField({ draft, setDraft }: { draft: ConfirmedProfile; setDraft: SetDraft }) {

@@ -19,7 +19,7 @@ for (const type of ["wheel", "touchmove", "keydown", "pointerdown"] as const) {
   );
 }
 
-export function startIntro(view: string): boolean {
+function startIntro(view: string): boolean {
   if (introState.done.has(view) || window.scrollY > 40) return false;
   introState.user = false;
   introState.active = view;

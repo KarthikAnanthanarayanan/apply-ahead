@@ -4,8 +4,7 @@ import { UploadIcon } from "../../jobs/components/Icons";
 import { DoneRow, Section } from "../components/ProfileSection";
 import { CONTACT_FIELDS, type ConfirmedProfile, type ProfileProject, type ProfileRole } from "../../../api/profile";
 import { RESUME_ACCEPT } from "../helpers/draft";
-import { EducationField, LevelField, type SetDraft } from "../components/basic";
-import { ResumeChipsField } from "../components/resume";
+import { ChipsField, EducationField, LevelField, type SetDraft } from "../components/basic";
 
 // Just grey placeholder text for CONTACT & ROLE boxes
 const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
@@ -74,11 +73,11 @@ export function ProfilePage({
           </div>
         </Section>
         <Section title="Roles">
-          <ResumeChipsField id="p-role" field="wanted_roles" draft={draft} setDraft={setDraft} placeholder="Role title" />
+          <ChipsField id="p-role" field="wanted_roles" draft={draft} setDraft={setDraft} placeholder="Role title" />
           <LevelField draft={draft} setDraft={setDraft} />
         </Section>
         <Section title="Skills">
-          <ResumeChipsField id="p-skill" field="skills" draft={draft} setDraft={setDraft} placeholder="Skill" />
+          <ChipsField id="p-skill" field="skills" draft={draft} setDraft={setDraft} placeholder="Skill" />
         </Section>
         <Section title="Education">
           <EducationField prefix="p" draft={draft} setDraft={setDraft} />

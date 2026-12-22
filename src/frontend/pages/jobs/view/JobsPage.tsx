@@ -2,11 +2,19 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import type { EmploymentType, Job, MatchCounts, Tab, WorkMode } from "../../../api/jobs";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
 import { headlineLines, TypingHeadline } from "../components/TypingHeadline";
-import { filterCount, WORK_MODES, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../helpers/filters";
+import {
+  EMPLOYMENT_TYPE_LABELS,
+  EMPLOYMENT_TYPES,
+  filterCount,
+  STATE_CODES,
+  WORK_MODE_LABELS,
+  WORK_MODES,
+  type Filters,
+} from "../helpers/filters";
+import { listen } from "../helpers/page";
 import { JobCard } from "../components/JobCard";
 import { MatchingBanner } from "../components/MatchingBanner";
 import type { TailorSession } from "../components/TailorModal";
-import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/filters";
 
 const TABS: Tab[] = ["yours", "more", "applied"];
 const TAB_LABELS: Record<Tab, string> = { yours: "Yours", more: "More roles", applied: "Applied" };
@@ -63,18 +71,13 @@ export function JobsPage(props: JobsPageProps) {
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const listening = new AbortController();
-    window.addEventListener(
-      "resize",
-      () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => setNarrow(window.innerWidth < PHONE_MAX_PX), 150);
-      },
-      { passive: true, signal: listening.signal },
-    );
+    const stop = listen(window, "resize", () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setNarrow(window.innerWidth < PHONE_MAX_PX), 150);
+    });
     return () => {
       clearTimeout(timer);
-      listening.abort();
+      stop();
     };
   }, []);
   const prompt = narrow ? "Search roles" : ready && name.trim() ? "What’s your next move?" : "What’s your dream role?";
@@ -392,33 +395,31 @@ function SearchBox({
         className={`filters${filterPanel === "opening" ? " opening" : filterPanel === "closing" ? " closing" : ""}`}
         hidden={filterPanel === "closed"}
       >
-        {(Object.keys(options) as (keyof Filters)[])
-          .filter((group) => options[group].length > 0)
-          .map((group) => (
-            <div key={group} className="fgroup">
-              <span className="flabel">{{ where: "Location", mode: "Work mode", type: "Job type" }[group]}</span>
-              <div className="fchips">
-                {options[group].map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    className="fchip"
-                    data-pressed={((filters[group] ?? []) as string[]).includes(value)}
-                    onClick={() => {
-                      const values = (filters[group] ?? []) as string[];
-                      onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
-                    }}
-                  >
-                    {group === "mode"
-                      ? WORK_MODE_LABELS[value as WorkMode]
-                      : group === "type"
-                        ? EMPLOYMENT_TYPE_LABELS[value as EmploymentType]
-                        : value}
-                  </button>
-                ))}
-              </div>
+        {(Object.keys(options) as (keyof Filters)[]).map((group) => (
+          <div key={group} className="fgroup">
+            <span className="flabel">{{ where: "Location", mode: "Work mode", type: "Job type" }[group]}</span>
+            <div className="fchips">
+              {options[group].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="fchip"
+                  data-pressed={((filters[group] ?? []) as string[]).includes(value)}
+                  onClick={() => {
+                    const values = (filters[group] ?? []) as string[];
+                    onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
+                  }}
+                >
+                  {group === "mode"
+                    ? WORK_MODE_LABELS[value as WorkMode]
+                    : group === "type"
+                      ? EMPLOYMENT_TYPE_LABELS[value as EmploymentType]
+                      : value}
+                </button>
+              ))}
             </div>
-          ))}
+          </div>
+        ))}
         {n > 0 && (
           <div className="ffoot">
             <button

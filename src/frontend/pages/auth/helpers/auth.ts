@@ -6,7 +6,7 @@ import type { ConfirmedProfile } from "../../../api/profile";
 import type { Filters } from "../../jobs/helpers/filters";
 
 // What google and supabase send back after signin/login
-export type SignInCallback = { kind: "none" } | { kind: "code" } | { kind: "error"; error: string; description: string };
+type SignInCallback = { kind: "none" } | { kind: "code" } | { kind: "error"; error: string; description: string };
 
 // What Supabase put in the URL when it sent them back: a code, an error, or nothing
 const params = new URLSearchParams(window.location.search);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Stats } from "../../../api/jobs";
 import { StarIcon } from "../../jobs/components/Icons";
 import { countFormatter } from "../../jobs/helpers/filters";
+import { listen } from "../../jobs/helpers/page";
 import { introState, endIntro } from "../helpers/cinematicIntro";
 
 const TOUR_MS = [1900, 1500, 1900, 1400]; // Read, Understood, Shortlisted, Scored
@@ -46,23 +47,19 @@ export function HowPage({
         );
       later(TOUR_MS[i]! + 160, () => (i + 1 < TOUR_MS.length ? visit(i + 1) : setActive(null)));
     };
-    const listening = new AbortController();
     let started = false;
     const start = () => {
       if (started) return;
       started = true;
-      listening.abort();
       const settle = endIntro("how", () => (mounted ? "how" : "")) ? 260 + 420 : 0; // endIntro's scroll starting, to settled
       later(settle, () => visit(0));
     };
     const badges = document.querySelectorAll(".art-how .hw-badge");
-    badges[badges.length - 1]?.addEventListener("animationend", (event) => (event as AnimationEvent).animationName === "pop" && start(), {
-      signal: listening.signal,
-    });
+    const stop = listen<AnimationEvent>(badges[badges.length - 1]!, "animationend", (event) => event.animationName === "pop" && start());
     later(5200, start); // in case the hero's last badge never pops
     return () => {
       mounted = false;
-      listening.abort();
+      stop();
       timers.forEach(clearTimeout);
     };
   }, []);

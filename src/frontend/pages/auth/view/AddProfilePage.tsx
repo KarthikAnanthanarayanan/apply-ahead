@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../../jobs/components/Icons";
 import type { ConfirmedProfile } from "../../../api/profile";
 import { draftChanged, EMPTY_PROFILE, RESUME_ACCEPT } from "../helpers/draft";
-import { BasicChipsField, EducationField, LevelField, type SetDraft } from "../components/basic";
+import { ChipsField, EducationField, LevelField, type SetDraft } from "../components/basic";
 
 export function AddProfilePage({
   draft,
@@ -64,9 +64,10 @@ export function AddProfilePage({
       </div>
       {open && (
         <section ref={basics} className={`pcard basics${closing ? " closing" : ""}`} id="basics">
-          <BasicChipsField
+          <ChipsField
             id="b-role"
             field="wanted_roles"
+            label="Roles"
             draft={draft}
             setDraft={setDraft}
             placeholder="e.g. Software Engineer, then Enter"

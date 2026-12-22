@@ -3,20 +3,20 @@ import { useReducer } from "react";
 import { describe, expect, it } from "vitest";
 import type { ConfirmedProfile } from "../../../api/profile";
 import { EMPTY_PROFILE } from "../helpers/draft";
-import { ResumeChipsField } from "../components/resume";
+import { ChipsField } from "../components/basic";
 
 function Harness({ roles }: { roles: string[] }) {
   const [draft, setDraft] = useReducer((d: ConfirmedProfile, patch: Partial<ConfirmedProfile>) => ({ ...d, ...patch }), {
     ...EMPTY_PROFILE,
     wanted_roles: roles,
   });
-  return <ResumeChipsField id="r" field="wanted_roles" draft={draft} setDraft={setDraft} placeholder="Role title" />;
+  return <ChipsField id="r" field="wanted_roles" draft={draft} setDraft={setDraft} placeholder="Role title" />;
 }
 
 const chips = () => [...document.querySelectorAll(".tag")].map((tag) => tag.textContent);
 const removeButton = (chip: string) => screen.getByText(chip).querySelector("button")!;
 
-describe("ResumeChipsField for roles on the profile", () => {
+describe("ChipsField for roles on the profile", () => {
   it("shows the roles as chips and opens the field from + Add; Escape closes it and focus goes back", () => {
     render(<Harness roles={["Software Engineer"]} />);
     expect(screen.queryByPlaceholderText("Role title")).toBeNull();
