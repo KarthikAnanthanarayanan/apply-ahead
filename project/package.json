@@ -7,7 +7,7 @@
     "api": "tsx ../src/server/api/index.ts",
     "worker": "tsx ../src/server/worker/index.ts",
     "server:local": "cross-env APP_ENV=local concurrently --names api,worker \"npm run api\" \"npm run worker\"",
-    "server:prod": "cross-env APP_ENV=production concurrently --names api,worker \"npm run api\" \"npm run worker\"",
+    "server:prod": "cross-env APP_ENV=production concurrently --kill-others --names api,worker \"npm run api\" \"npm run worker\"",
     "frontend:local": "vite --config frontend/config/vite.config.ts --mode development",
     "frontend:prod": "vite --config frontend/config/vite.config.ts --mode production",
     "build": "tsc --noEmit -p frontend/config/tsconfig.json && vite build --config frontend/config/vite.config.ts",
