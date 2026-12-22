@@ -6,10 +6,10 @@ import { absoluteTags, robotsTxt, siteUrlFrom, sitemapXml } from "../../../src/f
 import { assertLocalUrls, assertProductionUrls } from "../../../src/env/frontend.ts";
 
 // project/frontend: the app's root, where index.html and public/ are, whichever folder Vite runs from. The code is in
-// src/frontend, which index.html's /frontend/App.tsx names. Its .env files are in secrets/frontend.
+// src/frontend, which index.html's /frontend/App.tsx names. Its .env files are in env/frontend.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const frontend = fileURLToPath(new URL("../../../src/frontend/", import.meta.url));
-const envDir = fileURLToPath(new URL("../../../secrets/frontend", import.meta.url));
+const envDir = fileURLToPath(new URL("../../../env/frontend", import.meta.url));
 
 export default defineConfig(({ mode, command }) => {
   // Vite reads .env.production only for --mode production; every other mode (development, vitest's test) reads

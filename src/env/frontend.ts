@@ -14,7 +14,7 @@ export function assertLocalUrls(context: string, env: Record<string, string | un
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start ${context}: ${problems.join("; ")}. Outside --mode production only 127.0.0.1 or localhost may be ` +
-      "used: fix secrets/frontend/.env.local (or unset the variable in your shell). Only --mode production may use the " +
+      "used: fix env/frontend/.env.local (or unset the variable in your shell). Only --mode production may use the " +
       "production URL.",
   );
 }
@@ -33,7 +33,7 @@ export function assertProductionUrls(env: Record<string, string | undefined>): v
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to build for production: ${problems.join("; ")}. Every URL must be https and not on this machine: fix ` +
-      "secrets/frontend/.env.production (or unset the variable in your shell).",
+      "env/frontend/.env.production (or unset the variable in your shell).",
   );
 }
 

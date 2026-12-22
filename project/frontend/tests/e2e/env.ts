@@ -9,8 +9,8 @@ import { assertLocalUrls } from "../../../../src/env/frontend";
 const root = fileURLToPath(new URL("../../../..", import.meta.url));
 const read = (file: string) => parse(readFileSync(`${root}${file}`));
 
-export const serverEnv = read("secrets/server/.env.local");
-export const frontendEnv = read("secrets/frontend/.env.local");
+export const serverEnv = read("env/server/.env.local");
+export const frontendEnv = read("env/frontend/.env.local");
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:5173";
 
 assertLocalUrls("the e2e tests", { ...frontendEnv, E2E_BASE_URL: baseURL });

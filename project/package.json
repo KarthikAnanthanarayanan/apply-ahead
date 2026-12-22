@@ -19,12 +19,12 @@
     "e2e": "playwright test -c frontend/config/playwright.config.ts",
     "format": "prettier --config config/prettier.json --ignore-path config/prettierignore --write ../src frontend server",
     "format:check": "prettier --config config/prettier.json --ignore-path config/prettierignore --check ../src frontend server",
-    "supabase:start": "DOCKER_CONTEXT=colima-applysmart node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs supabase start --workdir config -x imgproxy,vector,supavisor,logflare,edge-runtime",
-    "supabase:stop": "DOCKER_CONTEXT=colima-applysmart node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs supabase stop --workdir config",
-    "supabase:status": "DOCKER_CONTEXT=colima-applysmart node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs supabase status --workdir config",
-    "supabase:start:wsl": "node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase start --workdir config -x imgproxy,vector,supavisor,logflare,edge-runtime",
-    "supabase:stop:wsl": "node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase stop --workdir config",
-    "supabase:status:wsl": "node --env-file=../secrets/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase status --workdir config"
+    "supabase:start": "DOCKER_CONTEXT=colima-applysmart node --env-file=../env/supabase/.env.local config/withSecrets.mjs supabase start --workdir config -x imgproxy,vector,supavisor,logflare,edge-runtime",
+    "supabase:stop": "DOCKER_CONTEXT=colima-applysmart node --env-file=../env/supabase/.env.local config/withSecrets.mjs supabase stop --workdir config",
+    "supabase:status": "DOCKER_CONTEXT=colima-applysmart node --env-file=../env/supabase/.env.local config/withSecrets.mjs supabase status --workdir config",
+    "supabase:start:wsl": "node --env-file=../env/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase start --workdir config -x imgproxy,vector,supavisor,logflare,edge-runtime",
+    "supabase:stop:wsl": "node --env-file=../env/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase stop --workdir config",
+    "supabase:status:wsl": "node --env-file=../env/supabase/.env.local config/withSecrets.mjs wsl -d Ubuntu supabase status --workdir config"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.0",

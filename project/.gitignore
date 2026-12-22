@@ -8,5 +8,5 @@ playwright-report/
 config/supabase/.branches/
 config/supabase/.temp/
 
-# Secrets are in ../secrets; one left or dropped in here stays out of git
+# Secrets are in ../env; one left or dropped in here stays out of git
 .env*

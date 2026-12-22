@@ -3,7 +3,7 @@ import dotenv from "dotenv";
 
 const appEnv = process.env.APP_ENV?.trim() || "local";
 if (appEnv !== "local" && appEnv !== "production") throw new Error(`APP_ENV must be local or production, got "${appEnv}"`);
-const envFile = path.resolve(import.meta.dirname, `../../secrets/server/.env.${appEnv}`);
+const envFile = path.resolve(import.meta.dirname, `../../env/server/.env.${appEnv}`);
 
 dotenv.config({ path: envFile, quiet: true });
 
@@ -49,7 +49,7 @@ export function requireEnv<const Names extends readonly string[]>(...names: Name
   if (missing.length > 0) {
     throw new Error(
       `Missing required environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
-        "Set it in secrets/server/.env.local or .env.production.",
+        "Set it in env/server/.env.local or .env.production.",
     );
   }
   return names.map((name) => process.env[name]!.trim()) as { [K in keyof Names]: string };
@@ -84,7 +84,7 @@ export function assertLocalSettings(env: Record<string, string | undefined>): vo
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start locally: ${problems.join("; ")}. Outside APP_ENV=production only 127.0.0.1 or localhost may be used: ` +
-      "fix secrets/server/.env.local (or unset the variable in your shell). Only APP_ENV=production may use the production URL.",
+      "fix env/server/.env.local (or unset the variable in your shell). Only APP_ENV=production may use the production URL.",
   );
 }
 
@@ -105,7 +105,7 @@ export function assertProductionSettings(env: Record<string, string | undefined>
   if (problems.length === 0) return;
   throw new Error(
     `Refusing to start in production: ${problems.join("; ")}. No URL may be on this machine, and SUPABASE_URL must be https: ` +
-      "fix secrets/server/.env.production (or unset the variable in your shell).",
+      "fix env/server/.env.production (or unset the variable in your shell).",
   );
 }
 

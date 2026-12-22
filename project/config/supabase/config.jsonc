@@ -320,7 +320,7 @@
       // },
     },
 
-    // The only way to sign in. The client id and secret come from secrets/supabase/.env.local (not in git):
+    // The only way to sign in. The client id and secret come from env/supabase/.env.local (not in git):
     // SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID and SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET. The Google app lists
     // http://localhost:54321/auth/v1/callback as a redirect URI.
     "external": {
