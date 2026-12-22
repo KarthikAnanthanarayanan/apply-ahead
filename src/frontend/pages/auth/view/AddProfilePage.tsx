@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../../jobs/components/Icons";
 import type { ConfirmedProfile } from "../../../api/profile";
 import { draftChanged, EMPTY_PROFILE, RESUME_ACCEPT } from "../helpers/draft";
@@ -23,17 +23,7 @@ export function AddProfilePage({
 }) {
   const [open, setOpen] = useState(() => draftChanged(draft, EMPTY_PROFILE));
   const [closing, setClosing] = useState(false);
-  const openedByHand = useRef(false);
   const basics = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    if (!open || closing || !openedByHand.current) return;
-    const timer = setTimeout(() => {
-      document.getElementById("b-role")?.focus({ preventScroll: true });
-      basics.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 30);
-    return () => clearTimeout(timer);
-  }, [open, closing]);
 
   return (
     <section className="profile">
@@ -54,8 +44,11 @@ export function AddProfilePage({
             className="textbtn"
             onClick={() => {
               if (!open) {
-                openedByHand.current = true;
                 setOpen(true);
+                setTimeout(() => {
+                  document.getElementById("b-role")?.focus({ preventScroll: true });
+                  basics.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }, 30);
                 return;
               }
               setClosing(true);
