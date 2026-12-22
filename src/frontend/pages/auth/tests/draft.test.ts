@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import type { ConfirmedProfile } from "../../../api/profile";
-import { draftChanged, draftFromProfile, draftFromResume, draftProblem, profileFromDraft } from "../helpers/draft";
+import { searchBeforeSignIn } from "../helpers/auth";
+import {
+  draftChanged,
+  draftFromProfile,
+  draftFromResume,
+  draftProblem,
+  EMPTY_PROFILE,
+  keptDraft,
+  profileFromDraft,
+} from "../helpers/draft";
+import { readClicks } from "../helpers/storage";
 
 const saved: ConfirmedProfile = {
   wanted_roles: ["Registered Nurse"],
@@ -124,6 +134,30 @@ describe("profile draft", () => {
     expect(draftProblem({ ...draft, education: [{ ...draft.education[0]!, graduation_year: 26 }] })).toBe(
       "Write the graduation year in full, like 2026.",
     );
+  });
+});
+
+describe("what the browser saved", () => {
+  afterEach(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+
+  it("is ignored when it's damaged, so the page still opens", () => {
+    localStorage.setItem("applyahead:clicked", "{not json");
+    sessionStorage.setItem("draft", "{not json");
+    sessionStorage.setItem("signInReturn", "{not json");
+    expect(readClicks()).toEqual([]);
+    expect(keptDraft(null)).toBeNull();
+    expect(searchBeforeSignIn()).toBeNull();
+  });
+
+  it("keeps the applied jobs that can be read, and fills in what a draft is missing", () => {
+    localStorage.setItem("applyahead:clicked", '[null, {"job":{"jobId":"1"},"at":"2026-12-01"}]');
+    sessionStorage.setItem("draft", '{"userId":null,"draft":{"wanted_roles":["Nurse"]},"reviewing":false}');
+    expect(readClicks().map((click) => click.job.jobId)).toEqual(["1"]);
+    expect(keptDraft(null)?.draft).toEqual({ ...EMPTY_PROFILE, wanted_roles: ["Nurse"] });
+    expect(keptDraft("someone-else")).toBeNull();
   });
 });
 

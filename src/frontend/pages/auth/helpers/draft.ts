@@ -154,8 +154,8 @@ interface KeptDraft {
 }
 
 export function keptDraft(userId: string | null): KeptDraft | null {
-  const kept = JSON.parse(readStored("session", KEPT_DRAFT_KEY) ?? "null") as KeptDraft | null;
-  return kept?.userId === userId ? kept : null;
+  const kept = readStored<KeptDraft>("session", KEPT_DRAFT_KEY);
+  return kept && kept.userId === userId ? { ...kept, draft: { ...EMPTY_PROFILE, ...kept.draft } } : null;
 }
 
 export function keepDraft(kept: KeptDraft | null): void {

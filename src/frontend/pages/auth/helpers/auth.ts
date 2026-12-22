@@ -157,12 +157,12 @@ export async function saveSignInReturn(work: PendingWork, words: string, filters
 }
 
 export function searchBeforeSignIn(): { words: string; filters: Filters } | null {
-  return JSON.parse(readStored("session", KEY) ?? "null");
+  return readStored("session", KEY);
 }
 
 // Get stored then delete data
 export async function takeSignInReturn(): Promise<SignInReturn | null> {
-  const saved = JSON.parse(readStored("session", KEY) ?? "null") as SignInReturn | null;
+  const saved = readStored<SignInReturn>("session", KEY);
   writeStored("session", KEY, null);
 
   const file = await withStore<File | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);

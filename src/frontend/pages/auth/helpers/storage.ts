@@ -4,8 +4,13 @@ type Kind = "local" | "session";
 
 const STORE = "pending"; // the IndexedDB store holding a resume that's waiting for them to sign in
 
-export function readStored(kind: Kind, key: string): string | null {
-  return storageFor(kind)?.getItem(key) ?? null;
+// What's saved under the key, or null when there's nothing there or it's damaged.
+export function readStored<T>(kind: Kind, key: string): T | null {
+  try {
+    return JSON.parse(storageFor(kind)?.getItem(key) ?? "null") as T | null;
+  } catch {
+    return null;
+  }
 }
 
 export function writeStored(kind: Kind, key: string, value: string | null): void {
@@ -46,7 +51,8 @@ const KEY = "applyahead:clicked"; // localStorage key for a signed-out user's ap
 type Click = { job: Job; at: string }; // the job, and when they applied
 
 export function readClicks(): Click[] {
-  return JSON.parse(readStored("local", KEY) ?? "[]");
+  const clicks = readStored<Click[]>("local", KEY);
+  return Array.isArray(clicks) ? clicks.filter((click) => click?.job?.jobId) : [];
 }
 
 export function saveClicks(clicks: Click[]): void {

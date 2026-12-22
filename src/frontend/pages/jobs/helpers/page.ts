@@ -239,7 +239,7 @@ const SEEN_KEY = "seen";
 // Tells the server which of these jobs the user has looked at, each one once a session. Returns what forgets them all,
 // for signing out.
 export function useSeenJobs(token: string | null, watching: boolean, jobIds: string[]): () => void {
-  const [seen] = useState(() => new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]));
+  const [seen] = useState(() => new Set(readStored<string[]>("session", SEEN_KEY)));
   const waiting = useRef<string[]>([]);
   const tokenNow = useRef(token);
   tokenNow.current = token;
