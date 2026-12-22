@@ -14,7 +14,7 @@ export const signInCallback: SignInCallback = error
     : { kind: "none" };
 
 // key for see whether supabase saved a signed in user (i..e so after refresh, a user's not signed out)
-export const SESSION_KEY_PATTERN = /^sb-.+-auth-token/;
+export const SESSION_KEY_PATTERN = /^sb-.+-auth-token$/;
 
 // gets supabase client (i.e. connection to it)
 let supabaseClient: Promise<SupabaseClient> | null = null;
