@@ -8,6 +8,7 @@ import {
   jobNotFound,
   listApplied,
   listYours,
+  matchingProfile,
   RESUMES,
   signToken,
   uploadResume,
@@ -392,6 +393,17 @@ describe("GET /profile", () => {
     });
     for (const user of ["alice", "bob"]) await api.request("/api/profile", { headers: auth(`${user}-token`) });
     assert.deepEqual(calls, ["score alice", "count alice", "count bob"]);
+  });
+
+  it("doesn't score against roles the worker is still preparing", async () => {
+    let scored = 0;
+    const api = app({
+      areMatchesStale: async () => true,
+      loadProfileForMatching: async () => matchingProfile(["Role: electrician. Level: mid.", null]),
+      scoreMatches: async () => void scored++,
+    });
+    assert.equal((await api.request("/api/profile", { headers: auth("alice-token") })).status, 200);
+    assert.equal(scored, 0);
   });
 });
 

@@ -51,7 +51,7 @@ type Real<Path extends keyof Modules, Name extends keyof Modules[Path]> = Pick<M
 export type Fakes = Real<"../../../database/queries/jobBoards/feed/apply.js", "setApplied" | "clearApplied"> &
   Real<"../../../database/queries/jobBoards/feed/feed.js", "loadStats"> &
   Real<"../../../database/queries/jobBoards/feed/matches.js", "countMatches"> &
-  Real<"../../../database/queries/matching/profile/profiles.js", "areMatchesStale" | "loadProfile"> &
+  Real<"../../../database/queries/matching/profile/profiles.js", "areMatchesStale" | "loadProfile" | "loadProfileForMatching"> &
   Real<"../../../database/queries/matching/training/feedback.js", "recordJobsSeen"> &
   Real<"../../../database/queries/tailor/tailor.js", "recordTailored" | "clearTailored"> &
   Real<"../../jobBoards/feed/appliedFeed.js", "listApplied"> &
@@ -63,6 +63,18 @@ export type Fakes = Real<"../../../database/queries/jobBoards/feed/apply.js", "s
   Real<"../../matching/profile/parsing/loadParsedResume.js", "loadResumeStatus"> &
   Real<"../../matching/profile/parsing/uploadResume.js", "uploadResume"> &
   Real<"../../tailor/tailor.js", "tailorResume"> & { findJobs: (queue: string, options: { key: string }) => Promise<{ state: string }[]> };
+
+export const matchingProfile = (role_summaries: (string | null)[]) => ({
+  wanted_roles: ["Electrician"],
+  level: "mid" as const,
+  years_experience: 4,
+  skills: [],
+  education: [],
+  experience: [],
+  projects: [],
+  profile_hash: "h",
+  role_summaries,
+});
 
 const DEFAULTS: Fakes = {
   loadResumeStatus: async (userId) => RESUMES[userId] ?? null,
@@ -77,6 +89,7 @@ const DEFAULTS: Fakes = {
   recordJobsSeen: async () => {},
   areMatchesStale: async () => false,
   loadProfile: async () => null,
+  loadProfileForMatching: async () => matchingProfile(["Role: electrician. Level: mid."]),
   tailorResume: async () => ({ ok: false, missing: "job" }),
   recordTailored: async () => {},
   clearTailored: async () => {},
