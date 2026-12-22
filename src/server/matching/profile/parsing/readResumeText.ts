@@ -1,4 +1,5 @@
 import { fork } from "node:child_process";
+import { writeFile } from "node:fs";
 import { fileURLToPath } from "node:url";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
@@ -91,6 +92,7 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
 // reader process and the above function doesn't run as its only defined when a file loads in that process
 if (process.argv[2] === READER) {
   // flag telling to run this code to run in process so it doesn't run in main worker
+  writeFile("/proc/self/oom_score_adj", "1000", () => {});
   setInterval(() => process.memoryUsage.rss() > MAX_READER_BYTES && process.exit(), 50).unref(); // exit rpcoess if too big file
 
   process.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
