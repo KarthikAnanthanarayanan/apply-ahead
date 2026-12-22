@@ -488,6 +488,12 @@ describe("GET /api/jobs/loading", () => {
       assert.deepEqual(await res.json(), { loading: user === "alice" });
     }
   });
+
+  it("is still loading while an earlier run is retrying, though a later one failed", async () => {
+    const api = app({ findJobs: async () => [{ state: "retry" }, { state: "failed" }] });
+    const res = await api.request("/api/jobs/loading", { headers: auth("alice-token") });
+    assert.deepEqual(await res.json(), { loading: true });
+  });
 });
 
 describe("GET /api/jobs/more", () => {
