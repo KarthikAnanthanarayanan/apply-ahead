@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { StarIcon, TickIcon } from "../../jobs/components/Icons";
-import { prefersReducedMotion } from "../../jobs/helpers/reducedMotion";
 
 const PARSING_STEPS = [
   "Reading every line of your resume",
@@ -16,21 +15,19 @@ const HYPE_LINES = [
 ];
 
 const STEP_MS = 650;
-const REDUCED_STEP_MS = 150;
 const LINE_MS = 3250; // each line stays this long before the next rises in
 
 export function ParsingModal() {
-  const tickMs = prefersReducedMotion() ? REDUCED_STEP_MS : STEP_MS;
   const [ticks, setTicks] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setTicks((n) => n + 1), tickMs);
+    const timer = setInterval(() => setTicks((n) => n + 1), STEP_MS);
     return () => clearInterval(timer);
-  }, [tickMs]);
+  }, []);
 
   const step = Math.min(ticks, PARSING_STEPS.length - 1);
   const share = (step + 1) / PARSING_STEPS.length;
   // counter for whcih line to show
-  const turn = Math.floor((ticks * tickMs) / LINE_MS);
+  const turn = Math.floor((ticks * STEP_MS) / LINE_MS);
 
   return (
     <>
