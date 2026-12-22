@@ -119,7 +119,7 @@ export function JobsPage(props: JobsPageProps) {
             ) : (
               <TypingHeadline className="title" lines={lines} state={lineState} settle={!matchesLoading} />
             )}
-            <MatchingBanner loading={matchesLoading} yours={counts?.yours ?? null} />
+            <MatchingBanner loading={matchesLoading} />
             <SearchBox search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>

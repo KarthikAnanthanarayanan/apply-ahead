@@ -279,10 +279,6 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* preparing: how long it takes isn't known, so a short bar slides across instead of filling up */
 .scan-bar-loop i{width:35%;transform:none;animation:loopbar 1.3s var(--ease-io) infinite}
 @keyframes loopbar{from{transform:translateX(-100%)}to{transform:translateX(290%)}}
-.scan[data-state="done"]{background:var(--c-new-bg);color:var(--c-new-fg);animation:scanOut 5s var(--ease) forwards}
-.scan[data-state="done"] .scan-num{color:var(--c-new-fg)}
-.scan-tick{flex:none;display:inline-flex}.scan-tick svg{width:16px;height:16px}
-@keyframes scanOut{0%,86%{opacity:1}100%{opacity:0}}
 
 .feed{display:flex;flex-direction:column;gap:18px;padding-top:22px;padding-bottom:64px}
 .feed-v{padding-top:36px}

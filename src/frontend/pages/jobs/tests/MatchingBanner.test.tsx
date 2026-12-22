@@ -1,34 +1,23 @@
-import { act, render } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { MatchingBanner } from "../components/MatchingBanner";
 
 describe("MatchingBanner", () => {
   it("shows nothing when the matches are ready", () => {
-    const { container } = render(<MatchingBanner loading={false} yours={null} />);
+    const { container } = render(<MatchingBanner loading={false} />);
     expect(container.innerHTML).toBe("");
   });
 
   it("says the matches are being prepared, with no button", () => {
-    const { container } = render(<MatchingBanner loading yours={null} />);
+    const { container } = render(<MatchingBanner loading />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("busy");
     expect(container.querySelector(".scan-msg")?.textContent).toBe("Loading your matches");
     expect(container.querySelector("button")).toBeNull();
   });
 
-  it("just goes once preparing ends with nothing in Yours", () => {
-    const { container, rerender } = render(<MatchingBanner loading yours={0} />);
-    rerender(<MatchingBanner loading={false} yours={0} />);
+  it("goes as soon as loading ends", () => {
+    const { container, rerender } = render(<MatchingBanner loading />);
+    rerender(<MatchingBanner loading={false} />);
     expect(container.innerHTML).toBe("");
-  });
-
-  it("says the shortlist is ready once preparing ends, with how many are in Yours, for five seconds", () => {
-    vi.useFakeTimers();
-    const { container, rerender } = render(<MatchingBanner loading yours={null} />);
-    rerender(<MatchingBanner loading={false} yours={12} />);
-    expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("done");
-    expect(container.querySelector(".scan")?.textContent).toBe("Your shortlist is ready, best match first12 in Yours");
-    act(() => vi.advanceTimersByTime(5000));
-    expect(container.innerHTML).toBe("");
-    vi.useRealTimers();
   });
 });
