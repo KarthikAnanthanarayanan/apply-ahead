@@ -1,4 +1,4 @@
-import { CrossIcon, GoogleIcon } from "../../project/components/Icons";
+import { CrossIcon, GoogleIcon } from "../../components/Icons";
 
 export interface SignInProps {
   busy: boolean; // on the way to Google

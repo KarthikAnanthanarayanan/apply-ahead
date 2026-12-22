@@ -7,6 +7,7 @@ import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, typ
 import { headlineLines } from "../project/features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
 import { MatchingBanner } from "../project/features/jobs/MatchingBanner";
+import { SkeletonRows } from "../project/features/jobs/SkeletonRows";
 import type { TailorSession } from "../features/jobs/TailorDialog";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../project/features/jobs/jobLabels";
 import { prefersReducedMotion } from "../project/lib/reducedMotion";
@@ -307,24 +308,6 @@ export function JobsPage(props: {
         </div>
       </section>
     </>
-  );
-}
-
-export function SkeletonRows() {
-  return (
-    <div aria-hidden="true">
-      {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="skel">
-          <i className="sk-ring" />
-          <div className="sk-lines">
-            <i className="sk-a" />
-            <i className="sk-b" />
-            <i className="sk-c" />
-          </div>
-          <i className="sk-btn" />
-        </div>
-      ))}
-    </div>
   );
 }
 

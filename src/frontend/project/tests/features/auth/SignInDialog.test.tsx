@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SignInDialog } from "../../../../features/auth/SignInDialog";
+import { SignInDialog } from "../../../features/auth/SignInDialog";
 
 function renderSignIn(busy = false, error = "", fromLogin = false) {
   const onGoogle = vi.fn();

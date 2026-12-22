@@ -9,7 +9,7 @@ import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./project/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./project/components/Icons";
 import { callbackProblem } from "./features/auth/signIn";
-import { SignInDialog } from "./features/auth/SignInDialog";
+import { SignInDialog } from "./project/features/auth/SignInDialog";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
 import { NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
@@ -34,12 +34,13 @@ import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
 import { trapTab } from "./lib/trapTab";
 import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
-import { JobsPage, SkeletonRows, type Tab } from "./pages/JobsPage";
+import { JobsPage, type Tab } from "./pages/JobsPage";
+import { SkeletonRows } from "./project/features/jobs/SkeletonRows";
 
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
 const pageLoaders = {
   how: () => import("./project/pages/HowPage"),
-  privacy: () => import("./pages/PrivacyPage"),
+  privacy: () => import("./project/pages/PrivacyPage"),
   add: () => import("./pages/AddProfilePage"),
   profile: () => import("./pages/ProfilePage"),
 };
