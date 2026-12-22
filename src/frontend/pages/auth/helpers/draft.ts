@@ -4,19 +4,18 @@ import type { ResumeProfile } from "../../../api/resume";
 // There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut
 // offers a unified function to unify all sources into one data structure for displaying
 
+// data structures
 export const MAX_ROLES = 5;
 export const MAX_SKILLS = 30;
 const MAX_ACHIEVEMENTS = 12;
 const MAX_CERTIFICATIONS = 8;
 export const RESUME_ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
 export const LEVEL_CHOICES: { label: string; level: Level }[] = [
   { label: "Entry", level: "entry" },
   { label: "Mid", level: "mid" },
   { label: "Senior", level: "senior" },
 ];
-
 export const EMPTY_PROFILE: ConfirmedProfile = {
   wanted_roles: [],
   level: "entry",
@@ -30,7 +29,7 @@ export const EMPTY_PROFILE: ConfirmedProfile = {
   certifications: [],
 };
 
-// "2026-07" reads "Jul 2026", "2026" reads "2026".
+// just a date conversion function: "2026-07" reads "Jul 2026", "2026" reads "2026".
 function monthYear(value: string | null): string {
   if (!value) return "";
   const at = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
@@ -39,32 +38,26 @@ function monthYear(value: string | null): string {
   return month ? `${month} ${at[1]}` : at[2] ? value : at[1]!;
 }
 
+// Shows dates as "Jul 2026" instead of "2026-07"
 export function draftFromProfile(profile: ConfirmedProfile): ConfirmedProfile {
   return {
     ...profile,
     experience: profile.experience.map((role) => ({ ...role, start: monthYear(role.start), end: monthYear(role.end) })),
-    projects: profile.projects.map((project) => {
-      const titled = project.name && project.description.toLowerCase().startsWith(`${project.name.toLowerCase()}:`);
-      return titled ? { ...project, description: project.description.slice(project.name.length + 1).trim() } : project;
-    }),
   };
 }
 
-export function draftFromResume(resume: ResumeProfile): ConfirmedProfile {
+// Gemini's resume → draft (cleans the server's response to dsiplay in UI)
+export function draftFromResume({ suggested_roles, ...resume }: ResumeProfile): ConfirmedProfile {
   return draftFromProfile({
-    wanted_roles: resume.suggested_roles.slice(0, MAX_ROLES),
-    level: resume.level,
-    years_experience: resume.years_experience,
-    skills: resume.skills,
-    education: resume.education,
-    experience: resume.experience,
-    projects: resume.projects,
+    ...resume,
+    wanted_roles: suggested_roles.slice(0, MAX_ROLES),
     contact: resume.contact ?? {},
     achievements: resume.achievements ?? [],
     certifications: resume.certifications ?? [],
   });
 }
 
+// cutting error handling to prevent increase in gemini cost and server overload
 export function draftProblem(draft: ConfirmedProfile): string | null {
   const { achievements, certifications, education } = profileFromDraft(draft);
   const extraAchievements = achievements.length - MAX_ACHIEVEMENTS;
@@ -75,11 +68,12 @@ export function draftProblem(draft: ConfirmedProfile): string | null {
   return year && (year < 1950 || year > 2100) ? "Write the graduation year in full, like 2026." : null;
 }
 
-// Compares what each would save, so blank rows and spacing don't count as a change.
+// Compare if info changes so we save
 export function draftChanged(draft: ConfirmedProfile, original: ConfirmedProfile): boolean {
   return JSON.stringify(profileFromDraft(draft)) !== JSON.stringify(profileFromDraft(original));
 }
 
+// clean user edits before sending it to backend API
 export function profileFromDraft(draft: ConfirmedProfile): ConfirmedProfile {
   const [first, ...more] = draft.education;
   const qualification = (first?.qualification ?? "").trim();

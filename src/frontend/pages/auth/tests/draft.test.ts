@@ -91,17 +91,6 @@ describe("profile draft", () => {
     ]);
   });
 
-  it("takes a project name off the front of its description", () => {
-    const draft = draftFromProfile({
-      ...saved,
-      projects: [
-        { name: "Solar monitor", description: "solar monitor: Tracks panel output", tools: [] },
-        { name: "Solar monitor", description: "Solar monitor tracks panel output", tools: [] },
-      ],
-    });
-    expect(draft.projects.map((p) => p.description)).toEqual(["Tracks panel output", "Solar monitor tracks panel output"]);
-  });
-
   it("notices changes but not blank rows or spacing", () => {
     const draft = draftFromProfile(saved);
     expect(draftChanged(draft, draftFromProfile(saved))).toBe(false);
