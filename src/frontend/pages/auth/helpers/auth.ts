@@ -1,7 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { config } from "../../../api/config";
 
-// What the address said when the page loaded: Google sending someone back with a code, or with an error.
+// What google and supabase send back after signin/login
 export type SignInCallback = { kind: "none" } | { kind: "code" } | { kind: "error"; error: string; description: string };
 
 // Read before the client starts: it exchanges the code, and the router rewrites the fragment once the app renders.

@@ -5,9 +5,8 @@ import { LEVEL_CHOICES, MAX_ROLES, MAX_SKILLS, type Draft } from "../helpers/dra
 
 type SetDraft = (patch: Partial<Draft>) => void;
 
-// The roles someone wants, or their skills, as removable chips. Enter adds what's typed, as does leaving the field;
-// Backspace in an empty field removes the last chip. On the profile the input opens from "+ Add" and closes on Escape or
-// when left empty.
+// Data rendering for the fields in Profile page which basic details adn after-resume-parse files share
+
 export function ChipsField({
   id,
   field,
@@ -115,7 +114,6 @@ function addChip(field: "roles" | "skills", text: string, chips: string[], setDr
   setText("");
 }
 
-// One Tab stop: the arrow keys move the choice along, as in any radio group.
 export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   const group = useRef<HTMLDivElement>(null);
   const at = LEVEL_CHOICES.findIndex((choice) => choice.level === (draft.level ?? "entry"));
@@ -151,8 +149,6 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
   );
 }
 
-// Institution on its own line, then degree and graduation year side by side, then the grade; a year still to come means
-// still studying.
 export function EducationField({ prefix, draft, setDraft }: { prefix: string; draft: Draft; setDraft: SetDraft }) {
   return (
     <div className="field" role="group" aria-label="Education">
