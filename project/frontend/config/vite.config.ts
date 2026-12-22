@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { fileURLToPath } from "node:url";
@@ -63,6 +64,30 @@ export default defineConfig(({ mode, command }) => {
         },
       },
       { name: "feed-preload", transformIndexHtml: (html) => html.replace("<!-- feed-preload -->", feedPreload) },
+      // The browser runs only the site's own code and the script above, and talks only to our API and Supabase.
+      {
+        name: "content-security-policy",
+        apply: "build",
+        transformIndexHtml: {
+          order: "post",
+          handler: (html) => {
+            const inline = createHash("sha256")
+              .update(feedPreload.replace(/<\/?script>/g, ""))
+              .digest("base64");
+            const policy = [
+              "default-src 'self'",
+              `script-src 'self' 'sha256-${inline}'`,
+              "style-src 'self' 'unsafe-inline'",
+              "img-src 'self' data:",
+              `connect-src 'self' ${env.VITE_API_URL ?? ""} ${env.VITE_SUPABASE_URL}`,
+              "object-src 'none'",
+              "base-uri 'none'",
+              "form-action 'self'",
+            ].join("; ");
+            return html.replace("<head>", `<head>\n    <meta http-equiv="Content-Security-Policy" content="${policy}" />`);
+          },
+        },
+      },
     ],
     server: { port: 5173, proxy, fs: { allow: [fileURLToPath(new URL("../..", import.meta.url)), frontend] } }, // project/ (root and the packages) and the code
     preview: { port: 4173, proxy },
