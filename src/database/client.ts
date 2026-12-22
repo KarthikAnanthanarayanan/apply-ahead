@@ -13,7 +13,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
 // A process's connections at most: the worker's matching runs (up to prepareMatchesConcurrency at once, waiting their
 // turn), each its statement and then its saves, and every other query. Production's DATABASE_URL is Supabase's session
 // pooler, whose fixed pool every process's connections (these, pg-boss's, the API's LISTEN) share.
-export const DATABASE_CONNECTIONS = 6;
+export const DATABASE_CONNECTIONS = 4;
 
 let pool: pg.Pool | undefined;
 let testDatabase: Database | null = null;

@@ -3,10 +3,11 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import pg from "pg";
 import { PgBoss, type ConstructorOptions, type JobWithMetadata } from "pg-boss";
-import { useDatabaseForTests } from "../../../database/client.js";
+import { DATABASE_CONNECTIONS, useDatabaseForTests } from "../../../database/client.js";
 import { settings } from "../../../env/server.js";
 import { sendDigests } from "../../emails/digest.js";
 import {
+  API_BOSS_OPTIONS,
   PARSE_RESUME,
   PREPARE_MATCHES,
   QUEUE_SETTINGS,
@@ -26,6 +27,12 @@ describe("Gemini steps' expiry", () => {
     const geminiWorstMs = 4 * settings.geminiRequestTimeoutMs + (2_000 + 4_000 + 8_000) * 1.25;
     const extractionMs = 30_000;
     assert.ok(QUEUE_SETTINGS[PARSE_RESUME]!.expireInSeconds! * 1000 > geminiWorstMs + extractionMs);
+  });
+});
+
+describe("the API's and the worker's database connections", () => {
+  it("fit together in the 15 the session pooler lets in, with the worker's LISTEN", () => {
+    assert.ok(2 * DATABASE_CONNECTIONS + API_BOSS_OPTIONS.max + WORKER_BOSS_OPTIONS.max + 1 <= 15);
   });
 });
 
