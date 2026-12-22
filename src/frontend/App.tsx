@@ -16,7 +16,7 @@ import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { errorMessage, request } from "./api/client";
 import { isMatch, type Job, type MatchCounts, type Stats, type Tab } from "./api/jobs";
-import { fetchLatestResume, type ConfirmedProfile, type ResumeStatus, type SavedProfile } from "./api/profile";
+import { fetchLatestResume, uploadResume, type ConfirmedProfile, type ResumeStatus, type SavedProfile } from "./api/profile";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
 import { ModalBox, SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
@@ -28,6 +28,7 @@ import {
   passesFilters,
   readPage,
   unloadedList,
+  useSearch,
   withJob,
   type Filters,
   type JobList,
@@ -38,7 +39,9 @@ import {
   cardOf,
   closeUp,
   flyCard,
+  inOrder,
   listen,
+  nextVersion,
   nudgeUpload,
   swapPage,
   useSeenJobs,
@@ -93,35 +96,33 @@ import "./pages/jobs/view/app.css";
 //   App
 //      1 · routing
 //      2 · state
-//      3 · header menu
+//      3 · profile dropdown
 //      4 · hero art
-//      5 · modal focus
-//      6 · session
-//      7 · toasts
-//      8 · stats, preload, page title
-//      9 · jobs tab, search, filters
-//     10 · job lists
-//     11 · matches loading
-//     12 · tab counts, moving jobs
-//     13 · apply, move back
-//     14 · account: load, sign out, refresh
-//     15 · modal open, close
-//     16 · resume upload
-//     17 · save profile
-//     18 · sign in with Google
-//     19 · infinite scroll
-//     20 · seen jobs tracking
-//     21 · profile save bar
-//     22 · menu items
-//     23 · render
-//   helpers: page switching, hero art, session, job lists, profile
+//      5 · session
+//      6 · toasts
+//      7 · stats, preload, page title
+//      8 · jobs tab, search, filters
+//      9 · job lists
+//     10 · matches loading
+//     11 · tab counts, moving jobs
+//     12 · apply, move back
+//     13 · account: load, sign out, refresh
+//     14 · modal open, close
+//     15 · resume upload
+//     16 · save profile
+//     17 · sign in with Google
+//     18 · infinite scroll
+//     19 · seen jobs tracking
+//     20 · profile save bar
+//     21 · menu items
+//     22 · render
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// lazy pages (pages where the code is only downlaoded when you open them)
+// lazy pages (pages where the code is only downloaded when you open them)
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-// Jobs comes with the page and the others load when first opened, or once the page has settled, so they're there in time
+// Jobs comes with the site. The others download when first opened, or a few seconds in, so they open without a wait
 const pageLoaders = {
   how: () => import("./pages/info/view/HowPage").then((file) => file.HowPage),
   privacy: () => import("./pages/info/view/PrivacyPage").then((file) => file.PrivacyPage),
@@ -129,7 +130,7 @@ const pageLoaders = {
   profile: () => import("./pages/auth/view/ProfilePage").then((file) => file.ProfilePage),
 };
 
-// lazy requires something likke deetufalt:/// and after clicking, we then lazily ipirot code from each file to then render it and lazy will take care of all that
+// lazy needs { default: page }. After a click we import the page's code and lazy renders it, or PageNotLoaded if the download fails
 function lazyPage<Props>(load: () => Promise<ComponentType<Props>>) {
   return lazy(() =>
     load().then(
@@ -144,10 +145,12 @@ const PrivacyPage = lazyPage(pageLoaders.privacy);
 const AddProfilePage = lazyPage(pageLoaders.add);
 const ProfilePage = lazyPage(pageLoaders.profile);
 
+// downloads every page's code ahead of time
 function preloadPages() {
   Object.values(pageLoaders).forEach((load) => void load());
 }
 
+// what they see when a page's code can't be downloaded
 function PageNotLoaded() {
   return (
     <section className="profile">
@@ -163,24 +166,14 @@ function PageNotLoaded() {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// types, storage keys
+// types
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+// the two modals: reading your resume, and sign in
 type SignInState = { kind: "signin" } & Pick<SignInProps, "busy" | "error" | "fromLogin">;
 type Modal = { kind: "parsing" } | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
-
-// save something or error
-type SaveResult = { ok: true } | { ok: false; error: string };
-
-function nextVersion(versions: Map<string, number>, jobId: string) {
-  const version = (versions.get(jobId) ?? 0) + 1;
-  versions.set(jobId, version);
-  return version;
-}
-
-const isoNow = () => new Date().toISOString();
 
 function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -188,9 +181,10 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
-  const viewTo = useRef(view);
+  const viewTo = useRef(view); // the page they're on, or on their way to
   const viewScroll = useRef<Partial<Record<View, number>>>({});
 
+  // shows a page and remembers how far down the last one was scrolled
   const showView = useCallback((next: View, top?: number, alsoChange?: () => void) => {
     viewScroll.current[viewTo.current] = window.scrollY;
     viewTo.current = next;
@@ -200,6 +194,7 @@ function App() {
     }, top);
   }, []);
 
+  // the browser's Back and Forward buttons change page, at the scroll position it was left at
   useEffect(() => {
     window.history.replaceState({ view: viewTo.current }, "", `#${viewTo.current}`);
     return listen(window, "popstate", () => {
@@ -208,7 +203,7 @@ function App() {
     });
   }, [showView]);
 
-  // this is what switches tabs where go is the onclick (alsoChange is for 2 changes)
+  // this is what switches pages where go is the onclick (alsoChange is for 2 changes at once)
   const go = useCallback(
     (next: View, alsoChange?: () => void) => {
       if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
@@ -234,28 +229,27 @@ function App() {
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [draft, setDraftState] = useState<ConfirmedProfile>(() => keptDraft(null)?.draft ?? EMPTY_PROFILE);
-  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile, to tell what's changed
+  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile, to tell what they've changed
   const [formError, setFormError] = useState("");
   const [modal, setModal] = useState<Modal | null>(null);
   const [modalClosing, setModalClosing] = useState(false);
   const [keptSearch] = useState(searchBeforeSignIn);
   const [tab, setTab] = useState<Tab>(accountLoaded ? "more" : "yours");
   const [tabFor, setTabFor] = useState<boolean | null>(null);
-  const [query, setQueryText] = useState(keptSearch?.words ?? "");
-  const [searchWords, setSearchWords] = useState(keptSearch?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
+  const { search, clearSearch } = useSearch(keptSearch?.words ?? "");
   const [filters, setFilters] = useState<Filters>(keptSearch?.filters ?? {});
   const [stats, setStats] = useState<Stats | null>(null);
-  const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
+  const [restores, setRestores] = useState(0); // goes up when a draft is put back after sign-in, so Add your profile opens with it
 
   const pendingWork = useRef<PendingWork>(null);
-  const uploadRun = useRef(0);
-  const profileSaves = useRef(0); // each save of the profile, so only the latest one's failure rolls it back
+  const uploadRun = useRef(0); // only the latest upload counts
+  const profileSaves = useRef(0); // only the latest save counts
 
   const token = session?.access_token ?? null;
   const userId = session?.user.id ?? null;
   const signedIn = !!session;
   const ready = !!session && !!savedProfile?.profile;
-  const readyToken = ready ? token : null; // signed in with a confirmed profile: the tabs list the user's matches
+  const readyToken = ready ? token : null; // signed in with a profile: the tabs list their matches
   const hasProfile = !!session && (!!savedProfile?.profile || reviewing);
   const userMetadata = session?.user.user_metadata;
   const name = (userMetadata?.full_name as string | undefined) ?? (userMetadata?.name as string | undefined) ?? "";
@@ -279,66 +273,61 @@ function App() {
     );
   }, [menuOpen]);
 
-  // Signing in or out swaps the button the menu hangs from.
+  // signing in or out closes the menu, because the button it hangs from changes
   useEffect(() => setMenuOpen(false), [signedIn]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 4 · hero art
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
-  // cinematic intro (info/helpers/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
-  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
+  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // how far up the climber walks: further once they have a profile
   const hero = useRef<HTMLElement>(null);
   const climbNow = useRef(climb);
   climbNow.current = climb;
-  const viewNow = useRef(view);
-  viewNow.current = view;
 
-  // A press on a main button sends a soft ripple out from where it was touched; with a fine pointer, the artwork drifts a
-  // few pixels towards it.
+  // a press on a main button ripples, and the art drifts a little towards the mouse
   useEffect(() => followPointer(hero.current!), []);
 
-  useEffect(() => playHero(hero.current!, view, climbNow, viewNow), [view]);
+  // the page's art plays each time they open it
+  useEffect(() => playHero(hero.current!, view, climbNow, viewTo), [view]);
 
-  // The profile was confirmed while the page was open: the climber steps to the new point.
+  // saving a profile moves the climber up
   useEffect(() => {
     if (view === "profile") placeClimber(hero.current!, climb, false);
   }, [climb, view]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 6 · session
+  // 5 · session
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // The signed-in session, if any. A visitor with nothing stored is known to be signed out at once, without loading the
-  // Supabase client; it loads when a session may exist, or when one appears from signing in on another tab.
+  // keeps them signed in after a refresh, and signs this tab in when they sign in on another
   useEffect(() => followSession(setSession, () => setAuthReady(true), setAccountError), []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 7 · toasts
+  // 6 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const { toast, showToast } = useToast();
 
-  // Signed in with a confirmed profile: the cards offer Tailor.
+  // signed in with a profile, each card has a Tailor button
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 8 · stats, preload, page title
+  // 7 · stats, preload, page title
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // the live job count
   useEffect(() => {
     request<Stats>("/stats").then(setStats, () => setStats(null));
   }, []);
 
+  // downloads the other pages once this one has settled
   useEffect(() => {
-    const timer = setTimeout(() => {
-      if ("requestIdleCallback" in window) requestIdleCallback(preloadPages);
-      else preloadPages();
-    }, 4000);
+    const timer = setTimeout(preloadPages, 4000);
     return () => clearTimeout(timer);
   }, []);
 
+  // the browser tab's title
   useEffect(() => {
     const page = {
       jobs: "Jobs",
@@ -350,39 +339,22 @@ function App() {
   }, [view, hasProfile, accountLoaded]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 9 · jobs tab, search, filters
+  // 8 · jobs tab, search, filters
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // with a profile they start on Yours, without one on More roles; a tab clicked while loading is kept
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
     if (tabFor !== null || tab === "yours") setTab(ready ? "yours" : "more");
   }
 
-  // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
-  const search = useMemo(
-    () => ({
-      query,
-      words: searchWords,
-      setQuery: (text: string) => {
-        setQueryText(text);
-        if (!text.trim()) setSearchWords("");
-      },
-      runNow: () => setSearchWords(query.trim()),
-      clear: () => {
-        setQueryText("");
-        setSearchWords("");
-      },
-    }),
-    [query, searchWords],
-  );
-
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 10 · job lists
+  // 9 · job lists
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Each tab's list is held. A new tab, filter or search, or coming back to Jobs, reads it from the server again.
+  // each tab's jobs are kept, so switching tabs shows them at once while they load again
   const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
-  const listsKey = `${listOwner}|${JSON.stringify(filters)}|${searchWords}`;
+  const listsKey = `${listOwner}|${JSON.stringify(filters)}|${search.words}`;
   const listKey = `${listsKey}|${tab}`;
   const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({});
   const list = lists[tab] ?? unloadedList;
@@ -393,29 +365,32 @@ function App() {
   const [matchCounts, setMatchCounts] = useState<MatchCounts | null>(null);
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
-  const loadRun = useRef(0); // only the latest load is shown
-  const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: searchWords, list };
+  const loadRun = useRef(0); // only the latest load counts
+  const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: search.words, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
-  const saveQueues = useRef(new Map<string, Promise<SaveResult>>()); // each job's Apply and Move back requests, in order
-  const flyingJobs = useRef(new Set<string>());
-  const movesMade = useRef(0);
+  const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order
+  const flyingJobs = useRef(new Set<string>()); // jobs whose card is mid-animation
+  const movesMade = useRef(0); // goes up with every move, so a list read before it isn't shown
+  const tabScroll = useRef<Partial<Record<Tab, number>>>({}); // how far down each tab was left
 
+  // a new search, filter or user clears every tab's jobs and scroll position
   const [heldKey, setHeldKey] = useState(listsKey);
   if (heldKey !== listsKey) {
     setHeldKey(listsKey);
     setLists({});
     setMatchCounts(null);
     setFeedTotal(null);
+    tabScroll.current = {};
   }
 
-  // Waits until every Apply and Move back has been saved and no card is flying.
+  // waits until every Apply and Move back is saved and no card is flying
   const movesSettled = useCallback(async () => {
     await Promise.all(saveQueues.current.values());
     while (flyingJobs.current.size) await wait(100);
   }, []);
 
-  // Loads the list on screen: its first page, or the one after the cursor. The rows already shown stay up meanwhile.
+  // loads the tab's first jobs, or the next ones down; the jobs already showing stay up meanwhile
   const loadList = useCallback(
     async (cursor: string | null): Promise<boolean> => {
       const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
@@ -426,7 +401,7 @@ function App() {
       try {
         let page = null as ListPage | null;
         let moves = 0;
-        // A refresh reads as many rows as are on screen. A job moved meanwhile starts it again.
+        // a refresh reads as many jobs as are showing, and starts again if one is moved meanwhile
         while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
           await movesSettled();
           if (replaced()) return true;
@@ -456,6 +431,7 @@ function App() {
 
   const onJobs = view === "jobs";
   const countShown = onJobs || view === "how";
+  // loads the jobs when they open Jobs or change tab, search or filters
   useEffect(() => {
     if (!accountLoaded || !onJobs) return;
     if (!listContext.current.list.loaded) {
@@ -466,10 +442,7 @@ function App() {
     return () => clearTimeout(timer);
   }, [accountLoaded, onJobs, listKey, loadList]);
 
-  const tabScroll = useRef<Partial<Record<Tab, number>>>({});
-  useEffect(() => {
-    tabScroll.current = {};
-  }, [listsKey]);
+  // each tab goes back to where they'd scrolled to
   const changeTab = useCallback((next: Tab) => {
     const tabsTop = window.scrollY + (document.querySelector(".tabs")?.getBoundingClientRect().top ?? 0);
     const from = window.scrollY;
@@ -480,19 +453,17 @@ function App() {
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 11 · matches loading
+  // 10 · matches loading
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Whether the user's matches are being prepared, asked apart from the lists, so a new tab, filter or search doesn't
-  // touch it. It's kept as the user they're being prepared for, so another's isn't shown.
+  // after they save a profile, a banner says their matches are being found
   const [matchesLoadingFor, setMatchesLoadingFor] = useState<string | null>(null);
-  const [matchesLoadingAsk, setMatchesLoadingAsk] = useState(0); // one more asks again now, and drops the answer on its way
-  const matchesLoading = !!readyToken && matchesLoadingFor !== null && matchesLoadingFor === userId;
+  const [matchesLoadingAsk, setMatchesLoadingAsk] = useState(0); // goes up to ask the server again now
+  const matchesLoading = !!readyToken && matchesLoadingFor === userId;
   const wereMatchesLoading = useRef(matchesLoading);
   wereMatchesLoading.current = matchesLoading;
 
-  // Asked when Jobs opens, then every few seconds until they're ready. Then the list loads again before the banner says
-  // so, so its rows and counts are the new ones, and How's count of matches loads too.
+  // asks the server every 3 seconds until their matches are ready, then shows them with confetti
   useEffect(() => {
     if (!accountLoaded || !countShown || !readyToken) return;
     let stopped = false;
@@ -517,7 +488,6 @@ function App() {
           () => undefined,
         );
       }
-      // An ask that failed is tried again only while they were being prepared.
       if (now ? now.loading : wereMatchesLoading.current) timer = setTimeout(() => void ask(), 3000);
     };
     void ask();
@@ -528,28 +498,29 @@ function App() {
   }, [accountLoaded, onJobs, countShown, readyToken, userId, matchesLoadingAsk, loadList]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 12 · tab counts, moving jobs
+  // 11 · tab counts, moving jobs
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
+  // the number on each tab; the last ones stay up until new ones arrive
   const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
     if (listOwner !== "v") return matchCounts ?? lastCounts.current;
-    const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, searchWords);
+    const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
     const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
     let more = lastCounts.current?.more ?? 0;
     if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
     else if (feedTotal !== null) more = Math.max(0, feedTotal - applied);
     return { yours: 0, more, applied };
-  }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied, lists.more]);
+  }, [listOwner, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
 
+  // Try again on a list that didn't load
   const retry = useCallback(() => {
     void loadList(list.items.length ? list.nextCursor : null);
     setMatchesLoadingAsk((n) => n + 1);
   }, [list, loadList]);
 
-  // Moves a job from one tab's list to another's, if it passes the search and filters there, and the counts follow.
+  // moves a job from one tab to another on screen, with the counts
   const moveJob = useCallback(
     (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
       const { who, words, filters: on } = listContext.current;
@@ -570,39 +541,27 @@ function App() {
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 13 · apply, move back
+  // 12 · apply, move back
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
-  // moved the job since, the job goes back where it was and the toast says why.
-  const moveVersions = useRef(new Map<string, number>()); // each job's latest move
+  const moveVersions = useRef(new Map<string, number>()); // each job's latest move: only that one can be undone
 
+  // saves an Apply or Move back behind the scenes, one at a time per job; gives back the error, if any
   const saveApplied = useCallback(
-    (job: Job, applied: boolean): Promise<SaveResult> => {
+    async (job: Job, applied: boolean): Promise<string | null> => {
       movesMade.current++;
       if (!readyToken) {
-        const saved = saveClick(job, applied);
-        return Promise.resolve(saved ? { ok: true } : { ok: false, error: "Your browser didn’t let us save this job to Applied." });
+        return saveClick(job, applied) ? null : "Your browser didn’t let us save this job to Applied.";
       }
-      const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
-      const queued = before
-        .then(() => freshToken(userId, readyToken))
-        .then((auth) => request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, auth, applied ? "POST" : "DELETE"))
-        .then(
-          (): SaveResult => ({ ok: true }),
-          (err: unknown): SaveResult => ({ ok: false, error: errorMessage(err) }),
-        );
-      saveQueues.current.set(job.jobId, queued);
-      void queued.then(() => {
-        if (saveQueues.current.get(job.jobId) === queued) saveQueues.current.delete(job.jobId);
+      return inOrder(saveQueues.current, job.jobId, async () => {
+        const auth = await freshToken(userId, readyToken);
+        await request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, auth, applied ? "POST" : "DELETE");
       });
-      return queued;
     },
     [userId, readyToken],
   );
 
-  // A request failed: the job goes from the tab it was moved to (went) back to the one it came from (back), unless it
-  // has been moved again since. A card on screen flies to its old tab; a card coming back glides in from where it went.
+  // when saving fails, the job goes back to the tab it came from and a toast says why
   const rollBack = useCallback(
     async (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
@@ -624,11 +583,12 @@ function App() {
     [moveJob, showToast],
   );
 
+  // Apply: the card flies to the Applied tab
   const moveToApplied = useCallback(
     async (job: Job) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
-      const appliedAt = isoNow();
+      const appliedAt = new Date().toISOString();
       flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
       await wait(150);
@@ -639,14 +599,13 @@ function App() {
       closeUp(() => moveJob(job, from, "applied", appliedAt));
       bumpCount("applied");
       showToast(`${openedText(job)}. Saved to Applied.`);
-      const result = await saving;
-      if (!result.ok) await rollBack(job, version, result.error, "applied", from);
+      const error = await saving;
+      if (error) await rollBack(job, version, error, "applied", from);
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
 
-  // Runs in Apply's click (or middle click): the link opens the job's page whatever happens here. On Applied it only
-  // opens the page again.
+  // clicking Apply opens the job's own page and moves the job; on the Applied tab it only opens the page
   const applyToJob = useCallback(
     (job: Job) => {
       if (tab === "applied") {
@@ -659,7 +618,7 @@ function App() {
     [tab, moveToApplied, showToast],
   );
 
-  // Move back: the card slides out of Applied to Yours when it has a score, or More roles when it doesn't.
+  // Move back: the card slides out of Applied, to Yours if it has a score or More roles if it doesn't
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
   const moveBack = useCallback(
     async (job: Job, appliedAt: string | null) => {
@@ -674,16 +633,17 @@ function App() {
       setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId)));
       closeUp(() => moveJob(job, "applied", to));
       showToast("Moved back to your jobs.");
-      const result = await saving;
-      if (!result.ok) await rollBack(job, version, result.error, to, "applied", appliedAt ?? isoNow());
+      const error = await saving;
+      if (error) await rollBack(job, version, error, to, "applied", appliedAt ?? new Date().toISOString());
     },
     [tab, saveApplied, moveJob, showToast, rollBack],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 14 · account: load, sign out, refresh
+  // 13 · account: load, sign out, refresh
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // signing out clears everything that was theirs
   const resetSignedOut = useCallback(() => {
     uploadRun.current++;
     profileSaves.current++;
@@ -695,12 +655,11 @@ function App() {
     setReviewing(false);
     setDraftState(EMPTY_PROFILE);
     setSavedDraft(EMPTY_PROFILE);
-    setQueryText("");
-    setSearchWords("");
+    clearSearch();
     setFilters({});
-  }, []);
+  }, [clearSearch]);
 
-  // Signed in: loads the profile, or the newest parsed resume to review.
+  // once signed in, loads their profile, or the resume they still have to review
   const accountLoadedFor = useRef<string | null>(null);
   const wasSignedIn = useRef(hasStoredSession());
   useEffect(() => {
@@ -751,12 +710,14 @@ function App() {
     };
   }, [authReady, userId, token, accountAsk, resetSignedOut, showToast]);
 
+  // keeps unsaved profile changes through a refresh
   useEffect(() => {
     if (!accountLoaded || accountLoadedFor.current !== userId) return;
     const unsaved = reviewing || draftChanged(draft, savedDraft);
     keepDraft(unsaved ? { userId, draft, reviewing } : null);
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
+  // shows the newest saved profile, without touching anything they're part way through typing
   const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing });
   profileNow.current = { savedProfile, draft, savedDraft, reviewing };
   const takeProfile = useCallback((saved: SavedProfile) => {
@@ -768,6 +729,7 @@ function App() {
     const changed = draftChanged(fromProfile, now.savedDraft) && !draftChanged(now.draft, now.savedDraft);
     if (!now.reviewing && (!now.savedProfile?.profile || changed)) setDraftState(fromProfile);
   }, []);
+  // reads their profile again, unless they're saving it or moving a job
   const refreshProfile = useCallback(async () => {
     if (!accountLoadedFor.current) return;
     const { data, error } = await (await loadSupabase()).auth.getSession();
@@ -785,25 +747,27 @@ function App() {
     if (sameUser && profileSaves.current === saves && movesMade.current === moves) takeProfile(saved);
   }, [takeProfile, movesSettled]);
 
-  // Back on the tab, the profile is read again; after half an hour away, so is the list.
+  // coming back to the browser tab refreshes their profile; after half an hour away, the jobs too
   useEffect(() => {
     const refreshAll = async () => {
       await refreshProfile();
       await movesSettled();
-      if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
+      if (viewTo.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
     };
     return watchAway(refreshAll, () => void refreshProfile().catch(() => undefined));
   }, [loadList, refreshProfile, movesSettled]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 15 · modal open, close
+  // 14 · modal open, close
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // opens a modal, or swaps the one that's open
   const openModal = useCallback((next: Modal) => {
     setModalClosing(false);
     setModal(next);
   }, []);
 
+  // fades the modal out, then does what comes next
   const closeModal = useCallback(async (after?: () => void) => {
     uploadRun.current++;
     setModalClosing(true);
@@ -815,20 +779,17 @@ function App() {
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 16 · resume upload
+  // 15 · resume upload
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // uploads the resume, waits while it's read, then opens it to review; no file means one is already being read
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
       const replaced = () => run !== uploadRun.current;
       openModal({ kind: "parsing" });
       try {
-        if (file) {
-          const form = new FormData();
-          form.append("file", file);
-          await request("/resume", accessToken, "POST", form);
-        }
+        if (file) await uploadResume(file, accessToken);
         const read = await waitForResume(accessToken, replaced);
         if (!read) return;
         const parsed = read.status === "failed" ? null : read.profile;
@@ -849,6 +810,7 @@ function App() {
     [openModal, closeModal, showToast, go],
   );
 
+  // they chose a resume: it uploads, or waits while they sign in
   const onFile = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
@@ -871,13 +833,12 @@ function App() {
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 17 · save profile
+  // 16 · save profile
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Once the profile is saved and its matches queued to be prepared, Jobs opens on Yours and every list loads again, saying
-  // the matches are being prepared. If the save fails, the profile page stays with the draft to save again.
-  const submitting = useRef(false);
+  const submitting = useRef(false); // stops a double click saving twice
   const [saving, setSaving] = useState(false);
+  // saves the profile and opens Yours; if saving fails, they stay on the profile with their changes
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
       const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
@@ -918,7 +879,7 @@ function App() {
         submitting.current = false;
         setSaving(false);
       }
-      if (run !== profileSaves.current) return; // a newer save is on its way
+      if (run !== profileSaves.current) return;
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setSavedDraft(confirmed);
@@ -927,19 +888,18 @@ function App() {
         setMatchesLoadingFor(userId);
         setMatchesLoadingAsk((n) => n + 1);
         setTab("yours");
-        setQueryText("");
-        setSearchWords("");
+        clearSearch();
       });
       void loadList(null);
     },
-    [token, userId, draft, openModal, go, loadList, showToast, takeProfile],
+    [token, userId, draft, openModal, go, loadList, showToast, takeProfile, clearSearch],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 18 · sign in with Google
+  // 17 · sign in with Google
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Signing in in another tab reaches this tab as a session change.
+  // they signed in on another tab: the sign-in modal closes here, and what they were doing carries on
   useEffect(() => {
     if (!session || modal?.kind !== "signin" || modal.busy) return;
     if (!accountLoaded || accountLoadedFor.current !== session.user.id) return;
@@ -959,15 +919,13 @@ function App() {
       go(basics ? "profile" : "jobs");
       showToast(`Signed in as ${session.user.email}.`);
     });
-    // It reads the pending work at the moment the account has loaded.
+    // the rest is read as it is at the moment they sign in
   }, [session, modal, accountLoaded]);
 
+  // changes the sign-in modal's button or error, if it's open
   const updateSignIn = useCallback((patch: Partial<SignInState>) => setModal((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
 
-  // Back from Google, or from its page with the browser's Back button: the visitor is put back where
-  // they were, with their draft. Signed in, the upload or the profile they were saving carries on; if not, sign-in
-  // opens again, saying what went wrong, to try again. Log in with no profile, or a resume they've uploaded for one,
-  // sends them to Create profile.
+  // back from Google: they're where they left off, and their resume or profile carries on; if it failed, sign-in says why
   const returnChecked = useRef(false);
   useEffect(() => {
     if (!accountLoaded || returnChecked.current) return;
@@ -1009,10 +967,9 @@ function App() {
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
       else if (work?.kind === "basics") void submitProfile("create", session.access_token, work.draft);
     })();
-    // Runs once, when the first load is done; it reads the page's state at that moment.
   }, [accountLoaded]);
 
-  // Back from the provider's page out of the browser's page cache: the buttons work again, and nothing waits for a return.
+  // back from Google with the Back button: the sign-in button works again
   useEffect(
     () =>
       listen<PageTransitionEvent>(window, "pageshow", (event) => {
@@ -1023,10 +980,10 @@ function App() {
     [updateSignIn],
   );
 
-  // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when they're back.
+  // Continue with Google: saves what they were doing first, so it can carry on when they're back
   const continueWithGoogle = async () => {
     updateSignIn({ busy: true, error: "" });
-    await saveSignInReturn(pendingWork.current, searchWords, filters);
+    await saveSignInReturn(pendingWork.current, search.words, filters);
     try {
       await goToGoogle();
     } catch {
@@ -1036,13 +993,13 @@ function App() {
   };
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 19 · infinite scroll
+  // 18 · infinite scroll
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // While the user's matches are being prepared, Yours keeps the rows it has until it has loaded again, so the list never
-  // blinks back to the skeleton.
+  // while their matches are being found, Yours keeps the jobs it's showing
   const matchingHere = matchesLoading && tab === "yours";
 
+  // more jobs load as they get near the bottom
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1051,22 +1008,25 @@ function App() {
   }, [canLoadMore, view, list.nextCursor, loadList]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 20 · seen jobs tracking
+  // 19 · seen jobs tracking
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // The top 20 of Yours count as seen once they've been on screen, so the user's matches can learn from them.
+  // notes which of their top 20 matches they've looked at, so their matches can improve
   const topIds = list.items.slice(0, 20).map((item) => item.jobId);
   const forgetSeenJobs = useSeenJobs(readyToken, onJobs && tab === "yours", topIds);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 21 · profile save bar
+  // 20 · profile save bar
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // typing in the profile changes the draft and clears the error
   const setDraft = useCallback((patch: Partial<ConfirmedProfile>) => {
     setDraftState((d) => ({ ...d, ...patch }));
     setFormError("");
   }, []);
+  // Try again when their account didn't load
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
+  // the bar at the bottom of the profile: check a new resume, or save changes
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
   const discard = () => {
@@ -1077,9 +1037,10 @@ function App() {
   };
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 22 · menu items
+  // 21 · menu items
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // what's in the avatar menu, signed in or not
   const menuItems = signedIn
     ? [
         { label: "Your profile", icon: ProfileIcon, run: () => go("profile") },
@@ -1108,6 +1069,7 @@ function App() {
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
       ];
+  // the header and footer links and buttons
   const linkTo = (page: View) => ({
     href: `#${page}`,
     onClick: (event: MouseEvent) => {
@@ -1128,7 +1090,7 @@ function App() {
   };
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 23 · render
+  // 22 · render
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   return (

@@ -1,3 +1,4 @@
+import { useCallback, useMemo, useState } from "react";
 import { request } from "../../../api/client";
 import { isMatch, type EmploymentType, type Job, type Match, type MatchCounts, type Tab, type WorkMode } from "../../../api/jobs";
 import { readClicks } from "../../auth/helpers/storage";
@@ -163,4 +164,28 @@ export function withJob(list: JobList, tab: Tab, job: Job, appliedAt?: string): 
 export function openedText(job: Job): string {
   const company = job.company?.trim();
   return company ? `Opened ${company}’s job page` : "Opened the job’s page";
+}
+
+// The search box. The search runs when they press Enter; emptying the box shows every job again.
+export function useSearch(first: string) {
+  const [query, setQueryText] = useState(first);
+  const [words, setWords] = useState(first); // the words searched for: what's in the box once they press Enter
+  const clearSearch = useCallback(() => {
+    setQueryText("");
+    setWords("");
+  }, []);
+  const search = useMemo(
+    () => ({
+      query,
+      words,
+      setQuery: (text: string) => {
+        setQueryText(text);
+        if (!text.trim()) setWords("");
+      },
+      runNow: () => setWords(query.trim()),
+      clear: clearSearch,
+    }),
+    [query, words, clearSearch],
+  );
+  return { search, clearSearch };
 }

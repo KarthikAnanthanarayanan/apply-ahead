@@ -71,6 +71,12 @@ export interface ResumeStatus {
   profile: ResumeProfile | null; // null until it's ready
 }
 
+export async function uploadResume(file: File, token: string): Promise<void> {
+  const form = new FormData();
+  form.append("file", file);
+  await request("/resume", token, "POST", form);
+}
+
 export async function fetchLatestResume(token: string): Promise<ResumeStatus | null> {
   try {
     return await request<ResumeStatus>("/resume", token);

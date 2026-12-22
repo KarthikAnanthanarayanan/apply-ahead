@@ -1,4 +1,3 @@
-
 export function siteUrlFrom(configuredUrl: string | undefined): string | null {
   const trimmed = configuredUrl?.trim().replace(/\/+$/, "");
   if (!trimmed) return null;

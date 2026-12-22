@@ -146,7 +146,7 @@ function readDate(text: string): string {
 
 const KEPT_DRAFT_KEY = "draft";
 
-// state for profile page whether we want to save a profile and if user reviewed it (second + iteration to submit it) or not
+// half-filled profile kept in the browser: whose it is, and whether they're on the review step
 interface KeptDraft {
   userId: string | null;
   draft: ConfirmedProfile;

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { request } from "../../../api/client";
+import { errorMessage, request } from "../../../api/client";
 import { readStored, writeStored } from "../../auth/helpers/storage";
 
 export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -200,6 +200,23 @@ export function whenNear(el: Element, run: () => void): () => void {
   });
   observer.observe(el);
   return () => observer.disconnect();
+}
+
+// Runs one job's requests one after another. Gives back what went wrong, or null.
+export function inOrder(queues: Map<string, Promise<string | null>>, jobId: string, run: () => Promise<void>): Promise<string | null> {
+  const queued = (queues.get(jobId) ?? Promise.resolve()).then(run).then(() => null, errorMessage);
+  queues.set(jobId, queued);
+  void queued.then(() => {
+    if (queues.get(jobId) === queued) queues.delete(jobId);
+  });
+  return queued;
+}
+
+// Numbers each move of a job, so an old move that fails late can't undo a newer one.
+export function nextVersion(versions: Map<string, number>, jobId: string): number {
+  const version = (versions.get(jobId) ?? 0) + 1;
+  versions.set(jobId, version);
+  return version;
 }
 
 // One toast at a time: it stays 4 seconds, then fades out before it goes.
