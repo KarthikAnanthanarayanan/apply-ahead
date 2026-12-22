@@ -93,6 +93,43 @@ describe("signInReturn", () => {
     expect(searchBeforeSignIn()).toBeNull();
   });
 
+  it("gives back the resume in a browser that only keeps its bytes", async () => {
+    const kept = new Map<string, unknown>();
+    const answer = (work: () => unknown) => {
+      const request = { result: undefined as unknown, error: null as unknown, onsuccess: () => {}, onerror: () => {}, transaction: null };
+      setTimeout(() => {
+        try {
+          request.result = work();
+          request.onsuccess();
+        } catch (error) {
+          request.error = error;
+          request.onerror();
+        }
+      });
+      return request;
+    };
+    const store = {
+      get: (key: string) => answer(() => kept.get(key)),
+      delete: (key: string) => answer(() => kept.delete(key)),
+      put: (value: unknown, key: string) =>
+        answer(() => {
+          if (value instanceof File) throw new Error("this browser can't keep files");
+          kept.set(key, value);
+        }),
+    };
+    vi.stubGlobal("indexedDB", { open: () => answer(() => ({ transaction: () => ({ objectStore: () => store }), close: () => {} })) });
+    try {
+      await saveSignInReturn({ kind: "file", file: new File(["%PDF words"], "cv.pdf", { type: "application/pdf" }) }, "", {});
+      const back = await takeSignInReturn();
+      const file = back?.kind === "file" ? back.file : null;
+      expect(file).toMatchObject({ name: "cv.pdf", type: "application/pdf", size: 10 });
+      expect(await file!.text()).toBe("%PDF words");
+      expect(kept.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("still saves the return when the resume can't be kept", async () => {
     // jsdom has no IndexedDB, like a browser that refuses it
     await saveSignInReturn({ kind: "file", file: new File(["%PDF"], "cv.pdf") }, "", {});

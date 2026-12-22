@@ -149,9 +149,15 @@ type SignInReturn = { kind: "file"; file: File | null } | { kind: "basics"; draf
 const KEY = "signInReturn"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
 const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
 
+type KeptResume = { bytes: ArrayBuffer; name: string; type: string };
+
 // save draft (basics) OR resume
 export async function saveSignInReturn(work: PendingWork, words: string, filters: Filters): Promise<void> {
-  if (work?.kind === "file") await withStore("readwrite", (store) => store.put(work.file, RESUME)).catch(() => {});
+  if (work?.kind === "file") {
+    const { name, type } = work.file;
+    const bytes = await work.file.arrayBuffer().catch(() => null);
+    if (bytes) await withStore("readwrite", (store) => store.put({ bytes, name, type }, RESUME)).catch(() => {});
+  }
   const pending = work?.kind === "file" ? { kind: "file" } : (work ?? { kind: "login" });
   writeStored("session", KEY, JSON.stringify({ ...pending, words, filters }));
 }
@@ -165,7 +171,8 @@ export async function takeSignInReturn(): Promise<SignInReturn | null> {
   const saved = readStored<SignInReturn>("session", KEY);
   writeStored("session", KEY, null);
 
-  const file = await withStore<File | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
+  const kept = await withStore<KeptResume | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
+  const file = kept && new File([kept.bytes], kept.name, { type: kept.type });
   await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
   return saved?.kind === "file" ? { kind: "file", file: file ?? null } : saved;
 }
