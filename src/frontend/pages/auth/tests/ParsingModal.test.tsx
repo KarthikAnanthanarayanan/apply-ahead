@@ -3,41 +3,46 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ParsingModal } from "../components/ParsingModal";
 
 const HYPE_MS = 3200;
+const STEP_MS = 650;
 
 afterEach(() => vi.useRealTimers());
 
-const state = { kind: "parsing" as const, step: 1 };
 const hype = (container: HTMLElement) => container.querySelector(".hype")!;
 
 describe("ParsingModal", () => {
   it("rotates the motivating lines above the steps, one at a time, for as long as it's open", () => {
     vi.useFakeTimers();
-    const { container } = render(<ParsingModal state={state} employers={1132} />);
-    const lines = ["This is LinkedIn on steroids.", "Finding the best jobs you’d never have seen."];
-    expect(hype(container).nextElementSibling?.className).toBe("progress"); // above the progress bar and the steps
+    const { container } = render(<ParsingModal />);
+    const lines = [
+      "This is LinkedIn on steroids.",
+      "Finding the best jobs you’d never have seen.",
+      "Pulled from startups, big companies and everyone in between.",
+    ];
+    expect(hype(container).nextElementSibling?.className).toBe("progress");
     expect(hype(container).querySelectorAll(".hype-t")).toHaveLength(1);
     expect(hype(container).textContent).toBe(lines[0]);
     const first = hype(container).querySelector(".hype-t");
     act(() => vi.advanceTimersByTime(HYPE_MS));
     expect(hype(container).textContent).toBe(lines[1]);
-    expect(hype(container).querySelector(".hype-t")).not.toBe(first); // a new line, so it rises in afresh
-    act(() => vi.advanceTimersByTime(HYPE_MS * 2));
-    expect(hype(container).textContent).toBe("Reading 1,132 career sites so you don’t have to.");
+    expect(hype(container).querySelector(".hype-t")).not.toBe(first);
     act(() => vi.advanceTimersByTime(HYPE_MS));
-    expect(hype(container).textContent).toBe(lines[0]); // and round again while the resume is still being read
+    expect(hype(container).textContent).toBe(lines[2]);
+    act(() => vi.advanceTimersByTime(HYPE_MS));
+    expect(hype(container).textContent).toBe(lines[0]);
   });
 
-  it("leaves out the career sites line until their count is known", () => {
+  it("moves through the steps on its own and stops on the last one", () => {
     vi.useFakeTimers();
-    const { container } = render(<ParsingModal state={state} employers={null} />);
-    act(() => vi.advanceTimersByTime(HYPE_MS * 3));
-    expect(container.querySelector(".hype")!.textContent).toBe("This is LinkedIn on steroids.");
-  });
-
-  it("still shows the steps and the progress", () => {
-    const { container } = render(<ParsingModal state={state} employers={null} />);
+    const { container } = render(<ParsingModal />);
+    const progress = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow");
     expect(container.querySelectorAll(".msteps li")).toHaveLength(4);
-    expect(container.querySelector(".msteps li.done")?.textContent).toBe("Reading your resume, done");
-    expect(container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("50");
+    expect(progress()).toBe("25");
+    act(() => vi.advanceTimersByTime(STEP_MS));
+    expect(container.querySelector(".msteps li.done")?.textContent).toBe("Reading every line of your resume, done");
+    expect(progress()).toBe("50");
+    act(() => vi.advanceTimersByTime(STEP_MS * 10));
+    expect(container.querySelectorAll(".msteps li.done")).toHaveLength(3);
+    expect(container.querySelector(".msteps li.cur")?.textContent).toBe("Finding the roles you’d win, in progress");
+    expect(progress()).toBe("100");
   });
 });

@@ -1,34 +1,34 @@
 import { useEffect, useState } from "react";
 import { StarIcon, TickIcon } from "../../jobs/components/Icons";
-import { countFormatter } from "../../jobs/helpers/format";
+import { prefersReducedMotion } from "../../jobs/helpers/reducedMotion";
 
-export interface ParsingState {
-  kind: "parsing";
-  step: number;
-}
-
-export const PARSING_STEPS = [
-  "Reading your resume",
-  "Finding your experience and projects",
-  "Pulling out your skills",
-  "Working out roles that suit you",
+const PARSING_STEPS = [
+  "Reading every line of your resume",
+  "Finding what you’ve built",
+  "Pulling out the skills employers want",
+  "Finding the roles you’d win",
 ];
 
-export function ParsingModal({ state, employers }: { state: ParsingState; employers: number | null }) {
-  const share = (state.step + 1) / PARSING_STEPS.length;
-  // The motivating lines, one at a time rising in above the steps (with reduced motion it simply swaps), round and
-  // round until the resume is read. The last names the real count of career sites, so it waits until that's known.
+export function ParsingModal() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setStep((n) => Math.min(n + 1, PARSING_STEPS.length - 1)), prefersReducedMotion() ? 150 : 650);
+    return () => clearInterval(timer);
+  }, []);
+  const share = (step + 1) / PARSING_STEPS.length;
   const lines = [
     "This is LinkedIn on steroids.",
     "Finding the best jobs you’d never have seen.",
     "Pulled from startups, big companies and everyone in between.",
-    ...(employers ? [`Reading ${countFormatter(employers)} career sites so you don’t have to.`] : []),
   ];
+
+  // counter for whcih line to show
   const [turn, setTurn] = useState(0);
   useEffect(() => {
     const timer = setInterval(() => setTurn((n) => n + 1), 3200); // each line stays this long before the next rises in
     return () => clearInterval(timer);
   }, []);
+
   return (
     <>
       <h2 id="m-h">Reading your resume</h2>
@@ -49,13 +49,13 @@ export function ParsingModal({ state, employers }: { state: ParsingState; employ
         <span style={{ transform: `scaleX(${share.toFixed(3)})` }} />
       </div>
       <ol className="msteps">
-        {PARSING_STEPS.map((step, i) => {
-          const done = state.step > i;
-          const current = state.step === i;
+        {PARSING_STEPS.map((label, i) => {
+          const done = step > i;
+          const current = step === i;
           return (
-            <li key={step} className={done ? "done" : current ? "cur" : ""}>
+            <li key={label} className={done ? "done" : current ? "cur" : ""}>
               <span aria-hidden="true">{done && <TickIcon />}</span>
-              {step}
+              {label}
               <span className="sr">{done ? ", done" : current ? ", in progress" : ""}</span>
             </li>
           );

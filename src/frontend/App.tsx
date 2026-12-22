@@ -23,7 +23,7 @@ import {
   RESUME_ACCEPT,
   type Draft,
 } from "./pages/auth/helpers/draft";
-import { ParsingModal, PARSING_STEPS, type ParsingState } from "./pages/auth/components/ParsingModal";
+import { ParsingModal } from "./pages/auth/components/ParsingModal";
 import {
   currentSession,
   freshToken,
@@ -113,7 +113,7 @@ function PageNotLoaded() {
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 type SignInState = { kind: "signin"; busy: boolean; error: string; fromLogin?: boolean };
-type Modal = ParsingState | SignInState;
+type Modal = { kind: "parsing" } | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
@@ -977,11 +977,7 @@ export default function App() {
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
-      openModal({ kind: "parsing", step: 0 });
-      const ticker = setInterval(
-        () => setModal((d) => (d?.kind === "parsing" && d.step < PARSING_STEPS.length - 1 ? { ...d, step: d.step + 1 } : d)),
-        prefersReducedMotion() ? 150 : 650,
-      );
+      openModal({ kind: "parsing" });
       try {
         if (file) {
           writeStored("session", UPLOAD_KEY, "sending");
@@ -1021,7 +1017,6 @@ export default function App() {
       } catch (err) {
         if (run === uploadRun.current) void closeModal(() => showToast(errorMessage(err)));
       } finally {
-        clearInterval(ticker);
         setTimeout(() => writeStored("session", UPLOAD_KEY, null), 500);
       }
     },
@@ -1690,7 +1685,7 @@ export default function App() {
             }}
           >
             <div id="modal-body">
-              {modal.kind === "parsing" && <ParsingModal state={modal} employers={stats?.employers ?? null} />}
+              {modal.kind === "parsing" && <ParsingModal />}
               {modal.kind === "signin" && (
                 <SignInModal
                   busy={modal.busy}
