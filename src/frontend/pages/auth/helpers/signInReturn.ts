@@ -20,9 +20,8 @@ export async function saveSignInReturn(work: PendingWork): Promise<void> {
 export async function takeSignInReturn(): Promise<SignInReturn | null> {
   const saved = JSON.parse(readStored("session", KEY) ?? "null") as SignInReturn | null;
   writeStored("session", KEY, null);
-  if (saved?.kind !== "file") return saved; // we can just return it as it isn't json
 
   const file = await withStore<File | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
   await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
-  return { kind: "file", file: file ?? null };
+  return saved?.kind === "file" ? { kind: "file", file: file ?? null } : saved;
 }
