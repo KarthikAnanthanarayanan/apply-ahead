@@ -12,5 +12,5 @@ const boss = await startBoss(API_BOSS_OPTIONS);
 
 // 3. START, and stop cleanly on Ctrl+C or a deploy
 const app = createApp(boss, corsOrigins); // every route is listed in app.ts
-const server = serve({ fetch: app.fetch, port });
+const server = serve({ fetch: app.fetch, port, serverOptions: { keepAliveTimeout: 620_000 } });
 stopOnSignals(boss, { before: () => server.close() });
