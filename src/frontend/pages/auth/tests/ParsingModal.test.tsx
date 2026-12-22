@@ -31,18 +31,18 @@ describe("ParsingModal", () => {
     expect(hype(container).textContent).toBe(lines[0]);
   });
 
-  it("moves through the steps on its own and stops on the last one", () => {
+  it("shows the current step on its own and stops on the last one", () => {
     vi.useFakeTimers();
     const { container } = render(<ParsingModal />);
     const progress = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow");
-    expect(container.querySelectorAll(".msteps li")).toHaveLength(4);
+    const step = () => container.querySelector(".progress")?.nextElementSibling?.textContent;
+    expect(step()).toBe("Reading every line of your resume");
     expect(progress()).toBe("25");
     act(() => vi.advanceTimersByTime(STEP_MS));
-    expect(container.querySelector(".msteps li.done")?.textContent).toBe("Reading every line of your resume, done");
+    expect(step()).toBe("Finding what you’ve built");
     expect(progress()).toBe("50");
     act(() => vi.advanceTimersByTime(STEP_MS * 10));
-    expect(container.querySelectorAll(".msteps li.done")).toHaveLength(3);
-    expect(container.querySelector(".msteps li.cur")?.textContent).toBe("Finding the roles you’d win, in progress");
+    expect(step()).toBe("Finding the roles you’d win");
     expect(progress()).toBe("100");
   });
 });

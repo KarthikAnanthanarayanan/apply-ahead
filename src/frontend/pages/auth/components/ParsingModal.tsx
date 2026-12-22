@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { StarIcon, TickIcon } from "../../jobs/components/Icons";
+import { StarIcon } from "../../jobs/components/Icons";
 
 const PARSING_STEPS = [
   "Reading every line of your resume",
@@ -48,19 +48,7 @@ export function ParsingModal() {
       >
         <span style={{ transform: `scaleX(${share.toFixed(3)})` }} />
       </div>
-      <ol className="msteps">
-        {PARSING_STEPS.map((label, i) => {
-          const done = stepIndex > i;
-          const current = stepIndex === i;
-          return (
-            <li key={label} className={done ? "done" : current ? "cur" : ""}>
-              <span aria-hidden="true">{done && <TickIcon />}</span>
-              {label}
-              <span className="sr">{done ? ", done" : current ? ", in progress" : ""}</span>
-            </li>
-          );
-        })}
-      </ol>
+      <p>{PARSING_STEPS[stepIndex]}</p>
     </>
   );
 }
