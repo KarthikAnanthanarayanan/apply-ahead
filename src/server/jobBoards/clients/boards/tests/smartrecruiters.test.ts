@@ -18,7 +18,7 @@ const posting = (id: number, extra: Record<string, unknown> = {}) => ({
   id: String(id),
   name: "Farm Manager",
   company: { identifier: "AuroraDairies", name: "Aurora Dairies Management" },
-  releasedDate: "2026-11-16T22:24:02.346Z",
+  releasedDate: "2027-11-16T22:24:02.346Z",
   location: { city: "Deloraine", region: "TAS", country: "au", remote: false, fullLocation: "Deloraine, TAS, Australia" },
   ...extra,
 });
@@ -52,7 +52,7 @@ describe("smartrecruiters fetchJobs", () => {
     assert.ok(res.ok);
     const [j] = res.jobs;
     assert.deepEqual([j!.city, j!.state, j!.country, j!.metadata.workMode === "remote"], ["Deloraine", "Tasmania", "Australia", false]);
-    assert.equal(j!.updatedAt, "2026-11-16T22:24:02.346Z");
+    assert.equal(j!.updatedAt, "2027-11-16T22:24:02.346Z");
     assert.equal(j!.applyUrl, "https://jobs.smartrecruiters.com/AuroraDairies/6000000001580775");
     assert.equal(res.companyName, "Aurora Dairies Management");
   });

@@ -29,7 +29,7 @@ function serve(handler: (url: string) => Response): string[] {
 const requisition = (id: number, title: string, location = "Sydney, NSW, Australia") => ({
   Id: String(id),
   Title: title,
-  PostedDate: "2026-12-03",
+  PostedDate: "2027-12-03",
   PrimaryLocation: location,
   PrimaryLocationCountry: location.endsWith("Australia") ? "AU" : "GB",
   WorkplaceType: "Hybrid",
@@ -64,7 +64,7 @@ describe("oracle fetchJobs", () => {
     assert.equal(job.state, "Queensland");
     assert.equal(job.country, "Australia");
     assert.equal(job.applyUrl, "https://ebuu.fa.ap1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/72523");
-    assert.equal(job.metadata.postedAt, "2026-12-03T00:00:00.000Z");
+    assert.equal(job.metadata.postedAt, "2027-12-03T00:00:00.000Z");
     assert.equal(job.metadata.workMode, "hybrid");
     assert.equal(requisitionToJob(requisition(1, "Director", "London, England, United Kingdom"), "ebuu.fa.ap1", "CX")!.country, null);
     assert.equal(requisitionToJob({ ...requisition(1, "x"), Id: "abc" }, "ebuu.fa.ap1", "CX"), null);

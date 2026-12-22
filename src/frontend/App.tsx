@@ -1261,7 +1261,7 @@ function App() {
             Privacy Policy
           </a>
         </nav>
-        <p>© 2026 ApplyAhead</p>
+        <p>© 2027 ApplyAhead</p>
       </footer>
       {/* ── profile save bar ──────────────────────────────────────────────────────────────────────────────────── */}
       {(reviewBar || saveBar) && (

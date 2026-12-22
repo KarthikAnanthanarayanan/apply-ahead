@@ -21,7 +21,7 @@ const saved: ConfirmedProfile = {
     {
       qualification: "Bachelor of Nursing",
       institution: "Western Sydney University",
-      graduation_year: 2026,
+      graduation_year: 2027,
       completed: false,
       grade: "Credit average",
     },
@@ -116,13 +116,13 @@ describe("profile draft", () => {
       suggested_roles: ["a", "b", "c", "d", "e", "f"],
       years_experience: null,
       skills: [],
-      experience: [role("2026-07", null)],
+      experience: [role("2027-07", null)],
       education: [],
       projects: [],
     });
     expect(draft.wanted_roles).toEqual(["a", "b", "c", "d", "e"]);
     expect([draft.contact, draft.achievements, draft.certifications]).toEqual([{}, [], []]);
-    expect(draft.experience[0]).toMatchObject({ start: "Jul 2026", end: "" });
+    expect(draft.experience[0]).toMatchObject({ start: "Jul 2027", end: "" });
   });
 
   it("names the first problem that stops a save", () => {
@@ -132,7 +132,7 @@ describe("profile draft", () => {
       "You can have up to 12 achievements. Remove 1 to save.",
     );
     expect(draftProblem({ ...draft, education: [{ ...draft.education[0]!, graduation_year: 26 }] })).toBe(
-      "Write the graduation year in full, like 2026.",
+      "Write the graduation year in full, like 2027.",
     );
   });
 });
@@ -153,7 +153,7 @@ describe("what the browser saved", () => {
   });
 
   it("keeps the applied jobs that can be read, and fills in what a draft is missing", () => {
-    localStorage.setItem("applyahead:clicked", '[null, {"job":{"jobId":"1"},"at":"2026-12-01"}]');
+    localStorage.setItem("applyahead:clicked", '[null, {"job":{"jobId":"1"},"at":"2027-12-01"}]');
     sessionStorage.setItem("draft", '{"userId":null,"draft":{"wanted_roles":["Nurse"]},"reviewing":false}');
     expect(readClicks().map((click) => click.job.jobId)).toEqual(["1"]);
     expect(keptDraft(null)?.draft).toEqual({ ...EMPTY_PROFILE, wanted_roles: ["Nurse"] });
@@ -183,12 +183,12 @@ describe("education and dates", () => {
   it("shows dates as month and year, and a date it can't read as it is", () => {
     const draft = draftFromProfile({
       ...saved,
-      experience: [role("2026-07", null), role("2019", "2021-12"), role(null, "2026"), role("2021-22", "Summer 2023")],
+      experience: [role("2027-07", null), role("2019", "2021-12"), role(null, "2027"), role("2021-22", "Summer 2023")],
     });
     expect(draft.experience.map((r) => [r.start, r.end])).toEqual([
-      ["Jul 2026", ""],
+      ["Jul 2027", ""],
       ["2019", "Dec 2021"],
-      ["", "2026"],
+      ["", "2027"],
       ["2021-22", "Summer 2023"],
     ]);
   });

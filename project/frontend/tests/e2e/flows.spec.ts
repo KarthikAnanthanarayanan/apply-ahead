@@ -1882,9 +1882,9 @@ test("too many achievements or certifications, or half a year, are refused with 
   await page.locator("#p-ach").fill(lines(12));
   await page.locator("#p-yr").fill("26");
   await save();
-  await expect(toastSaying(page, "Write the graduation year in full, like 2026.")).toBeVisible();
+  await expect(toastSaying(page, "Write the graduation year in full, like 2027.")).toBeVisible();
   expect(sent).toEqual([]);
-  await page.locator("#p-yr").fill("2026");
+  await page.locator("#p-yr").fill("2027");
   await save();
   await expect(page).toHaveURL(/#jobs$/);
 });

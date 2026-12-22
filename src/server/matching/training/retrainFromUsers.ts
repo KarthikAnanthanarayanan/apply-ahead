@@ -55,9 +55,9 @@ export async function retrainFromUsers(
   const stats: { mean: number; sd: number }[] = [];
 
   // [
-  //   { job_id: "j22…", userId: "a1b2…", roleMatch: 0.93, resumeFitVsYourAverage: 0.4,  titleMatch: 0.88, notYourLevel: 0, label: "GOOD", weight: 1,    at: 2026-11-28T09:14:00Z },
-  //   { job_id: "j08…", userId: "c3d4…", roleMatch: 0.71, resumeFitVsYourAverage: -0.6, titleMatch: 0.52, notYourLevel: 1, label: "BAD",  weight: 0.25, at: 2026-11-30T21:30:00Z },
-  //   { job_id: "j63…", userId: "a1b2…", roleMatch: 0.88, resumeFitVsYourAverage: 1.2,  titleMatch: 0.79, notYourLevel: 0, label: "GOOD", weight: 2,    at: 2026-12-03T13:15:00Z },
+  //   { job_id: "j22…", userId: "a1b2…", roleMatch: 0.93, resumeFitVsYourAverage: 0.4,  titleMatch: 0.88, notYourLevel: 0, label: "GOOD", weight: 1,    at: 2027-11-28T09:14:00Z },
+  //   { job_id: "j08…", userId: "c3d4…", roleMatch: 0.71, resumeFitVsYourAverage: -0.6, titleMatch: 0.52, notYourLevel: 1, label: "BAD",  weight: 0.25, at: 2027-11-30T21:30:00Z },
+  //   { job_id: "j63…", userId: "a1b2…", roleMatch: 0.88, resumeFitVsYourAverage: 1.2,  titleMatch: 0.79, notYourLevel: 0, label: "GOOD", weight: 2,    at: 2027-12-03T13:15:00Z },
   //   ...
   // ]
   for (const feature of FEATURES) {

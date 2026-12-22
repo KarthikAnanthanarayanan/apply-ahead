@@ -66,7 +66,7 @@ describe("schedules", () => {
   it("start at a local time that happens exactly once every day, daylight saving changes included", () => {
     for (const cron of Object.values(SCHEDULES)) {
       const [minute, hour] = cron.split(" ").map(Number);
-      const shown = timesShownPerDay(hour!, minute!, SCHEDULE_TIME_ZONE, Date.UTC(2026, 0, 1));
+      const shown = timesShownPerDay(hour!, minute!, SCHEDULE_TIME_ZONE, Date.UTC(2027, 0, 1));
       // The first and last days are only partly covered.
       const wrong = [...shown].slice(1, -1).filter(([, count]) => count !== 1);
       assert.deepEqual(wrong, [], `${cron} is skipped or repeated on these days`);

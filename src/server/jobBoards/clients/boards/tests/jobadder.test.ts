@@ -30,20 +30,20 @@ async function listJobs(...cards: string[]) {
 describe("jobadder job list", () => {
   it("reads each card's job id, title, date and details", async () => {
     const jobs = await listJobs(
-      card(1136391, "Speech Pathologist | Brisbane", "02nd December, 2026", ["Clinical", "Brisbane", "Permanent / Full Time"]),
+      card(1136391, "Speech Pathologist | Brisbane", "02nd December, 2027", ["Clinical", "Brisbane", "Permanent / Full Time"]),
     );
     assert.deepEqual(jobs, [
       {
         id: "1136391",
         title: "Speech Pathologist | Brisbane",
-        date: "2026-12-02T00:00:00.000Z",
+        date: "2027-12-02T00:00:00.000Z",
         details: ["Clinical", "Brisbane", "Permanent / Full Time"],
       },
     ]);
   });
 
   it("decodes the title", async () => {
-    const jobs = await listJobs(card(7, "R&amp;D Lead", "1st May, 2026", []));
+    const jobs = await listJobs(card(7, "R&amp;D Lead", "1st May, 2027", []));
     assert.deepEqual(
       jobs.map((j) => j.title),
       ["R&D Lead"],
@@ -53,11 +53,11 @@ describe("jobadder job list", () => {
 
 describe("jobadder listed dates", () => {
   it("reads the day as listed, and nothing else", async () => {
-    const dates = ["21st November, 2026", "3rd March 2026", "31st February, 2026", "yesterday"];
+    const dates = ["21st November, 2027", "3rd March 2027", "31st February, 2027", "yesterday"];
     const jobs = await listJobs(...dates.map((date, i) => card(i + 1, "Nurse", date, [])));
     assert.deepEqual(
       jobs.map((job) => job.date),
-      ["2026-11-21T00:00:00.000Z", "2026-03-03T00:00:00.000Z", null, null],
+      ["2027-11-21T00:00:00.000Z", "2027-03-03T00:00:00.000Z", null, null],
     );
   });
 });
@@ -67,10 +67,10 @@ describe("jobadder fetchJobs", () => {
     globalThis.fetch = (async () =>
       html(
         page(
-          card(1, "Fitter", "1st May, 2026", ["Trades", "Maintenance", "Melbourne", "Contract"]),
-          card(2, "Accountant", "1st May, 2026", ["Accounting", "Fully Remote, Australia", "Permanent / Full Time"]),
-          card(3, "Carpenter", "1st May, 2026", ["Trades", "Bay of Plenty", "Permanent / Full Time"]),
-          card(4, "Labourer", "1st May, 2026", []),
+          card(1, "Fitter", "1st May, 2027", ["Trades", "Maintenance", "Melbourne", "Contract"]),
+          card(2, "Accountant", "1st May, 2027", ["Accounting", "Fully Remote, Australia", "Permanent / Full Time"]),
+          card(3, "Carpenter", "1st May, 2027", ["Trades", "Bay of Plenty", "Permanent / Full Time"]),
+          card(4, "Labourer", "1st May, 2027", []),
         ),
       )) as typeof fetch;
     const res = await fetchJobs("10107/team-rehab-solutions");
@@ -98,7 +98,7 @@ describe("jobadder fetchJobs", () => {
 describe("jobadder fetchDescription", () => {
   it("is the ad between the job's date and its apply button", async () => {
     globalThis.fetch = (async () =>
-      html(`<p>Short summary</p><h3 style="padding-bottom:3rem;"><sub>02nd December, 2026</sub></h3>
+      html(`<p>Short summary</p><h3 style="padding-bottom:3rem;"><sub>02nd December, 2027</sub></h3>
         <p class="job_snippet"><strong>About the Role</strong><br><ul><li>Therapy</li></ul></p>
         <a href="/10107/team-rehab-solutions/1136391/slug/apply" class="btn theme_btn">Apply For Job</a>`)) as typeof fetch;
     assert.deepEqual(await fetchDescription("10107/team-rehab-solutions", "1136391"), {

@@ -49,13 +49,13 @@ describe("readBlock", () => {
     respond(
       gzipSync(
         [
-          'co,lever,jobs)/acme 2026 {"url": "https://jobs.lever.co/acme"}',
-          'com,teamtailor,bellroy)/jobs 2026 {"url": "https://bellroy.teamtailor.com/jobs"}',
-          'org,other)/x 2026 {"url": "x"}',
+          'co,lever,jobs)/acme 2027 {"url": "https://jobs.lever.co/acme"}',
+          'com,teamtailor,bellroy)/jobs 2027 {"url": "https://bellroy.teamtailor.com/jobs"}',
+          'org,other)/x 2027 {"url": "x"}',
         ].join("\n"),
       ),
     );
-    assert.deepEqual(await readBlock("CC-MAIN-2026-44", block), [
+    assert.deepEqual(await readBlock("CC-MAIN-2027-44", block), [
       { jobBoard: "lever", url: "https://jobs.lever.co/acme" },
       { jobBoard: "teamtailor", url: "https://bellroy.teamtailor.com/jobs" },
     ]);
@@ -64,9 +64,9 @@ describe("readBlock", () => {
 
   it("says a block that isn't valid gzip couldn't be read, instead of throwing", async () => {
     respond(Buffer.from("<html>Slow Down</html>"));
-    assert.equal(await readBlock("CC-MAIN-2026-44", block), null);
-    respond(gzipSync("co,lever,jobs)/acme 2026 {}\n").subarray(0, 12)); // cut short
-    assert.equal(await readBlock("CC-MAIN-2026-44", block), null);
+    assert.equal(await readBlock("CC-MAIN-2027-44", block), null);
+    respond(gzipSync("co,lever,jobs)/acme 2027 {}\n").subarray(0, 12)); // cut short
+    assert.equal(await readBlock("CC-MAIN-2027-44", block), null);
     globalThis.fetch = realFetch;
   });
 });

@@ -13,7 +13,7 @@ What you'll do
 - Build and test services in TypeScript and Go
 - Work with a senior engineer on code reviews
 What we're looking for
-- You must have graduated in 2025 or 2026 with a degree in Computer Science or a related field
+- You must have graduated in 2025 or 2027 with a degree in Computer Science or a related field
 - Applicants must be Australian citizens or permanent residents
 - Experience with Python or Java (desirable)
 We are an equal opportunity employer and consider all applicants without regard to race, national origin or citizenship status.`);
@@ -225,7 +225,7 @@ describe("titleSeniority: student stages in real titles", () => {
     ["Software Developer Internship | Application Development", "intern"],
     ["Summer 2027 Internship - Hydrocarbons", "intern"],
     ["Vacation Program - Canberra", "intern"],
-    ["2026/27 Summer Vacationer Program - Engineering", "intern"],
+    ["2027/27 Summer Vacationer Program - Engineering", "intern"],
     ["Summer Clerk 2027 - Corporate", "intern"],
     ["Winter Clerkship Program 2027", "intern"],
     ["Winter Clerk - Banking & Finance", "intern"],

@@ -126,14 +126,14 @@ export function postedDaysAgo(postedOn: string | null | undefined): string | nul
   return day === null ? null : new Date(day).toISOString();
 }
 
-// English dates as written, day first ("03/04/2026" is 3 April), without "yesterday" or "3 days ago".
+// English dates as written, day first ("03/04/2027" is 3 April), without "yesterday" or "3 days ago".
 const DAY_FIRST_DATES = new chrono.Chrono(chrono.en.configuration.createConfiguration(true, true));
 
 // A date is a short phrase: only the start of a longer text is read, as chrono's casual parsing is quadratic (a 1 MB
 // text takes seconds).
 const MAX_DATE_CHARS = 200;
 
-// The first day in text whose day, month and year are all given ("3 March 2026", "March 3rd, 2026", "03/04/2026"; with
+// The first day in text whose day, month and year are all given ("3 March 2027", "March 3rd, 2027", "03/04/2027"; with
 // relative, also "today", "yesterday" and "3 days ago"), as midnight UTC that day; null when there's none.
 export function statedDay(text: string, relative = false): number | null {
   const found = (relative ? chrono.en.GB : DAY_FIRST_DATES)

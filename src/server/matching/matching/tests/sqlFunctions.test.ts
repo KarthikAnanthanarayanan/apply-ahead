@@ -104,8 +104,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
   it("splits matches into Yours and Applied, keeps applied ones out of Yours, and pages Applied by date", async () => {
     await client.query("savepoint views");
     try {
-      await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.inState, "2026-12-01"]);
-      await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.remote, "2026-12-02"]);
+      await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.inState, "2027-12-01"]);
+      await client.query("update job_matches set applied_at = $3 where user_id = $1 and job_id = $2", [alice, jobs.remote, "2027-12-02"]);
       assert.deepEqual(
         (await list(alice, 10)).map((r) => r.job_id),
         [jobs.unknown],

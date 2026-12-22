@@ -4,7 +4,7 @@ import type { FetchedJob } from "../../clients/common/types.js";
 import { fillDescriptions, australianJobRows, rowsToSave, type Company, type JobRow } from "../ingestJobs.js";
 import { settings } from "../../../../env/server.js";
 
-const NOW = Date.parse("2026-11-29T00:00:00Z");
+const NOW = Date.parse("2027-11-29T00:00:00Z");
 
 function job(overrides: Partial<FetchedJob>): FetchedJob {
   return {
@@ -28,13 +28,13 @@ describe("australianJobRows", () => {
       "company",
       [job({ boardJobId: "1", city: "Sydney", metadata }), job({ boardJobId: "2", city: "Perth", metadata })],
       NOW,
-      new Map([["1", { postedAt: "2026-11-20T00:00:00.000Z" }]]) as never,
+      new Map([["1", { postedAt: "2027-11-20T00:00:00.000Z" }]]) as never,
     );
     assert.deepEqual(
       rows.map((row) => [row.board_job_id, row.work_mode, row.employment_type, row.posted_at]),
       [
-        ["1", "hybrid", "graduate", "2026-11-20T00:00:00.000Z"],
-        ["2", "hybrid", "graduate", "2026-11-29T00:00:00.000Z"], // no date from the board: dated when first stored
+        ["1", "hybrid", "graduate", "2027-11-20T00:00:00.000Z"],
+        ["2", "hybrid", "graduate", "2027-11-29T00:00:00.000Z"], // no date from the board: dated when first stored
       ],
     );
   });

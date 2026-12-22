@@ -74,8 +74,8 @@ describe("webUrlOrNull", () => {
 
 describe("latestDate", () => {
   it("is the latest of the dates that parse, else null", () => {
-    assert.equal(latestDate("2026-11-01T00:00:00Z", "2026-12-03", 1764547200000), "2026-12-03T00:00:00.000Z");
-    assert.equal(latestDate(null, "soon", "2026-12-03"), "2026-12-03T00:00:00.000Z");
+    assert.equal(latestDate("2027-11-01T00:00:00Z", "2027-12-03", 1764547200000), "2027-12-03T00:00:00.000Z");
+    assert.equal(latestDate(null, "soon", "2027-12-03"), "2027-12-03T00:00:00.000Z");
     assert.equal(latestDate(null, undefined, "soon"), null);
   });
 });

@@ -57,7 +57,7 @@ EDUCATION
     qualification: the qualification as named, with its field and any honours ("Bachelor of Computer Science", "Certificate III in Electrotechnology"), never the institution, a year or words like "expected"
     institution: the university, TAFE or college as named ("University of New South Wales", "TAFE NSW"), or null
     graduation_year: the year they finished, or the year they expect to finish if they're still studying, as a number; null if the resume gives neither
-    graduation_month: the month of that date as a number from 1 to 12 when the resume gives one ("expected Nov 2026" is 11), else null
+    graduation_month: the month of that date as a number from 1 to 12 when the resume gives one ("expected Nov 2027" is 11), else null
     completed: false while they're still studying for it as the resume states it, never worked out from today's date: "expected", "current", "in progress", "2024 - present" or a finishing year after today all mean false, and an expected date that has already passed stays false (the resume hasn't said it finished); true only when the resume shows it finished
     grade: the WAM, GPA or grade average as the resume writes it ("WAM 95.40", "GPA 6.5/7", "Distinction average"), or null
     Good, for "Bachelor of Computer Science, UNSW, 2024 - 2027 (expected), WAM 82": {"qualification": "Bachelor of Computer Science", "institution": "UNSW", "graduation_year": 2027, "graduation_month": null, "completed": false, "grade": "WAM 82"}

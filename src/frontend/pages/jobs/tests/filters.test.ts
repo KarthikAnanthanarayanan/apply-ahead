@@ -10,8 +10,8 @@ describe("a visitor's clicks", () => {
   it("are kept on the device in the order saved", () => {
     expect(readClicks()).toEqual([]);
     saveClicks([
-      { job: job({ jobId: "b" }), at: "2026-12-20" },
-      { job: job({}), at: "2026-12-19" },
+      { job: job({ jobId: "b" }), at: "2027-12-20" },
+      { job: job({}), at: "2027-12-19" },
     ]);
     expect(readClicks().map((click) => click.job.jobId)).toEqual(["b", "j"]);
     localStorage.clear();

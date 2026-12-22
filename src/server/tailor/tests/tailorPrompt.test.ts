@@ -22,7 +22,7 @@ const PROFILE: ConfirmedProfile = {
       title: "Software Engineering Intern",
       company: "Canva",
       start: "2025-12",
-      end: "2026-02",
+      end: "2027-02",
       highlights: [
         "Built a React and TypeScript feature flag dashboard used by 40 engineers",
         "Wrote Jest tests that raised coverage from 61% to 84%",
@@ -79,7 +79,7 @@ describe("buildTailorPrompt", () => {
         "Education: Bachelor of Computer Science, University of New South Wales, expected 2027, WAM 84.5",
         "Skills: TypeScript, JavaScript, React, Node.js, Python, Java, PostgreSQL, Git",
         "Experience:",
-        "- Software Engineering Intern at Canva (Dec 2025 – Feb 2026)",
+        "- Software Engineering Intern at Canva (Dec 2025 – Feb 2027)",
         "  - Built a React and TypeScript feature flag dashboard used by 40 engineers",
         "  - Wrote Jest tests that raised coverage from 61% to 84%",
         "- Casual Crew Member at Boost Juice (Mar 2023 – Nov 2025)",

@@ -38,7 +38,7 @@ export const EMPTY_PROFILE: ConfirmedProfile = {
   certifications: [],
 };
 
-// just a date conversion function: "2026-07" reads "Jul 2026", "2026" reads "2026".
+// just a date conversion function: "2027-07" reads "Jul 2027", "2027" reads "2027".
 function monthYear(value: string | null): string {
   if (!value) return "";
   const at = /^(\d{4})(?:-(\d{2}))?$/.exec(value.trim());
@@ -47,7 +47,7 @@ function monthYear(value: string | null): string {
   return month ? `${month} ${at[1]}` : at[2] ? value : at[1]!;
 }
 
-// Shows dates as "Jul 2026" instead of "2026-07"
+// Shows dates as "Jul 2027" instead of "2027-07"
 export function draftFromProfile(profile: ConfirmedProfile): ConfirmedProfile {
   return {
     ...profile,
@@ -74,7 +74,7 @@ export function draftProblem(draft: ConfirmedProfile): string | null {
   const extraCertifications = certifications.length - MAX_CERTIFICATIONS;
   if (extraCertifications > 0) return `You can have up to ${MAX_CERTIFICATIONS} certifications. Remove ${extraCertifications} to save.`;
   const year = education[0]?.graduation_year;
-  return year && (year < 1950 || year > 2100) ? "Write the graduation year in full, like 2026." : null;
+  return year && (year < 1950 || year > 2100) ? "Write the graduation year in full, like 2027." : null;
 }
 
 // Compare if info changes so we save
@@ -131,7 +131,7 @@ export function profileFromDraft(draft: ConfirmedProfile): ConfirmedProfile {
   };
 }
 
-// One date as typed ("Jul 2026", "July 2026", "07/2026", "2026-07", "2026") into "YYYY-MM" or "YYYY"; as typed if it isn't one.
+// One date as typed ("Jul 2027", "July 2027", "07/2027", "2027-07", "2027") into "YYYY-MM" or "YYYY"; as typed if it isn't one.
 function readDate(text: string): string {
   const t = text.trim();
   const iso = /^(\d{4})(?:-(\d{1,2}))?$/.exec(t);

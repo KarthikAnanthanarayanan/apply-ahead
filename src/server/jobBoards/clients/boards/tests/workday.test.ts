@@ -111,8 +111,8 @@ describe("workday dates", () => {
   it("gives a job the same date on every night's fetch", async () => {
     const dates: (string | null)[] = [];
     for (const [now, postedOn] of [
-      ["2026-11-30T02:00:00Z", "Posted 3 Days Ago"],
-      ["2026-12-01T15:30:00Z", "Posted 4 Days Ago"],
+      ["2027-11-30T02:00:00Z", "Posted 3 Days Ago"],
+      ["2027-12-01T15:30:00Z", "Posted 4 Days Ago"],
     ] as const) {
       globalThis.fetch = (async () =>
         json({ total: 1, facets: [], jobPostings: [{ title: "Nurse", externalPath: "/job/Sydney/Nurse_JR1", postedOn }] })) as typeof fetch;
@@ -126,7 +126,7 @@ describe("workday dates", () => {
         Date.now = realNow;
       }
     }
-    assert.deepEqual(dates, ["2026-11-27T00:00:00.000Z", "2026-11-27T00:00:00.000Z"]);
+    assert.deepEqual(dates, ["2027-11-27T00:00:00.000Z", "2027-11-27T00:00:00.000Z"]);
   });
 
   it("dates a new 30+ days old job 31 days back, and leaves an already stored one's date as stored (null)", async () => {
@@ -137,11 +137,11 @@ describe("workday dates", () => {
         jobPostings: [{ title: "Nurse", externalPath: "/job/Sydney/Nurse_JR1", postedOn: "Posted 30+ Days Ago" }],
       })) as typeof fetch;
     const realNow = Date.now;
-    Date.now = () => Date.parse("2026-12-11T05:00:00Z");
+    Date.now = () => Date.parse("2027-12-11T05:00:00Z");
     try {
       const fresh = await fetchJobs("acme.wd3/careers");
       assert.ok(fresh.ok);
-      assert.equal(fresh.jobs[0]!.updatedAt, "2026-11-10T00:00:00.000Z");
+      assert.equal(fresh.jobs[0]!.updatedAt, "2027-11-10T00:00:00.000Z");
       const known = await fetchJobs("acme.wd3/careers", new Set([fresh.jobs[0]!.boardJobId]));
       assert.ok(known.ok);
       assert.equal(known.jobs[0]!.updatedAt, null);

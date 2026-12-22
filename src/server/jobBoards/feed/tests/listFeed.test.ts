@@ -63,7 +63,7 @@ describe("readJobFilters", () => {
 
 describe("toMatch", () => {
   const row = { job_id: "j", title: "Nurse", company: "Acme", apply_url: null, work_mode: null, employment_type: null };
-  const at = { posted_at: "2026-11-28T00:00:00+00:00", pay: null, match_score: 90, applied_at: null, tailored_in: null };
+  const at = { posted_at: "2027-11-28T00:00:00+00:00", pay: null, match_score: 90, applied_at: null, tailored_in: null };
 
   it("returns camelCase fields", () => {
     assert.deepEqual(Object.keys(toMatch({ ...row, ...at, city: "Sydney", state: "New South Wales" })).sort(), [
@@ -131,7 +131,7 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
       await client.query("insert into profiles (id) values ($1)", [user]);
     }
     for (const [n, id] of ids.entries()) {
-      const appliedAt = new Date(Date.UTC(2026, 11, 1) - n * 60_000).toISOString();
+      const appliedAt = new Date(Date.UTC(2027, 11, 1) - n * 60_000).toISOString();
       await client.query("insert into job_matches (user_id, job_id, match_score) values ($1, $2, $3)", [scorer, id, 99 - n]);
       await client.query("insert into job_matches (user_id, job_id, match_score, applied_at) values ($1, $2, 50, $3)", [
         applier,
@@ -191,10 +191,10 @@ describe("listFeed, listYours and listApplied", { skip: !DATABASE_URL && "DATABA
     [{ cursor: [Buffer.from(JSON.stringify(["0000-01-01T00:00:00Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [{ cursor: [Buffer.from(JSON.stringify([1, "yesterday", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
     [
-      { cursor: [Buffer.from(JSON.stringify(["2026-12-01T01:02:03Z", "2026-12-01T01:02:03Z", randomUUID()])).toString("base64url")] },
+      { cursor: [Buffer.from(JSON.stringify(["2027-12-01T01:02:03Z", "2027-12-01T01:02:03Z", randomUUID()])).toString("base64url")] },
       /cursor isn't valid/,
     ],
-    [{ cursor: [Buffer.from(JSON.stringify([0, "2026-12-01T01:02:03Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
+    [{ cursor: [Buffer.from(JSON.stringify([0, "2027-12-01T01:02:03Z", randomUUID()])).toString("base64url")] }, /cursor isn't valid/],
   ] as [Record<string, string[]>, RegExp][]) {
     it(`refuses ${JSON.stringify(query)}`, async () => {
       const page = await listFeed(null, query);

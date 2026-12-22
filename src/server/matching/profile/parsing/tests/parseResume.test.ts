@@ -69,8 +69,8 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
   it("fails an invoice, a letter, an essay, a recipe and a broken file at once, without asking Gemini, and deletes the file", async () => {
     const calls = gemini(() => answerWith(PROFILE));
     for (const text of [
-      `TAX INVOICE\nInvoice number 10423\nDate 12/03/2026\nWidget x 4 $120.00\nTotal $132.00\n${"Payment due in 30 days\n".repeat(8)}`,
-      `Dear Sir or Madam,\n${"I am writing to complain about the parking fines issued on 3 March 2026.\n".repeat(3)}Yours sincerely`,
+      `TAX INVOICE\nInvoice number 10423\nDate 12/03/2027\nWidget x 4 $120.00\nTotal $132.00\n${"Payment due in 30 days\n".repeat(8)}`,
+      `Dear Sir or Madam,\n${"I am writing to complain about the parking fines issued on 3 March 2027.\n".repeat(3)}Yours sincerely`,
       "The industrial revolution began in Britain around 1760 and moved work from homes to factories.\n".repeat(3),
       `Banana bread recipe from 2019.\n${"Mash the bananas and fold in the flour.\n".repeat(10)}`,
     ]) {

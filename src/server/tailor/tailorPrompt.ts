@@ -17,7 +17,7 @@ WRITING
 - Current roles use the base verb ("Lead", "Cut"), never third person ("Leads", "Cuts"); finished roles use the past tense.
 - Sentence case everywhere except proper nouns and acronyms, job titles, headline, summary and skills included ("Senior data analyst"). Use the ad's terms where true ("event-driven architecture"); well-known acronyms as they are (API, SQL, AWS); expand an acronym only if the ad does.
 - Skills: distinct skills only, never restated bullets.
-- Australian English. Dates as "Aug 2023", unfinished degrees as "Expected Nov 2026"; the summary never implies an unfinished degree is finished. Expired certifications show "(expired YYYY)" or are left out.
+- Australian English. Dates as "Aug 2023", unfinished degrees as "Expected Nov 2027"; the summary never implies an unfinished degree is finished. Expired certifications show "(expired YYYY)" or are left out.
 
 STRUCTURE (top to bottom; omit any section with nothing true in it)
 1. Header, centred: name (24 pt bold); a short italic headline (a phrase, not a sentence) describing what I am, aimed at the role, never claiming a title MY PROFILE doesn't show; one contact line: email | phone | city and state | LinkedIn | GitHub or portfolio, only those MY PROFILE's Contact gives (none: no line), links shown short. No line under the header.

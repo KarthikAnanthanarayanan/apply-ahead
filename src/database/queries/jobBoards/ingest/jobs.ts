@@ -15,7 +15,7 @@ type JobTitleRow = { clean_title: string };
 
 // for deduping (withDescriptions for the nested descriptions board so we parse that descirption -> ad right after ingestion)
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
-  // posted_at as PostgREST wrote it ("2026-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
+  // posted_at as PostgREST wrote it ("2027-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
   const { rows } = await databasePool().query<Pick<JobRow, "board_job_id" | "posted_at" | "description"> & { content_hash: string | null }>(
     `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
      from jobs

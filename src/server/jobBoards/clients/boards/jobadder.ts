@@ -19,7 +19,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
       const valid = validIdAndTitle(link.attr("href")?.split("/")[3], link.text()); // href: /{client}/{name}/{job id}/{slug}
       if (!valid) return [];
       const { id, title } = valid;
-      const date = latestDate(statedDay(card.find("sub").text())); // "02nd December, 2026"
+      const date = latestDate(statedDay(card.find("sub").text())); // "02nd December, 2027"
       const details = card
         .find("li")
         .toArray()

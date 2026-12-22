@@ -274,16 +274,16 @@ describe("GET /api/jobs/yours and /applied", () => {
     // Forged cursors: a score past 100, a job that isn't a uuid, a row with a field too many.
     `yours?${cursor([999999, job])}`,
     `yours?${cursor([50, "1"])}`,
-    `yours?${cursor([50, "2026-11-30T00:00:00+00:00", job])}`,
+    `yours?${cursor([50, "2027-11-30T00:00:00+00:00", job])}`,
     // A cursor from the other tab.
-    `yours?${cursor(["2026-11-30T00:00:00+00:00", job])}`,
+    `yours?${cursor(["2027-11-30T00:00:00+00:00", job])}`,
     `applied?${cursor([50, job])}`,
     // Applied cursors' dates that aren't ISO 8601.
     `applied?${cursor(["1", job])}`,
-    `applied?${cursor(["Tue Dec 01 2026", job])}`,
+    `applied?${cursor(["Tue Dec 01 2027", job])}`,
     `applied?${cursor(["0000-01-01T00:00:00Z", job])}`,
-    `applied?${cursor(["2026-12-01T00:00:00+23:00", job])}`,
-    `applied?${cursor([`2026-12-01T00:00:00.${"1".repeat(99)}Z`, job])}`,
+    `applied?${cursor(["2027-12-01T00:00:00+23:00", job])}`,
+    `applied?${cursor([`2027-12-01T00:00:00.${"1".repeat(99)}Z`, job])}`,
   ]) {
     it(`returns 400 for ${path}`, async () => {
       const res = await app({ listYours, listApplied }).request(`/api/jobs/${path}`, { headers: auth("alice-token") });

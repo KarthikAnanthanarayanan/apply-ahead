@@ -36,7 +36,7 @@ export async function scoreMatches(userId: string) {
 //     profile_hash: "3f9a…",
 //     education: [{ qualification: "Bachelor of IT", institution: "UTS", graduation_year: 2029, completed: false }],
 //   }
-//   now:     2026-12-16
+//   now:     2027-12-16
 //
 // out:
 //   [

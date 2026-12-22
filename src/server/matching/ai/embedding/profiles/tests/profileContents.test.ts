@@ -9,7 +9,7 @@ const PROFILE = {
   skills: ["TypeScript", "React"],
   education: [{ qualification: "Bachelor of Computer Science", institution: "UNSW", graduation_year: 2027, completed: false }],
   experience: [
-    { title: "Software Engineering Intern", company: "Atlassian", start: "Nov 2025", end: "Feb 2026", highlights: ["Built a Jira plugin"] },
+    { title: "Software Engineering Intern", company: "Atlassian", start: "Nov 2025", end: "Feb 2027", highlights: ["Built a Jira plugin"] },
   ],
   projects: [{ name: "UniEats", description: "A food ordering app for campus cafes", tools: ["Next.js"] }],
   contact: {},
