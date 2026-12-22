@@ -45,7 +45,6 @@ export const SparkIcon = () => (
   </svg>
 );
 
-// The Tailor modal's arrow from the score now to the tailored one.
 export const LiftArrowIcon = () => (
   <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps}>
     <path d="M1 8h26M21 2l6 6-6 6" />
@@ -78,7 +77,6 @@ export const BinIcon = () => (
   </svg>
 );
 
-// The account menu's icons.
 const menuIcon = (path: string) => () => (
   <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
     <path d={path} />

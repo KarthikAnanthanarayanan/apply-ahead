@@ -1,4 +1,3 @@
-// The hero art for Jobs, Why you’re ahead and the profile pages.
 export const HERO_ART = `
     <div class="art art-main">
       <svg viewBox="244 48 534 264">
