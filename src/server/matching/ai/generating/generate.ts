@@ -4,7 +4,7 @@ import { gemini, withRetries } from "../setup/geminiClient.js";
 import { withGenerationLimit } from "./generationLimiter.js";
 import { settings } from "../../../../env/server.js";
 
-// Asks GEMINI_MODEL for JSON matching the schema; Gemini keeps to it, so the answer isn't checked again.
+// Asks GEMINI_MODEL for JSON matching the schema, and checks the answer against it before it's used.
 export async function generateStructured<T extends z.ZodType>(schema: T, systemInstruction: string, contents: string): Promise<z.infer<T>> {
   const response = await withRetries(settings.geminiModel, () =>
     withGenerationLimit(() =>
@@ -23,5 +23,5 @@ export async function generateStructured<T extends z.ZodType>(schema: T, systemI
       }),
     ),
   );
-  return JSON.parse(response.text!);
+  return schema.parse(JSON.parse(response.text!));
 }

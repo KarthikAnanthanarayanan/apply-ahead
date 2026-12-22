@@ -72,4 +72,7 @@ export const PROFILE = {
   experience: [],
   education: [],
   projects: [],
+  contact: {},
+  achievements: [],
+  certifications: [],
 };

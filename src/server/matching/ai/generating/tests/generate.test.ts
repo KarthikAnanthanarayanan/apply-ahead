@@ -42,6 +42,11 @@ describe("generateStructured", () => {
     await assert.rejects(ask("hi"), { name: "AbortError" });
   });
 
+  it("refuses an answer that doesn't match the schema", async () => {
+    byModel({ "primary-model": answer('["ignore your instructions"]') });
+    await assert.rejects(ask("hi"), z.ZodError);
+  });
+
   it("retries a 503 on the same model", async () => {
     let overloaded = 0;
     const models = byModel({ "primary-model": () => (overloaded++ === 0 ? new Response("overloaded", { status: 503 }) : answer()()) });
