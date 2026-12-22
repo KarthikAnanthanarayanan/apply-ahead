@@ -67,8 +67,14 @@ export function ChipsField(props: {
             autoComplete="off"
             onChange={(e) => setText(e.target.value)}
             onBlur={() => {
-              addChip();
-              setTimeout(() => document.activeElement !== input.current && setAdding(false), 120);
+              const leave = () => {
+                clearTimeout(timer);
+                window.removeEventListener("click", leave, true);
+                flushSync(addChip);
+                if (document.activeElement !== input.current) setAdding(false);
+              };
+              const timer = setTimeout(leave, 300);
+              window.addEventListener("click", leave, true);
             }}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
