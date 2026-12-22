@@ -62,6 +62,7 @@ export function BasicChipsField(props: { id: string; field: "roles" | "skills"; 
   );
 }
 
+// makes a new chip for roles/skills where shape is the same
 export function addChip(field: "roles" | "skills", text: string, chips: string[], setDraft: SetDraft, setText: (text: string) => void) {
   const chip = text.trim();
   if (!chip || chips.length >= (field === "roles" ? MAX_ROLES : MAX_SKILLS)) return;
