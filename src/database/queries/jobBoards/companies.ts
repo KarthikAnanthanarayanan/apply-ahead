@@ -54,7 +54,7 @@ export async function deleteCompaniesWithFetchFailures(minFailures: number): Pro
      where fetch_failures >= $1 and job_board <> 'prosple' and job_board not in (
        select job_board from companies
        group by job_board
-       having count(*) >= 10 and count(*) filter (where fetch_failures >= $1) > count(*) / 2)`,
+       having count(*) >= 3 and count(*) filter (where fetch_failures >= $1) > count(*) / 2)`,
     [minFailures],
   );
   for (const company of rows) await deleteCompanyJobsById(company.id, company.jobs);
