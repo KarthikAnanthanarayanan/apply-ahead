@@ -502,6 +502,7 @@ test("double clicking Save sends the profile once, and a failed save keeps the e
   failing = false;
   await save.click();
   await expect(page).toHaveURL(/#jobs$/);
+  await expect(toastSaying(page, "We couldn’t reach ApplyAhead.")).toHaveCount(0, { timeout: 1_000 }); // the old error is gone
   expect(sent).toBe(2);
   const { profile } = await callApi<{ profile: { contact: { phone: string } } }>("/profile", { token });
   expect(profile.contact.phone).toBe("0400 555 303");

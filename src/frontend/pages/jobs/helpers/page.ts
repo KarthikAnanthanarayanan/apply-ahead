@@ -231,7 +231,11 @@ export function useToast() {
       timer.current = setTimeout(() => setToast(null), 160);
     }, 4200);
   }, []);
-  return { toast, showToast };
+  const hideToast = useCallback(() => {
+    clearTimeout(timer.current);
+    setToast(null);
+  }, []);
+  return { toast, showToast, hideToast };
 }
 
 const SEEN_KEY = "seen";

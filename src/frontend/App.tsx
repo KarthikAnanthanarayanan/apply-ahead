@@ -307,7 +307,7 @@ function App() {
   // 6 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const { toast, showToast } = useToast();
+  const { toast, showToast, hideToast } = useToast();
 
   // signed in with a profile, each card has a Tailor button
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
@@ -857,6 +857,7 @@ function App() {
       if (submitting.current) return;
       submitting.current = true;
       setSaving(true);
+      hideToast();
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body);
       const run = ++profileSaves.current;
@@ -892,7 +893,7 @@ function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openModal, go, loadList, showToast, takeProfile, clearSearch],
+    [token, userId, draft, openModal, go, loadList, showToast, hideToast, takeProfile, clearSearch],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
