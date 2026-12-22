@@ -1440,6 +1440,24 @@ test("signing out on another tab stops a resume being read, and leaves nothing f
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Electrician");
 });
 
+test("losing the connection for a while as a resume is read doesn't lose it", async ({ page }) => {
+  await newUser(page);
+  await page.goto("/#profile");
+  const file = await pdfOf(page, `${RESUME} ${Date.now()}`);
+  let offline = false;
+  await page.route(/\/api\/resume$/, (route) =>
+    offline && route.request().method() === "GET" ? route.abort("internetdisconnected") : route.fallback(),
+  );
+  const uploaded = page.waitForResponse((res) => res.request().method() === "POST" && res.url().endsWith("/api/resume"));
+  await chooseFile(page).setInputFiles(file);
+  await uploaded;
+  offline = true;
+  await page.waitForTimeout(15_000);
+  await expect(page.locator(".modal h2", { hasText: "Reading your resume" })).toBeVisible();
+  offline = false;
+  await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 60_000 });
+});
+
 test("a resume that finishes after the page gave up on it opens for review, not the basics typed before it", async ({ page }) => {
   const { token } = await newUser(page);
   await page.goto("/#profile");

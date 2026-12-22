@@ -179,7 +179,7 @@ export async function waitForResume(accessToken: string, replaced: () => boolean
     if (replaced()) return null;
     const current = await currentSession().catch(() => null);
     const status = await fetchLatestResume(current?.access_token ?? accessToken).catch((err: unknown) => {
-      if (++missed === 5) throw err;
+      if (++missed === 15) throw err;
       return null;
     });
     if (status) missed = 0;
