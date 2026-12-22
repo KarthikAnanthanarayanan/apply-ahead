@@ -911,6 +911,18 @@ test("a next page that fails keeps the jobs loaded, with Try again under them", 
   await expect(page.locator("article.job")).toHaveCount(60);
 });
 
+test("placeholders under the jobs show the next page is on its way", async ({ page }) => {
+  await page.route(/\/api\/jobs\/more\?.*cursor=/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    await route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator("article.job")).toHaveCount(30);
+  await page.locator("article.job").last().scrollIntoViewIfNeeded();
+  await expect(page.locator(".list .skel").first()).toBeVisible();
+  await expect(page.locator("article.job")).toHaveCount(60);
+});
+
 test("on a slow connection the list shows placeholders, and a search made meanwhile isn't replaced by the slower first page", async ({
   page,
 }) => {

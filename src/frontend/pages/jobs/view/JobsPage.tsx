@@ -278,6 +278,7 @@ export function JobsPage(props: JobsPageProps) {
               tailor={props.tailor}
             />
           ))}
+          {loading && items.length > 0 && <SkeletonRows />}
           {error && items.length > 0 && (
             <div className="list-end">
               <button type="button" className="ghost" onClick={props.retry}>
