@@ -84,25 +84,22 @@ export function HowPage({
   return (
     <section className="narrow">
       <div className={`card how play${active === null ? "" : " go"}`}>
-        <div className="how-top">
-          <span className="ai-badge">
-            <StarIcon />
-            AI-powered
-          </span>
-          <h1 className="title">How we shortlist jobs</h1>
-        </div>
+        <span className="ai-badge">
+          <StarIcon />
+          AI-powered
+        </span>
         <div className="pitch">
-          <p className="pitch-line">
-            <span>{countFormatter(jobs)}+ jobs.</span>{" "}
-            <span className="pitch-you">
-              One you.
+          <h1 className="pitch-line">
+            Shortlisted{" "}
+            <span className="pitch-key">
+              for you
               <svg viewBox="0 0 200 14" preserveAspectRatio="none">
                 <path d="M4 10C52 3 128 2 196 7" />
               </svg>
             </span>
-          </p>
+          </h1>
           <p className="lede">
-            Our AI reads every single one to find the jobs with <strong>your name</strong> on them.
+            Our AI reads {countFormatter(jobs)}+ jobs to find the ones with <strong>your name</strong> on them.
           </p>
         </div>
         <div className="stats">

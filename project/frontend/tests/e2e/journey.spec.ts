@@ -101,7 +101,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(page.locator("article.job .tease").first()).toBeVisible();
 
   await page.locator("#nav-how").click();
-  await expect(heading(page, "How we shortlist jobs")).toBeVisible();
+  await expect(heading(page, "Shortlisted for you")).toBeVisible();
   await expect(page.locator(".stat b").first()).not.toHaveText("—");
   await page.locator("#nav-jobs").click();
 

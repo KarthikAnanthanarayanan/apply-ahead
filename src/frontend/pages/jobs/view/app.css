@@ -487,19 +487,15 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 /* ---------- how it works ---------- */
 .how{display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:28px}
 .how .lede{text-align:center}
-.how-top .title{font-size:clamp(17px, 1rem + .4vw, 20px);line-height:1.3;letter-spacing:-0.01em;color:var(--slate)}
 .pitch{display:flex;flex-direction:column;align-items:center;gap:clamp(18px, 3vw, 26px);margin:-6px 0 6px;text-align:center}
-.pitch-line{font:800 clamp(38px, 1.1rem + 5.6vw, 68px)/1.04 var(--display);letter-spacing:-0.035em;color:var(--ink)}
-.pitch-line span{display:inline-block;white-space:nowrap}
-.pitch-you{position:relative;isolation:isolate;color:var(--brand)}
-.pitch-you svg{position:absolute;z-index:-1;left:0;bottom:-.2em;width:100%;height:.2em;overflow:visible}
-.pitch-you path{fill:none;stroke:color-mix(in srgb, var(--brand) 38%, var(--surface));stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
-.how.play .pitch-line span{animation:stepIn 620ms var(--ease) both}
-.how.play .pitch-line .pitch-you{animation-delay:260ms}
-.how.play .pitch .lede{animation:stepIn 620ms var(--ease) 480ms both}
-.how.play .pitch-you svg{animation:pitchDraw 700ms var(--ease-io) 800ms both}
+.pitch-line{max-width:14em;font:800 clamp(32px, 1.1rem + 4.2vw, 56px)/1.12 var(--display);letter-spacing:-0.035em;color:var(--ink);text-wrap:balance}
+.pitch-key{display:inline-block;white-space:nowrap;position:relative;isolation:isolate;color:var(--brand)}
+.pitch-key svg{position:absolute;z-index:-1;left:0;bottom:-.2em;width:100%;height:.2em;overflow:visible}
+.pitch-key path{fill:none;stroke:color-mix(in srgb, var(--brand) 38%, var(--surface));stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.how.play .pitch-line{animation:stepIn 620ms var(--ease) both}
+.how.play .pitch .lede{animation:stepIn 620ms var(--ease) 260ms both}
+.how.play .pitch-key svg{animation:pitchDraw 700ms var(--ease-io) 700ms both}
 @keyframes pitchDraw{from{clip-path:inset(-10px 100% -10px -10px)}to{clip-path:inset(-10px)}}
-.how-top{display:flex;flex-direction:column;align-items:center;gap:14px;text-align:center}
 .ai-badge{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:30px;padding:0 12px;border-radius:var(--r-full);background:var(--tint);color:var(--brand);font:600 13px var(--body)}
 .ai-badge .star{transform-box:fill-box;transform-origin:center}
 .stats{align-self:stretch;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;margin-top:8px;padding:22px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}

@@ -60,7 +60,7 @@ test("a signed-in user never sees the visitor's page while their account loads, 
   for (const [address, shown] of [
     ["/#jobs", page.locator(".tile .num").first()],
     ["/#profile", heading(page, "Contact")],
-    ["/#how", page.getByText("shortlisted for you")],
+    ["/#how", page.locator(".stat", { hasText: "shortlisted for you" })],
   ] as const) {
     await page.goto("about:blank");
     await page.goto(address);
@@ -196,7 +196,7 @@ test("going to another page and Back shows the jobs where they were left", async
   const was = await scrollY(page);
   expect(was).toBeGreaterThan(1000);
   await page.evaluate(() => document.querySelector<HTMLElement>("#nav-how")!.click());
-  await expect(heading(page, "How we shortlist jobs")).toBeVisible();
+  await expect(heading(page, "Shortlisted for you")).toBeVisible();
   expect(await scrollY(page)).toBe(0);
   await page.goBack();
   await expect(cards(page)).toHaveCount(loaded);
@@ -1444,7 +1444,7 @@ test("Discard does nothing while the profile is being saved", async ({ page }) =
 test("a page whose code can't be loaded says so, with the menu still there, and Try again opens it", async ({ page }) => {
   const pages = /\/view\/(HowPage|PrivacyPage|AddProfilePage)\.tsx/;
   for (const [address, title] of [
-    ["/#how", "How we shortlist jobs"],
+    ["/#how", "Shortlisted for you"],
     ["/#privacy", "Privacy Policy"],
     ["/#profile", "Your dream job is one upload away"],
   ] as const) {
