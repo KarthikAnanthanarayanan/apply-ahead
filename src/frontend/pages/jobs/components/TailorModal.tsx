@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
@@ -21,14 +21,13 @@ type Ai = "ChatGPT" | "Claude";
 
 export const tailoredJobs = new Map<string, Ai | null>(); // jobs tailored this session (jobId: claude...)
 
-// Model for tailoring resume
 export function TailorModal(props: {
   job: Job | Match;
   session: TailorSession;
   tailoredIn: Ai | null;
   onClose: () => void;
   onSent: (ai: Ai | null) => void;
-  onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
+  onApply: (job: Job | Match) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [tailored, setTailored] = useState<Tailored | null>(null);
@@ -42,7 +41,6 @@ export function TailorModal(props: {
   // Get and set the prompt
   useEffect(() => {
     request<Tailored>(`/tailor/${encodeURIComponent(jobId)}`, token).then(
-      // Get tailored jobs
       (answer) => setTailored(answer),
       (err: unknown) => setError(errorMessage(err)),
     );
@@ -71,8 +69,8 @@ export function TailorModal(props: {
     props.session.toast(`Opened ${ai} with your prompt.`);
   };
 
-  const apply = (event: MouseEvent<HTMLAnchorElement>) => {
-    props.onApply(props.job, event);
+  const apply = () => {
+    props.onApply(props.job);
     onClose();
   };
 

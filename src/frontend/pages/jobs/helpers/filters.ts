@@ -27,7 +27,6 @@ export function filterCount(filters: Filters): number {
   return (filters.where?.length ?? 0) + (filters.mode?.length ?? 0) + (filters.type?.length ?? 0);
 }
 
-// Should this job be included for these set of filters?
 export function passesFilters(job: Job, filters: Filters): boolean {
   const where = filters.where ?? [];
   const mode = filters.mode ?? [];

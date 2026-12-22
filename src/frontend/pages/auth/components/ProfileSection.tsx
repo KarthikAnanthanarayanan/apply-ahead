@@ -49,15 +49,11 @@ const SECTION_ICONS = {
   ),
 };
 
-// One section of the profile: its name and icon on the left, its content on the right (a list of one-line rows, with
-// "+ Add" under them, for Experience and Projects).
 export function Section({ title, list, children }: { title: keyof typeof SECTION_ICONS; list?: boolean; children: ReactNode }) {
   return (
     <section className="pcard">
       <h2>
-        <span className="sec-ic" aria-hidden="true">
-          {SECTION_ICONS[title]}
-        </span>
+        <span className="sec-ic">{SECTION_ICONS[title]}</span>
         {title}
       </h2>
       <div className={list ? "sec-b mn" : "sec-b"}>{children}</div>
@@ -65,7 +61,6 @@ export function Section({ title, list, children }: { title: keyof typeof SECTION
   );
 }
 
-// An open item's footer: remove it, or close it.
 export function DoneRow({ onRemove, onDone }: { onRemove: () => void; onDone: () => void }) {
   return (
     <div className="row-end">

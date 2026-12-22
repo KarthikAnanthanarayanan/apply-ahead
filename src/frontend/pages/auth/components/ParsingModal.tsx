@@ -25,27 +25,19 @@ export function ParsingModal() {
   }, []);
 
   const stepIndex = Math.min(ticks, PARSING_STEPS.length - 1);
-  // counter for whcih line to show
   const lineIndex = Math.floor((ticks * STEP_MS) / LINE_MS) % HYPE_LINES.length;
   const share = (stepIndex + 1) / PARSING_STEPS.length;
 
   return (
     <>
-      <h2 id="m-h">Reading your resume</h2>
-      <p className="hype" aria-live="polite">
+      <h2>Reading your resume</h2>
+      <p className="hype">
         <span key={lineIndex} className="hype-t">
           <StarIcon />
           {HYPE_LINES[lineIndex]}
         </span>
       </p>
-      <div
-        className="progress"
-        role="progressbar"
-        aria-label="Progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={Math.round(share * 100)}
-      >
+      <div className="progress">
         <span style={{ transform: `scaleX(${share.toFixed(3)})` }} />
       </div>
       <p>{PARSING_STEPS[stepIndex]}</p>

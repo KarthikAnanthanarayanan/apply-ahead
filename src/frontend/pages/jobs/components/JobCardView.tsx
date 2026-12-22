@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactNode, RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { Job } from "../../../api/jobs";
 import { OutIcon, SparkIcon, TickIcon } from "./Icons";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
@@ -10,13 +10,12 @@ export function JobCardView(props: {
   score: number | null; // a match's score; null for a job with none
   company: string;
   appliedOn: string | null;
-  leaving: boolean;
   locked: boolean;
   tailor: boolean;
   tailoredIn: string | null;
   tailorButton: RefObject<HTMLButtonElement | null>;
   applyUrl: string | null;
-  onApply: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onApply: () => void;
   onTailor: () => void;
   onUndoTailor: () => void;
   onMoveBack: () => void;
@@ -38,28 +37,22 @@ export function JobCardView(props: {
       target="_blank"
       rel="noopener noreferrer"
       onClick={props.onApply}
-      onAuxClick={(e) => e.button === 1 && props.onApply(e)}
+      onAuxClick={(e) => e.button === 1 && props.onApply()}
     >
       {applied ? "Open again" : "Apply"}
-      <span className="sr">
-        {applied ? ":" : " to"} {job.title}
-        {company && ` at ${company}`} (opens in a new tab)
-      </span>
       <OutIcon />
     </a>
   );
 
   return (
-    <article className={`job${props.leaving ? " leaving" : ""}`} data-id={job.jobId}>
-      {" "}
-      {/* "leaving" plays the slide-out before the feed removes the card */}
+    <article className="job" data-id={job.jobId}>
       <div className="head">
         {props.locked ? (
-          <Teaser title={job.title} onClick={props.onAddProfile} />
+          <Teaser onClick={props.onAddProfile} />
         ) : props.score !== null ? (
           <ScoreRing score={props.score} />
         ) : (
-          applied && <div className="tile" aria-hidden="true" />
+          applied && <div className="tile" />
         )}
         <div className="jt">
           <div className="jt-top">
@@ -70,7 +63,6 @@ export function JobCardView(props: {
             <p className="co">
               <span className="co-t">
                 {company && <b title={company}>{company}</b>}
-                {company && job.location && <span className="sr">, </span>}
                 {job.location && (
                   <span className="loc" title={job.location}>
                     {job.location}
@@ -80,12 +72,7 @@ export function JobCardView(props: {
             </p>
           )}
           <p className="meta">
-            {job.pay && (
-              <span className="pay-t">
-                <span className="sr">Pay: </span>
-                {job.pay}
-              </span>
-            )}
+            {job.pay && <span className="pay-t">{job.pay}</span>}
             {type && (
               <span className="mc" data-c="blue">
                 {type}
@@ -97,7 +84,6 @@ export function JobCardView(props: {
               </span>
             )}
             <span className="mc" data-c={days <= 3 ? "green" : "slate"}>
-              <span className="sr">Posted </span>
               {postedLabel(days)}
             </span>
           </p>
@@ -112,16 +98,10 @@ export function JobCardView(props: {
                 type="button"
                 className={`tailor${props.tailoredIn ? " done" : ""}`}
                 title={props.locked ? "Add your resume to tailor it" : props.tailoredIn ? "Tailored" : "Tailor your resume"}
-                aria-haspopup={props.locked ? undefined : "dialog"}
                 onClick={props.onTailor}
               >
                 {props.tailoredIn ? <TickIcon /> : <SparkIcon />}
-                <span aria-hidden="true">{props.tailoredIn ? "Tailored" : "Tailor"}</span>
-                <span className="sr">
-                  {props.tailoredIn
-                    ? `Resume tailored for ${job.title}, open again`
-                    : `Tailor your resume for ${job.title}${company && ` at ${company}`}`}
-                </span>
+                <span>{props.tailoredIn ? "Tailored" : "Tailor"}</span>
               </button>
               {applyLink}
             </div>
@@ -130,13 +110,13 @@ export function JobCardView(props: {
           )}
           {props.tailor && props.tailoredIn && !applied && (
             <button type="button" className="textbtn meta-undo" onClick={props.onUndoTailor}>
-              Undo tailor<span className="sr"> for {job.title}</span>
+              Undo tailor
             </button>
           )}
           {appliedChip("applied-m", props.appliedOn)}
           {applied && (
             <button type="button" className="textbtn meta-undo" onClick={props.onMoveBack}>
-              Move back<span className="sr"> {job.title} to your jobs</span>
+              Move back
             </button>
           )}
         </div>
@@ -147,7 +127,7 @@ export function JobCardView(props: {
 }
 
 // The posted chip: "Today", "1 day ago", "12 days ago" up to 20 days, then weeks up to 8, then "2+ months ago"; green
-// for three days. Screen readers hear "Posted" before it.
+// for three days.
 function postedLabel(days: number): string {
   if (days < 1) return "Today";
   if (days === 1) return "1 day ago";
@@ -163,7 +143,7 @@ function ScoreRing(props: { score: number }) {
   return (
     <div className="tile">
       <span className="ring">
-        <svg viewBox="0 0 72 72" role="img" aria-label={`Match score ${props.score} out of 100`}>
+        <svg viewBox="0 0 72 72">
           <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
           <circle
             className="arc"
@@ -179,9 +159,7 @@ function ScoreRing(props: { score: number }) {
             transform="rotate(-90 36 36)"
           />
         </svg>
-        <span className="num" aria-hidden="true">
-          {props.score}
-        </span>
+        <span className="num">{props.score}</span>
       </span>
     </div>
   );
@@ -189,20 +167,14 @@ function ScoreRing(props: { score: number }) {
 
 // Visitors: where the score will be, the same ring holds a question mark, with "See score" under it. It's one button
 // that opens Add your profile.
-function Teaser(props: { title: string; onClick: () => void }) {
+function Teaser(props: { onClick: () => void }) {
   return (
-    <button
-      type="button"
-      className="tease"
-      title="Add your profile to see your score"
-      aria-label={`See score for ${props.title}. Add your profile to see it.`}
-      onClick={props.onClick}
-    >
+    <button type="button" className="tease" title="Add your profile to see your score" onClick={props.onClick}>
       <span className="ring">
-        <svg viewBox="0 0 72 72" aria-hidden="true">
+        <svg viewBox="0 0 72 72">
           <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
         </svg>
-        <span className="t-num" aria-hidden="true" data-n="?" />
+        <span className="t-num" data-n="?" />
       </span>
       <span className="tease-t">See score</span>
     </button>

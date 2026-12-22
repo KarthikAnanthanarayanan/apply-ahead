@@ -21,11 +21,11 @@ const MATCH: Match = { ...JOB, matchScore: 82, appliedAt: null };
 
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000 - 60_000).toISOString();
 const postedChip = (postedAt: string) =>
-  [...renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelectorAll(".mc")].find((tag) =>
-    tag.textContent!.startsWith("Posted"),
-  );
+  renderCard(false, { ...JOB, jobId: postedAt, postedAt }).container.querySelector(".meta .mc:last-child");
 const posted = (postedAt: string) => postedChip(postedAt)!.textContent;
 const postedColour = (postedAt: string) => postedChip(postedAt)!.getAttribute("data-c");
+const tailorButton = () => document.querySelector<HTMLButtonElement>(".tailor");
+const aiLink = (ai: string) => screen.getByText(ai) as HTMLAnchorElement;
 
 function renderCard(
   locked: boolean,
@@ -38,7 +38,6 @@ function renderCard(
     <JobCard
       job={job}
       appliedOn={appliedOn}
-      leaving={false}
       onApply={onApply}
       onMoveBack={vi.fn()}
       onAddProfile={vi.fn()}
@@ -51,23 +50,23 @@ function renderCard(
 describe("JobCard's facts", () => {
   it("shows the pay, type and mode, and the places", () => {
     const { container } = renderCard(false);
-    expect(container.querySelector(".pay-t")!.textContent).toBe("Pay: $78k–$85k");
+    expect(container.querySelector(".pay-t")!.textContent).toBe("$78k–$85k");
     expect([...container.querySelectorAll(".mc")].map((tag) => [tag.getAttribute("data-c"), tag.textContent])).toEqual([
       ["blue", "Fixed-term"],
       ["teal", "Hybrid"],
-      ["green", "Posted Today"],
+      ["green", "Today"],
     ]);
     expect(screen.getByText("Sydney NSW")).toBeTruthy();
   });
 
   it("says when it was posted: whole days up to 20, then weeks, then 2+ months", () => {
-    expect(posted(ago(0))).toBe("Posted Today");
-    expect(posted(ago(1))).toBe("Posted 1 day ago");
-    expect(posted(ago(20))).toBe("Posted 20 days ago");
-    expect(posted(ago(21))).toBe("Posted 3 weeks ago");
-    expect(posted(ago(56))).toBe("Posted 8 weeks ago");
-    expect(posted(ago(57))).toBe("Posted 2+ months ago");
-    expect(posted(new Date(Date.now() + 5 * 60_000).toISOString())).toBe("Posted Today"); // a moment ahead of the clock
+    expect(posted(ago(0))).toBe("Today");
+    expect(posted(ago(1))).toBe("1 day ago");
+    expect(posted(ago(20))).toBe("20 days ago");
+    expect(posted(ago(21))).toBe("3 weeks ago");
+    expect(posted(ago(56))).toBe("8 weeks ago");
+    expect(posted(ago(57))).toBe("2+ months ago");
+    expect(posted(new Date(Date.now() + 5 * 60_000).toISOString())).toBe("Today"); // a moment ahead of the clock
   });
 
   it("colours the posted chip green for three days, then sand", () => {
@@ -85,32 +84,27 @@ describe("JobCard's facts", () => {
 describe("JobCard's score", () => {
   it("gives a visitor See score, which opens Add your profile", () => {
     renderCard(true);
-    expect(screen.getByRole("button", { name: "See score for Data Analyst. Add your profile to see it." })).toBeTruthy();
+    expect(screen.getByText("See score")).toBeTruthy();
   });
 
   it("shows a signed-in user's More roles job with no score at all", () => {
-    renderCard(false);
-    expect(screen.queryByRole("button", { name: /See score/ })).toBeNull();
-    expect(screen.queryByRole("img", { name: /Match score/ })).toBeNull();
+    const { container } = renderCard(false);
+    expect(screen.queryByText("See score")).toBeNull();
+    expect(container.querySelector(".ring")).toBeNull();
   });
 
   it("rings a match's score", () => {
-    renderCard(false, MATCH);
-    expect(screen.getByRole("img", { name: "Match score 82 out of 100" })).toBeTruthy();
+    const { container } = renderCard(false, MATCH);
+    expect(container.querySelector(".ring .num")!.textContent).toBe("82");
   });
 });
 
 describe("JobCard's Apply", () => {
-  it("names the job and says Apply opens a new tab", () => {
-    renderCard(false);
-    expect(screen.getByRole("link", { name: /^Apply\s*to Data Analyst at Acme \(opens in a new tab\)$/ })).toBeTruthy();
-  });
-
   it("on Applied, says when, opens the job again and offers Move back", () => {
     renderCard(false, MATCH, "4 Dec");
-    expect(screen.getByRole("link", { name: /^Open again:\s*Data Analyst at Acme/ })).toBeTruthy();
+    expect(screen.getByText("Open again")).toBeTruthy();
     expect(screen.getAllByText("Applied 4 Dec")).toHaveLength(2); // beside the title, and beside Apply on phones
-    expect(screen.getByRole("button", { name: /^Move back\s*Data Analyst to your jobs$/ })).toBeTruthy();
+    expect(screen.getByText("Move back")).toBeTruthy();
   });
 });
 
@@ -136,99 +130,85 @@ describe("JobCard's Tailor", () => {
 
   it("joins Tailor to Apply for a signed-in user's job not applied to", () => {
     const { container } = renderCard(false, MATCH, null, session);
-    const tailor = screen.getByRole("button", { name: "Tailor your resume for Data Analyst at Acme" });
-    expect(tailor.getAttribute("aria-haspopup")).toBe("dialog");
-    expect(container.querySelector(".pair")!.contains(screen.getByRole("link", { name: /^Apply/ }))).toBe(true);
+    expect(container.querySelector(".pair")!.contains(tailorButton())).toBe(true);
+    expect(container.querySelector(".pair")!.contains(container.querySelector(".apply"))).toBe(true);
   });
 
   it("gives a visitor Tailor, which opens Add your profile", () => {
     const onAddProfile = vi.fn();
-    render(
-      <JobCard
-        job={JOB}
-        appliedOn={null}
-        leaving={false}
-        onApply={vi.fn()}
-        onMoveBack={vi.fn()}
-        onAddProfile={onAddProfile}
-        locked
-        tailor={null}
-      />,
-    );
-    const tailor = screen.getByRole("button", { name: /^Tailor your resume/ });
-    expect(tailor.getAttribute("aria-haspopup")).toBeNull();
-    fireEvent.click(tailor);
+    render(<JobCard job={JOB} appliedOn={null} onApply={vi.fn()} onMoveBack={vi.fn()} onAddProfile={onAddProfile} locked tailor={null} />);
+    fireEvent.click(tailorButton()!);
     expect(onAddProfile).toHaveBeenCalledOnce();
   });
 
   it("leaves Tailor out on an applied job", () => {
     renderCard(false, MATCH, "4 Dec", session);
-    expect(screen.queryByRole("button", { name: /Tailor/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /^Open again/ })).toBeTruthy();
+    expect(tailorButton()).toBeNull();
+    expect(screen.getByText("Open again")).toBeTruthy();
   });
 
   it("says Tailored for a job tailored this session or saved as tailored", () => {
     tailoredJobs.set(MATCH.jobId, "Claude");
     renderCard(false, MATCH, null, session);
-    expect(screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" }).className).toBe("tailor done");
+    expect(tailorButton()!.className).toBe("tailor done");
     cleanup();
     tailoredJobs.clear();
     renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
-    const tailor = screen.getByRole("button", { name: "Resume tailored for Data Analyst, open again" });
-    expect(tailor.className).toBe("tailor done");
+    expect(tailorButton()!.className).toBe("tailor done");
   });
 
   it("undoes a tailored job, and puts it back if that can't be saved", async () => {
     renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
-    fireEvent.click(screen.getByRole("button", { name: /^Undo tailor/ }));
-    expect(screen.getByRole("button", { name: /^Tailor your resume/ })).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /^Undo tailor/ })).toBeNull();
+    fireEvent.click(screen.getByText("Undo tailor"));
+    expect(tailorButton()!.className).toBe("tailor");
+    expect(screen.queryByText("Undo tailor")).toBeNull();
     expect(fetch).toHaveBeenCalledWith("/api/tailor/j1", expect.objectContaining({ method: "DELETE" }));
     await vi.waitFor(() => expect(session.toast).toHaveBeenCalledWith("Tailoring undone."));
     cleanup();
     tailoredJobs.clear();
     vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
     renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
-    fireEvent.click(screen.getByRole("button", { name: /^Undo tailor/ }));
-    expect(await screen.findByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
+    fireEvent.click(screen.getByText("Undo tailor"));
+    await vi.waitFor(() => expect(tailorButton()!.className).toBe("tailor done"));
   });
 
   it("opens the modal with the prompt and real links, and after a pick offers Apply", async () => {
     const onApply = vi.fn();
     renderCard(false, MATCH, null, session, onApply);
-    fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
-    expect(screen.getByRole("dialog", { name: "Tailor your resume" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Open with" })).toHaveAttribute("aria-busy", "true");
-    const chatgpt = await screen.findByRole("link", { name: "ChatGPT, opens with your prompt in a new tab" });
+    fireEvent.click(tailorButton()!);
+    expect(screen.getByText("Tailor your resume")).toBeTruthy();
+    expect(document.querySelectorAll(".tl-ai .is-busy")).toHaveLength(2);
+    await vi.waitFor(() => expect(aiLink("ChatGPT").getAttribute("href")).toBe(LINKS.chatgpt));
+    const chatgpt = aiLink("ChatGPT");
     expect(fetch).toHaveBeenCalledWith("/api/tailor/j1", expect.objectContaining({ headers: { authorization: "Bearer t" } }));
     expect(chatgpt.getAttribute("href")).toBe(LINKS.chatgpt);
     expect(chatgpt.getAttribute("target")).toBe("_blank");
     expect(chatgpt.getAttribute("rel")).toBe("noopener");
-    expect(screen.getByRole("link", { name: "Claude, opens with your prompt in a new tab" }).getAttribute("href")).toBe(LINKS.claude);
+    expect(aiLink("Claude").getAttribute("href")).toBe(LINKS.claude);
     expect(screen.queryByText("88")).toBeNull();
     expect(document.querySelector("pre")).toBeNull(); // the prompt isn't shown, only opened
 
     fireEvent.click(chatgpt);
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
-    expect(screen.getByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
+    expect(tailorButton()!.className).toBe("tailor done");
     expect(tailoredJobs.get("j1")).toBe("ChatGPT");
     expect(fetch).toHaveBeenCalledWith("/api/tailor/j1/chatgpt", expect.objectContaining({ method: "POST" }));
 
-    fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));
-    expect(onApply).toHaveBeenCalledWith(MATCH, expect.anything());
-    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(document.querySelector(".tl-apply")!);
+    expect(onApply).toHaveBeenCalledWith(MATCH);
+    expect(document.querySelector(".modal-box")).toBeNull();
   });
 
   it("closes on Escape, giving focus back to Tailor", async () => {
     renderCard(false, MATCH, null, session);
-    const tailor = screen.getByRole("button", { name: /^Tailor/ });
+    const tailor = tailorButton()!;
     fireEvent.click(tailor);
-    await screen.findByRole("link", { name: /^ChatGPT/ });
+    await vi.waitFor(() => expect(aiLink("ChatGPT").getAttribute("href")).toBe(LINKS.chatgpt));
     act(() => {
       fireEvent.keyDown(document, { key: "Escape" });
     });
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector(".modal-box")).toBeNull();
     expect(document.activeElement).toBe(tailor);
   });
 });

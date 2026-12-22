@@ -24,7 +24,6 @@ export function BasicChipsField(props: { id: string; field: "roles" | "skills"; 
             {chip}
             <button
               type="button"
-              aria-label={`Remove ${chip}`}
               onClick={() => {
                 flushSync(() => props.setDraft({ [props.field]: chips.filter((c) => c !== chip) }));
                 const buttons = root.current?.querySelectorAll<HTMLElement>(".tag button");
@@ -54,7 +53,7 @@ export function BasicChipsField(props: { id: string; field: "roles" | "skills"; 
         />
       </div>
       {chips.length >= max && text.trim() && (
-        <p role="alert" className="err">
+        <p className="err">
           You can have up to {max} {props.field}. Remove one to add another.
         </p>
       )}
@@ -75,7 +74,7 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
   const group = useRef<HTMLDivElement>(null);
   const at = LEVEL_CHOICES.findIndex((choice) => choice.level === (draft.level ?? "entry"));
   return (
-    <div className="field" role="radiogroup" aria-label="Level">
+    <div className="field">
       <div
         className="lvl"
         ref={group}
@@ -85,16 +84,15 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
           e.preventDefault();
           const next = (Math.max(at, 0) + step + LEVEL_CHOICES.length) % LEVEL_CHOICES.length;
           setDraft({ level: LEVEL_CHOICES[next]!.level });
-          group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+          group.current?.querySelectorAll<HTMLElement>(".seg")[next]?.focus();
         }}
       >
         {LEVEL_CHOICES.map(({ label, level }, i) => (
           <button
             key={level}
             type="button"
-            role="radio"
             className="seg"
-            aria-checked={(draft.level ?? "entry") === level}
+            data-checked={(draft.level ?? "entry") === level}
             tabIndex={i === Math.max(at, 0) ? 0 : -1}
             onClick={() => setDraft({ level })}
           >
@@ -108,12 +106,9 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
 
 export function EducationField({ prefix, draft, setDraft }: { prefix: string; draft: Draft; setDraft: SetDraft }) {
   return (
-    <div className="field" role="group" aria-label="Education">
+    <div className="field">
       <div className="where edu">
         <div className="fl">
-          <label className="sr" htmlFor={`${prefix}-inst`}>
-            Institution
-          </label>
           <input
             className="input"
             id={`${prefix}-inst`}
@@ -123,9 +118,6 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
           />
         </div>
         <div className="fl">
-          <label className="sr" htmlFor={`${prefix}-deg`}>
-            Degree
-          </label>
           <input
             className="input"
             id={`${prefix}-deg`}
@@ -135,9 +127,6 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
           />
         </div>
         <div className="fl fl-yr">
-          <label className="sr" htmlFor={`${prefix}-yr`}>
-            Graduation year
-          </label>
           <input
             className="select"
             id={`${prefix}-yr`}
@@ -153,9 +142,6 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
           />
         </div>
         <div className="fl">
-          <label className="sr" htmlFor={`${prefix}-grade`}>
-            Grade
-          </label>
           <input
             className="input"
             id={`${prefix}-grade`}

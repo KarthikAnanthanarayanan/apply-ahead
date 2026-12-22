@@ -1,6 +1,6 @@
 import { CrossIcon, GoogleIcon } from "../../jobs/components/Icons";
 
-export interface SignInProps {
+interface SignInProps {
   busy: boolean; // on the way to Google
   error: string;
   fromLogin?: boolean; // opened from the header's Log in, not to save a profile
@@ -13,8 +13,8 @@ export function SignInModal(props: SignInProps) {
   return (
     <>
       <div className="signin-head">
-        <h2 id="m-h">{props.fromLogin ? "Log in" : "Sign in to save your profile"}</h2>
-        <button type="button" className="ibtn" aria-label="Close" onClick={props.onClose}>
+        <h2>{props.fromLogin ? "Log in" : "Sign in to save your profile"}</h2>
+        <button type="button" className="ibtn" onClick={props.onClose}>
           <CrossIcon />
         </button>
       </div>
@@ -22,7 +22,7 @@ export function SignInModal(props: SignInProps) {
         <button
           type="button"
           className="ghost prov"
-          aria-disabled={props.busy || undefined}
+          data-busy={props.busy || undefined}
           onClick={() => !props.busy && props.onGoogle()}
           data-autofocus
         >
@@ -30,16 +30,8 @@ export function SignInModal(props: SignInProps) {
           Continue with Google
         </button>
       </div>
-      {props.busy && (
-        <p role="status" className="muted small signin-note">
-          Taking you to Google…
-        </p>
-      )}
-      {props.error && !props.busy && (
-        <p role="alert" className="err small signin-note">
-          {props.error}
-        </p>
-      )}
+      {props.busy && <p className="muted small signin-note">Taking you to Google…</p>}
+      {props.error && !props.busy && <p className="err small signin-note">{props.error}</p>}
     </>
   );
 }

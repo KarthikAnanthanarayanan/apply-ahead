@@ -19,9 +19,9 @@ export function MatchingBanner({ loading, yours }: { loading: boolean; yours: nu
 
   if (done && !loading && yours !== 0)
     return (
-      <div className="scan" data-state="done" role="status">
+      <div className="scan" data-state="done">
         <div className="scan-row">
-          <span className="scan-tick" aria-hidden="true">
+          <span className="scan-tick">
             <TickIcon />
           </span>
           <span className="scan-msg">Your shortlist is ready, best match first</span>
@@ -33,20 +33,13 @@ export function MatchingBanner({ loading, yours }: { loading: boolean; yours: nu
   return (
     <div className="scan" data-state="busy">
       <div className="scan-row">
-        <span className="scan-dot" aria-hidden="true" />
-        <span className="scan-msg" aria-hidden="true">
-          Loading your matches
-        </span>
-        <span className="scan-num" aria-hidden="true">
-          a few seconds
-        </span>
+        <span className="scan-dot" />
+        <span className="scan-msg">Loading your matches</span>
+        <span className="scan-num">a few seconds</span>
       </div>
-      <div className="scan-bar scan-bar-loop" aria-hidden="true">
+      <div className="scan-bar scan-bar-loop">
         <i />
       </div>
-      <span className="sr" role="status">
-        Loading your matches
-      </span>
     </div>
   );
 }

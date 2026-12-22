@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type MouseEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
 import { errorMessage, request } from "./api/client";
@@ -12,7 +12,7 @@ import { callbackProblem } from "./pages/auth/helpers/signIn";
 import { SignInModal } from "./pages/auth/components/SignInModal";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./pages/jobs/helpers/flyToTab";
+import { cardOf } from "./pages/jobs/helpers/flyToTab";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
   draftChanged,
@@ -34,9 +34,8 @@ import {
   signInCallback,
 } from "./pages/auth/helpers/auth";
 import { watchAway } from "./pages/jobs/helpers/away";
-import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
 import { initialsOf } from "./pages/jobs/helpers/format";
-import { prefersReducedMotion, wait } from "./pages/jobs/helpers/reducedMotion";
+import { wait } from "./pages/jobs/helpers/reducedMotion";
 import { viewFromHash, type View } from "./pages/jobs/helpers/router";
 import { readStored, writeStored } from "./pages/auth/helpers/storage";
 import { trapTab } from "./pages/jobs/helpers/trapTab";
@@ -52,7 +51,7 @@ import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 //      1 · routing
 //      2 · state
 //      3 · header menu
-//      4 · hero art
+//      4 · current view
 //      5 · modal focus
 //      6 · session
 //      7 · toasts
@@ -72,7 +71,7 @@ import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 //     21 · profile save bar
 //     22 · menu items
 //     23 · render
-//   helpers: page switching, hero art, header menu, session, job lists, profile, tab visibility
+//   helpers: page switching, header menu, session, job lists, profile
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -98,7 +97,7 @@ function PageNotLoaded() {
       <div className="card">
         <div className="notice">
           <h1 className="title title-sm">We couldn’t load this page</h1>
-          <p role="alert">Check your connection and try again.</p>
+          <p>Check your connection and try again.</p>
           <button type="button" className="ghost" onClick={() => window.location.reload()}>
             Try again
           </button>
@@ -149,8 +148,8 @@ export default function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
-  // The page being shown or on its way: a page swap renders a moment later (a view transition first captures the old
-  // page), and a Back or a link in that moment must compare against where it's going, not where it was.
+  // The page being shown or on its way: a Back or a link while a page loads must compare against where it's going, not
+  // where it was.
   const viewTo = useRef(view);
   const viewScroll = useRef<Partial<Record<View, number>>>({});
 
@@ -175,7 +174,7 @@ export default function App() {
   const go = useCallback((next: View, before?: () => void) => {
     if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
     if (next === viewTo.current && !before) {
-      window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     viewScroll.current[viewTo.current] = window.scrollY;
@@ -192,7 +191,7 @@ export default function App() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
-  const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
   const [accountLoaded, setAccountLoaded] = useState(() => !mayBeSignedIn());
   const [accountError, setAccountError] = useState("");
   const [accountAsk, setAccountAsk] = useState(0);
@@ -204,7 +203,6 @@ export default function App() {
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [modal, setModal] = useState<Modal | null>(null);
-  const [modalClosing, setModalClosing] = useState(false);
   const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
   const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
   const [firstTab] = useState(tab);
@@ -281,65 +279,11 @@ export default function App() {
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 4 · hero art
+  // 4 · current view
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
-  // cinematic intro (info/helpers/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
-  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
-  const hero = useRef<HTMLElement>(null);
-  const climbFrame = useRef(0);
-  const climbNow = useRef(climb);
-  climbNow.current = climb;
   const viewNow = useRef(view);
   viewNow.current = view;
-
-  // A press on a main button sends a soft ripple out from where it was touched; with a fine pointer, the artwork drifts a
-  // few pixels towards it.
-  useEffect(() => {
-    const art = hero.current;
-    document.addEventListener("pointerdown", rippleOnPress, { passive: true });
-    const drifts = !!art && !!window.matchMedia?.("(hover:hover) and (pointer:fine)").matches;
-    if (drifts) {
-      art.addEventListener("pointermove", driftArt, { passive: true });
-      art.addEventListener("pointerleave", settleArt);
-    }
-    return () => {
-      document.removeEventListener("pointerdown", rippleOnPress);
-      art?.removeEventListener("pointermove", driftArt);
-      art?.removeEventListener("pointerleave", settleArt);
-    };
-  }, []);
-
-  useEffect(() => {
-    const el = hero.current;
-    if (!el || view === "privacy") return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let ended: ReturnType<typeof setTimeout> | undefined;
-    const badgePop = new AbortController();
-    if (view === "profile") placeClimber(el, climbNow.current, false, climbFrame);
-    const tabShown = whenShown(
-      () => (timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, climbFrame, viewNow, badgePop)), 120)),
-    );
-    return () => {
-      clearTimeout(timer);
-      clearTimeout(ended);
-      badgePop.abort();
-      // The page changed while its intro played: the art goes back to its size, and the intro can play on the next visit.
-      if (introState.active === view) {
-        introState.active = null;
-        el.classList.remove("cine");
-      }
-      tabShown?.abort();
-    };
-  }, [view]);
-
-  // The profile was confirmed while the page was open: the climber steps to the new point.
-  useEffect(() => {
-    if (view === "profile" && hero.current) placeClimber(hero.current, climb, false, climbFrame);
-  }, [climb, view]);
-
-  useEffect(() => () => cancelAnimationFrame(climbFrame.current), []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 5 · modal focus
@@ -381,24 +325,12 @@ export default function App() {
   // 7 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // One toast at a time: it rises in, and fades out before it goes.
-  const hideToast = useCallback(() => {
+  // One toast at a time.
+  const showToast = useCallback((text: string) => {
     clearTimeout(toastTimer.current);
-    if (prefersReducedMotion()) {
-      setToast(null);
-      return;
-    }
-    setToast((t) => (t ? { ...t, leaving: true } : t));
-    toastTimer.current = setTimeout(() => setToast(null), 160);
+    setToast(text);
+    toastTimer.current = setTimeout(() => setToast(null), 4200);
   }, []);
-  const showToast = useCallback(
-    (text: string) => {
-      clearTimeout(toastTimer.current);
-      setToast({ text, leaving: false });
-      toastTimer.current = setTimeout(hideToast, 4200);
-    },
-    [hideToast],
-  );
   // Signed in with a confirmed profile: the cards offer Tailor.
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
@@ -482,7 +414,6 @@ export default function App() {
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<SaveResult>>()); // each job's Apply and Move back requests, in order
 
-  const flyingJobs = useRef(new Set<string>()); // flying, or waiting for the user to come back before it flies
   const movesMade = useRef(0);
 
   const [heldKey, setHeldKey] = useState(listsKey);
@@ -506,13 +437,12 @@ export default function App() {
         let moves = 0;
         while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
           await Promise.all(saveQueues.current.values()); // so the list read has the jobs just applied to or moved back
-          while (flyingJobs.current.size) await wait(100);
           if (replaced()) return true;
           if (moves !== movesMade.current) page = null;
           moves = movesMade.current;
           const next: ListPage = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
-          if (moves !== movesMade.current || flyingJobs.current.size) page = null;
+          if (moves !== movesMade.current) page = null;
           else page = page ? { ...next, items: [...page.items, ...next.items], clickedAt: { ...page.clickedAt, ...next.clickedAt } } : next;
         }
         const read = page;
@@ -595,13 +525,7 @@ export default function App() {
       if (stopped) return;
       if (now) setMatchesLoadingFor(now.loading ? userId : null);
       if (ended) {
-        request<SavedProfile>("/profile", readyToken).then(
-          (saved) => {
-            setSavedProfile(saved);
-            if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
-          },
-          () => undefined,
-        );
+        request<SavedProfile>("/profile", readyToken).then(setSavedProfile, () => undefined);
       }
       // An ask that failed is tried again only while they were being prepared.
       if (now ? now.loading : wereMatchesLoading.current) timer = setTimeout(() => void ask(), 3000);
@@ -639,7 +563,6 @@ export default function App() {
     setMatchesLoadingAsk((n) => n + 1);
   }, [list, loadList]);
 
-  // Takes a job out of the tab's list.
   const removeJob = useCallback(
     (t: Tab, jobId: string) => setList(t, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== jobId) })),
     [setList],
@@ -689,7 +612,6 @@ export default function App() {
 
   // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
   // moved the job since, the job goes back where it was and the toast says why.
-  const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
   const moveVersions = useRef(new Map<string, number>()); // each job's latest move
 
   const saveApplied = useCallback(
@@ -729,51 +651,26 @@ export default function App() {
   );
 
   // A request failed: the job goes from the tab it was moved to (went) back to the one it came from (back), unless it
-  // has been moved again since. A card on screen flies to its old tab; a card coming back glides in from where it went.
+  // has been moved again since.
   const rollBack = useCallback(
-    async (job: Job | Match, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
+    (job: Job | Match, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
-      const shown = cardOf(job.jobId);
-      if (shown) {
-        flyingJobs.current.add(job.jobId);
-        await flyToTab(shown, back);
-        flyingJobs.current.delete(job.jobId);
-        if (moveVersions.current.get(job.jobId) !== version) {
-          shown.style.visibility = "";
-          return;
-        }
-      }
-      closeUp(() => moveJob(job, went, back, appliedAt));
-      const returned = shown ? null : cardOf(job.jobId);
-      if (returned) flyFromTab(returned, went);
+      moveJob(job, went, back, appliedAt);
     },
     [moveJob, showToast],
   );
 
   const moveToApplied = useCallback(
-    async (job: Job | Match, card: HTMLElement | null) => {
+    async (job: Job | Match) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
       const appliedAt = isoNow();
-      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
-      // The card flies once the user can see this page: at once when Apply's tab opened behind it (a Cmd, Ctrl or middle
-      // click), or 350ms after they come back from it. 150ms is long enough for the browser to have moved to that tab.
-      await new Promise<void>((resolve) => setTimeout(() => whenShown((later) => (later ? setTimeout(resolve, 350) : resolve())), 150));
-      if (card) await flyToTab(card, "clicked");
-      flyingJobs.current.delete(job.jobId);
-      closeUp(() => moveJob(job, from, "clicked", appliedAt));
-      // The count on the Applied tab bumps.
-      const count = document.querySelector('.tabs [data-tab="clicked"] .tab-n');
-      if (canAnimate(count))
-        count.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], {
-          duration: 520,
-          easing: "cubic-bezier(.34,1.56,.64,1)",
-        });
+      moveJob(job, from, "clicked", appliedAt);
       showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
-      if (!result.ok) await rollBack(job, version, result.error, "clicked", from);
+      if (!result.ok) rollBack(job, version, result.error, "clicked", from);
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
@@ -781,40 +678,29 @@ export default function App() {
   // Runs in Apply's click (or middle click): the link opens the job's page whatever happens here. On Applied it only
   // opens the page again.
   const applyToJob = useCallback(
-    (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => {
+    (job: Job | Match) => {
       if (tab === "clicked") {
         showToast(`${openedText(job)} again.`);
         return;
       }
-      if (leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
-      // The Tailor modal's Apply isn't inside the card.
-      void moveToApplied(job, event.currentTarget.closest<HTMLElement>("article.job") ?? cardOf(job.jobId));
+      void moveToApplied(job);
     },
-    [tab, leaving, moveToApplied, showToast],
+    [tab, moveToApplied, showToast],
   );
 
-  // Move back: the card slides out of Applied to Yours when it has a score, or More roles when it doesn't.
+  // Move back: the card goes from Applied to Yours when it has a score, or More roles when it doesn't.
   const moveBack = useCallback(
     async (job: Job | Match, appliedAt: string | null) => {
-      if (tab !== "clicked" || leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
+      if (tab !== "clicked") return;
       const to: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
-      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, false);
-      setLeaving((s) => new Set(s).add(job.jobId));
-      if (!prefersReducedMotion()) await wait(200);
-      flyingJobs.current.delete(job.jobId);
-      setLeaving((s) => {
-        const next = new Set(s);
-        next.delete(job.jobId);
-        return next;
-      });
-      closeUp(() => moveJob(job, "clicked", to));
+      moveJob(job, "clicked", to);
       showToast("Moved back to your jobs.");
       const result = await saving;
-      if (!result.ok) await rollBack(job, version, result.error, to, "clicked", appliedAt ?? isoNow());
+      if (!result.ok) rollBack(job, version, result.error, to, "clicked", appliedAt ?? isoNow());
     },
-    [tab, leaving, saveApplied, moveJob, showToast, rollBack],
+    [tab, saveApplied, moveJob, showToast, rollBack],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -914,7 +800,6 @@ export default function App() {
       if (error) throw error;
       if (data.session) {
         await Promise.all(saveQueues.current.values());
-        while (flyingJobs.current.size) await wait(100);
         if (submitting.current) return;
         const saves = profileSaves.current;
         const moves = movesMade.current;
@@ -926,7 +811,6 @@ export default function App() {
   }, [takeProfile]);
   const refreshAfterAway = useCallback(async () => {
     await refreshProfile();
-    while (flyingJobs.current.size) await wait(100);
     if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
   }, [loadList, refreshProfile]);
   useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
@@ -947,21 +831,15 @@ export default function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const openModal = useCallback((next: Modal) => {
-    setModalClosing(false);
     setModal((current) => {
       if (!current) modalOpener.current = document.activeElement;
       return next;
     });
   }, []);
 
-  const closeModal = useCallback(async (after?: () => void) => {
+  const closeModal = useCallback((after?: () => void) => {
     uploadRun.current++;
-    if (!prefersReducedMotion()) {
-      setModalClosing(true);
-      await wait(180);
-    }
     setModal(null);
-    setModalClosing(false);
     if (after) {
       after();
       return;
@@ -1102,7 +980,6 @@ export default function App() {
         setSaving(false);
       }
       if (run !== profileSaves.current) return; // a newer save is on its way
-      // Inside the page swap, so the bar the save was made from is still in the old page's picture.
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setSavedDraft(confirmed);
@@ -1348,7 +1225,7 @@ export default function App() {
     setDraftState((d) => ({ ...d, ...patch }));
     setFormError("");
   }, []);
-  const saveButton = { className: `choose${saving ? " is-busy" : ""}`, "aria-disabled": saving || undefined };
+  const saveButton = { className: `choose${saving ? " is-busy" : ""}` };
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
@@ -1388,9 +1265,7 @@ export default function App() {
   const menuButton = {
     ref: menuTrigger,
     type: "button" as const,
-    "aria-haspopup": "menu" as const,
-    "aria-expanded": menuOpen,
-    "aria-controls": menuOpen ? "pmenu" : undefined,
+    "data-expanded": menuOpen,
     onClick: () => setMenuOpen((was) => !was),
   };
 
@@ -1401,24 +1276,12 @@ export default function App() {
   return (
     <>
       {/* ── header ────────────────────────────────────────────────────────────────────────────────────────────── */}
-      <button
-        type="button"
-        className="skip"
-        onClick={() => {
-          const page = document.getElementById("view")!;
-          page.focus({ preventScroll: true });
-          page.scrollIntoView({ block: "start" });
-        }}
-      >
-        Skip to content
-      </button>
       <header className="hdr">
         <div className="top">
           <a
             href="#jobs"
             className="brand"
             id="home"
-            aria-label="ApplyAhead, go to Jobs"
             onClick={(e) => {
               e.preventDefault();
               go("jobs");
@@ -1428,12 +1291,12 @@ export default function App() {
             <span className="brand-name">ApplyAhead</span>
           </a>
           <div className="navr">
-            <nav className="links" aria-label="Main">
+            <nav className="links">
               <button
                 type="button"
                 className="link"
                 id="nav-jobs"
-                aria-current={view === "jobs" ? "page" : "false"}
+                data-current={view === "jobs" ? "page" : "false"}
                 onClick={() => go("jobs")}
               >
                 Jobs
@@ -1442,8 +1305,7 @@ export default function App() {
                 type="button"
                 className="link"
                 id="nav-how"
-                aria-current={view === "how" ? "page" : "false"}
-                aria-label="Why you’re ahead"
+                data-current={view === "how" ? "page" : "false"}
                 onClick={() => go("how")}
               >
                 <StarIcon />
@@ -1452,12 +1314,11 @@ export default function App() {
             </nav>
             <div className="pmenu-wrap">
               {signedIn ? (
-                <button {...menuButton} className="avatar" id="avatar" aria-current={view === "profile" ? "page" : "false"}>
+                <button {...menuButton} className="avatar" id="avatar" data-current={view === "profile" ? "page" : "false"}>
                   <span>{initialsOf(name, "Y")}</span>
-                  <b className="sr"> Account menu</b>
                 </button>
               ) : !accountLoaded ? (
-                <span className="avatar" aria-hidden="true">
+                <span className="avatar">
                   <span />
                 </span>
               ) : (
@@ -1467,12 +1328,12 @@ export default function App() {
                 </button>
               )}
               {menuOpen && (
-                <div className="pmenu" id="pmenu" role="menu" aria-label="Account" ref={menu}>
+                <div className="pmenu" id="pmenu" ref={menu}>
                   {menuItems.map((item) => (
                     <button
                       key={item.label}
                       type="button"
-                      role="menuitem"
+                      className="pmenu-item"
                       onClick={() => {
                         setMenuOpen(false);
                         menuTrigger.current?.focus({ preventScroll: true });
@@ -1492,13 +1353,11 @@ export default function App() {
       {/* ── hero art, page ────────────────────────────────────────────────────────────────────────────────────── */}
       <main>
         <section
-          ref={hero}
-          id="hero"
           className="hero"
           data-view={view === "privacy" ? "doc" : view === "how" ? "how" : view === "profile" ? "profile" : "main"}
           dangerouslySetInnerHTML={{ __html: HERO_ART }}
         />
-        <div id="view" tabIndex={-1}>
+        <div id="view">
           <Suspense fallback={null}>
             {view === "jobs" && (
               <JobsPage
@@ -1516,7 +1375,6 @@ export default function App() {
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
                 matchesLoading={matchesLoading}
-                leaving={leaving}
                 loading={!matchingHere && list.loading && !accountError}
                 error={accountError || (!matchingHere && list.error) || null}
                 retry={accountError ? retryAccount : retry}
@@ -1540,23 +1398,18 @@ export default function App() {
               />
             )}
             {view === "profile" && !accountLoaded && (
-              <section className="profile" aria-busy={!accountError}>
+              <section className="profile" data-busy={!accountError}>
                 <div className="card">
                   {accountError ? (
                     <div className="notice">
                       <h1 className="title title-sm">We couldn’t load your profile</h1>
-                      <p role="alert">{accountError}</p>
+                      <p>{accountError}</p>
                       <button type="button" className="ghost" onClick={retryAccount}>
                         Try again
                       </button>
                     </div>
                   ) : (
-                    <>
-                      <p className="sr" role="status">
-                        Loading your profile
-                      </p>
-                      <SkeletonRows />
-                    </>
+                    <SkeletonRows />
                   )}
                 </div>
               </section>
@@ -1590,7 +1443,7 @@ export default function App() {
       </main>
       {/* ── footer ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <footer className="footer">
-        <nav aria-label="Legal">
+        <nav>
           <a
             className="flink"
             href="#privacy"
@@ -1607,7 +1460,7 @@ export default function App() {
       {/* ── profile save bar ──────────────────────────────────────────────────────────────────────────────────── */}
       {(reviewBar || saveBar) && (
         <div className="fbar-wrap" key={reviewBar ? "review" : "save"}>
-          <div className="fbar" role="region" aria-label="Actions">
+          <div className="fbar">
             {reviewBar ? (
               <>
                 <span>Looks right?</span>
@@ -1615,7 +1468,6 @@ export default function App() {
                   <button
                     type="button"
                     className="ghost dark"
-                    aria-disabled={saving || undefined}
                     onClick={() => {
                       if (saving) return;
                       setDraftState(savedDraft);
@@ -1635,7 +1487,6 @@ export default function App() {
                 <button
                   type="button"
                   className="ghost dark"
-                  aria-disabled={saving || undefined}
                   onClick={() => {
                     if (saving) return;
                     setDraftState(savedDraft);
@@ -1654,16 +1505,16 @@ export default function App() {
       )}
       {/* ── toast ─────────────────────────────────────────────────────────────────────────────────────────────── */}
       {toast && (
-        <div className={`toast${toast.leaving ? " out" : ""}`} role="status" aria-live="polite">
-          <span>{toast.text}</span>
+        <div className="toast">
+          <span>{toast}</span>
         </div>
       )}
       {/* ── modal ─────────────────────────────────────────────────────────────────────────────────────────────── */}
-      {/* The scrim fades and the panel scales in from .96; it closes faster than it opens. Tab stays inside it. Esc and the
-          scrim close it (a modal draws its own close button); the parsing modal can't be closed. */}
+      {/* Tab stays inside it. Esc and the scrim close it (a modal draws its own close button); the parsing modal can't be
+          closed. */}
       {modal && (
         <div
-          className={`modal${modalClosing ? " closing" : ""}`}
+          className="modal"
           onClick={(e) => {
             if (e.target === e.currentTarget && modal.kind !== "parsing") void closeModal();
           }}
@@ -1671,9 +1522,6 @@ export default function App() {
           <div
             ref={modalBox}
             className="modal-box"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="m-h"
             tabIndex={-1}
             onKeyDown={(event) => {
               if (event.key === "Escape" && modal.kind !== "parsing") {
@@ -1725,39 +1573,7 @@ export default function App() {
 // helpers: page switching
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-// Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
-// are in app.css). Without the API, the new page fades in and rises 8px instead.
 function swapPage(update: () => void, top = 0) {
-  if (prefersReducedMotion()) {
-    showSwapped(update, top);
-    return;
-  }
-  const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> };
-  };
-  if (doc.startViewTransition) {
-    const transition = doc.startViewTransition(() => showSwapped(update, top));
-    // A page swap started while another animates skips the first, whose promises then reject: not an error.
-    transition.ready.catch(() => {});
-    transition.finished.catch(() => {});
-    return;
-  }
-  showSwapped(update, top);
-  document.getElementById("view")?.animate(
-    [
-      { opacity: 0, transform: "translateY(8px)" },
-      { opacity: 1, transform: "none" },
-    ],
-    {
-      duration: 260,
-      delay: 60,
-      fill: "backwards",
-      easing: "cubic-bezier(.2,.8,.2,1)",
-    },
-  );
-}
-
-function showSwapped(update: () => void, top: number) {
   flushSync(update);
   window.scrollTo(0, top);
 }
@@ -1767,128 +1583,11 @@ function preloadPages() {
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: hero art
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-const CLIMB_FROM = 0.04;
-
-function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
-  const path = root.querySelector<SVGPathElement>("#ptrail");
-  const climber = root.querySelector<SVGGElement>("#pclimber");
-  if (!path || !climber) return;
-  const length = path.getTotalLength();
-  cancelAnimationFrame(raf.current);
-  if (!animate || prefersReducedMotion()) {
-    standClimber(path, climber, length, target);
-    return;
-  }
-  const start = performance.now();
-  standClimber(path, climber, length, CLIMB_FROM);
-  raf.current = requestAnimationFrame((now) => climbStep(path, climber, length, target, start, raf, now));
-}
-
-function standClimber(path: SVGPathElement, climber: SVGGElement, length: number, k: number) {
-  const p = path.getPointAtLength(length * k);
-  const q = path.getPointAtLength(Math.min(length, length * k + 3));
-  const facing = q.x >= p.x ? 1 : -1;
-  climber.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${1.7 * facing} 1.7)`);
-}
-
-function climbStep(
-  path: SVGPathElement,
-  climber: SVGGElement,
-  length: number,
-  target: number,
-  start: number,
-  raf: { current: number },
-  now: number,
-) {
-  const k = Math.min(1, (now - start) / 1500);
-  const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-  standClimber(path, climber, length, CLIMB_FROM + (target - CLIMB_FROM) * eased);
-  if (k < 1) raf.current = requestAnimationFrame((next) => climbStep(path, climber, length, target, start, raf, next));
-}
-
-function playHero(
-  el: HTMLElement,
-  view: View,
-  climb: number,
-  raf: { current: number },
-  viewNow: { current: View },
-  listening: AbortController,
-) {
-  if (view === "profile") {
-    placeClimber(el, climb, true, raf);
-    // the climber's walk and the rocket's launch
-    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
-  }
-  if (prefersReducedMotion()) return undefined;
-  el.classList.remove("play");
-  void el.offsetWidth;
-  el.classList.add("play");
-  if (view === "how") {
-    startIntro("how");
-    return undefined;
-  }
-  if (!startIntro("jobs")) return undefined;
-  const badge = el.querySelector(".art-main .hbadge");
-  const ended = setTimeout(() => endJobsIntro(ended, listening, viewNow), 3200); // in case the badge's pop never ends
-  badge?.addEventListener(
-    "animationend",
-    (event) => {
-      if ((event as AnimationEvent).animationName === "pop") endJobsIntro(ended, listening, viewNow);
-    },
-    { signal: listening.signal },
-  );
-  return ended;
-}
-
-function endJobsIntro(ended: ReturnType<typeof setTimeout>, listening: AbortController, viewNow: { current: View }) {
-  clearTimeout(ended);
-  listening.abort();
-  endIntro("jobs", () => viewNow.current);
-}
-
-function rippleOnPress(event: PointerEvent) {
-  const button = (event.target as Element | null)?.closest?.<HTMLElement>(".choose, .apply, .cta");
-  if (!button || button.classList.contains("is-busy") || prefersReducedMotion()) return;
-  const box = button.getBoundingClientRect();
-  const size = Math.max(box.width, box.height) * 2.2;
-  const dot = document.createElement("span");
-  dot.className = "ripple";
-  dot.setAttribute("aria-hidden", "true");
-  dot.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
-  button.appendChild(dot);
-  setTimeout(() => dot.remove(), 700);
-}
-
-let driftFrame = 0;
-
-function driftArt(event: PointerEvent) {
-  const art = event.currentTarget as HTMLElement;
-  if (driftFrame || prefersReducedMotion()) return;
-  const box = art.getBoundingClientRect();
-  const x = (event.clientX - box.left) / box.width - 0.5;
-  const y = (event.clientY - box.top) / box.height - 0.5;
-  driftFrame = requestAnimationFrame(() => {
-    driftFrame = 0;
-    art.style.setProperty("--px", `${(x * 16).toFixed(1)}px`);
-    art.style.setProperty("--py", `${(y * 8).toFixed(1)}px`);
-  });
-}
-
-function settleArt(event: PointerEvent) {
-  const art = event.currentTarget as HTMLElement;
-  art.style.setProperty("--px", "0px");
-  art.style.setProperty("--py", "0px");
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // helpers: header menu
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 function menuEntries(menu: HTMLDivElement | null) {
-  return [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+  return [...(menu?.querySelectorAll<HTMLElement>(".pmenu-item") ?? [])];
 }
 
 function focusEntry(event: KeyboardEvent, all: HTMLElement[], to: number) {
@@ -2010,49 +1709,14 @@ function keptDraft(userId: string | null): KeptDraft | null {
   return kept?.userId === userId ? kept : null;
 }
 
-// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
-// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
+// Once Add your profile has arrived, brings "Choose your resume" into view, so the next step is obvious. It takes focus
+// too, so Enter opens the file chooser.
 function nudgeUpload() {
   setTimeout(() => {
     const button = document.querySelector<HTMLElement>(".welcome .upl");
     if (!button) return;
     const box = button.getBoundingClientRect();
-    if (box.top < 80 || box.bottom > window.innerHeight - 24)
-      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    if (box.top < 80 || box.bottom > window.innerHeight - 24) button.scrollIntoView({ behavior: "smooth", block: "center" });
     button.querySelector("input")?.focus({ preventScroll: true });
-    document.documentElement.classList.add("nudge-upload");
-    const listening = new AbortController();
-    document.addEventListener(
-      "change",
-      (event) => {
-        if (!(event.target as Element).closest?.(".upl")) return;
-        document.documentElement.classList.remove("nudge-upload");
-        listening.abort();
-      },
-      { capture: true, signal: listening.signal },
-    );
   }, 700);
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: tab visibility
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-// Runs once the tab is visible: at once (later false), or when it's next shown, unless the returned controller aborts.
-function whenShown(run: (later: boolean) => void): AbortController | undefined {
-  if (document.visibilityState !== "hidden") {
-    run(false);
-    return undefined;
-  }
-  const listening = new AbortController();
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "hidden") return;
-      listening.abort();
-      run(true);
-    },
-    { signal: listening.signal },
-  );
-  return listening;
 }

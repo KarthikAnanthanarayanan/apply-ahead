@@ -9,36 +9,37 @@ function Harness({ start }: { start: Draft }) {
   return <ResumeChipsField id="r" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" />;
 }
 
-const chips = () => screen.queryAllByRole("button", { name: /^Remove / }).map((b) => b.getAttribute("aria-label"));
+const chips = () => [...document.querySelectorAll(".tag")].map((tag) => tag.textContent);
+const removeButton = (chip: string) => screen.getByText(chip).querySelector("button")!;
 
 describe("ResumeChipsField for roles on the profile", () => {
   it("shows the roles as chips and opens the field from + Add; Escape closes it and focus goes back", () => {
     render(<Harness start={{ roles: ["Software Engineer"] }} />);
-    expect(screen.queryByLabelText("Roles")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Add a role" }));
-    const input = screen.getByLabelText("Roles");
+    expect(screen.queryByPlaceholderText("Role title")).toBeNull();
+    fireEvent.click(screen.getByText("+ Add"));
+    const input = screen.getByPlaceholderText("Role title");
     expect(input).toHaveFocus();
     fireEvent.change(input, { target: { value: "Data Analyst" } });
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(chips()).toEqual(["Remove Software Engineer", "Remove Data Analyst"]);
-    fireEvent.keyDown(screen.getByLabelText("Roles"), { key: "Escape" });
-    expect(screen.queryByLabelText("Roles")).toBeNull();
-    expect(screen.getByRole("button", { name: "Add a role" })).toHaveFocus();
+    expect(chips()).toEqual(["Software Engineer", "Data Analyst"]);
+    fireEvent.keyDown(screen.getByPlaceholderText("Role title"), { key: "Escape" });
+    expect(screen.queryByPlaceholderText("Role title")).toBeNull();
+    expect(screen.getByText("+ Add")).toHaveFocus();
   });
 
   it("adds a typed role that isn't there yet, up to five", () => {
     render(<Harness start={{ roles: ["Electrician"] }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Add a role" }));
+    fireEvent.click(screen.getByText("+ Add"));
     for (const role of ["electrician", " Foreman ", "b", "c", "d", "e"]) {
-      fireEvent.change(screen.getByLabelText("Roles"), { target: { value: role } });
-      fireEvent.keyDown(screen.getByLabelText("Roles"), { key: "Enter" });
+      fireEvent.change(screen.getByPlaceholderText("Role title"), { target: { value: role } });
+      fireEvent.keyDown(screen.getByPlaceholderText("Role title"), { key: "Enter" });
     }
-    expect(chips()).toEqual(["Remove Electrician", "Remove Foreman", "Remove b", "Remove c", "Remove d"]);
+    expect(chips()).toEqual(["Electrician", "Foreman", "b", "c", "d"]);
   });
 
   it("keeps the focus in the chips when one is removed", () => {
     render(<Harness start={{ roles: ["Software Engineer", "Data Analyst"] }} />);
-    fireEvent.click(screen.getByRole("button", { name: "Remove Software Engineer" }));
-    expect(screen.getByRole("button", { name: "Remove Data Analyst" })).toHaveFocus();
+    fireEvent.click(removeButton("Software Engineer"));
+    expect(removeButton("Data Analyst")).toHaveFocus();
   });
 });

@@ -1,4 +1,4 @@
-import { memo, useCallback, useRef, useState, type MouseEvent } from "react";
+import { memo, useCallback, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
@@ -7,11 +7,9 @@ import { webLink } from "../helpers/webLink";
 import { JobCardView } from "./JobCardView";
 import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./TailorModal";
 
-// one job card
 export const JobCard = memo(function JobCard({
   job,
   appliedOn,
-  leaving,
   onApply,
   onMoveBack,
   onAddProfile,
@@ -20,8 +18,7 @@ export const JobCard = memo(function JobCard({
 }: {
   job: Job | Match;
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
-  leaving: boolean; // sliding out
-  onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
+  onApply: (job: Job | Match) => void;
   onMoveBack: (job: Job | Match) => void;
   onAddProfile: () => void; // a visitor's "See score"
   locked: boolean; // a visitor's row: its score waits for a profile
@@ -38,7 +35,6 @@ export const JobCard = memo(function JobCard({
     tailorButton.current?.focus({ preventScroll: true });
   }, []);
 
-  // undoTailor functionality, just a callback function
   const undoTailor = () => {
     tailoredJobs.set(job.jobId, null);
     setTailoredIn(null);
@@ -59,13 +55,12 @@ export const JobCard = memo(function JobCard({
       score={match && match.matchScore}
       company={company}
       appliedOn={appliedOn}
-      leaving={leaving}
       locked={locked}
       tailor={!!tailor}
       tailoredIn={tailoredIn}
       tailorButton={tailorButton}
       applyUrl={webLink(job.applyUrl)}
-      onApply={(event) => onApply(job, event)}
+      onApply={() => onApply(job)}
       onTailor={() => (locked ? onAddProfile() : setTailoring(true))}
       onUndoTailor={undoTailor}
       onMoveBack={() => onMoveBack(job)}

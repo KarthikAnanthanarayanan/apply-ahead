@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { MatchingBanner } from "../components/MatchingBanner";
 
@@ -12,8 +12,7 @@ describe("MatchingBanner", () => {
     const { container } = render(<MatchingBanner loading yours={null} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("busy");
     expect(container.querySelector(".scan-msg")?.textContent).toBe("Loading your matches");
-    expect(screen.getByRole("status").textContent).toBe("Loading your matches");
-    expect(screen.queryByRole("button")).toBeNull();
+    expect(container.querySelector("button")).toBeNull();
   });
 
   it("just goes once preparing ends with nothing in Yours", () => {
@@ -27,7 +26,7 @@ describe("MatchingBanner", () => {
     const { container, rerender } = render(<MatchingBanner loading yours={null} />);
     rerender(<MatchingBanner loading={false} yours={12} />);
     expect(container.querySelector(".scan")?.getAttribute("data-state")).toBe("done");
-    expect(screen.getByRole("status").textContent).toBe("Your shortlist is ready, best match first12 in Yours");
+    expect(container.querySelector(".scan")?.textContent).toBe("Your shortlist is ready, best match first12 in Yours");
     act(() => vi.advanceTimersByTime(5000));
     expect(container.innerHTML).toBe("");
     vi.useRealTimers();

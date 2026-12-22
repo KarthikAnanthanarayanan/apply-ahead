@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import type { EmploymentType, Job, WorkMode } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
@@ -10,10 +10,9 @@ import { MatchingBanner } from "../components/MatchingBanner";
 import { SkeletonRows } from "../components/SkeletonRows";
 import type { TailorSession } from "../components/TailorModal";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
-import { prefersReducedMotion } from "../helpers/reducedMotion";
 
 export type Tab = "yours" | "more" | "clicked";
-export const TABS: Tab[] = ["yours", "more", "clicked"];
+const TABS: Tab[] = ["yours", "more", "clicked"];
 
 const PHONE_MAX_PX = 420; // narrower than this, the search prompt is short so it never truncates
 
@@ -40,19 +39,18 @@ export function JobsPage(props: {
   clickedAt: Record<string, string>;
   matching: boolean; // the profile's save is matching: the list waits for its rows
   matchesLoading: boolean; // the user's matches are being prepared: the headline and the banner under it say so
-  leaving: Set<string>;
   loading: boolean;
   error: string | null;
   retry: () => void;
   sentinel: RefObject<HTMLDivElement | null>;
-  onApply: (job: Job | Match, event: MouseEvent<HTMLAnchorElement>) => void;
+  onApply: (job: Job | Match) => void;
   tailor: TailorSession | null; // signed in with a confirmed profile: cards offer Tailor
   onMoveBack: (job: Job | Match) => void;
   goProfile: () => void;
   seeScore: () => void; // a visitor's "See score" on a row
   goHow: () => void;
 }) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, leaving, loading, error, sentinel, matchesLoading } = props;
+  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, loading, error, sentinel, matchesLoading } = props;
   const { waiting, filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -74,20 +72,8 @@ export function JobsPage(props: {
   }, []);
   const prompt = narrow ? "Search roles" : ready && name.trim() ? "What’s your next move?" : "What’s your dream role?";
 
-  // Once a filter has changed, a polite live region says how many jobs the tab now shows.
   const filterButton = useRef<HTMLButtonElement>(null);
-  const [filtered, setFiltered] = useState(false);
-  const shownCount = counts?.[tab] ?? items.length;
-  const status = filtered && !loading ? `${shownCount} ${shownCount === 1 ? "job" : "jobs"} shown` : "";
-  const filterBox = {
-    filters,
-    onFilters: (next: Filters) => {
-      setFiltered(true);
-      setFilters(next);
-    },
-    button: filterButton,
-    status,
-  };
+  const filterBox = { filters, onFilters: setFilters, button: filterButton };
 
   // Three equal tabs: the selected one sits on a white pill that only ever slides (a transform), never resizes. Each has
   // a blue count of its jobs for the search and filters.
@@ -116,24 +102,22 @@ export function JobsPage(props: {
     <>
       {/* The headline card: a user's typed headline, the matching banner and the search; a visitor's pitch. */}
       {ready || waiting ? (
-        <section className="narrow" aria-labelledby="jobs-h">
+        <section className="narrow">
           <div className="card jobs-card">
             {waiting ? (
-              <h1 id="jobs-h" className="title">
-                <span className="sr">Jobs</span>&nbsp;
-              </h1>
+              <h1 className="title">&nbsp;</h1>
             ) : (
-              <TypingHeadline id="jobs-h" className="title" lines={lines} state={lineState} settle={!matchesLoading} />
+              <TypingHeadline className="title" lines={lines} state={lineState} settle={!matchesLoading} />
             )}
             <MatchingBanner loading={matchesLoading} yours={counts?.yours ?? null} />
-            <SearchBox id="q-hero" search={search} prompt={prompt} box={filterBox} />
+            <SearchBox search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>
       ) : (
-        <section className="narrow" aria-labelledby="up-h">
+        <section className="narrow">
           <div className="card">
             <div className="welcome">
-              <TypingHeadline id="up-h" className="title" lines={lines} state={lineState} settle />
+              <TypingHeadline className="title" lines={lines} state={lineState} settle />
               <p className="lede">
                 <span className="lede-rest">
                   <u>Less saturated</u> jobs scored against your profile.
@@ -153,11 +137,9 @@ export function JobsPage(props: {
         </section>
       )}
       <section className={`feed${ready || waiting ? "" : " feed-v"}`}>
-        {!ready && !waiting && <SearchBox id="q-feed" search={search} prompt={prompt} box={filterBox} />}
+        {!ready && !waiting && <SearchBox search={search} prompt={prompt} box={filterBox} />}
         <div
           className="tabs"
-          role="tablist"
-          aria-label="Jobs"
           ref={tabList}
           onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
             const at = TABS.indexOf(tab);
@@ -171,17 +153,14 @@ export function JobsPage(props: {
             tabList.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
           }}
         >
-          <span className="tab-ind" aria-hidden="true" ref={pill} />
+          <span className="tab-ind" ref={pill} />
           {TABS.map((id) => (
             <button
               key={id}
               type="button"
-              role="tab"
               className="seg"
               data-tab={id}
-              id={`tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls="tab-panel"
+              data-selected={tab === id}
               tabIndex={tab === id ? 0 : -1}
               onClick={(event) => {
                 switchTab(id, tab, onTab, tabPanel);
@@ -191,36 +170,24 @@ export function JobsPage(props: {
               {{ yours: "Yours", more: "More roles", clicked: "Applied" }[id]}
               {counts && counts[id] > 0 && (
                 <span className="tab-n">
-                  <span className="sr">, </span>
                   {/* 1,000 and up reads as "16.2k" */}
                   {counts[id] >= 1000 ? `${(counts[id] / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(counts[id])}
-                  <span className="sr"> {counts[id] === 1 ? "job" : "jobs"}</span>
                 </span>
               )}
             </button>
           ))}
         </div>
-        <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} aria-busy={showSkeleton} className="list" ref={tabPanel}>
-          <h2 className="sr">{{ yours: "Your jobs", more: "More roles", clicked: "Applied jobs" }[tab]}</h2>
+        <div className="list" ref={tabPanel}>
           {/* Three placeholder rows in the shape of a job while the first page loads or the matches are prepared, so the
               list never looks empty. */}
-          {showSkeleton && (
-            <>
-              {!waitingForRows && (
-                <p className="sr" role="status">
-                  Loading jobs
-                </p>
-              )}
-              <SkeletonRows />
-            </>
-          )}
+          {showSkeleton && <SkeletonRows />}
           {!loading &&
             items.length === 0 &&
             !waitingForRows &&
             (error ? (
               <div className="notice">
                 <h3>We couldn’t load these jobs</h3>
-                <p role="alert">{error}</p>
+                <p>{error}</p>
                 <button type="button" className="ghost" onClick={props.retry}>
                   Try again
                 </button>
@@ -289,7 +256,6 @@ export function JobsPage(props: {
                     )
                   : null
               }
-              leaving={leaving.has(job.jobId)}
               onApply={props.onApply}
               onMoveBack={props.onMoveBack}
               onAddProfile={props.seeScore}
@@ -304,7 +270,7 @@ export function JobsPage(props: {
               </button>
             </div>
           )}
-          <div ref={sentinel} aria-hidden="true" />
+          <div ref={sentinel} />
         </div>
       </section>
     </>
@@ -318,7 +284,7 @@ function placePill(
   was: RefObject<{ x: number; w: number } | null>,
   slide: boolean,
 ) {
-  const selected = tabList?.querySelector<HTMLElement>('[aria-selected="true"]');
+  const selected = tabList?.querySelector<HTMLElement>('[data-selected="true"]');
   if (!pill || !selected) return;
   const to = { x: selected.offsetLeft, w: selected.offsetWidth };
   const from = (slide && was.current) || to;
@@ -337,7 +303,6 @@ function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObj
   if (next === tab) return;
   const forward = TABS.indexOf(next) > TABS.indexOf(tab);
   onTab(next);
-  if (prefersReducedMotion()) return;
   requestAnimationFrame(() =>
     panel.current?.animate(
       [
@@ -352,20 +317,17 @@ function switchTab(next: Tab, tab: Tab, onTab: (tab: Tab) => void, panel: RefObj
 // The search box, with the filter button inside it and the filter panel opening under it. Escape closes the panel and
 // puts focus back on its button.
 function SearchBox({
-  id,
   search,
   prompt,
   box,
 }: {
-  id: string;
   search: Search;
   prompt: string;
-  // The job filters, the button that opens them and what the live region last said about them.
+  // The job filters and the button that opens them.
   box: {
     filters: Filters;
     onFilters: (filters: Filters) => void;
     button: RefObject<HTMLButtonElement | null>;
-    status: string;
   };
 }) {
   const input = useRef<HTMLInputElement>(null);
@@ -386,14 +348,10 @@ function SearchBox({
         box.button.current?.focus();
       }}
     >
-      <div className="search" role="search">
+      <div className="search">
         <SearchIcon />
-        <label htmlFor={id} className="sr">
-          {prompt} Search by role or company
-        </label>
         <input
           ref={input}
-          id={id}
           type="search"
           placeholder={prompt}
           value={search.query}
@@ -410,22 +368,15 @@ function SearchBox({
           type="button"
           className="ibtn fbtn"
           data-on={n > 0}
-          aria-expanded={open}
-          aria-controls="filters"
-          aria-label={`Filters${n ? `, ${n} on` : ""}`}
+          data-expanded={open}
           onClick={() => setPanelOpen(!open, timer, setFilterPanel)}
         >
           <FilterIcon />
-          {n > 0 && (
-            <span className="fbtn-n" aria-hidden="true">
-              {n}
-            </span>
-          )}
+          {n > 0 && <span className="fbtn-n">{n}</span>}
         </button>
         <button
           type="button"
           className="ask"
-          aria-label="Search"
           onClick={() => {
             search.runNow();
             input.current?.focus();
@@ -435,26 +386,21 @@ function SearchBox({
         </button>
       </div>
       <div
-        id="filters"
         className={`filters${filterPanel === "opening" ? " opening" : filterPanel === "closing" ? " closing" : ""}`}
-        role="group"
-        aria-label="Filter jobs"
         hidden={filterPanel === "closed"}
       >
         {(Object.keys(options) as (keyof Filters)[])
           .filter((group) => options[group].length > 0)
           .map((group) => (
             <div key={group} className="fgroup">
-              <span className="flabel" id={`fl-${group}`}>
-                {{ where: "Location", mode: "Work mode", type: "Job type" }[group]}
-              </span>
-              <div className="fchips" role="group" aria-labelledby={`fl-${group}`}>
+              <span className="flabel">{{ where: "Location", mode: "Work mode", type: "Job type" }[group]}</span>
+              <div className="fchips">
                 {options[group].map((value) => (
                   <button
                     key={value}
                     type="button"
                     className="fchip"
-                    aria-pressed={((filters[group] ?? []) as string[]).includes(value)}
+                    data-pressed={((filters[group] ?? []) as string[]).includes(value)}
                     onClick={() => {
                       const values = (filters[group] ?? []) as string[];
                       onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
@@ -484,9 +430,6 @@ function SearchBox({
             </button>
           </div>
         )}
-        <span className="sr" role="status">
-          {box.status}
-        </span>
       </div>
     </div>
   );
@@ -498,7 +441,6 @@ function setPanelOpen(
   setPanel: (panel: "closed" | "opening" | "open" | "closing") => void,
 ) {
   clearTimeout(timer.current);
-  if (prefersReducedMotion()) return setPanel(next ? "open" : "closed");
   setPanel(next ? "opening" : "closing");
   // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
   timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);

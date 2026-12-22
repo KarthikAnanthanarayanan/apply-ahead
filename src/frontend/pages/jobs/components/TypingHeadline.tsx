@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { prefersReducedMotion } from "../helpers/reducedMotion";
 
 // States that have played this session: coming back to one shows its last line without typing it again.
 const played = new Set<string>();
@@ -20,23 +19,19 @@ type SetFrame = (frame: Pick<TypingRun, "shown" | "mode" | "done">) => void;
 
 // A heading that types a line, holds it, deletes back to what the next line shares and types the rest. It plays a
 // state once and settles on its last line. It stays on one line: its size comes from the longest line, so nothing
-// under it moves as it types. Screen readers get one steady line (the last, or the first while it keeps going), and
-// with reduced motion that's all anyone sees.
+// under it moves as it types.
 export function TypingHeadline({
-  id,
   className,
   lines,
   state,
   settle,
 }: {
-  id: string;
   className: string;
   lines: string[];
   state: string; // a new state clears the line shown and starts again from its first line
   settle: boolean; // stop on the last line once it's typed; otherwise keep going round
 }) {
   const steady = (settle ? lines[lines.length - 1] : lines[0]) ?? "";
-  const reducedMotion = prefersReducedMotion();
   const heading = useRef<HTMLHeadingElement>(null);
   const seen = played.has(state);
   const run = useRef<TypingRun>({
@@ -112,7 +107,6 @@ export function TypingHeadline({
   }, [fit]);
 
   useEffect(() => {
-    if (reducedMotion) return;
     const typingRun = run.current;
     const timer: { id?: ReturnType<typeof setTimeout> } = {};
     if (typingRun.state !== state) {
@@ -132,16 +126,13 @@ export function TypingHeadline({
     }
     if (!typingRun.done) tick(typingRun, setFrame, timer);
     return () => clearTimeout(timer.id);
-  }, [state, reducedMotion]);
+  }, [state]);
 
-  const busy = !reducedMotion && frame.mode !== "hold";
+  const busy = frame.mode !== "hold";
   return (
-    <h1 ref={heading} id={id} className={`${className} tw-h${busy ? " tw-busy" : ""}${frame.done ? " tw-done" : ""}`}>
-      <span className="sr">{steady}</span>
-      <span className="tw-text" aria-hidden="true">
-        {reducedMotion ? steady : frame.shown}
-      </span>
-      <span className="tw-caret" aria-hidden="true" />
+    <h1 ref={heading} className={`${className} tw-h${busy ? " tw-busy" : ""}${frame.done ? " tw-done" : ""}`}>
+      <span className="tw-text">{frame.shown}</span>
+      <span className="tw-caret" />
     </h1>
   );
 }

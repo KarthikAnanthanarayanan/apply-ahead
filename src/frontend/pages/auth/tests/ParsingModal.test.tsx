@@ -34,15 +34,15 @@ describe("ParsingModal", () => {
   it("shows the current step on its own and stops on the last one", () => {
     vi.useFakeTimers();
     const { container } = render(<ParsingModal />);
-    const progress = () => container.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow");
+    const progress = () => container.querySelector<HTMLElement>(".progress span")?.style.transform;
     const step = () => container.querySelector(".progress")?.nextElementSibling?.textContent;
     expect(step()).toBe("Reading every line of your resume");
-    expect(progress()).toBe("25");
+    expect(progress()).toBe("scaleX(0.250)");
     act(() => vi.advanceTimersByTime(STEP_MS));
     expect(step()).toBe("Finding what you’ve built");
-    expect(progress()).toBe("50");
+    expect(progress()).toBe("scaleX(0.500)");
     act(() => vi.advanceTimersByTime(STEP_MS * 10));
     expect(step()).toBe("Finding the roles you’d win");
-    expect(progress()).toBe("100");
+    expect(progress()).toBe("scaleX(1.000)");
   });
 });

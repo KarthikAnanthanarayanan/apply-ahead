@@ -1,25 +1,25 @@
 export const lineIconProps = { fill: "none", stroke: "currentColor", strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
 export const ArrowIcon = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps} aria-hidden="true">
+  <svg width="16" height="16" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps}>
     <path d="M5 12h14M13 6l6 6-6 6" />
   </svg>
 );
 
 export const OutIcon = () => (
-  <svg width="13" height="13" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps} aria-hidden="true">
+  <svg width="13" height="13" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps}>
     <path d="M7 17L17 7M9 7h8v8" />
   </svg>
 );
 
 export const ChevronIcon = () => (
-  <svg className="chev" width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps} aria-hidden="true">
+  <svg className="chev" width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps}>
     <path d="M6 9l6 6 6-6" />
   </svg>
 );
 
 export const FilterIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps}>
     <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
     <circle cx="16" cy="7" r="2.6" />
     <circle cx="8" cy="17" r="2.6" />
@@ -27,80 +27,80 @@ export const FilterIcon = () => (
 );
 
 export const SearchIcon = () => (
-  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps} aria-hidden="true">
+  <svg width="20" height="20" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps}>
     <circle cx="11" cy="11" r="7" />
     <path d="M20 20l-3.5-3.5" />
   </svg>
 );
 
 export const TickIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.4" {...lineIconProps}>
     <path d="M5 12l5 5L20 7" />
   </svg>
 );
 
 export const SparkIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
     <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" />
   </svg>
 );
 
 // The Tailor modal's arrow from the score now to the tailored one.
 export const LiftArrowIcon = () => (
-  <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">
+  <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps}>
     <path d="M1 8h26M21 2l6 6-6 6" />
   </svg>
 );
 
 export const CrossIcon = () => (
-  <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps} aria-hidden="true">
+  <svg width="14" height="14" viewBox="0 0 24 24" strokeWidth="2.6" {...lineIconProps}>
     <path d="M6 6l12 12M18 6L6 18" />
   </svg>
 );
 
 export const UploadIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2.4" {...lineIconProps}>
     <path d="M12 16V4M7 9l5-5 5 5" />
     <path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" />
   </svg>
 );
 
 export const StarIcon = () => (
-  <svg className="star" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+  <svg className="star" width="16" height="16" viewBox="0 0 24 24">
     <path className="tw1" d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z" fill="currentColor" />
     <path className="tw2" d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" fill="currentColor" />
   </svg>
 );
 
 export const BinIcon = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps} aria-hidden="true">
+  <svg width="15" height="15" viewBox="0 0 24 24" strokeWidth="2.2" {...lineIconProps}>
     <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
   </svg>
 );
 
 // The account menu's icons.
 const menuIcon = (path: string) => () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
     <path d={path} />
   </svg>
 );
 export const LogInIcon = menuIcon("M15 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H3");
 export const SignOutIcon = menuIcon("M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3M16 17l5-5-5-5M21 12H9");
 export const CreateProfileIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
     <circle cx="10" cy="8" r="4" />
     <path d="M3 21c1.2-3.5 3.8-5.5 7-5.5 1.3 0 2.5.3 3.5.9M19 14v6M16 17h6" />
   </svg>
 );
 export const ProfileIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps} aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 24 24" strokeWidth="2" {...lineIconProps}>
     <circle cx="12" cy="8" r="4" />
     <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
   </svg>
 );
 
 export const LogoIcon = () => (
-  <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+  <svg width="32" height="32" viewBox="0 0 64 64">
     <rect width="64" height="64" rx="16" fill="#1A66DB" />
     <path d="M10 52L32 18L54 52Z" fill="#fff" />
     <path d="M32 18V8" fill="none" stroke="#fff" strokeWidth="3.5" strokeLinecap="round" />
@@ -109,7 +109,7 @@ export const LogoIcon = () => (
 );
 
 export const GoogleIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+  <svg width="18" height="18" viewBox="0 0 48 48">
     <path
       fill="#EA4335"
       d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.9 6.1C12.4 13.7 17.7 9.5 24 9.5z"

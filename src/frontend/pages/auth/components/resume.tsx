@@ -11,24 +11,17 @@ export function ResumeChipsField(props: { id: string; field: "roles" | "skills";
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const chips = props.draft[props.field] ?? [];
-  const noun = props.field === "roles" ? "role" : "skill";
   const max = props.field === "roles" ? MAX_ROLES : MAX_SKILLS;
   const showInput = adding || chips.length === 0;
 
   return (
     <div className="field" ref={root}>
-      {showInput && (
-        <label className="sr" htmlFor={props.id}>
-          {props.field === "roles" ? "Roles" : "Skills"}
-        </label>
-      )}
       <div className="chipbox">
         {chips.map((chip, i) => (
           <span key={chip} className="tag">
             {chip}
             <button
               type="button"
-              aria-label={`Remove ${chip}`}
               onClick={() => {
                 flushSync(() => props.setDraft({ [props.field]: chips.filter((c) => c !== chip) }));
                 const buttons = root.current?.querySelectorAll<HTMLElement>(".tag button");
@@ -69,7 +62,6 @@ export function ResumeChipsField(props: { id: string; field: "roles" | "skills";
           <button
             type="button"
             className="addlink"
-            aria-label={`Add a ${noun}`}
             ref={addButton}
             onClick={() => {
               flushSync(() => setAdding(true));
@@ -81,7 +73,7 @@ export function ResumeChipsField(props: { id: string; field: "roles" | "skills";
         )}
       </div>
       {showInput && chips.length >= max && text.trim() && (
-        <p role="alert" className="err">
+        <p className="err">
           You can have up to {max} {props.field}. Remove one to add another.
         </p>
       )}

@@ -1,6 +1,6 @@
 export function SkeletonRows() {
   return (
-    <div aria-hidden="true">
+    <div>
       {Array.from({ length: 3 }, (_, i) => (
         <div key={i} className="skel">
           <i className="sk-ring" />

@@ -1,4 +1,4 @@
-import type { MouseEvent, RefObject } from "react";
+import type { RefObject } from "react";
 import { trapTab } from "../helpers/trapTab";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "./Icons";
 
@@ -13,7 +13,7 @@ export function TailorModalView(props: {
   onTryAgain: () => void;
   onChange: () => void;
   onPick: (ai: "ChatGPT" | "Claude") => void;
-  onApply: (event: MouseEvent<HTMLAnchorElement>) => void;
+  onApply: () => void;
 }) {
   const links = props.links;
   // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone).
@@ -25,20 +25,20 @@ export function TailorModalView(props: {
   );
   return (
     <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
-      <div ref={props.box} className="modal-box" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1} onKeyDown={trapTab}>
+      <div ref={props.box} className="modal-box" tabIndex={-1} onKeyDown={trapTab}>
         <div id="modal-body">
-          <button type="button" className="ibtn tl-x" aria-label="Close" onClick={props.onClose}>
+          <button type="button" className="ibtn tl-x" onClick={props.onClose}>
             <CrossIcon />
           </button>
           <div className="tl-hero">
             <ResumePicture />
           </div>
           <div className="tl-head">
-            <h2 id="tl-h">Tailor your resume</h2>
+            <h2>Tailor your resume</h2>
           </div>
           {props.view === "failed" ? (
             <div className="tl-sent">
-              <p role="alert">{props.error}</p>
+              <p>{props.error}</p>
               <button type="button" className="choose" onClick={props.onTryAgain}>
                 Try again
               </button>
@@ -61,17 +61,16 @@ export function TailorModalView(props: {
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={props.onApply}
-                  onAuxClick={(event) => event.button === 1 && props.onApply(event)}
+                  onAuxClick={(event) => event.button === 1 && props.onApply()}
                 >
                   Apply
                   <OutIcon />
-                  <span className="sr"> (opens the employer’s site in a new tab)</span>
                 </a>
               )}
             </div>
           ) : (
             <>
-              <div className="tl-ai" role="group" aria-label="Open with" aria-busy={!links}>
+              <div className="tl-ai">
                 {(["ChatGPT", "Claude"] as const).map((ai) => (
                   <a
                     key={ai}
@@ -84,7 +83,6 @@ export function TailorModalView(props: {
                   >
                     {ai}
                     <OutIcon />
-                    <span className="sr">, opens with your prompt in a new tab</span>
                   </a>
                 ))}
               </div>
@@ -100,7 +98,7 @@ export function TailorModalView(props: {
 // The resume itself, plain before and written for this job after.
 function ResumePicture() {
   return (
-    <div className="tl-doc" aria-hidden="true">
+    <div className="tl-doc">
       <span className="tl-pg tl-old">
         <span className="tl-sheet">
           <i />

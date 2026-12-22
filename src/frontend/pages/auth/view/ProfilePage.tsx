@@ -1,4 +1,4 @@
-import { Fragment, useState, type ChangeEvent } from "react";
+import { useState, type ChangeEvent } from "react";
 import type { ResumeStatus } from "../../../api/resume";
 import { UploadIcon } from "../../jobs/components/Icons";
 import { DoneRow, Section } from "../components/ProfileSection";
@@ -19,9 +19,9 @@ const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
 };
 
 const ROLE_INPUTS = [
-  { key: "title", id: "t", label: "Job title", placeholder: "Job title" },
-  { key: "company", id: "c", label: "Company", placeholder: "Company" },
-  { key: "dates", id: "d", label: "Dates", placeholder: "e.g. Feb 2024 – present" },
+  { key: "title", id: "t", placeholder: "Job title" },
+  { key: "company", id: "c", placeholder: "Company" },
+  { key: "dates", id: "d", placeholder: "e.g. Feb 2024 – present" },
 ] as const;
 
 export function ProfilePage({
@@ -46,38 +46,30 @@ export function ProfilePage({
   const [editingProject, setEditingProject] = useState<number | null>(null);
   const projects = draft.projects ?? [];
   return (
-    <section className="profile" aria-labelledby="pr-h">
+    <section className="profile">
       <div className="card phead">
-        <span className="pinit" aria-hidden="true">
-          {initials}
-        </span>
+        <span className="pinit">{initials}</span>
         <div>
-          <h1 id="pr-h" className="title title-sm">
-            {name || "Your profile"}
-          </h1>
+          <h1 className="title title-sm">{name || "Your profile"}</h1>
         </div>
         <label className="ghost refile">
           <UploadIcon />
           {resume ? "Replace" : "Add resume"}
-          <input type="file" className="sr" accept={RESUME_ACCEPT} onChange={onFile} />
+          <input type="file" className="file-input" accept={RESUME_ACCEPT} onChange={onFile} />
         </label>
       </div>
       <div className="pgroup">
         <Section title="Contact">
           <div className="where">
             {CONTACT_FIELDS.map((field) => (
-              <Fragment key={field}>
-                <label className="sr" htmlFor={`c-${field}`}>
-                  {CONTACT_LABELS[field]}
-                </label>
-                <input
-                  className="input"
-                  id={`c-${field}`}
-                  placeholder={CONTACT_LABELS[field]}
-                  value={draft.contact?.[field] ?? ""}
-                  onChange={(e) => setDraft({ contact: { ...draft.contact, [field]: e.target.value } })}
-                />
-              </Fragment>
+              <input
+                key={field}
+                className="input"
+                id={`c-${field}`}
+                placeholder={CONTACT_LABELS[field]}
+                value={draft.contact?.[field] ?? ""}
+                onChange={(e) => setDraft({ contact: { ...draft.contact, [field]: e.target.value } })}
+              />
             ))}
           </div>
         </Section>
@@ -97,24 +89,17 @@ export function ProfilePage({
               editingRole === i ? (
                 <li key={i} className="item">
                   <div className="where">
-                    {ROLE_INPUTS.map(({ key, id, label, placeholder }) => (
-                      <Fragment key={key}>
-                        <label className="sr" htmlFor={`e${i}${id}`}>
-                          {label}
-                        </label>
-                        <input
-                          className={key === "dates" ? "select" : "input"}
-                          id={`e${i}${id}`}
-                          placeholder={placeholder}
-                          value={role[key] ?? ""}
-                          onChange={(e) => changeRole(roles, setDraft, i, { [key]: e.target.value })}
-                        />
-                      </Fragment>
+                    {ROLE_INPUTS.map(({ key, id, placeholder }) => (
+                      <input
+                        key={key}
+                        className={key === "dates" ? "select" : "input"}
+                        id={`e${i}${id}`}
+                        placeholder={placeholder}
+                        value={role[key] ?? ""}
+                        onChange={(e) => changeRole(roles, setDraft, i, { [key]: e.target.value })}
+                      />
                     ))}
                   </div>
-                  <label className="sr" htmlFor={`e${i}p`}>
-                    What you did, one per line
-                  </label>
                   <textarea
                     className="input area"
                     id={`e${i}p`}
@@ -130,7 +115,7 @@ export function ProfilePage({
                 </li>
               ) : (
                 <li key={i} className="item">
-                  <button type="button" className="rowbtn" aria-label={`Edit ${role.title || "role"}`} onClick={() => setEditingRole(i)}>
+                  <button type="button" className="rowbtn" onClick={() => setEditingRole(i)}>
                     <span>
                       <strong>{role.title || "Untitled role"}</strong>
                       {role.company?.trim() && <span className="muted"> · {role.company}</span>}
@@ -144,7 +129,6 @@ export function ProfilePage({
           <button
             type="button"
             className="addlink"
-            aria-label="Add experience"
             onClick={() => {
               setDraft({ experience: [...roles, {}] });
               setEditingRole(roles.length);
@@ -162,9 +146,6 @@ export function ProfilePage({
               return editingProject === i ? (
                 <li key={i} className="item">
                   <div className="where">
-                    <label className="sr" htmlFor={`p${i}`}>
-                      Project title
-                    </label>
                     <input
                       className="input"
                       id={`p${i}`}
@@ -175,9 +156,6 @@ export function ProfilePage({
                       onBlur={() => title !== title.trimEnd() && changeProject(projects, setDraft, i, title.trimEnd(), body)}
                     />
                   </div>
-                  <label className="sr" htmlFor={`p${i}d`}>
-                    Description
-                  </label>
                   <textarea
                     className="input area"
                     id={`p${i}d`}
@@ -193,7 +171,7 @@ export function ProfilePage({
                 </li>
               ) : (
                 <li key={i} className="item">
-                  <button type="button" className="rowbtn" aria-label={`Edit project ${i + 1}`} onClick={() => setEditingProject(i)}>
+                  <button type="button" className="rowbtn" onClick={() => setEditingProject(i)}>
                     <span>
                       {title ? (
                         <>
@@ -212,7 +190,6 @@ export function ProfilePage({
           <button
             type="button"
             className="addlink"
-            aria-label="Add project"
             onClick={() => {
               setDraft({ projects: [...projects, {}] });
               setEditingProject(projects.length);
@@ -223,9 +200,6 @@ export function ProfilePage({
           </button>
         </Section>
         <Section title="Achievements and Leadership">
-          <label className="sr" htmlFor="p-ach">
-            Awards, scholarships and leadership, one per line
-          </label>
           <textarea
             className="input area"
             id="p-ach"
@@ -236,9 +210,6 @@ export function ProfilePage({
           />
         </Section>
         <Section title="Certifications">
-          <label className="sr" htmlFor="p-cert">
-            Certifications, one per line
-          </label>
           <textarea
             className="input area"
             id="p-cert"
