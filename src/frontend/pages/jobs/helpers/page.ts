@@ -3,6 +3,7 @@ import type { KeyboardEvent } from "react";
 
 export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// animation: not reviewed
 export async function flyCard(card: HTMLElement, way: "to" | "from", tab: string): Promise<void> {
   const target = document.querySelector<HTMLElement>(`.tabs [data-tab="${tab}"]`);
   if (!target) return;

@@ -1,6 +1,5 @@
 import type { EmploymentType, Job, WorkMode } from "../../../api/jobs";
 
-// "12,345": a count as it reads in Australia.
 export const countFormatter = (n: number) => n.toLocaleString("en-AU");
 
 export function initialsOf(name: string | null | undefined, fallback: string): string {
@@ -22,13 +21,12 @@ export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
   graduate: "Graduate program",
   full_time: "Full-time",
   part_time: "Part-time",
-  contract: "Fixed-term", // the word for contract, temporary and fixed-term work
+  contract: "Fixed-term",
   casual: "Casual",
 };
 
 export const WORK_MODE_LABELS: Record<WorkMode, string> = { on_site: "On-site", hybrid: "Hybrid", remote: "Remote" };
 
-// Filters for hiding jobs
 export const STATE_CODES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;
 type StateCode = (typeof STATE_CODES)[number];
 const STATE_NAMES: Record<StateCode, string> = {
@@ -43,17 +41,14 @@ const STATE_NAMES: Record<StateCode, string> = {
 };
 export const WORK_MODES = Object.keys(WORK_MODE_LABELS) as WorkMode[];
 export const EMPLOYMENT_TYPES: EmploymentType[] = ["full_time", "part_time", "casual", "contract", "internship", "graduate"];
-
 export interface Filters {
   where?: StateCode[];
   mode?: WorkMode[];
   type?: EmploymentType[];
 }
-
 export function filterCount(filters: Filters): number {
   return (filters.where?.length ?? 0) + (filters.mode?.length ?? 0) + (filters.type?.length ?? 0);
 }
-
 export function passesFilters(job: Job, filters: Filters): boolean {
   const where = filters.where ?? [];
   const mode = filters.mode ?? [];
