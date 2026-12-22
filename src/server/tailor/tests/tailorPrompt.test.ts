@@ -58,7 +58,7 @@ const PROFILE: ConfirmedProfile = {
 
 const JOB = {
   title: "Winter Software Engineering Intern 2027",
-  company: "Harbourline Payments",
+  company_name: "Harbourline Payments",
   ad: "Join our payments platform team for 12 weeks. You will build and test REST APIs in Java, work with PostgreSQL, and ship to production with code review in Git.",
 };
 
@@ -99,7 +99,7 @@ describe("buildTailorPrompt", () => {
 
   it("cuts the ad to 1,500 characters and leaves out what it doesn't know, never using the sign-in email", () => {
     const prompt = buildTailorPrompt({
-      job: { title: "Analyst", company: null, ad: "x".repeat(3_000) },
+      job: { title: "Analyst", company_name: null, ad: "x".repeat(3_000) },
       user: { name: "" },
       profile: {
         ...PROFILE,

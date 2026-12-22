@@ -1,7 +1,7 @@
 import { escapeUTF8 } from "entities";
 import { databasePool } from "../../database/client.js";
 import { loadYoursRows } from "../../database/queries/jobBoards/feed/matches.js";
-import { areMatchesStale, loadDigestUsers } from "../../database/queries/matching/profile/profiles.js";
+import { type DigestUser, areMatchesStale, loadDigestUsers } from "../../database/queries/matching/profile/profiles.js";
 import { settings } from "../../env/server.js";
 import { request } from "../jobBoards/clients/common/http.js";
 import { type Match, toMatch } from "../jobBoards/feed/shared.js";
@@ -12,7 +12,7 @@ const CONTACT = "karthik@applyahead.com.au";
 const JOBS_PER_DIGEST = 5;
 const STRONG_SCORE = 80;
 
-export function formatDigest(user: { name: string | null }, jobs: Match[], total: number): { subject: string; html: string } {
+export function formatDigest(user: Pick<DigestUser, "name">, jobs: Match[], total: number): { subject: string; html: string } {
   const subject = "🎯 Could be your offer";
   const firstName = escapeUTF8(user.name?.trim().split(/\s+/)[0] || "there");
   const top = jobs[0]!;

@@ -1,5 +1,6 @@
 import { databasePool } from "../../../client.js";
 import { type FeedRow, type JobFilters, PASSES_FILTERS } from "./feed.js";
+import type { MatchCounts } from "../../../../server/jobBoards/feed/shared.js";
 
 export interface MatchRow extends FeedRow {
   match_score: number | null; // null for a More roles job applied to before it was scored
@@ -52,8 +53,8 @@ export async function countMatches(userId: string): Promise<number> {
 }
 
 // Each tab's job count for the filters: { yours: 12, more: 4031, applied: 3 }. More is every filtered job not in the other two. SIGNED IN
-export async function countMatchViews(userId: string, filters: JobFilters): Promise<{ yours: number; more: number; applied: number }> {
-  const { rows } = await databasePool().query<{ yours: number; more: number; applied: number }>(
+export async function countMatchViews(userId: string, filters: JobFilters): Promise<MatchCounts> {
+  const { rows } = await databasePool().query<MatchCounts>(
     `with mine as (
        select m.applied_at, j.apply_url is distinct from '' as open
        from job_matches m

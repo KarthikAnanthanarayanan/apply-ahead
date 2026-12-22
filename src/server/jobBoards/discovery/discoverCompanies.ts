@@ -4,6 +4,7 @@ import { insertCompanies, loadSavedBoardKeys } from "../../../database/queries/j
 import { isCrawlSearched, saveCrawlRun } from "../../../database/queries/jobBoards/discovery/crawlRuns.js";
 import { fetchJobs } from "../clients/index.js";
 import type { JobBoard } from "../clients/common/types.js";
+import type { Company } from "../ingest/ingestJobs.js";
 import { withBoardTurn } from "../clients/common/concurrency.js";
 
 // For getting latest snapshot
@@ -155,7 +156,7 @@ export async function discoverCompanies(): Promise<void> {
 
   // Every board not saved yet, once, leaving out private boards (internal, referral or unlisted hiring: "spgi_internal",
   // "Employee_Referrals", "linkonly")
-  const candidates = new Map<string, { job_board: JobBoard; company_board_id: string }>();
+  const candidates = new Map<string, Pick<Company, "job_board" | "company_board_id">>();
   const privateBoard = /internal|confidential|referral|redeploy|displaced|employees-?only|non-?compet|non-?public|hidden|link-?only/i;
   for (const { jobBoard, url } of found) {
     const boardId = boardIdFrom(jobBoard, url);
@@ -170,8 +171,8 @@ export async function discoverCompanies(): Promise<void> {
 }
 
 // Verify every candidate board (job_board, company_board_id).
-export async function verifyCandidates(candidates: { job_board: JobBoard; company_board_id: string }[]) {
-  const kept: { job_board: JobBoard; company_board_id: string; name: string }[] = [];
+export async function verifyCandidates(candidates: Pick<Company, "job_board" | "company_board_id">[]) {
+  const kept: Pick<Company, "job_board" | "company_board_id" | "name">[] = [];
   let skipped = 0;
   await Promise.all(
     candidates.map(async (candidate) => {

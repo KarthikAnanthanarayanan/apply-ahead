@@ -3,8 +3,9 @@ import { loadProfile, loadProfileForMatching, saveProfile } from "../../../../da
 import { embedConfirmedProfile } from "../../ai/embedding/profiles/embedConfirmedProfile.js";
 import { scoreMatches } from "../../matching/scoreMatches.js";
 import { ConfirmedProfileSchema, type ConfirmedProfile } from "../helpers/profileSchemas.js";
+import type { Refused } from "../../../jobBoards/feed/shared.js";
 
-export type ConfirmResult = { ok: true } | { ok: false; reason: string };
+export type ConfirmResult = { ok: true } | Refused;
 
 export async function confirmProfile(
   queuePreparation: (userId: string) => Promise<void>,

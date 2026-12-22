@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { normaliseTitle } from "../../../../database/queries/matching/ai/embedding/shared/titles.js";
 import type { Level } from "../../../matching/profile/helpers/profileSchemas.js";
+import type { JobRow } from "../ingestJobs.js";
 import type { JobBoard } from "../../clients/common/types.js";
 import { hasSeparateDescriptions } from "../../clients/index.js";
 import { adWithoutCompanyBoilerplate } from "./adWithoutBoilerplate.js";
@@ -15,7 +16,7 @@ export function jobDataToSave(
   rawData: Record<string, unknown>,
   level: Level | undefined,
   boilerplate: ReadonlySet<string>,
-): { description: string | null; ad: string | null; level: Level | null; content_key: string | null; clean_title: string } {
+): Required<Pick<JobRow, "description" | "ad" | "level" | "content_key" | "clean_title">> {
   const ad = adWithoutCompanyBoilerplate(jobDescription(jobBoard, rawData), boilerplate);
   return {
     description: hasSeparateDescriptions(jobBoard) && typeof rawData.description === "string" ? rawData.description : null,

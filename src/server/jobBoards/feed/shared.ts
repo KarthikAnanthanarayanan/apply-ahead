@@ -1,7 +1,9 @@
 import { z } from "zod";
 import type { FeedRow, JobFilters } from "../../../database/queries/jobBoards/feed/feed.js";
 import type { MatchRow } from "../../../database/queries/jobBoards/feed/matches.js";
+import type { TailorAi } from "../../../database/queries/tailor/tailor.js";
 import { STATE_NAMES, jobLocation } from "../ingest/parse/australianLocation.js";
+import { EMPLOYMENT_TYPES, type EmploymentType, WORK_MODES, type WorkMode } from "../ingest/parse/workModeJobTypeAndDate.js";
 
 // What the three feeds (listFeed.ts, matchFeed.ts, appliedFeed.ts) share: the page size, the filters and cursor in the
 // query, the job and match cards, and the tabs' counts. The feeds don't call each other.
@@ -12,8 +14,6 @@ const MAX_WORDS = 8;
 const MAX_QUERY_CHARS = 300;
 
 const STATES = Object.keys(STATE_NAMES) as (keyof typeof STATE_NAMES)[];
-const MODES = ["on_site", "hybrid", "remote"] as const;
-const TYPES = ["internship", "graduate", "full_time", "part_time", "contract", "casual"] as const;
 
 // The request's query: each name's values, in order.
 export type Query = Record<string, string[] | undefined>;
@@ -27,10 +27,10 @@ export interface FeedJob {
   location: string | null; // what the card shows; null shows nothing
   pay: string | null; // as the ad writes it: "$78,000 - $85,000 + super", "$40/hr"; null when it doesn't say
   applyUrl: string | null;
-  workMode: string | null;
-  employmentType: string | null;
+  workMode: WorkMode | null;
+  employmentType: EmploymentType | null;
   postedAt: string | null;
-  tailoredIn: "claude" | "chatgpt" | null; // the AI the user opened the job's Tailor prompt in
+  tailoredIn: TailorAi | null; // the AI the user opened the job's Tailor prompt in
 }
 
 // The search words and filters in the query, a value no filter has (state=XYZ) left out:
@@ -50,8 +50,8 @@ export function readJobFilters(query: Query): JobFilters {
     ),
   ].slice(0, MAX_WORDS);
   const states = known(query.state, STATES);
-  const modes = known(query.mode, MODES);
-  const types = known(query.type, TYPES);
+  const modes = known(query.mode, WORK_MODES);
+  const types = known(query.type, EMPLOYMENT_TYPES);
   return {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
     ...(words.length ? { words: words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) } : {}),

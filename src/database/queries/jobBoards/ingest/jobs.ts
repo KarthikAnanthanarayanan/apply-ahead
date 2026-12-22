@@ -10,15 +10,13 @@ export type StoredJobs = Map<
   }
 >;
 
+type JobSummaryRow = { clean_title: string; level: string | null };
+type JobTitleRow = { clean_title: string };
+
 // for deduping (withDescriptions for the nested descriptions board so we parse that descirption -> ad right after ingestion)
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
   // posted_at as PostgREST wrote it ("2026-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
-  const { rows } = await databasePool().query<{
-    board_job_id: string;
-    posted_at: string;
-    content_hash: string | null;
-    description?: string | null;
-  }>(
+  const { rows } = await databasePool().query<Pick<JobRow, "board_job_id" | "posted_at" | "description"> & { content_hash: string | null }>(
     `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
      from jobs
      where company_id = $1 and apply_url is distinct from ''`,
@@ -120,8 +118,8 @@ export async function loadUnembeddedJobSummaries(
   cleanTitles: string[] | null,
   after: [string, string] | null,
   limit: number,
-): Promise<{ clean_title: string; level: string | null }[]> {
-  const { rows } = await databasePool().query<{ clean_title: string; level: string | null }>(
+): Promise<JobSummaryRow[]> {
+  const { rows } = await databasePool().query<JobSummaryRow>(
     `select j.clean_title, j.level
      from jobs j
      where j.summary_embedding is null
@@ -137,7 +135,7 @@ export async function loadUnembeddedJobSummaries(
 }
 
 // Puts embeddign for every job without a summary embedding alike in clean title and level to one of these its embedding
-export async function saveJobSummaryEmbeddings(rows: { clean_title: string; level: string | null; embedding: string }[]): Promise<void> {
+export async function saveJobSummaryEmbeddings(rows: (JobSummaryRow & { embedding: string })[]): Promise<void> {
   await databasePool().query(
     `update jobs j
      set summary_embedding = e.embedding::extensions.halfvec
@@ -150,12 +148,8 @@ export async function saveJobSummaryEmbeddings(rows: { clean_title: string; leve
 }
 
 // Get clean titles that aren't embedded (again cache logic)
-export async function loadUnembeddedJobTitles(
-  cleanTitles: string[] | null,
-  after: string | null,
-  limit: number,
-): Promise<{ clean_title: string }[]> {
-  const { rows } = await databasePool().query<{ clean_title: string }>(
+export async function loadUnembeddedJobTitles(cleanTitles: string[] | null, after: string | null, limit: number): Promise<JobTitleRow[]> {
+  const { rows } = await databasePool().query<JobTitleRow>(
     `select distinct j.clean_title
      from jobs j
      where j.clean_title is not null
@@ -170,7 +164,7 @@ export async function loadUnembeddedJobTitles(
 }
 
 // Saves these clean titles' embeddings in title_embeddings (cache logic again)
-export async function saveJobTitleEmbeddings(rows: { clean_title: string; embedding: string }[]): Promise<void> {
+export async function saveJobTitleEmbeddings(rows: (JobTitleRow & { embedding: string })[]): Promise<void> {
   await databasePool().query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])

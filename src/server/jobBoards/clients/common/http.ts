@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { settings } from "../../../../env/server.js";
+import type { FetchFailed } from "./types.js";
 
 // Sends a board request: a POST of post as JSON when given, else a GET. The body comes back parsed when it's JSON, else
 // as text (JobAdder's HTML pages).
@@ -7,7 +8,7 @@ export async function request(
   url: string,
   jsonBody?: unknown,
   headers?: Record<string, string>,
-): Promise<{ ok: true; body: unknown } | { ok: false; reason: string; status?: number }> {
+): Promise<{ ok: true; body: unknown } | FetchFailed> {
   const timeoutMs = settings.boardRequestTimeoutMs;
   let res: Response;
   for (let attempt = 0; ; attempt++) {

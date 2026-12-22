@@ -9,6 +9,7 @@ import {
 } from "../../../../database/queries/matching/profile/parsing/resumes.js";
 import { detectFormat } from "./readResumeText.js";
 import { statusOf } from "./loadParsedResume.js";
+import type { Refused } from "../../../jobBoards/feed/shared.js";
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024; // the bucket's file_size_limit for each resume
 
@@ -19,7 +20,7 @@ export const DAILY_LIMIT = "You've uploaded 5 resumes in the last 24 hours. Uplo
 
 export const DAILY_PARSES = process.env.APP_ENV === "local" ? 1_000_000 : 5; // local testing vs prod
 
-export type UploadResult = { ok: true } | { ok: false; reason: string };
+export type UploadResult = { ok: true } | Refused;
 
 export async function uploadResume(
   queueParse: (userId: string) => Promise<void>,

@@ -32,9 +32,11 @@ export async function saveScoredAt(userId: string, at: string | null): Promise<v
   await databasePool().query("update profiles set scored_at = $2 where id = $1", [userId, at]);
 }
 
+export type DigestUser = { id: string; email: string; name: string | null; email_at: Date };
+
 // for emails
-export async function loadDigestUsers(): Promise<{ id: string; email: string; name: string | null; email_at: Date }[]> {
-  const { rows } = await databasePool().query<{ id: string; email: string; name: string | null; email_at: Date }>(
+export async function loadDigestUsers(): Promise<DigestUser[]> {
+  const { rows } = await databasePool().query<DigestUser>(
     `select p.id, u.email, coalesce(nullif(p.contact ->> 'name', ''), u.raw_user_meta_data ->> 'full_name') as name, p.email_at
      from profiles p
      join auth.users u on u.id = p.id
@@ -108,9 +110,12 @@ export async function saveRoleSummariesAndHash(userId: string, summaries: string
   await databasePool().query("update profiles set role_summaries = $2::text[], profile_hash = $3 where id = $1", [userId, summaries, hash]);
 }
 
+type RoleSummaryRow = { summary: string };
+type RoleTitleRow = { title: string };
+
 // do we need to embed these check
-export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<{ summary: string }[]> {
-  const { rows } = await databasePool().query<{ summary: string }>(
+export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<RoleSummaryRow[]> {
+  const { rows } = await databasePool().query<RoleSummaryRow>(
     `select distinct summary
      from unnest($1::text[]) summary
      where not exists (select 1 from role_summaries r where r.summary = summary.summary)`,
@@ -119,7 +124,7 @@ export async function loadUnembeddedRoleSummaries(summaries: string[]): Promise<
   return rows;
 }
 
-export async function saveRoleSummaryEmbeddings(rows: { summary: string; embedding: string }[]): Promise<void> {
+export async function saveRoleSummaryEmbeddings(rows: (RoleSummaryRow & { embedding: string })[]): Promise<void> {
   await databasePool().query(
     `insert into role_summaries (summary, embedding)
      select * from unnest($1::text[], $2::halfvec[])
@@ -129,8 +134,8 @@ export async function saveRoleSummaryEmbeddings(rows: { summary: string; embeddi
 }
 
 // do we need to embed this title check
-export async function loadUnembeddedRoleTitles(titles: string[]): Promise<{ title: string }[]> {
-  const { rows } = await databasePool().query<{ title: string }>(
+export async function loadUnembeddedRoleTitles(titles: string[]): Promise<RoleTitleRow[]> {
+  const { rows } = await databasePool().query<RoleTitleRow>(
     `select distinct title
      from unnest($1::text[]) title
      where not exists (select 1 from title_embeddings t where t.title = title.title)`,
@@ -139,7 +144,7 @@ export async function loadUnembeddedRoleTitles(titles: string[]): Promise<{ titl
   return rows;
 }
 
-export async function saveRoleTitleEmbeddings(rows: { title: string; embedding: string }[]): Promise<void> {
+export async function saveRoleTitleEmbeddings(rows: (RoleTitleRow & { embedding: string })[]): Promise<void> {
   await databasePool().query(
     `insert into title_embeddings (title, embedding)
      select * from unnest($1::text[], $2::halfvec[])
