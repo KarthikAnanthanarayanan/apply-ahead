@@ -24,18 +24,18 @@ export function ParsingModal() {
     return () => clearInterval(timer);
   }, []);
 
-  const step = Math.min(ticks, PARSING_STEPS.length - 1);
-  const share = (step + 1) / PARSING_STEPS.length;
+  const stepIndex = Math.min(ticks, PARSING_STEPS.length - 1);
   // counter for whcih line to show
-  const turn = Math.floor((ticks * STEP_MS) / LINE_MS);
+  const lineIndex = Math.floor((ticks * STEP_MS) / LINE_MS) % HYPE_LINES.length;
+  const share = (stepIndex + 1) / PARSING_STEPS.length;
 
   return (
     <>
       <h2 id="m-h">Reading your resume</h2>
       <p className="hype" aria-live="polite">
-        <span key={turn} className="hype-t">
+        <span key={lineIndex} className="hype-t">
           <StarIcon />
-          {HYPE_LINES[turn % HYPE_LINES.length]}
+          {HYPE_LINES[lineIndex]}
         </span>
       </p>
       <div
@@ -50,8 +50,8 @@ export function ParsingModal() {
       </div>
       <ol className="msteps">
         {PARSING_STEPS.map((label, i) => {
-          const done = step > i;
-          const current = step === i;
+          const done = stepIndex > i;
+          const current = stepIndex === i;
           return (
             <li key={label} className={done ? "done" : current ? "cur" : ""}>
               <span aria-hidden="true">{done && <TickIcon />}</span>
