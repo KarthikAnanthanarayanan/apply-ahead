@@ -254,6 +254,9 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .ask{flex:0 0 40px;height:40px;border:0;border-radius:10px;background:var(--tint);color:var(--brand);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 /* the headline types on a single line; its size is fitted to the longest message, so nothing under it ever moves */
 .tw-h{align-self:stretch;min-height:1.1em;white-space:nowrap}
+.welcome,.jobs-card{container-type:inline-size}
+.welcome .tw-h{font-size:min(clamp(28px, 1.2rem + 3vw, 44px), calc((100cqi - 8px) / 13.5))}
+.jobs-card .tw-h{font-size:min(clamp(24px, 1rem + 2.2vw, 34px), calc((100cqi - 8px) / 14.9))}
 .tw-caret{display:inline-block;width:2px;height:.82em;margin-left:4px;vertical-align:-0.05em;border-radius:2px;background:var(--brand);animation:caret 1.1s ease-in-out infinite}
 .tw-busy .tw-caret{animation:none}
 .tw-done .tw-caret{display:none}

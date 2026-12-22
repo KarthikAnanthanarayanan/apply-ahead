@@ -10,12 +10,15 @@ afterEach(() => {
 
 const text = (container: HTMLElement) => container.querySelector(".tw-text")?.textContent ?? "";
 const heading = (container: HTMLElement) => container.querySelector("h1")!;
+const wait = (ms: number) => {
+  for (let at = 0; at < ms; at += 10) act(() => void vi.advanceTimersByTime(10));
+};
 
 describe("TypingHeadline", () => {
   it("types the first line, busy while it types", () => {
     vi.useFakeTimers();
     const { container } = render(<TypingHeadline className="title" lines={LINES} state="names" settle />);
-    act(() => void vi.advanceTimersByTime(200));
+    wait(200);
     expect(text(container).length).toBeGreaterThan(0);
     expect(LINES[0]!.startsWith(text(container))).toBe(true);
     expect(heading(container).classList.contains("tw-busy")).toBe(true);
@@ -24,7 +27,7 @@ describe("TypingHeadline", () => {
   it("deletes only back to what the next line shares, then types the rest", () => {
     vi.useFakeTimers();
     const { container } = render(<TypingHeadline className="title" lines={LINES} state="shared" settle />);
-    act(() => void vi.advanceTimersByTime(1500));
+    wait(1500);
     expect(text(container)).toBe("Every Australian job");
     let shortest = text(container);
     for (let ms = 0; ms < 6000 && text(container) !== LINES[1]; ms += 10) {
@@ -38,7 +41,7 @@ describe("TypingHeadline", () => {
   it("settles on the last line with no caret, and doesn't play the same state again", () => {
     vi.useFakeTimers();
     const first = render(<TypingHeadline className="title" lines={LINES} state="settles" settle />);
-    act(() => void vi.advanceTimersByTime(8000));
+    wait(8000);
     expect(text(first.container)).toBe(LINES[1]);
     expect(heading(first.container).classList.contains("tw-done")).toBe(true);
     first.unmount();
@@ -62,9 +65,31 @@ describe("TypingHeadline", () => {
   it("starts again from the new state's first line", () => {
     vi.useFakeTimers();
     const { container, rerender } = render(<TypingHeadline className="title" lines={["Old line"]} state="old" settle />);
-    act(() => void vi.advanceTimersByTime(2000));
+    wait(2000);
     rerender(<TypingHeadline className="title" lines={["New line", "Last"]} state="new" settle />);
-    for (let ms = 0; ms < 3000 && text(container) !== "New line"; ms += 10) act(() => void vi.advanceTimersByTime(10));
+    let shortest = text(container);
+    for (let ms = 0; ms < 3000 && text(container) !== "New line"; ms += 10) {
+      act(() => void vi.advanceTimersByTime(10));
+      if (text(container).length < shortest.length) shortest = text(container);
+    }
+    expect(shortest).toBe("");
     expect(text(container)).toBe("New line");
+  });
+
+  it("shows a changed line when it next comes round, without starting again", () => {
+    vi.useFakeTimers();
+    const lines = (count: number) => [`Reading ${count} jobs`, "Matching"];
+    const { container, rerender } = render(<TypingHeadline className="title" lines={lines(10)} state="count" settle={false} />);
+    wait(800);
+    expect(text(container)).toBe("Reading 10 jobs");
+    rerender(<TypingHeadline className="title" lines={lines(20)} state="count" settle={false} />);
+    wait(500);
+    expect(text(container)).toBe("Reading 10 jobs");
+    const seen = new Set<string>();
+    for (let ms = 0; ms < 6000; ms += 10) {
+      act(() => void vi.advanceTimersByTime(10));
+      seen.add(text(container));
+    }
+    expect(seen.has("Matching") && seen.has("Reading 20 jobs")).toBe(true);
   });
 });
