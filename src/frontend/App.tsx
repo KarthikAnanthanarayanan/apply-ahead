@@ -12,7 +12,7 @@ import { callbackProblem } from "./pages/auth/helpers/signIn";
 import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import { cardOf } from "./pages/jobs/helpers/flyToTab";
+import { cardOf, closeUp, flyToTab, whenShown } from "./pages/jobs/helpers/flyToTab";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
   draftChanged,
@@ -413,7 +413,7 @@ export default function App() {
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<SaveResult>>()); // each job's Apply and Move back requests, in order
-
+  const flyingJobs = useRef(new Set<string>());
   const movesMade = useRef(0);
 
   const [heldKey, setHeldKey] = useState(listsKey);
@@ -437,12 +437,13 @@ export default function App() {
         let moves = 0;
         while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
           await Promise.all(saveQueues.current.values()); // so the list read has the jobs just applied to or moved back
+          while (flyingJobs.current.size) await wait(100);
           if (replaced()) return true;
           if (moves !== movesMade.current) page = null;
           moves = movesMade.current;
           const next: ListPage = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
-          if (moves !== movesMade.current) page = null;
+          if (moves !== movesMade.current || flyingJobs.current.size) page = null;
           else page = page ? { ...next, items: [...page.items, ...next.items], clickedAt: { ...page.clickedAt, ...next.clickedAt } } : next;
         }
         const read = page;
@@ -664,8 +665,14 @@ export default function App() {
       const from: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
       const appliedAt = isoNow();
+      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
-      moveJob(job, from, "applied", appliedAt);
+      await wait(150);
+      if (await whenShown()) await wait(350);
+      const card = cardOf(job.jobId);
+      if (card) await flyToTab(card, "applied");
+      flyingJobs.current.delete(job.jobId);
+      closeUp(() => moveJob(job, from, "applied", appliedAt));
       showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
       if (!result.ok) rollBack(job, version, result.error, "applied", from);
@@ -681,6 +688,7 @@ export default function App() {
         showToast(`${openedText(job)} again.`);
         return;
       }
+      if (flyingJobs.current.has(job.jobId)) return;
       void moveToApplied(job);
     },
     [tab, moveToApplied, showToast],
@@ -798,6 +806,7 @@ export default function App() {
       if (error) throw error;
       if (data.session) {
         await Promise.all(saveQueues.current.values());
+        while (flyingJobs.current.size) await wait(100);
         if (submitting.current) return;
         const saves = profileSaves.current;
         const moves = movesMade.current;
@@ -809,6 +818,7 @@ export default function App() {
   }, [takeProfile]);
   const refreshAfterAway = useCallback(async () => {
     await refreshProfile();
+    while (flyingJobs.current.size) await wait(100);
     if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
   }, [loadList, refreshProfile]);
   useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
