@@ -1965,3 +1965,39 @@ test("Apply and Save just after the session runs out renew it first, and work", 
   await expect(page).toHaveURL(/#jobs$/);
   expect(await savedRoles(session.access_token)).toEqual(["Electrician"]);
 });
+
+test("a score ring sweeps and counts up to its score the first time it scrolls into view, and stays full after", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(page.locator(".scan")).toHaveCount(0, { timeout: 60_000 });
+  const ring = page.locator("article.job .tile .ring").nth(8);
+  await expect(ring).toHaveClass("ring waiting");
+  await expect(ring.locator(".num")).toHaveText("0");
+  await ring.scrollIntoViewIfNeeded();
+  await expect(ring).toHaveClass("ring sweep");
+  expect(await ring.locator(".arc").evaluate((arc) => getComputedStyle(arc).animationName)).toBe("arcSweep");
+  await expect(ring).toHaveClass("ring still");
+  await expect(ring.locator(".num")).toHaveText(/^[1-9]\d*$/);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await ring.scrollIntoViewIfNeeded();
+  await expect(ring).toHaveClass("ring still");
+});
+
+test("an uploaded resume is scored, and Jobs opens, only once Find my matches is clicked", async ({ page }) => {
+  await newUser(page);
+  let confirms = 0;
+  page.on("request", (request) => request.url().endsWith("/api/profile/confirm") && confirms++);
+  for (const upload of [1, 2]) {
+    await page.goto("/#profile");
+    await chooseFile(page).setInputFiles(await pdfOf(page, `${RESUME} ${Date.now()}`));
+    await expect(actions(page)).toContainText("Looks right?", { timeout: 60_000 });
+    await page.waitForTimeout(3_000);
+    await expect(page).toHaveURL(/#profile$/);
+    expect(confirms).toBe(upload - 1);
+    await actions(page).locator("button", { hasText: "Find my matches" }).click();
+    await expect(page).toHaveURL(/#jobs$/);
+    await expect(tabOf(page, "yours")).toHaveAttribute("data-selected", "true");
+    expect(confirms).toBe(upload);
+    await expect(page.locator("article.job .tile .num").first()).toHaveText(/^\d+$/, { timeout: 120_000 });
+  }
+});

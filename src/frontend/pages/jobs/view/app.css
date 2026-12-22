@@ -391,6 +391,9 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .ring{position:relative;width:52px;height:52px}
 .ring svg{display:block;width:52px;height:52px}
 .ring circle{stroke-width:6px}
+.tile .ring.waiting .arc{stroke-dashoffset:188.5}
+.tile .ring.sweep .arc{animation:arcSweep 1400ms var(--ease) 100ms both}
+@keyframes arcSweep{from{stroke-dashoffset:188.5}}
 .num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:600 17px var(--body);font-variant-numeric:tabular-nums;letter-spacing:-0.02em}
 .jt{flex:1 1 0%;min-width:0;display:flex;flex-direction:column;gap:7px}
 /* a title never takes more than two lines, however long the employer made it */

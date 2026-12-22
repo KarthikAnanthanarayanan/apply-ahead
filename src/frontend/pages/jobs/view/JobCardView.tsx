@@ -1,9 +1,8 @@
 import type { ReactNode, RefObject } from "react";
 import { isMatch, type Job, type TailorAi } from "../../../api/jobs";
 import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
+import { ScoreRing } from "../components/ScoreRing";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS, webLink } from "../helpers/filters";
-
-const CIRCUMFERENCE = 188.5;
 
 export function JobCardView(props: {
   job: Job;
@@ -50,7 +49,7 @@ export function JobCardView(props: {
         {!props.ready ? (
           <Teaser onClick={props.onAddProfile} />
         ) : score !== null ? (
-          <ScoreRing score={score} />
+          <ScoreRing jobId={job.jobId} score={score} />
         ) : (
           applied && <div className="tile" />
         )}
@@ -134,35 +133,6 @@ function postedLabel(days: number): string {
   if (days <= 20) return `${days} days ago`;
   if (days <= 56) return `${Math.round(days / 7)} weeks ago`;
   return "2+ months ago";
-}
-
-// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band), slate below, faded under 50.
-function ScoreRing(props: { score: number }) {
-  const offset = (CIRCUMFERENCE * (1 - props.score / 100)).toFixed(1);
-  const colour = props.score >= 70 ? "var(--brand)" : "var(--slate)";
-  return (
-    <div className="tile">
-      <span className="ring">
-        <svg viewBox="0 0 72 72">
-          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
-          <circle
-            className="arc"
-            cx="36"
-            cy="36"
-            r="30"
-            fill="none"
-            style={{ stroke: colour, strokeOpacity: props.score < 50 ? 0.4 : 1 }}
-            strokeWidth="8"
-            strokeLinecap="round"
-            strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
-            strokeDashoffset={offset}
-            transform="rotate(-90 36 36)"
-          />
-        </svg>
-        <span className="num">{props.score}</span>
-      </span>
-    </div>
-  );
 }
 
 // Visitors: where the score will be, the same ring holds a question mark, with "See score" under it. It's one button
