@@ -117,7 +117,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   // catch all for db, gemini issues etc.: the real error is logged, the user only sees a general one
   app.onError((err, c) => {
     if (err.message.includes("profiles_id_fkey")) return c.json({ error: "Sign in to continue." }, 401);
-    console.error(`${c.req.method} ${c.req.path} failed:`, err);
+    console.error(`${c.req.method} ${c.req.path} failed:`, err.stack); // not err itself: a database error carries the row it failed on
     return c.json({ error: "Something went wrong. Please try again." }, 500);
   });
 
