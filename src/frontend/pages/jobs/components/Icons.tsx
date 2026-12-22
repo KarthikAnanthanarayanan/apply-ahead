@@ -45,7 +45,7 @@ export const SparkIcon = () => (
   </svg>
 );
 
-// The Tailor dialog's arrow from the score now to the tailored one.
+// The Tailor modal's arrow from the score now to the tailored one.
 export const LiftArrowIcon = () => (
   <svg width="30" height="16" viewBox="0 0 30 16" strokeWidth="2.4" {...lineIconProps} aria-hidden="true">
     <path d="M1 8h26M21 2l6 6-6 6" />

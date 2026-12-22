@@ -121,15 +121,15 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await writer.close();
   await page.locator('input[type="file"]').first().setInputFiles({ name: "jack-obrien.pdf", mimeType: "application/pdf", buffer: pdf });
 
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
+  const modal = page.getByRole("dialog");
+  await expect(modal.getByRole("heading", { name: "Sign in to save your profile" })).toBeVisible();
   for (let i = 0; i < 8; i++) await page.keyboard.press("Tab");
   expect(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
-  await expect(dialog.getByRole("button", { name: /^Continue with/ })).toHaveText(["Continue with Google"]);
+  await expect(modal.getByRole("button", { name: /^Continue with/ })).toHaveText(["Continue with Google"]);
   // Back from Google, the page reloads signed in, and the resume chosen before signing in is read.
   await signInAs(page, email);
 
-  await expect(dialog.getByRole("heading", { name: "Reading your resume" })).toBeVisible();
+  await expect(modal.getByRole("heading", { name: "Reading your resume" })).toBeVisible();
   await expect(page.locator(".fbar")).toContainText("Looks right?", { timeout: 3 * 60 * 1000 });
   await expect(page.locator(".phead").getByText("Replace", { exact: true })).toBeVisible();
 
@@ -179,7 +179,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
 
   await page.getByRole("button", { name: "Profile", exact: true }).click();
   await page.getByRole("menuitem", { name: "Log in" }).click();
-  await expect(dialog.getByRole("heading", { name: "Log in" })).toBeVisible();
+  await expect(modal.getByRole("heading", { name: "Log in" })).toBeVisible();
   await signInAs(page, email);
   await expect(page.getByRole("status").filter({ hasText: `Signed in as ${email}.` })).toBeVisible();
   // The headline settles on the shortlist once the profile is loaded.
@@ -492,24 +492,24 @@ test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored
   const card = page.locator("article.job").first();
   const jobId = (await card.getAttribute("data-id"))!;
   await card.getByRole("button", { name: /^Tailor your resume for/ }).click();
-  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  const modal = page.getByRole("dialog", { name: "Tailor your resume" });
   for (const [ai, site] of [
     ["ChatGPT", "https://chatgpt.com/?q="],
     ["Claude", "https://claude.ai/new?q="],
   ] as const) {
-    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai} , opens with your prompt`) }).getAttribute("href"))!;
+    const href = (await modal.getByRole("link", { name: new RegExp(`^${ai} , opens with your prompt`) }).getAttribute("href"))!;
     expect(href.startsWith(site)).toBe(true);
     expect(new URL(href).searchParams.get("q")).toMatch(/^You are an expert Australian resume writer[^]*\nTHE JOB\n[^]*\nMY PROFILE\n/);
   }
-  await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
+  await expect(modal.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
   const opened = page.context().waitForEvent("page");
-  await dialog.getByRole("link", { name: /^Claude/ }).click();
+  await modal.getByRole("link", { name: /^Claude/ }).click();
   expect((await opened).url()).toContain("https://claude.ai/new?q=");
   await (await opened).close();
   await page.bringToFront();
   await expect(page.getByRole("status").filter({ hasText: "Opened Claude with your prompt." })).toBeVisible();
-  await expect(dialog.getByText("Opened in Claude")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(modal.getByText("Opened in Claude")).toBeVisible();
+  await modal.getByRole("button", { name: "Close" }).click();
   await expect(card.getByRole("button", { name: /^Resume tailored for/ })).toBeVisible();
 
   await page.reload();
@@ -543,21 +543,21 @@ test("a profile too long for a link still opens ChatGPT and Claude with the prom
     .first()
     .getByRole("button", { name: /^Tailor your resume for/ })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
+  const modal = page.getByRole("dialog", { name: "Tailor your resume" });
   for (const [ai, start] of [
     ["ChatGPT", "https://chatgpt.com/?q="],
     ["Claude", "https://claude.ai/new?q="],
   ] as const) {
-    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai} ?, opens with your prompt`) }).getAttribute("href"))!;
+    const href = (await modal.getByRole("link", { name: new RegExp(`^${ai} ?, opens with your prompt`) }).getAttribute("href"))!;
     expect(href.startsWith(start) && href.length - start.length <= 16_000 && href.includes("Ran+the+electrical+fit-out"), ai).toBe(true);
   }
-  await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
+  await expect(modal.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
   const opened = page.context().waitForEvent("page");
-  await dialog.getByRole("link", { name: /^ChatGPT/ }).click();
+  await modal.getByRole("link", { name: /^ChatGPT/ }).click();
   await (await opened).close();
   await page.bringToFront();
   await expect(page.getByRole("status").filter({ hasText: "Opened ChatGPT with your prompt." })).toBeVisible();
-  await expect(dialog.getByText("Opened in ChatGPT")).toBeVisible();
+  await expect(modal.getByText("Opened in ChatGPT")).toBeVisible();
 });
 
 // Signed in, adding a resume.

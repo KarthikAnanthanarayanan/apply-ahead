@@ -1,15 +1,15 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { SignInDialog } from "../components/SignInDialog";
+import { SignInModal } from "../components/SignInModal";
 
 function renderSignIn(busy = false, error = "", fromLogin = false) {
   const onGoogle = vi.fn();
-  render(<SignInDialog busy={busy} error={error} fromLogin={fromLogin} onGoogle={onGoogle} onClose={() => {}} />);
+  render(<SignInModal busy={busy} error={error} fromLogin={fromLogin} onGoogle={onGoogle} onClose={() => {}} />);
   return onGoogle;
 }
 
-describe("SignInDialog", () => {
+describe("SignInModal", () => {
   it("offers only Google, and nothing to type", async () => {
     const onGoogle = renderSignIn();
     await userEvent.click(screen.getByRole("button", { name: "Continue with Google" }));

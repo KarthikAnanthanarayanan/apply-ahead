@@ -8,7 +8,7 @@ import { headlineLines } from "../helpers/headline";
 import { JobCard } from "../components/JobCard";
 import { MatchingBanner } from "../components/MatchingBanner";
 import { SkeletonRows } from "../components/SkeletonRows";
-import type { TailorSession } from "../components/TailorDialog";
+import type { TailorSession } from "../components/TailorModal";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
 import { prefersReducedMotion } from "../helpers/reducedMotion";
 

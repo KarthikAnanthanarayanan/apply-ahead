@@ -9,7 +9,7 @@ export interface SignInProps {
 }
 
 // The modal that appears when you press login in profile
-export function SignInDialog(props: SignInProps) {
+export function SignInModal(props: SignInProps) {
   return (
     <>
       <div className="signin-head">

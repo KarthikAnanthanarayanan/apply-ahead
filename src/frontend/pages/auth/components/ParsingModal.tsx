@@ -14,7 +14,7 @@ export const PARSING_STEPS = [
   "Working out roles that suit you",
 ];
 
-export function ParsingDialog({ state, employers }: { state: ParsingState; employers: number | null }) {
+export function ParsingModal({ state, employers }: { state: ParsingState; employers: number | null }) {
   const share = (state.step + 1) / PARSING_STEPS.length;
   // The motivating lines, one at a time rising in above the steps (with reduced motion it simply swaps), round and
   // round until the resume is read. The last names the real count of career sites, so it waits until that's known.

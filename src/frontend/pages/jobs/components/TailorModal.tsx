@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { errorMessage, request } from "../../../api/client";
 import type { Job } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
-import { TailorDialogView } from "./TailorDialogView";
+import { TailorModalView } from "./TailorModalView";
 import { webLink } from "../helpers/webLink";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
@@ -22,7 +22,7 @@ type Ai = "ChatGPT" | "Claude";
 export const tailoredJobs = new Map<string, Ai | null>(); // jobs tailored this session (jobId: claude...)
 
 // Model for tailoring resume
-export function TailorDialog(props: {
+export function TailorModal(props: {
   job: Job | Match;
   session: TailorSession;
   tailoredIn: Ai | null;
@@ -77,7 +77,7 @@ export function TailorDialog(props: {
   };
 
   return (
-    <TailorDialogView
+    <TailorModalView
       box={box}
       view={props.tailoredIn && !picking ? "sent" : error && !tailored ? "failed" : "choose"}
       error={error}

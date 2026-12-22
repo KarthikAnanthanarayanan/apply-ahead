@@ -2,7 +2,7 @@ import type { MouseEvent, RefObject } from "react";
 import { trapTab } from "../helpers/trapTab";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "./Icons";
 
-export function TailorDialogView(props: {
+export function TailorModalView(props: {
   box: RefObject<HTMLDivElement | null>;
   view: "failed" | "sent" | "choose";
   error: string;
@@ -25,7 +25,7 @@ export function TailorDialogView(props: {
   );
   return (
     <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
-      <div ref={props.box} className="dialog" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1} onKeyDown={trapTab}>
+      <div ref={props.box} className="modal-box" role="dialog" aria-modal="true" aria-labelledby="tl-h" tabIndex={-1} onKeyDown={trapTab}>
         <div id="modal-body">
           <button type="button" className="ibtn tl-x" aria-label="Close" onClick={props.onClose}>
             <CrossIcon />

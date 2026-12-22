@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Job } from "../../../api/jobs";
 import type { Match } from "../../../api/matches";
 import { JobCard } from "../components/JobCard";
-import { tailoredJobs, type TailorSession } from "../components/TailorDialog";
+import { tailoredJobs, type TailorSession } from "../components/TailorModal";
 
 const JOB: Job = {
   jobId: "j1",
@@ -193,7 +193,7 @@ describe("JobCard's Tailor", () => {
     expect(await screen.findByRole("button", { name: /^Resume tailored/ })).toBeTruthy();
   });
 
-  it("opens the dialog with the prompt and real links, and after a pick offers Apply", async () => {
+  it("opens the modal with the prompt and real links, and after a pick offers Apply", async () => {
     const onApply = vi.fn();
     renderCard(false, MATCH, null, session, onApply);
     fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));

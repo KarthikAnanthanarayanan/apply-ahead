@@ -70,8 +70,6 @@ export function addChip(field: "roles" | "skills", text: string, chips: string[]
   setText("");
 }
 
-// Data rendering for the fields in Profile page which basic details adn after-resume-parse files share
-
 export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   const group = useRef<HTMLDivElement>(null);
   const at = LEVEL_CHOICES.findIndex((choice) => choice.level === (draft.level ?? "entry"));
@@ -148,7 +146,6 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             value={draft.gradYear ?? ""}
             onChange={(e) => {
               const gradYear = e.target.value.replace(/\D/g, "").slice(0, 4);
-              // A year later than this one, or this one until November, means still studying.
               const finished = new Date().getFullYear() - (new Date().getMonth() >= 10 ? 0 : 1);
               setDraft({ gradYear, completed: !Number(gradYear) || Number(gradYear) <= finished });
             }}

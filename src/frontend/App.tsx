@@ -9,11 +9,11 @@ import { fetchLatestResume, type ResumeStatus } from "./api/resume";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
 import { callbackProblem } from "./pages/auth/helpers/signIn";
-import { SignInDialog } from "./pages/auth/components/SignInDialog";
+import { SignInModal } from "./pages/auth/components/SignInModal";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./pages/jobs/helpers/flyToTab";
-import { tailoredJobs } from "./pages/jobs/components/TailorDialog";
+import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
   draftChanged,
   draftFromProfile,
@@ -23,7 +23,7 @@ import {
   RESUME_ACCEPT,
   type Draft,
 } from "./pages/auth/helpers/draft";
-import { ParsingDialog, PARSING_STEPS, type ParsingState } from "./pages/auth/components/ParsingDialog";
+import { ParsingModal, PARSING_STEPS, type ParsingState } from "./pages/auth/components/ParsingModal";
 import {
   currentSession,
   freshToken,
@@ -113,7 +113,7 @@ function PageNotLoaded() {
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 type SignInState = { kind: "signin"; busy: boolean; error: string; fromLogin?: boolean };
-type Dialog = ParsingState | SignInState;
+type Modal = ParsingState | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
@@ -203,8 +203,8 @@ export default function App() {
   const [savedDraft, setSavedDraft] = useState<Draft>({}); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [dialogClosing, setDialogClosing] = useState(false);
+  const [modal, setModal] = useState<Modal | null>(null);
+  const [modalClosing, setModalClosing] = useState(false);
   const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
   const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
   const [firstTab] = useState(tab);
@@ -215,7 +215,7 @@ export default function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
-  const dialogOpener = useRef<Element | null>(null);
+  const modalOpener = useRef<Element | null>(null);
   const pendingWork = useRef<PendingWork>(null);
   const uploadRun = useRef(0);
   const profileSaves = useRef(0); // each save of the profile, so only the latest one's failure rolls it back
@@ -345,12 +345,12 @@ export default function App() {
   // 5 · modal focus
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // Focus moves into it as it opens, and again when it changes to another dialog.
-  const dialogBox = useRef<HTMLDivElement>(null);
+  // Focus moves into it as it opens, and again when it changes to another modal.
+  const modalBox = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const root = dialogBox.current;
+    const root = modalBox.current;
     if (root) (root.querySelector<HTMLElement>("[data-autofocus]") ?? root).focus({ preventScroll: true });
-  }, [dialog?.kind]);
+  }, [modal?.kind]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 6 · session
@@ -787,7 +787,7 @@ export default function App() {
         return;
       }
       if (leaving.has(job.jobId) || flyingJobs.current.has(job.jobId)) return;
-      // The Tailor dialog's Apply isn't inside the card.
+      // The Tailor modal's Apply isn't inside the card.
       void moveToApplied(job, event.currentTarget.closest<HTMLElement>("article.job") ?? cardOf(job.jobId));
     },
     [tab, leaving, moveToApplied, showToast],
@@ -827,7 +827,7 @@ export default function App() {
     tailoredJobs.clear();
     seenJobIds.clear();
     writeStored("session", SEEN_KEY, null);
-    setDialog((current) => (current?.kind === "parsing" ? null : current));
+    setModal((current) => (current?.kind === "parsing" ? null : current));
     setSavedProfile(null);
     setResume(null);
     setReviewing(false);
@@ -946,28 +946,28 @@ export default function App() {
   // 15 · modal open, close
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const openDialog = useCallback((next: Dialog) => {
-    setDialogClosing(false);
-    setDialog((current) => {
-      if (!current) dialogOpener.current = document.activeElement;
+  const openModal = useCallback((next: Modal) => {
+    setModalClosing(false);
+    setModal((current) => {
+      if (!current) modalOpener.current = document.activeElement;
       return next;
     });
   }, []);
 
-  const closeDialog = useCallback(async (after?: () => void) => {
+  const closeModal = useCallback(async (after?: () => void) => {
     uploadRun.current++;
     if (!prefersReducedMotion()) {
-      setDialogClosing(true);
+      setModalClosing(true);
       await wait(180);
     }
-    setDialog(null);
-    setDialogClosing(false);
+    setModal(null);
+    setModalClosing(false);
     if (after) {
       after();
       return;
     }
     pendingWork.current = null;
-    (dialogOpener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    (modalOpener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -977,9 +977,9 @@ export default function App() {
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
-      openDialog({ kind: "parsing", step: 0 });
+      openModal({ kind: "parsing", step: 0 });
       const ticker = setInterval(
-        () => setDialog((d) => (d?.kind === "parsing" && d.step < PARSING_STEPS.length - 1 ? { ...d, step: d.step + 1 } : d)),
+        () => setModal((d) => (d?.kind === "parsing" && d.step < PARSING_STEPS.length - 1 ? { ...d, step: d.step + 1 } : d)),
         prefersReducedMotion() ? 150 : 650,
       );
       try {
@@ -1007,11 +1007,11 @@ export default function App() {
         if (!status || status.status === "parsing")
           throw new Error("Reading your resume is taking longer than it should. Please try again.");
         if (status.status === "failed" || !status.profile) {
-          void closeDialog(() => showToast("We couldn’t read that resume. Try another file."));
+          void closeModal(() => showToast("We couldn’t read that resume. Try another file."));
           return;
         }
         const parsed = status.profile;
-        void closeDialog(() =>
+        void closeModal(() =>
           go("profile", () => {
             setResume(status);
             setDraftState(draftFromResume(parsed));
@@ -1019,20 +1019,20 @@ export default function App() {
           }),
         );
       } catch (err) {
-        if (run === uploadRun.current) void closeDialog(() => showToast(errorMessage(err)));
+        if (run === uploadRun.current) void closeModal(() => showToast(errorMessage(err)));
       } finally {
         clearInterval(ticker);
         setTimeout(() => writeStored("session", UPLOAD_KEY, null), 500);
       }
     },
-    [openDialog, closeDialog, showToast, go],
+    [openModal, closeModal, showToast, go],
   );
 
   const onFile = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
       const file = event.target.files?.[0];
       event.target.value = "";
-      if (!file || dialog?.kind === "parsing") return;
+      if (!file || modal?.kind === "parsing") return;
       const problem = /\.doc$/i.test(file.name)
         ? "That’s an older Word file. Save it as .docx or PDF and choose it again."
         : !/\.(pdf|docx)$/i.test(file.name) && !RESUME_ACCEPT.split(",").includes(file.type)
@@ -1049,12 +1049,12 @@ export default function App() {
       const current = await currentSession().catch(() => session);
       if (!current) {
         pendingWork.current = { kind: "file", file };
-        openDialog(signInStart);
+        openModal(signInStart);
         return;
       }
       void startUpload(file, current.access_token);
     },
-    [dialog?.kind, session, showToast, openDialog, startUpload],
+    [modal?.kind, session, showToast, openModal, startUpload],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1077,7 +1077,7 @@ export default function App() {
       }
       if (!accessToken) {
         pendingWork.current = { kind: "basics", draft: toSave };
-        openDialog(signInStart);
+        openModal(signInStart);
         return;
       }
       if (submitting.current) return;
@@ -1122,7 +1122,7 @@ export default function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openDialog, go, loadList, showToast, keepNeedsProfile, takeProfile],
+    [token, userId, draft, openModal, go, loadList, showToast, keepNeedsProfile, takeProfile],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1131,7 +1131,7 @@ export default function App() {
 
   // Signing in in another tab reaches this tab as a session change.
   useEffect(() => {
-    if (!session || dialog?.kind !== "signin" || dialog.busy) return;
+    if (!session || modal?.kind !== "signin" || modal.busy) return;
     if (!accountLoaded || accountLoadedFor.current !== session.user.id) return;
     void takeSignInReturn();
     const work = pendingWork.current;
@@ -1140,7 +1140,7 @@ export default function App() {
       void startUpload(work.file, session.access_token);
       return;
     }
-    void closeDialog(() => {
+    void closeModal(() => {
       const basics = work?.kind === "basics" && !savedProfile?.profile;
       if (basics && !resume?.profile) {
         void submitProfile("create", session.access_token);
@@ -1150,9 +1150,9 @@ export default function App() {
       showToast(`Signed in as ${session.user.email}.`);
     });
     // It reads the pending work at the moment the account has loaded.
-  }, [session, dialog, accountLoaded]);
+  }, [session, modal, accountLoaded]);
 
-  const updateSignIn = useCallback((patch: Partial<SignInState>) => setDialog((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
+  const updateSignIn = useCallback((patch: Partial<SignInState>) => setModal((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
 
   // Back from Google, or from its page with the browser's Back button: the visitor is put back where
   // they were, with their draft. Signed in, the upload or the profile they were saving carries on; if not, sign-in
@@ -1211,7 +1211,7 @@ export default function App() {
       );
       if (!session) {
         pendingWork.current = work;
-        openDialog({ ...signInStart, error: problem ?? "", fromLogin: signInReturn.kind === "login" });
+        openModal({ ...signInStart, error: problem ?? "", fromLogin: signInReturn.kind === "login" });
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
@@ -1355,8 +1355,8 @@ export default function App() {
   }, []);
   const saveButton = { className: `choose${saving ? " is-busy" : ""}`, "aria-disabled": saving || undefined };
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
-  const reviewBar = view === "profile" && reviewing && !!session && !dialog;
-  const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
+  const reviewBar = view === "profile" && reviewing && !!session && !modal;
+  const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 22 · menu items
@@ -1385,7 +1385,7 @@ export default function App() {
           icon: LogInIcon,
           run: () => {
             pendingWork.current = null;
-            openDialog({ ...signInStart, fromLogin: true });
+            openModal({ ...signInStart, fromLogin: true });
           },
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
@@ -1665,37 +1665,37 @@ export default function App() {
       )}
       {/* ── modal ─────────────────────────────────────────────────────────────────────────────────────────────── */}
       {/* The scrim fades and the panel scales in from .96; it closes faster than it opens. Tab stays inside it. Esc and the
-          scrim close it (a dialog draws its own close button); the parsing dialog can't be closed. */}
-      {dialog && (
+          scrim close it (a modal draws its own close button); the parsing modal can't be closed. */}
+      {modal && (
         <div
-          className={`modal${dialogClosing ? " closing" : ""}`}
+          className={`modal${modalClosing ? " closing" : ""}`}
           onClick={(e) => {
-            if (e.target === e.currentTarget && dialog.kind !== "parsing") void closeDialog();
+            if (e.target === e.currentTarget && modal.kind !== "parsing") void closeModal();
           }}
         >
           <div
-            ref={dialogBox}
-            className="dialog"
+            ref={modalBox}
+            className="modal-box"
             role="dialog"
             aria-modal="true"
             aria-labelledby="m-h"
             tabIndex={-1}
             onKeyDown={(event) => {
-              if (event.key === "Escape" && dialog.kind !== "parsing") {
+              if (event.key === "Escape" && modal.kind !== "parsing") {
                 event.stopPropagation();
-                void closeDialog();
+                void closeModal();
                 return;
               }
               trapTab(event);
             }}
           >
             <div id="modal-body">
-              {dialog.kind === "parsing" && <ParsingDialog state={dialog} employers={stats?.employers ?? null} />}
-              {dialog.kind === "signin" && (
-                <SignInDialog
-                  busy={dialog.busy}
-                  error={dialog.error}
-                  fromLogin={dialog.fromLogin}
+              {modal.kind === "parsing" && <ParsingModal state={modal} employers={stats?.employers ?? null} />}
+              {modal.kind === "signin" && (
+                <SignInModal
+                  busy={modal.busy}
+                  error={modal.error}
+                  fromLogin={modal.fromLogin}
                   onGoogle={async () => {
                     // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
                     // they're back.
@@ -1715,7 +1715,7 @@ export default function App() {
                       updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
                     }
                   }}
-                  onClose={() => void closeDialog()}
+                  onClose={() => void closeModal()}
                 />
               )}
             </div>

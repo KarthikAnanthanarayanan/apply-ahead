@@ -5,7 +5,7 @@ import type { Job } from "../../../api/jobs";
 import { isMatch, type Match } from "../../../api/matches";
 import { webLink } from "../helpers/webLink";
 import { JobCardView } from "./JobCardView";
-import { TailorDialog, tailoredAi, tailoredJobs, type TailorSession } from "./TailorDialog";
+import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./TailorModal";
 
 // one job card
 export const JobCard = memo(function JobCard({
@@ -74,14 +74,7 @@ export const JobCard = memo(function JobCard({
       {tailoring &&
         tailor &&
         createPortal(
-          <TailorDialog
-            job={job}
-            session={tailor}
-            tailoredIn={tailoredIn}
-            onClose={closeTailor}
-            onSent={setTailoredIn}
-            onApply={onApply}
-          />,
+          <TailorModal job={job} session={tailor} tailoredIn={tailoredIn} onClose={closeTailor} onSent={setTailoredIn} onApply={onApply} />,
           document.body,
         )}
     </JobCardView>
