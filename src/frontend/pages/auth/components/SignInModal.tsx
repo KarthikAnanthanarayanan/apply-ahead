@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ReactNode } from "react";
 import { CrossIcon, GoogleIcon } from "../../jobs/components/Icons";
 
 export interface SignInProps {
@@ -33,5 +34,38 @@ export function SignInModal(props: SignInProps) {
       {props.busy && <p className="muted small signin-note">Taking you to Google…</p>}
       {props.error && !props.busy && <p className="err small signin-note">{props.error}</p>}
     </>
+  );
+}
+
+// The box a modal opens in. Escape or a click outside closes it, unless onClose is null.
+export function ModalBox(props: { kind: string; closing: boolean; onClose: (() => void) | null; children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+
+  // Focus moves into the box as it opens or changes, so Escape reaches it.
+  useEffect(() => {
+    const root = box.current;
+    if (root) (root.querySelector<HTMLElement>("[data-autofocus]") ?? root).focus({ preventScroll: true });
+  }, [props.kind]);
+
+  return (
+    <div
+      className={`modal${props.closing ? " closing" : ""}`}
+      onClick={(event) => {
+        if (event.target === event.currentTarget) props.onClose?.();
+      }}
+    >
+      <div
+        ref={box}
+        className="modal-box"
+        tabIndex={-1}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || !props.onClose) return;
+          event.stopPropagation();
+          props.onClose();
+        }}
+      >
+        <div id="modal-body">{props.children}</div>
+      </div>
+    </div>
   );
 }

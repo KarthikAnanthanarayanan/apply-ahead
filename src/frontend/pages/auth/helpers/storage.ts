@@ -52,3 +52,10 @@ export function readClicks(): Click[] {
 export function saveClicks(clicks: Click[]): void {
   writeStored("local", KEY, JSON.stringify(clicks));
 }
+
+// Adds the job to a visitor's Applied, or takes it out. false when the browser didn't save it.
+export function saveClick(job: Job, applied: boolean): boolean {
+  const others = readClicks().filter((click) => click.job.jobId !== job.jobId);
+  saveClicks(applied ? [{ job, at: new Date().toISOString() }, ...others] : others);
+  return readClicks().some((click) => click.job.jobId === job.jobId) === applied;
+}

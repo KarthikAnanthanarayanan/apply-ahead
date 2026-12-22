@@ -32,6 +32,8 @@ export interface MatchCounts {
   applied: number;
 }
 
+export type Tab = keyof MatchCounts;
+
 export function isMatch(job: Job): job is Match & { matchScore: number } {
   return "matchScore" in job && job.matchScore !== null;
 }

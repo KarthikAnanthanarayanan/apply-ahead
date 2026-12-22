@@ -1,6 +1,5 @@
 import type { RefObject } from "react";
 import type { TailorAi } from "../../../api/jobs";
-import { trapTab } from "../helpers/page";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../components/Icons";
 import type { Tailored } from "../components/TailorModal";
 
@@ -29,7 +28,7 @@ export function TailorModalView(props: {
   );
   return (
     <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
-      <div ref={props.box} className="modal-box" tabIndex={-1} onKeyDown={trapTab}>
+      <div ref={props.box} className="modal-box" tabIndex={-1}>
         <div id="modal-body">
           <button type="button" className="ibtn tl-x" onClick={props.onClose}>
             <CrossIcon />

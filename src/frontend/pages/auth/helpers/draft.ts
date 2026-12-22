@@ -1,5 +1,14 @@
-import { CONTACT_FIELDS, type ConfirmedProfile, type Level } from "../../../api/profile";
-import type { ResumeProfile } from "../../../api/profile";
+import {
+  CONTACT_FIELDS,
+  fetchLatestResume,
+  type ConfirmedProfile,
+  type Level,
+  type ResumeProfile,
+  type ResumeStatus,
+} from "../../../api/profile";
+import { wait } from "../../jobs/helpers/page";
+import { currentSession } from "./auth";
+import { readStored, writeStored } from "./storage";
 
 // There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut
 // offers a unified function to unify all sources into one data structure for displaying
@@ -133,4 +142,48 @@ function readDate(text: string): string {
   const month = named ? MONTHS.findIndex((m) => m.toLowerCase() === named[1]!.toLowerCase()) : -1;
   if (named && month >= 0) return `${named[2]}-${String(month + 1).padStart(2, "0")}`;
   return t;
+}
+
+const KEPT_DRAFT_KEY = "draft";
+
+// state for profile page whether we want to save a profile and if user reviewed it (second + iteration to submit it) or not
+interface KeptDraft {
+  userId: string | null;
+  draft: ConfirmedProfile;
+  reviewing: boolean;
+}
+
+export function keptDraft(userId: string | null): KeptDraft | null {
+  const kept = JSON.parse(readStored("session", KEPT_DRAFT_KEY) ?? "null") as KeptDraft | null;
+  return kept?.userId === userId ? kept : null;
+}
+
+export function keepDraft(kept: KeptDraft | null): void {
+  writeStored("session", KEPT_DRAFT_KEY, kept && JSON.stringify(kept));
+}
+
+// Why a chosen resume can't be used, or null when it can.
+export function fileProblem(file: File): string | null {
+  if (/\.doc$/i.test(file.name)) return "That’s an older Word file. Save it as .docx or PDF and choose it again.";
+  if (!/\.(pdf|docx)$/i.test(file.name) && !RESUME_ACCEPT.split(",").includes(file.type)) return "That file isn’t a PDF or Word document.";
+  if (file.size === 0) return "That file is empty. Choose another.";
+  if (file.size > 10 * 1024 * 1024) return "That file is over 10 MB. Try a smaller PDF.";
+  return null;
+}
+
+// Asks every 1.5 seconds, for 3 minutes at most, until the resume has been read. null when another upload replaced it.
+export async function waitForResume(accessToken: string, replaced: () => boolean): Promise<ResumeStatus | null> {
+  let missed = 0;
+  for (let poll = 0; poll < 120; poll++) {
+    await wait(1500);
+    if (replaced()) return null;
+    const current = await currentSession().catch(() => null);
+    const status = await fetchLatestResume(current?.access_token ?? accessToken).catch((err: unknown) => {
+      if (++missed === 5) throw err;
+      return null;
+    });
+    if (status) missed = 0;
+    if (status && status.status !== "parsing") return replaced() ? null : status;
+  }
+  throw new Error("Reading your resume is taking longer than it should. Please try again.");
 }

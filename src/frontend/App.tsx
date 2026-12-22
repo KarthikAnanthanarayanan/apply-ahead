@@ -1,41 +1,89 @@
-import { lazy, StrictMode, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import {
+  lazy,
+  StrictMode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ComponentType,
+  type MouseEvent,
+} from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { errorMessage, request } from "./api/client";
-import { isMatch, type Job, type Match, type MatchCounts, type Stats } from "./api/jobs";
-import type { ConfirmedProfile, SavedProfile } from "./api/profile";
-import { fetchLatestResume, type ResumeStatus } from "./api/profile";
+import { isMatch, type Job, type MatchCounts, type Stats, type Tab } from "./api/jobs";
+import { fetchLatestResume, type ConfirmedProfile, type ResumeStatus, type SavedProfile } from "./api/profile";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
-import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
-import { callbackProblem, type PendingWork, saveSignInReturn, searchBeforeSignIn, takeSignInReturn } from "./pages/auth/helpers/auth";
-import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import { cardOf, closeUp, flyCard, trapTab, viewFromHash, wait, watchAway, whenShown, type View } from "./pages/jobs/helpers/page";
-import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
+import { ModalBox, SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
+import {
+  initialsOf,
+  joinPages,
+  matchesSearch,
+  openedText,
+  passesFilters,
+  readPage,
+  unloadedList,
+  withJob,
+  type Filters,
+  type JobList,
+  type ListPage,
+} from "./pages/jobs/helpers/filters";
+import {
+  bumpCount,
+  cardOf,
+  closeUp,
+  flyCard,
+  listen,
+  nudgeUpload,
+  swapPage,
+  useSeenJobs,
+  useToast,
+  viewFromHash,
+  wait,
+  watchAway,
+  whenNear,
+  whenShown,
+  type View,
+} from "./pages/jobs/helpers/page";
+import { followPointer, placeClimber, playHero } from "./pages/info/helpers/cinematicIntro";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
   draftChanged,
   draftFromProfile,
   draftFromResume,
   draftProblem,
-  profileFromDraft,
-  RESUME_ACCEPT,
   EMPTY_PROFILE,
+  fileProblem,
+  keepDraft,
+  keptDraft,
+  profileFromDraft,
+  waitForResume,
 } from "./pages/auth/helpers/draft";
 import { ParsingModal } from "./pages/auth/components/ParsingModal";
 import {
+  callbackProblem,
+  clearCallbackAddress,
   currentSession,
+  followSession,
   freshToken,
+  goToGoogle,
   hasStoredSession,
   loadSupabase,
   mayBeSignedIn,
-  SESSION_KEY_PATTERN,
+  type PendingWork,
+  saveSignInReturn,
+  searchBeforeSignIn,
   signInCallback,
+  signOutHere,
+  takeSignInReturn,
 } from "./pages/auth/helpers/auth";
-import { initialsOf } from "./pages/jobs/helpers/filters";
-import { readClicks, readStored, saveClicks, writeStored } from "./pages/auth/helpers/storage";
-import { JobsPage, SkeletonRows, type Tab } from "./pages/jobs/view/JobsPage";
+import { readClicks, saveClick } from "./pages/auth/helpers/storage";
+import { JobsPage, SkeletonRows, TryAgain } from "./pages/jobs/view/JobsPage";
 import "./pages/jobs/view/app.css";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -66,7 +114,7 @@ import "./pages/jobs/view/app.css";
 //     21 · profile save bar
 //     22 · menu items
 //     23 · render
-//   helpers: page switching, hero art, header menu, session, job lists, profile
+//   helpers: page switching, hero art, session, job lists, profile
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -75,28 +123,40 @@ import "./pages/jobs/view/app.css";
 
 // Jobs comes with the page and the others load when first opened, or once the page has settled, so they're there in time
 const pageLoaders = {
-  how: () => import("./pages/info/view/HowPage"),
-  privacy: () => import("./pages/info/view/PrivacyPage"),
-  add: () => import("./pages/auth/view/AddProfilePage"),
-  profile: () => import("./pages/auth/view/ProfilePage"),
+  how: () => import("./pages/info/view/HowPage").then((file) => file.HowPage),
+  privacy: () => import("./pages/info/view/PrivacyPage").then((file) => file.PrivacyPage),
+  add: () => import("./pages/auth/view/AddProfilePage").then((file) => file.AddProfilePage),
+  profile: () => import("./pages/auth/view/ProfilePage").then((file) => file.ProfilePage),
 };
-const unloaded = () => ({ default: PageNotLoaded });
-const HowPage = lazy(() => pageLoaders.how().then((m) => ({ default: m.HowPage }), unloaded));
-const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.PrivacyPage }), unloaded));
-const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
-const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
+
+// lazy requires something likke deetufalt:/// and after clicking, we then lazily ipirot code from each file to then render it and lazy will take care of all that
+function lazyPage<Props>(load: () => Promise<ComponentType<Props>>) {
+  return lazy(() =>
+    load().then(
+      (page) => ({ default: page }),
+      () => ({ default: PageNotLoaded }),
+    ),
+  );
+}
+
+const HowPage = lazyPage(pageLoaders.how);
+const PrivacyPage = lazyPage(pageLoaders.privacy);
+const AddProfilePage = lazyPage(pageLoaders.add);
+const ProfilePage = lazyPage(pageLoaders.profile);
+
+function preloadPages() {
+  Object.values(pageLoaders).forEach((load) => void load());
+}
 
 function PageNotLoaded() {
   return (
     <section className="profile">
       <div className="card">
-        <div className="notice">
-          <h1 className="title title-sm">We couldn’t load this page</h1>
-          <p>Check your connection and try again.</p>
-          <button type="button" className="ghost" onClick={() => window.location.reload()}>
-            Try again
-          </button>
-        </div>
+        <TryAgain
+          title="We couldn’t load this page"
+          text="Check your connection and try again."
+          onTryAgain={() => window.location.reload()}
+        />
       </div>
     </section>
   );
@@ -111,25 +171,16 @@ type Modal = { kind: "parsing" } | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
 
-interface JobList {
-  items: Job[];
-  clickedAt: Record<string, string>; // jobId to when it was applied to, on the Applied tab
-  nextCursor: string | null;
-  loading: boolean;
-  error: string;
-  loaded: boolean; // a page has arrived
-}
-
-const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: true, error: "", loaded: false };
-
-type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
-
+// save something or error
 type SaveResult = { ok: true } | { ok: false; error: string };
 
-type KeptDraft = { userId: string | null; draft: ConfirmedProfile; reviewing: boolean };
+function nextVersion(versions: Map<string, number>, jobId: string) {
+  const version = (versions.get(jobId) ?? 0) + 1;
+  versions.set(jobId, version);
+  return version;
+}
 
-const SEEN_KEY = "seen";
-const DRAFT_KEY = "draft";
+const isoNow = () => new Date().toISOString();
 
 function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -137,42 +188,38 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
-  // The page being shown or on its way: a Back or a link while a page loads must compare against where it's going, not
-  // where it was.
   const viewTo = useRef(view);
   const viewScroll = useRef<Partial<Record<View, number>>>({});
 
-  useEffect(() => {
-    window.history.replaceState({ view: viewTo.current }, "", `#${viewTo.current}`);
-    const listening = new AbortController();
-    window.addEventListener(
-      "popstate",
-      () => {
-        const next = viewFromHash(window.location.hash);
-        if (next === viewTo.current) return;
-        viewScroll.current[viewTo.current] = window.scrollY;
-        viewTo.current = next;
-        swapPage(() => setView(next), viewScroll.current[next]);
-      },
-      { signal: listening.signal },
-    );
-    return () => listening.abort();
-  }, []);
-
-  // Goes to a page; alsoChange runs inside the same update, so the new page renders with its state already set.
-  const go = useCallback((next: View, alsoChange?: () => void) => {
-    if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
-    if (next === viewTo.current && !alsoChange) {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
-    }
+  const showView = useCallback((next: View, top?: number, alsoChange?: () => void) => {
     viewScroll.current[viewTo.current] = window.scrollY;
     viewTo.current = next;
     swapPage(() => {
       alsoChange?.();
       setView(next);
-    });
+    }, top);
   }, []);
+
+  useEffect(() => {
+    window.history.replaceState({ view: viewTo.current }, "", `#${viewTo.current}`);
+    return listen(window, "popstate", () => {
+      const next = viewFromHash(window.location.hash);
+      if (next !== viewTo.current) showView(next, viewScroll.current[next]);
+    });
+  }, [showView]);
+
+  // this is what switches tabs where go is the onclick (alsoChange is for 2 changes)
+  const go = useCallback(
+    (next: View, alsoChange?: () => void) => {
+      if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
+      if (next === viewTo.current && !alsoChange) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      showView(next, 0, alsoChange);
+    },
+    [showView],
+  );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 2 · state
@@ -180,7 +227,6 @@ function App() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
-  const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
   const [accountLoaded, setAccountLoaded] = useState(() => !mayBeSignedIn());
   const [accountError, setAccountError] = useState("");
   const [accountAsk, setAccountAsk] = useState(0);
@@ -194,7 +240,6 @@ function App() {
   const [modalClosing, setModalClosing] = useState(false);
   const [keptSearch] = useState(searchBeforeSignIn);
   const [tab, setTab] = useState<Tab>(accountLoaded ? "more" : "yours");
-  const [firstTab] = useState(tab);
   const [tabFor, setTabFor] = useState<boolean | null>(null);
   const [query, setQueryText] = useState(keptSearch?.words ?? "");
   const [searchWords, setSearchWords] = useState(keptSearch?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
@@ -202,11 +247,9 @@ function App() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
-  const modalOpener = useRef<Element | null>(null);
   const pendingWork = useRef<PendingWork>(null);
   const uploadRun = useRef(0);
   const profileSaves = useRef(0); // each save of the profile, so only the latest one's failure rolls it back
-  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const token = session?.access_token ?? null;
   const userId = session?.user.id ?? null;
@@ -218,44 +261,22 @@ function App() {
   const name = (userMetadata?.full_name as string | undefined) ?? (userMetadata?.name as string | undefined) ?? "";
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 3 · header menu
+  // 3 · profile dropdown
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // "Profile ▾" when signed out, the initials when signed in. Escape closes it and returns focus; Tab or a click
-  // elsewhere closes it.
   const [menuOpen, setMenuOpen] = useState(false);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuTrigger = useRef<HTMLButtonElement>(null);
 
+  // while the avatar menu is open, a click outside closes it
   useEffect(() => {
     if (!menuOpen) return;
-    menuEntries(menu.current)[0]?.focus();
-    const listening = new AbortController();
-    document.addEventListener(
-      "keydown",
-      (event) => {
-        const all = menuEntries(menu.current);
-        const at = all.indexOf(document.activeElement as HTMLElement);
-        if (event.key === "Escape") {
-          event.preventDefault();
-          setMenuOpen(false);
-          menuTrigger.current?.focus();
-        } else if (event.key === "ArrowDown") focusEntry(event, all, at + 1);
-        else if (event.key === "ArrowUp") focusEntry(event, all, at - 1);
-        else if (event.key === "Home") focusEntry(event, all, 0);
-        else if (event.key === "End") focusEntry(event, all, all.length - 1);
-        else if (event.key === "Tab") setMenuOpen(false);
-      },
-      { signal: listening.signal },
-    );
-    document.addEventListener(
+    return listen(
+      document,
       "click",
       (event) => {
         if (!(event.target as Element).closest?.("#pmenu, #cta, #avatar")) setMenuOpen(false);
       },
-      { capture: true, signal: listening.signal },
+      { capture: true },
     );
-    return () => listening.abort();
   }, [menuOpen]);
 
   // Signing in or out swaps the button the menu hangs from.
@@ -269,7 +290,6 @@ function App() {
   // cinematic intro (info/helpers/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
   const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
   const hero = useRef<HTMLElement>(null);
-  const climbFrame = useRef(0);
   const climbNow = useRef(climb);
   climbNow.current = climb;
   const viewNow = useRef(view);
@@ -277,63 +297,14 @@ function App() {
 
   // A press on a main button sends a soft ripple out from where it was touched; with a fine pointer, the artwork drifts a
   // few pixels towards it.
-  useEffect(() => {
-    const art = hero.current;
-    document.addEventListener("pointerdown", rippleOnPress, { passive: true });
-    const drifts = !!art && !!window.matchMedia?.("(hover:hover) and (pointer:fine)").matches;
-    if (drifts) {
-      art.addEventListener("pointermove", driftArt, { passive: true });
-      art.addEventListener("pointerleave", settleArt);
-    }
-    return () => {
-      document.removeEventListener("pointerdown", rippleOnPress);
-      art?.removeEventListener("pointermove", driftArt);
-      art?.removeEventListener("pointerleave", settleArt);
-    };
-  }, []);
+  useEffect(() => followPointer(hero.current!), []);
 
-  useEffect(() => {
-    const el = hero.current;
-    if (!el || view === "privacy") return;
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let ended: ReturnType<typeof setTimeout> | undefined;
-    const badgePop = new AbortController();
-    if (view === "profile") placeClimber(el, climbNow.current, false, climbFrame);
-    void whenShown().then(() => {
-      if (stopped) return;
-      timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, climbFrame, viewNow, badgePop)), 120);
-    });
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      clearTimeout(ended);
-      badgePop.abort();
-      // The page changed while its intro played: the art goes back to its size, and the intro can play on the next visit.
-      if (introState.active === view) {
-        introState.active = null;
-        el.classList.remove("cine");
-      }
-    };
-  }, [view]);
+  useEffect(() => playHero(hero.current!, view, climbNow, viewNow), [view]);
 
   // The profile was confirmed while the page was open: the climber steps to the new point.
   useEffect(() => {
-    if (view === "profile" && hero.current) placeClimber(hero.current, climb, false, climbFrame);
+    if (view === "profile") placeClimber(hero.current!, climb, false);
   }, [climb, view]);
-
-  useEffect(() => () => cancelAnimationFrame(climbFrame.current), []);
-
-  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 5 · modal focus
-  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-  // Focus moves into it as it opens, and again when it changes to another modal.
-  const modalBox = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const root = modalBox.current;
-    if (root) (root.querySelector<HTMLElement>("[data-autofocus]") ?? root).focus({ preventScroll: true });
-  }, [modal?.kind]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 6 · session
@@ -341,43 +312,14 @@ function App() {
 
   // The signed-in session, if any. A visitor with nothing stored is known to be signed out at once, without loading the
   // Supabase client; it loads when a session may exist, or when one appears from signing in on another tab.
-  useEffect(() => {
-    const sessionWatch = { started: false, stopped: false, subscription: null as { unsubscribe: () => void } | null };
-    if (mayBeSignedIn()) void followSession(sessionWatch, setSession, setAuthReady, setAccountError);
-    const listening = new AbortController();
-    window.addEventListener(
-      "storage",
-      (event) => {
-        if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue)
-          void followSession(sessionWatch, setSession, setAuthReady, setAccountError);
-      },
-      { signal: listening.signal },
-    );
-    return () => {
-      sessionWatch.stopped = true;
-      sessionWatch.subscription?.unsubscribe();
-      listening.abort();
-    };
-  }, []);
+  useEffect(() => followSession(setSession, () => setAuthReady(true), setAccountError), []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 7 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // One toast at a time: it rises in, and fades out before it goes.
-  const hideToast = useCallback(() => {
-    clearTimeout(toastTimer.current);
-    setToast((t) => (t ? { ...t, leaving: true } : t));
-    toastTimer.current = setTimeout(() => setToast(null), 160);
-  }, []);
-  const showToast = useCallback(
-    (text: string) => {
-      clearTimeout(toastTimer.current);
-      setToast({ text, leaving: false });
-      toastTimer.current = setTimeout(hideToast, 4200);
-    },
-    [hideToast],
-  );
+  const { toast, showToast } = useToast();
+
   // Signed in with a confirmed profile: the cards offer Tailor.
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
@@ -413,7 +355,7 @@ function App() {
 
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
-    if (tabFor !== null || tab === firstTab) setTab(ready ? "yours" : "more");
+    if (tabFor !== null || tab === "yours") setTab(ready ? "yours" : "more");
   }
 
   // The search runs on Enter, not as the user types; emptying the box shows the tab's own rows again.
@@ -467,6 +409,12 @@ function App() {
     setFeedTotal(null);
   }
 
+  // Waits until every Apply and Move back has been saved and no card is flying.
+  const movesSettled = useCallback(async () => {
+    await Promise.all(saveQueues.current.values());
+    while (flyingJobs.current.size) await wait(100);
+  }, []);
+
   // Loads the list on screen: its first page, or the one after the cursor. The rows already shown stay up meanwhile.
   const loadList = useCallback(
     async (cursor: string | null): Promise<boolean> => {
@@ -478,40 +426,32 @@ function App() {
       try {
         let page = null as ListPage | null;
         let moves = 0;
+        // A refresh reads as many rows as are on screen. A job moved meanwhile starts it again.
         while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
-          await Promise.all(saveQueues.current.values()); // so the list read has the jobs just applied to or moved back
-          while (flyingJobs.current.size) await wait(100);
+          await movesSettled();
           if (replaced()) return true;
           if (moves !== movesMade.current) page = null;
           moves = movesMade.current;
-          const next: ListPage = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
+          const next = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
-          if (moves !== movesMade.current || flyingJobs.current.size) page = null;
-          else page = page ? { ...next, items: [...page.items, ...next.items], clickedAt: { ...page.clickedAt, ...next.clickedAt } } : next;
+          const moved = moves !== movesMade.current || flyingJobs.current.size > 0;
+          page = moved ? null : joinPages(page, next);
         }
         const read = page;
         setList(t, (was) => {
-          const earlier = cursor ? was.items : [];
-          const known = new Set(earlier.map((item) => item.jobId));
-          return {
-            items: [...earlier, ...read.items.filter((item) => !known.has(item.jobId))],
-            clickedAt: { ...(cursor ? was.clickedAt : {}), ...read.clickedAt },
-            nextCursor: read.nextCursor,
-            loading: false,
-            error: "",
-            loaded: true,
-          };
+          const { items, clickedAt, nextCursor } = joinPages(cursor ? was : null, read);
+          return { items, clickedAt, nextCursor, loading: false, error: "", loaded: true };
         });
         if (!auth) setVisitorApplied(readClicks().length);
-        if (page.counts) setMatchCounts(page.counts);
-        if (page.total !== undefined) setFeedTotal(page.total);
+        if (read.counts) setMatchCounts(read.counts);
+        if (read.total !== undefined) setFeedTotal(read.total);
         return true;
       } catch (err) {
         if (!replaced()) setList(t, (was) => ({ ...was, loading: false, error: refresh ? was.error : errorMessage(err) }));
         return false;
       }
     },
-    [setList],
+    [setList, movesSettled],
   );
 
   const onJobs = view === "jobs";
@@ -595,14 +535,12 @@ function App() {
   const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
     if (listOwner !== "v") return matchCounts ?? lastCounts.current;
-    const applied =
-      visitorApplied && readClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
-    const rows = lists.more?.loaded && !lists.more.nextCursor ? lists.more.items.length : null;
-    return {
-      yours: 0,
-      more: rows !== null ? rows : feedTotal === null ? (lastCounts.current?.more ?? 0) : Math.max(0, feedTotal - applied),
-      applied,
-    };
+    const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, searchWords);
+    const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
+    let more = lastCounts.current?.more ?? 0;
+    if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
+    else if (feedTotal !== null) more = Math.max(0, feedTotal - applied);
+    return { yours: 0, more, applied };
   }, [listOwner, filters, searchWords, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
 
@@ -611,48 +549,25 @@ function App() {
     setMatchesLoadingAsk((n) => n + 1);
   }, [list, loadList]);
 
-  const removeJob = useCallback(
-    (t: Tab, jobId: string) => setList(t, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== jobId) })),
-    [setList],
-  );
-
-  // Puts a job into the tab's list, if the job passes its words and filters, where it belongs
-  // among the rows already there.
-  const insertJob = useCallback(
-    (t: Tab, job: Job, appliedAt?: string) => {
-      const { words, filters: on } = listContext.current;
-      if (!matchesSearch(job, words) || !passesFilters(job, on)) return;
-      setList(t, (l) => {
-        if (!l.loaded) return l;
-        const rest = l.items.filter((item) => item.jobId !== job.jobId);
-        // Where it goes: Yours by score then job id (as the server orders it), More roles newest first, Applied at the top.
-        const after = rest.findIndex((other) =>
-          t === "yours" && isMatch(job) && isMatch(other)
-            ? other.matchScore < job.matchScore || (other.matchScore === job.matchScore && other.jobId < job.jobId)
-            : other.postedAt < job.postedAt,
-        );
-        const at = t === "applied" ? 0 : after === -1 ? rest.length : after;
-        if (at === rest.length && l.nextCursor) return { ...l, items: rest }; // it belongs on a page not loaded yet
-        const clickedAt = appliedAt ? { ...l.clickedAt, [job.jobId]: appliedAt } : l.clickedAt;
-        return { ...l, items: [...rest.slice(0, at), job, ...rest.slice(at)], clickedAt };
-      });
+  // Moves a job from one tab's list to another's, if it passes the search and filters there, and the counts follow.
+  const moveJob = useCallback(
+    (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
+      const { who, words, filters: on } = listContext.current;
+      const passes = matchesSearch(job, words) && passesFilters(job, on);
+      movesMade.current++;
+      setList(from, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== job.jobId) }));
+      if (passes) setList(to, (l) => withJob(l, to, job, appliedAt));
+      if (who === "v") {
+        const change = to === "applied" ? 1 : from === "applied" ? -1 : 0;
+        setVisitorApplied((n) => Math.max(0, n + change));
+        return;
+      }
+      const change = to === "yours" ? 1 : from === "yours" ? -1 : 0;
+      setSavedProfile((s) => s && { ...s, matches: Math.max(0, s.matches + change) });
+      if (passes) setMatchCounts((c) => c && { ...c, [from]: Math.max(0, c[from] - 1), [to]: c[to] + 1 });
     },
     [setList],
   );
-
-  // A job moved between tabs: their counts follow.
-  const moveCount = useCallback((from: Tab, to: Tab, job: Job) => {
-    const { who, words, filters: on } = listContext.current;
-    const yours = Number(to === "yours") - Number(from === "yours");
-    if (who !== "v" && yours) setSavedProfile((s) => s && { ...s, matches: Math.max(0, s.matches + yours) });
-    if (who === "v") {
-      if (to === "applied") setVisitorApplied((n) => n + 1);
-      if (from === "applied") setVisitorApplied((n) => Math.max(0, n - 1));
-      return;
-    }
-    if (!matchesSearch(job, words) || !passesFilters(job, on)) return;
-    setMatchCounts((c) => c && { ...c, [from]: Math.max(0, c[from] - 1), [to]: c[to] + 1 });
-  }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 13 · apply, move back
@@ -666,9 +581,7 @@ function App() {
     (job: Job, applied: boolean): Promise<SaveResult> => {
       movesMade.current++;
       if (!readyToken) {
-        const others = readClicks().filter((click) => click.job.jobId !== job.jobId);
-        saveClicks(applied ? [{ job, at: isoNow() }, ...others] : others);
-        const saved = readClicks().some((click) => click.job.jobId === job.jobId) === applied;
+        const saved = saveClick(job, applied);
         return Promise.resolve(saved ? { ok: true } : { ok: false, error: "Your browser didn’t let us save this job to Applied." });
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
@@ -686,16 +599,6 @@ function App() {
       return queued;
     },
     [userId, readyToken],
-  );
-
-  const moveJob = useCallback(
-    (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
-      movesMade.current++;
-      removeJob(from, job.jobId);
-      insertJob(to, job, appliedAt);
-      moveCount(from, to, job);
-    },
-    [removeJob, insertJob, moveCount],
   );
 
   // A request failed: the job goes from the tab it was moved to (went) back to the one it came from (back), unless it
@@ -734,12 +637,7 @@ function App() {
       if (card) await flyCard(card, "to", "applied");
       flyingJobs.current.delete(job.jobId);
       closeUp(() => moveJob(job, from, "applied", appliedAt));
-      document
-        .querySelector('.tabs [data-tab="applied"] .tab-n')
-        ?.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], {
-          duration: 520,
-          easing: "cubic-bezier(.34,1.56,.64,1)",
-        });
+      bumpCount("applied");
       showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
       if (!result.ok) await rollBack(job, version, result.error, "applied", from);
@@ -790,8 +688,7 @@ function App() {
     uploadRun.current++;
     profileSaves.current++;
     tailoredJobs.clear();
-    seenJobIds.clear();
-    writeStored("session", SEEN_KEY, null);
+    forgetSeenJobs();
     setModal((current) => (current?.kind === "parsing" ? null : current));
     setSavedProfile(null);
     setResume(null);
@@ -857,7 +754,7 @@ function App() {
   useEffect(() => {
     if (!accountLoaded || accountLoadedFor.current !== userId) return;
     const unsaved = reviewing || draftChanged(draft, savedDraft);
-    writeStored("session", DRAFT_KEY, unsaved ? JSON.stringify({ userId, draft, reviewing } satisfies KeptDraft) : null);
+    keepDraft(unsaved ? { userId, draft, reviewing } : null);
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
   const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing });
@@ -872,38 +769,31 @@ function App() {
     if (!now.reviewing && (!now.savedProfile?.profile || changed)) setDraftState(fromProfile);
   }, []);
   const refreshProfile = useCallback(async () => {
-    if (accountLoadedFor.current) {
-      const { data, error } = await (await loadSupabase()).auth.getSession();
-      if (error) throw error;
-      if (data.session) {
-        await Promise.all(saveQueues.current.values());
-        while (flyingJobs.current.size) await wait(100);
-        if (submitting.current) return;
-        const saves = profileSaves.current;
-        const moves = movesMade.current;
-        const saved = await request<SavedProfile>("/profile", data.session.access_token);
-        if (accountLoadedFor.current === data.session.user.id && profileSaves.current === saves && movesMade.current === moves)
-          takeProfile(saved);
-      } else setSession(null);
+    if (!accountLoadedFor.current) return;
+    const { data, error } = await (await loadSupabase()).auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+      setSession(null);
+      return;
     }
-  }, [takeProfile]);
-  const refreshAfterAway = useCallback(async () => {
-    await refreshProfile();
-    while (flyingJobs.current.size) await wait(100);
-    if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
-  }, [loadList, refreshProfile]);
-  useEffect(() => watchAway(refreshAfterAway), [refreshAfterAway]);
+    await movesSettled();
+    if (submitting.current) return;
+    const saves = profileSaves.current;
+    const moves = movesMade.current;
+    const saved = await request<SavedProfile>("/profile", data.session.access_token);
+    const sameUser = accountLoadedFor.current === data.session.user.id;
+    if (sameUser && profileSaves.current === saves && movesMade.current === moves) takeProfile(saved);
+  }, [takeProfile, movesSettled]);
+
+  // Back on the tab, the profile is read again; after half an hour away, so is the list.
   useEffect(() => {
-    const listening = new AbortController();
-    document.addEventListener(
-      "visibilitychange",
-      () => {
-        if (document.visibilityState === "visible") void refreshProfile().catch(() => undefined);
-      },
-      { signal: listening.signal },
-    );
-    return () => listening.abort();
-  }, [refreshProfile]);
+    const refreshAll = async () => {
+      await refreshProfile();
+      await movesSettled();
+      if (viewNow.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
+    };
+    return watchAway(refreshAll, () => void refreshProfile().catch(() => undefined));
+  }, [loadList, refreshProfile, movesSettled]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 15 · modal open, close
@@ -911,10 +801,7 @@ function App() {
 
   const openModal = useCallback((next: Modal) => {
     setModalClosing(false);
-    setModal((current) => {
-      if (!current) modalOpener.current = document.activeElement;
-      return next;
-    });
+    setModal(next);
   }, []);
 
   const closeModal = useCallback(async (after?: () => void) => {
@@ -923,12 +810,8 @@ function App() {
     await wait(180);
     setModal(null);
     setModalClosing(false);
-    if (after) {
-      after();
-      return;
-    }
-    pendingWork.current = null;
-    (modalOpener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
+    if (after) after();
+    else pendingWork.current = null;
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -938,6 +821,7 @@ function App() {
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
+      const replaced = () => run !== uploadRun.current;
       openModal({ kind: "parsing" });
       try {
         if (file) {
@@ -945,36 +829,21 @@ function App() {
           form.append("file", file);
           await request("/resume", accessToken, "POST", form);
         }
-        let status: ResumeStatus | null = null;
-        let missed = 0;
-        for (let poll = 0; poll < 120; poll++) {
-          await wait(1500);
-          if (run !== uploadRun.current) return;
-          const current = await currentSession().catch(() => null);
-          status = await fetchLatestResume(current?.access_token ?? accessToken).catch((err: unknown) => {
-            if (++missed === 5) throw err;
-            return null;
-          });
-          if (status) missed = 0;
-          if (status && status.status !== "parsing") break;
-        }
-        if (run !== uploadRun.current) return;
-        if (!status || status.status === "parsing")
-          throw new Error("Reading your resume is taking longer than it should. Please try again.");
-        if (status.status === "failed" || !status.profile) {
+        const read = await waitForResume(accessToken, replaced);
+        if (!read) return;
+        const parsed = read.status === "failed" ? null : read.profile;
+        if (!parsed) {
           void closeModal(() => showToast("We couldn’t read that resume. Try another file."));
           return;
         }
-        const parsed = status.profile;
-        void closeModal(() =>
-          go("profile", () => {
-            setResume(status);
-            setDraftState(draftFromResume(parsed));
-            setReviewing(true);
-          }),
-        );
+        const review = () => {
+          setResume(read);
+          setDraftState(draftFromResume(parsed));
+          setReviewing(true);
+        };
+        void closeModal(() => go("profile", review));
       } catch (err) {
-        if (run === uploadRun.current) void closeModal(() => showToast(errorMessage(err)));
+        if (!replaced()) void closeModal(() => showToast(errorMessage(err)));
       }
     },
     [openModal, closeModal, showToast, go],
@@ -985,15 +854,7 @@ function App() {
       const file = event.target.files?.[0];
       event.target.value = "";
       if (!file || modal?.kind === "parsing") return;
-      const problem = /\.doc$/i.test(file.name)
-        ? "That’s an older Word file. Save it as .docx or PDF and choose it again."
-        : !/\.(pdf|docx)$/i.test(file.name) && !RESUME_ACCEPT.split(",").includes(file.type)
-          ? "That file isn’t a PDF or Word document."
-          : file.size === 0
-            ? "That file is empty. Choose another."
-            : file.size > 10 * 1024 * 1024
-              ? "That file is over 10 MB. Try a smaller PDF."
-              : null;
+      const problem = fileProblem(file);
       if (problem) {
         showToast(problem);
         return;
@@ -1112,12 +973,7 @@ function App() {
     if (!accountLoaded || returnChecked.current) return;
     returnChecked.current = true;
     const problem = callbackProblem(signInCallback, !!session);
-    // Takes the code or error off the address, so a reload or a shared link doesn't repeat it.
-    const address = new URL(window.location.href);
-    const searchBefore = address.search;
-    for (const key of ["code", "error", "error_code", "error_description", "error_uri", "sb"]) address.searchParams.delete(key);
-    if (address.search !== searchBefore)
-      window.history.replaceState(window.history.state, "", `${address.pathname}${address.search}${address.hash}`);
+    clearCallbackAddress();
     void (async () => {
       const signInReturn = await takeSignInReturn();
       if (!signInReturn) {
@@ -1125,31 +981,26 @@ function App() {
         if (session && resume?.status === "parsing") void startUpload(null, session.access_token);
         return;
       }
-      const work: PendingWork =
-        signInReturn.kind === "file" && signInReturn.file
-          ? { kind: "file", file: signInReturn.file }
-          : signInReturn.kind === "basics" && !savedProfile?.profile
-            ? signInReturn
-            : null;
-      if (session && signInReturn.kind === "login" && !work && savedProfile && !savedProfile.profile && !resume) {
-        go("profile", () => setRestores((n) => n + 1));
+      let work: PendingWork = null;
+      if (signInReturn.kind === "file" && signInReturn.file) work = { kind: "file", file: signInReturn.file };
+      if (signInReturn.kind === "basics" && !savedProfile?.profile) work = signInReturn;
+      const basics = work?.kind === "basics" ? work.draft : null;
+      const putBack = () => {
+        if (basics) setDraftState(basics);
+        setRestores((n) => n + 1);
+      };
+
+      if (session && signInReturn.kind === "login" && savedProfile && !savedProfile.profile && !resume) {
+        go("profile", putBack);
         nudgeUpload();
         return;
       }
       const settled = !!session && !work;
-      if (settled) {
-        if (signInReturn.kind === "file") showToast("Signed in. Choose your resume again to upload it.");
-        else showToast(`Signed in as ${session.user.email}.`);
-      }
-      go(
-        settled && !savedProfile?.profile ? "profile" : view,
-        work?.kind !== "basics" && (savedProfile?.profile || resume?.profile)
-          ? undefined
-          : () => {
-              if (work?.kind === "basics") setDraftState(work.draft);
-              setRestores((n) => n + 1);
-            },
-      );
+      if (settled && signInReturn.kind === "file") showToast("Signed in. Choose your resume again to upload it.");
+      else if (settled) showToast(`Signed in as ${session.user.email}.`);
+
+      const onProfilePage = !!savedProfile?.profile || !!resume?.profile;
+      go(settled && !savedProfile?.profile ? "profile" : view, basics || !onProfilePage ? putBack : undefined);
       if (!session) {
         pendingWork.current = work;
         openModal({ ...signInStart, error: problem ?? "", fromLogin: signInReturn.kind === "login" });
@@ -1162,19 +1013,27 @@ function App() {
   }, [accountLoaded]);
 
   // Back from the provider's page out of the browser's page cache: the buttons work again, and nothing waits for a return.
-  useEffect(() => {
-    const listening = new AbortController();
-    window.addEventListener(
-      "pageshow",
-      (event) => {
+  useEffect(
+    () =>
+      listen<PageTransitionEvent>(window, "pageshow", (event) => {
         if (!event.persisted) return;
         void takeSignInReturn();
         updateSignIn({ busy: false });
-      },
-      { signal: listening.signal },
-    );
-    return () => listening.abort();
-  }, [updateSignIn]);
+      }),
+    [updateSignIn],
+  );
+
+  // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when they're back.
+  const continueWithGoogle = async () => {
+    updateSignIn({ busy: true, error: "" });
+    await saveSignInReturn(pendingWork.current, searchWords, filters);
+    try {
+      await goToGoogle();
+    } catch {
+      void takeSignInReturn();
+      updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
+    }
+  };
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 19 · infinite scroll
@@ -1187,104 +1046,17 @@ function App() {
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
   const sentinel = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const el = sentinel.current;
-    if (!el || !canLoadMore) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void loadList(list.nextCursor);
-      },
-      { rootMargin: "600px 0px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
+    if (!sentinel.current || !canLoadMore) return;
+    return whenNear(sentinel.current, () => void loadList(list.nextCursor));
   }, [canLoadMore, view, list.nextCursor, loadList]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 20 · seen jobs tracking
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // A card at least half on screen for 800ms counts as seen, once a session. Nothing here touches the cards or waits on
-  // the network, so the list never notices; a batch that fails to send is dropped.
-  const watchingSeen = view === "jobs" && tab === "yours";
-  const seenToken = useRef(readyToken);
-  seenToken.current = readyToken;
-  const seenBuffer = useRef<string[]>([]);
-  // The jobs seen this session (this tab, until it closes), so each one is sent once.
-  const [seenJobIds] = useState(() => new Set(JSON.parse(readStored("session", SEEN_KEY) ?? "[]") as string[]));
-
-  const flushSeen = useRef(() => {
-    const ids = seenBuffer.current.splice(0);
-    const current = seenToken.current;
-    if (ids.length === 0 || !current) return;
-    // keepalive lets it finish as the page goes away.
-    void request("/jobs/seen", current, "POST", { jobIds: ids }, true).catch(() => undefined);
-  });
-
-  // Sends what's waiting every 15 seconds, and when the page is hidden or closed.
-  useEffect(() => {
-    if (!readyToken) return;
-    const send = flushSeen.current;
-    const timer = setInterval(send, 15_000);
-    const listening = new AbortController();
-    document.addEventListener(
-      "visibilitychange",
-      () => {
-        if (document.visibilityState === "hidden") send();
-      },
-      { signal: listening.signal },
-    );
-    window.addEventListener("pagehide", send, { signal: listening.signal });
-    return () => {
-      clearInterval(timer);
-      listening.abort();
-      send();
-    };
-  }, [readyToken]);
-
-  // Leaving Yours sends what's waiting.
-  useEffect(() => {
-    if (!watchingSeen) flushSeen.current();
-  }, [watchingSeen]);
-
-  // Watches the top cards while Yours is showing, again as they change.
-  const topIds = list.items
-    .slice(0, 20) // only the top of Yours counts
-    .map((item) => item.jobId)
-    .join(",");
-  useEffect(() => {
-    if (!readyToken || !watchingSeen || !topIds) return;
-    const timers = new Map<Element, ReturnType<typeof setTimeout>>();
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.id!;
-          clearTimeout(timers.get(entry.target));
-          timers.delete(entry.target);
-          if (!entry.isIntersecting || entry.intersectionRatio < 0.5 || seenJobIds.has(id)) continue;
-          timers.set(
-            entry.target,
-            setTimeout(() => {
-              timers.delete(entry.target);
-              if (seenJobIds.has(id)) return;
-              seenJobIds.add(id);
-              writeStored("session", SEEN_KEY, JSON.stringify([...seenJobIds])); // storage full or blocked: the count is only a little off
-              seenBuffer.current.push(id);
-              observer.unobserve(entry.target);
-            }, 800),
-          );
-        }
-      },
-      { threshold: [0, 0.5] },
-    );
-    for (const id of topIds.split(",")) {
-      const card = seenJobIds.has(id) ? null : cardOf(id);
-      if (card) observer.observe(card);
-    }
-    return () => {
-      observer.disconnect();
-      for (const timer of timers.values()) clearTimeout(timer);
-    };
-  }, [readyToken, watchingSeen, topIds, seenJobIds]);
+  // The top 20 of Yours count as seen once they've been on screen, so the user's matches can learn from them.
+  const topIds = list.items.slice(0, 20).map((item) => item.jobId);
+  const forgetSeenJobs = useSeenJobs(readyToken, onJobs && tab === "yours", topIds);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 21 · profile save bar
@@ -1294,10 +1066,15 @@ function App() {
     setDraftState((d) => ({ ...d, ...patch }));
     setFormError("");
   }, []);
-  const saveButton = { className: `choose${saving ? " is-busy" : ""}` };
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
+  const discard = () => {
+    if (saving) return;
+    setDraftState(savedDraft);
+    setReviewing(false);
+    setFormError("");
+  };
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 22 · menu items
@@ -1331,8 +1108,20 @@ function App() {
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
       ];
+  const linkTo = (page: View) => ({
+    href: `#${page}`,
+    onClick: (event: MouseEvent) => {
+      event.preventDefault();
+      go(page);
+    },
+  });
+  const navButton = (page: View) => ({
+    type: "button" as const,
+    className: "link",
+    "data-current": view === page ? "page" : "false",
+    onClick: () => go(page),
+  });
   const menuButton = {
-    ref: menuTrigger,
     type: "button" as const,
     "data-expanded": menuOpen,
     onClick: () => setMenuOpen((was) => !was),
@@ -1347,36 +1136,16 @@ function App() {
       {/* ── header ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <header className="hdr">
         <div className="top">
-          <a
-            href="#jobs"
-            className="brand"
-            id="home"
-            onClick={(e) => {
-              e.preventDefault();
-              go("jobs");
-            }}
-          >
+          <a {...linkTo("jobs")} className="brand" id="home">
             <LogoIcon />
             <span className="brand-name">ApplyAhead</span>
           </a>
           <div className="navr">
             <nav className="links">
-              <button
-                type="button"
-                className="link"
-                id="nav-jobs"
-                data-current={view === "jobs" ? "page" : "false"}
-                onClick={() => go("jobs")}
-              >
+              <button {...navButton("jobs")} id="nav-jobs">
                 Jobs
               </button>
-              <button
-                type="button"
-                className="link"
-                id="nav-how"
-                data-current={view === "how" ? "page" : "false"}
-                onClick={() => go("how")}
-              >
+              <button {...navButton("how")} id="nav-how">
                 <StarIcon />
                 <span>Why you’re ahead</span>
               </button>
@@ -1397,7 +1166,7 @@ function App() {
                 </button>
               )}
               {menuOpen && (
-                <div className="pmenu" id="pmenu" ref={menu}>
+                <div className="pmenu" id="pmenu">
                   {menuItems.map((item) => (
                     <button
                       key={item.label}
@@ -1405,7 +1174,6 @@ function App() {
                       className="pmenu-item"
                       onClick={() => {
                         setMenuOpen(false);
-                        menuTrigger.current?.focus({ preventScroll: true });
                         item.run();
                       }}
                     >
@@ -1473,13 +1241,7 @@ function App() {
               <section className="profile" data-busy={!accountError}>
                 <div className="card">
                   {accountError ? (
-                    <div className="notice">
-                      <h1 className="title title-sm">We couldn’t load your profile</h1>
-                      <p>{accountError}</p>
-                      <button type="button" className="ghost" onClick={retryAccount}>
-                        Try again
-                      </button>
-                    </div>
+                    <TryAgain title="We couldn’t load your profile" text={accountError} onTryAgain={retryAccount} />
                   ) : (
                     <SkeletonRows />
                   )}
@@ -1516,14 +1278,7 @@ function App() {
       {/* ── footer ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <footer className="footer">
         <nav>
-          <a
-            className="flink"
-            href="#privacy"
-            onClick={(e) => {
-              e.preventDefault();
-              go("privacy");
-            }}
-          >
+          <a {...linkTo("privacy")} className="flink">
             Privacy Policy
           </a>
         </nav>
@@ -1533,45 +1288,19 @@ function App() {
       {(reviewBar || saveBar) && (
         <div className="fbar-wrap" key={reviewBar ? "review" : "save"}>
           <div className="fbar">
-            {reviewBar ? (
-              <>
-                <span>Looks right?</span>
-                {savedProfile?.profile && (
-                  <button
-                    type="button"
-                    className="ghost dark"
-                    onClick={() => {
-                      if (saving) return;
-                      setDraftState(savedDraft);
-                      setReviewing(false);
-                    }}
-                  >
-                    Discard
-                  </button>
-                )}
-                <button type="button" {...saveButton} onClick={() => void submitProfile("confirm")}>
-                  Find my matches
-                </button>
-              </>
-            ) : (
-              <>
-                <span>You have unsaved changes</span>
-                <button
-                  type="button"
-                  className="ghost dark"
-                  onClick={() => {
-                    if (saving) return;
-                    setDraftState(savedDraft);
-                    setFormError("");
-                  }}
-                >
-                  Discard
-                </button>
-                <button type="button" {...saveButton} onClick={() => void submitProfile("save")}>
-                  Save and rescore
-                </button>
-              </>
+            <span>{reviewBar ? "Looks right?" : "You have unsaved changes"}</span>
+            {savedProfile?.profile && (
+              <button type="button" className="ghost dark" onClick={discard}>
+                Discard
+              </button>
             )}
+            <button
+              type="button"
+              className={`choose${saving ? " is-busy" : ""}`}
+              onClick={() => void submitProfile(reviewBar ? "confirm" : "save")}
+            >
+              {reviewBar ? "Find my matches" : "Save and rescore"}
+            </button>
           </div>
         </div>
       )}
@@ -1582,339 +1311,23 @@ function App() {
         </div>
       )}
       {/* ── modal ─────────────────────────────────────────────────────────────────────────────────────────────── */}
-      {/* Tab stays inside it. Esc and the scrim close it (a modal draws its own close button); the parsing modal can't be
-          closed. */}
       {modal && (
-        <div
-          className={`modal${modalClosing ? " closing" : ""}`}
-          onClick={(e) => {
-            if (e.target === e.currentTarget && modal.kind !== "parsing") void closeModal();
-          }}
-        >
-          <div
-            ref={modalBox}
-            className="modal-box"
-            tabIndex={-1}
-            onKeyDown={(event) => {
-              if (event.key === "Escape" && modal.kind !== "parsing") {
-                event.stopPropagation();
-                void closeModal();
-                return;
-              }
-              trapTab(event);
-            }}
-          >
-            <div id="modal-body">
-              {modal.kind === "parsing" && <ParsingModal />}
-              {modal.kind === "signin" && (
-                <SignInModal
-                  busy={modal.busy}
-                  error={modal.error}
-                  fromLogin={modal.fromLogin}
-                  onGoogle={async () => {
-                    // The browser leaves for Google. What the visitor was doing is saved first, so it can carry on when
-                    // they're back.
-                    updateSignIn({ busy: true, error: "" });
-                    await saveSignInReturn(pendingWork.current, searchWords, filters);
-                    // Leaves for Google, which sends the browser back to this page.
-                    const { origin, pathname, hash } = window.location;
-                    try {
-                      const supabase = await loadSupabase();
-                      const { error } = await supabase.auth.signInWithOAuth({
-                        provider: "google",
-                        options: { redirectTo: `${origin}${pathname}${hash}` },
-                      });
-                      if (error) throw error;
-                    } catch {
-                      void takeSignInReturn();
-                      updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
-                    }
-                  }}
-                  onClose={() => void closeModal()}
-                />
-              )}
-            </div>
-          </div>
-        </div>
+        <ModalBox kind={modal.kind} closing={modalClosing} onClose={modal.kind === "parsing" ? null : () => void closeModal()}>
+          {modal.kind === "parsing" ? (
+            <ParsingModal />
+          ) : (
+            <SignInModal
+              busy={modal.busy}
+              error={modal.error}
+              fromLogin={modal.fromLogin}
+              onGoogle={() => void continueWithGoogle()}
+              onClose={() => void closeModal()}
+            />
+          )}
+        </ModalBox>
       )}
     </>
   );
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: page switching
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-// Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
-// are in app.css). Without the API, the new page fades in and rises 8px instead.
-function swapPage(update: () => void, top = 0) {
-  const show = () => {
-    flushSync(update);
-    window.scrollTo(0, top);
-  };
-  if (document.startViewTransition) {
-    const transition = document.startViewTransition(show);
-    // A page swap started while another animates skips the first, whose promises then reject: not an error.
-    transition.ready.catch(() => {});
-    transition.finished.catch(() => {});
-    return;
-  }
-  show();
-  document.getElementById("view")?.animate(
-    [
-      { opacity: 0, transform: "translateY(8px)" },
-      { opacity: 1, transform: "none" },
-    ],
-    { duration: 260, delay: 60, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" },
-  );
-}
-
-function preloadPages() {
-  Object.values(pageLoaders).forEach((load) => void load());
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: hero art
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-const CLIMB_FROM = 0.04;
-
-function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
-  const path = root.querySelector<SVGPathElement>("#ptrail");
-  const climber = root.querySelector<SVGGElement>("#pclimber");
-  if (!path || !climber) return;
-  const length = path.getTotalLength();
-  const stand = (k: number) => {
-    const p = path.getPointAtLength(length * k);
-    const q = path.getPointAtLength(Math.min(length, length * k + 3));
-    const facing = q.x >= p.x ? 1 : -1;
-    climber.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${1.7 * facing} 1.7)`);
-  };
-  cancelAnimationFrame(raf.current);
-  if (!animate) return stand(target);
-  const start = performance.now();
-  const step = (now: number) => {
-    const k = Math.min(1, (now - start) / 1500);
-    const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-    stand(CLIMB_FROM + (target - CLIMB_FROM) * eased);
-    if (k < 1) raf.current = requestAnimationFrame(step);
-  };
-  stand(CLIMB_FROM);
-  raf.current = requestAnimationFrame(step);
-}
-
-function playHero(
-  el: HTMLElement,
-  view: View,
-  climb: number,
-  raf: { current: number },
-  viewNow: { current: View },
-  listening: AbortController,
-) {
-  if (view === "profile") {
-    placeClimber(el, climb, true, raf);
-    // the climber's walk and the rocket's launch
-    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
-  }
-  el.classList.remove("play");
-  void el.offsetWidth;
-  el.classList.add("play");
-  if (view === "how") {
-    startIntro("how");
-    return undefined;
-  }
-  if (!startIntro("jobs")) return undefined;
-  const end = () => {
-    clearTimeout(ended);
-    listening.abort();
-    endIntro("jobs", () => viewNow.current);
-  };
-  const ended = setTimeout(end, 3200); // in case the badge's pop never ends
-  el.querySelector(".art-main .hbadge")?.addEventListener(
-    "animationend",
-    (event) => (event as AnimationEvent).animationName === "pop" && end(),
-    { signal: listening.signal },
-  );
-  return ended;
-}
-
-function rippleOnPress(event: PointerEvent) {
-  const button = (event.target as Element | null)?.closest?.<HTMLElement>(".choose, .apply, .cta");
-  if (!button || button.classList.contains("is-busy")) return;
-  const box = button.getBoundingClientRect();
-  const size = Math.max(box.width, box.height) * 2.2;
-  const dot = document.createElement("span");
-  dot.className = "ripple";
-  dot.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
-  button.appendChild(dot);
-  setTimeout(() => dot.remove(), 700);
-}
-
-let driftFrame = 0;
-
-function driftArt(event: PointerEvent) {
-  const art = event.currentTarget as HTMLElement;
-  if (driftFrame) return;
-  const box = art.getBoundingClientRect();
-  const x = (event.clientX - box.left) / box.width - 0.5;
-  const y = (event.clientY - box.top) / box.height - 0.5;
-  driftFrame = requestAnimationFrame(() => {
-    driftFrame = 0;
-    art.style.setProperty("--px", `${(x * 16).toFixed(1)}px`);
-    art.style.setProperty("--py", `${(y * 8).toFixed(1)}px`);
-  });
-}
-
-function settleArt(event: PointerEvent) {
-  const art = event.currentTarget as HTMLElement;
-  art.style.setProperty("--px", "0px");
-  art.style.setProperty("--py", "0px");
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: header menu
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-function menuEntries(menu: HTMLDivElement | null) {
-  return [...(menu?.querySelectorAll<HTMLElement>(".pmenu-item") ?? [])];
-}
-
-function focusEntry(event: KeyboardEvent, all: HTMLElement[], to: number) {
-  event.preventDefault();
-  all[(to + all.length) % all.length]?.focus();
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: session
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-async function followSession(
-  sessionWatch: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
-  setSession: (session: Session | null) => void,
-  setAuthReady: (ready: boolean) => void,
-  setAccountError: (error: string) => void,
-) {
-  if (sessionWatch.started) return;
-  sessionWatch.started = true;
-  try {
-    const supabase = await loadSupabase();
-    if (sessionWatch.stopped) return;
-    sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
-    // Back from Google, this waits for the client to exchange the code for a session.
-    const { data: stored, error } = await supabase.auth.getSession();
-    if (sessionWatch.stopped) return;
-    if (error && hasStoredSession()) throw error;
-    setSession(stored.session);
-    setAuthReady(true);
-  } catch {
-    sessionWatch.started = false;
-    if (!sessionWatch.stopped) setAccountError("We couldn’t reach ApplyAhead. Check your connection and try again.");
-  }
-}
-
-async function signOutHere() {
-  await (await loadSupabase()).auth.signOut({ scope: "local" });
-}
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: job lists
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
-  // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
-  // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
-  const params = new URLSearchParams();
-  if (words) params.set("q", words);
-  if (cursor) params.set("cursor", cursor);
-  // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
-  for (const code of listFilters.where ?? []) params.append("state", code);
-  for (const mode of listFilters.mode ?? []) params.append("mode", mode);
-  for (const type of listFilters.type ?? []) params.append("type", type);
-  // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
-  if (auth && t === "more") {
-    // Every other open job, newest first, unscored.
-    const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
-    return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
-  } else if (auth) {
-    // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
-    const tabPath = t === "applied" ? "/jobs/applied" : "/jobs/yours";
-    const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
-    const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-    return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
-  } else {
-    // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
-    const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
-    const feed = t === "more" ? await load : await load.catch(() => null);
-    const clicks = readClicks();
-    const applied = new Set(clicks.map(({ job }) => job.jobId));
-    const kept = t === "applied" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
-    return {
-      items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
-      clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
-      nextCursor: t === "more" ? feed!.nextCursor : null,
-      total: feed?.total,
-    };
-  }
-}
-
-// The search rule the server uses too: every word typed is in the title or the company.
-function matchesSearch(job: Job, query: string): boolean {
-  const text = `${job.title} ${job.company ?? ""}`;
-  const words = query
-    .slice(0, 300)
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}+#.&'-]+/u)
-    .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
-    .filter(Boolean);
-  return [...new Set(words)]
-    .slice(0, 8)
-    .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
-}
-
-function nextVersion(versions: Map<string, number>, jobId: string) {
-  const version = (versions.get(jobId) ?? 0) + 1;
-  versions.set(jobId, version);
-  return version;
-}
-
-// "Opened Acme’s job page": where Apply went, without naming any job site.
-function openedText(job: Job): string {
-  const company = job.company?.trim();
-  return company ? `Opened ${company}’s job page` : "Opened the job’s page";
-}
-
-const isoNow = () => new Date().toISOString();
-
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// helpers: profile
-// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-
-function keptDraft(userId: string | null): KeptDraft | null {
-  const kept = JSON.parse(readStored("session", DRAFT_KEY) ?? "null") as KeptDraft | null;
-  return kept?.userId === userId ? kept : null;
-}
-
-// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
-// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
-function nudgeUpload() {
-  setTimeout(() => {
-    const button = document.querySelector<HTMLElement>(".welcome .upl");
-    if (!button) return;
-    const box = button.getBoundingClientRect();
-    if (box.top < 80 || box.bottom > window.innerHeight - 24) button.scrollIntoView({ behavior: "smooth", block: "center" });
-    button.querySelector("input")?.focus({ preventScroll: true });
-    document.documentElement.classList.add("nudge-upload");
-    const listening = new AbortController();
-    document.addEventListener(
-      "change",
-      (event) => {
-        if (!(event.target as Element).closest?.(".upl")) return;
-        document.documentElement.classList.remove("nudge-upload");
-        listening.abort();
-      },
-      { capture: true, signal: listening.signal },
-    );
-  }, 700);
 }
 
 createRoot(document.getElementById("root")!).render(

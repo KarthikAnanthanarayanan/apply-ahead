@@ -1,5 +1,6 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
 import { config } from "../../../api/client";
+import { listen } from "../../jobs/helpers/page";
 import { readStored, withStore, writeStored } from "./storage";
 import type { ConfirmedProfile } from "../../../api/profile";
 import type { Filters } from "../../jobs/helpers/filters";
@@ -17,7 +18,7 @@ export const signInCallback: SignInCallback = error
     : { kind: "none" };
 
 // key for see whether supabase saved a signed in user (i..e so after refresh, a user's not signed out)
-export const SESSION_KEY_PATTERN = /^sb-.+-auth-token$/;
+const SESSION_KEY_PATTERN = /^sb-.+-auth-token$/;
 
 // gets supabase client (i.e. connection to it)
 let supabaseClient: Promise<SupabaseClient> | null = null;
@@ -59,6 +60,70 @@ export function hasStoredSession(): boolean {
 // Signed in, or just back from Google and about to be
 export function mayBeSignedIn(): boolean {
   return signInCallback.kind !== "none" || hasStoredSession(); // none means it returned from google and has no errror
+}
+
+// Follows the signed-in session, here and from signing in on another tab. Supabase loads only when there may be one.
+export function followSession(
+  onSession: (session: Session | null) => void,
+  onReady: () => void,
+  onError: (error: string) => void,
+): () => void {
+  let started = false;
+  let stopped = false;
+  let subscription: { unsubscribe: () => void } | null = null;
+
+  const start = async () => {
+    if (started) return;
+    started = true;
+    try {
+      const supabase = await loadSupabase();
+      if (stopped) return;
+      subscription = supabase.auth.onAuthStateChange((_event, next) => onSession(next)).data.subscription;
+      // Back from Google, this waits for the client to exchange the code for a session.
+      const { data, error } = await supabase.auth.getSession();
+      if (stopped) return;
+      if (error && hasStoredSession()) throw error;
+      onSession(data.session);
+      onReady();
+    } catch {
+      started = false;
+      if (!stopped) onError("We couldn’t reach ApplyAhead. Check your connection and try again.");
+    }
+  };
+
+  if (mayBeSignedIn()) void start();
+  const stopListening = listen<StorageEvent>(window, "storage", (event) => {
+    if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue) void start();
+  });
+  return () => {
+    stopped = true;
+    subscription?.unsubscribe();
+    stopListening();
+  };
+}
+
+// Leaves for Google, which sends the browser back to this page.
+export async function goToGoogle(): Promise<void> {
+  const { origin, pathname, hash } = window.location;
+  const supabase = await loadSupabase();
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "google",
+    options: { redirectTo: `${origin}${pathname}${hash}` },
+  });
+  if (error) throw error;
+}
+
+// Takes Google's code or error off the address, so a reload or a shared link doesn't repeat it.
+export function clearCallbackAddress(): void {
+  const address = new URL(window.location.href);
+  const before = address.search;
+  for (const key of ["code", "error", "error_code", "error_description", "error_uri", "sb"]) address.searchParams.delete(key);
+  if (address.search !== before)
+    window.history.replaceState(window.history.state, "", `${address.pathname}${address.search}${address.hash}`);
+}
+
+export async function signOutHere() {
+  await (await loadSupabase()).auth.signOut({ scope: "local" });
 }
 
 // Sentinel errors that we return based on what supabase returns
