@@ -17,22 +17,20 @@ const HYPE_LINES = [
 
 const STEP_MS = 650;
 const REDUCED_STEP_MS = 150;
-const LINE_MS = 3200; // each line stays this long before the next rises in
+const LINE_MS = 3250; // each line stays this long before the next rises in
 
 export function ParsingModal() {
-  const [step, setStep] = useState(0);
+  const tickMs = prefersReducedMotion() ? REDUCED_STEP_MS : STEP_MS;
+  const [ticks, setTicks] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setStep((n) => Math.min(n + 1, PARSING_STEPS.length - 1)), prefersReducedMotion() ? REDUCED_STEP_MS : STEP_MS);
+    const timer = setInterval(() => setTicks((n) => n + 1), tickMs);
     return () => clearInterval(timer);
-  }, []);
-  const share = (step + 1) / PARSING_STEPS.length;
+  }, [tickMs]);
 
+  const step = Math.min(ticks, PARSING_STEPS.length - 1);
+  const share = (step + 1) / PARSING_STEPS.length;
   // counter for whcih line to show
-  const [turn, setTurn] = useState(0);
-  useEffect(() => {
-    const timer = setInterval(() => setTurn((n) => n + 1), LINE_MS);
-    return () => clearInterval(timer);
-  }, []);
+  const turn = Math.floor((ticks * tickMs) / LINE_MS);
 
   return (
     <>
