@@ -561,6 +561,11 @@ function App() {
     [userId, readyToken],
   );
 
+  useEffect(() => {
+    if (!readyToken) return;
+    for (const { job } of readClicks().reverse()) void saveApplied(job, true).then((error) => error ?? saveClick(job, false));
+  }, [readyToken, saveApplied]);
+
   // when saving fails, the job goes back to the tab it came from and a toast says why
   const rollBack = useCallback(
     async (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {

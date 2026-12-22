@@ -1112,6 +1112,41 @@ test("the same job applied to and moved back in two tabs ends in one place, with
   expect(applied.matches).toEqual([]);
 });
 
+test("the first press after typing a role counts, and the role is kept", async ({ page }) => {
+  await page.goto("/#profile");
+  await page.locator("button", { hasText: "No resume handy" }).click();
+  const press = async (target: Locator) => {
+    await target.scrollIntoViewIfNeeded();
+    const box = (await target.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(80);
+    await page.mouse.up();
+  };
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator("#b-role").fill("Retail assistant");
+  await press(page.locator(".seg", { hasText: "Mid" }));
+  await expect(page.locator('.seg[data-checked="true"]')).toHaveText("Mid");
+  await expect(removeChip(page, "Retail assistant")).toBeVisible();
+  await page.locator("#b-role").fill("Visual merchandiser");
+  await press(page.locator("button.choose", { hasText: "Create my profile" }));
+  await expect(googleButton(page)).toBeVisible();
+  await expect(removeChip(page, "Visual merchandiser")).toBeVisible();
+});
+
+test("the tabs fit on common phones with a count on each", async ({ page }) => {
+  const { token } = await matchedUser(page);
+  const { matches } = await callApi<{ matches: { jobId: string }[] }>("/jobs/yours", { token });
+  for (const { jobId } of matches.slice(0, 12)) await callApi(`/jobs/${jobId}/applied`, { token, method: "POST" });
+  for (const width of [320, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    await expect(tabOf(page, "applied")).toContainText("12");
+    const [track, last] = await Promise.all([page.locator(".tabs").boundingBox(), tabOf(page, "applied").boundingBox()]);
+    expect(last!.x + last!.width, `at ${width}px`).toBeLessThanOrEqual(track!.x + track!.width);
+  }
+});
+
 test("the footer opens the privacy policy, its contents links go to their section, and Back to jobs returns", async ({ page }) => {
   await page.goto("/");
   await expect(card(page)).toBeVisible();
@@ -1469,7 +1504,7 @@ test("a page whose code is slow to load shows placeholders, not an empty card", 
     await new Promise((resolve) => setTimeout(resolve, 3000));
     await route.fallback();
   });
-  await page.goto("/#how");
+  await page.goto("/#how", { waitUntil: "commit" });
   await expect(page.locator("#view .skel").first()).toBeVisible();
   await expect(heading(page, "Shortlisted for you")).toBeVisible();
   await expect(page.locator("#view .skel")).toHaveCount(0);
@@ -1624,6 +1659,26 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   await expect(card(page)).toBeVisible();
   await expect(page.locator("article.job").filter({ hasText: "Tailored" })).toHaveCount(0);
   expect(await page.evaluate(() => sessionStorage.getItem("seen"))).toBeNull();
+});
+
+test("jobs a visitor applied to are in Applied once they sign in, and no longer kept on the device", async ({ page }) => {
+  const user = await createUser("flows");
+  madeUsers.push(user.id);
+  const session = await sessionFor(user.email);
+  await confirmProfile(session.access_token);
+  await page.goto("/");
+  const jobId = (await card(page).getAttribute("data-id"))!;
+  const opened = page.waitForEvent("popup");
+  await card(page).locator("a.apply").click();
+  await (await opened).close();
+  await page.bringToFront();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  await storeSession(page, session, true);
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await tabOf(page, "applied").click();
+  await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("applyahead:clicked"))).toBe("[]");
 });
 
 test("the count on Why you're ahead follows Apply, and shows none while matches are being prepared", async ({ page }) => {
