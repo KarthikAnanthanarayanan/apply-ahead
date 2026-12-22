@@ -130,12 +130,12 @@ type KeptDraft = { userId: string | null; draft: ConfirmedProfile; reviewing: bo
 
 type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
 
-const SEEN_KEY = "applyahead.seen";
-const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
-const JOBS_VIEW_KEY = "applyahead:jobsView:2";
+const SEEN_KEY = "seen";
+const NEEDS_PROFILE_KEY = "needsProfile";
+const JOBS_VIEW_KEY = "jobsView";
 
-const DRAFT_KEY = "applyahead:draft:2";
-const UPLOAD_KEY = "applyahead:upload";
+const DRAFT_KEY = "draft";
+const UPLOAD_KEY = "upload";
 
 function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════

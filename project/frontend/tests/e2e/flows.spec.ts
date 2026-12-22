@@ -1596,7 +1596,7 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   await page.goto("about:blank");
   await page.context().route(/chatgpt\.com|claude\.ai/, (route) => route.fulfill({ contentType: "text/html", body: "AI" }));
   await page.goto("/");
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("applyahead.seen"))).not.toBeNull();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("seen"))).not.toBeNull();
   await tabOf(page, "more").click();
   await card(page).locator("button.tailor").click();
   await tailorModal(page).locator(".tl-ai a", { hasText: "ChatGPT" }).click();
@@ -1608,7 +1608,7 @@ test("signing out clears which jobs were tailored and seen", async ({ page }) =>
   await expect(toastSaying(page, "Signed out.")).toBeVisible();
   await expect(card(page)).toBeVisible();
   await expect(page.locator("article.job").filter({ hasText: "Tailored" })).toHaveCount(0);
-  expect(await page.evaluate(() => sessionStorage.getItem("applyahead.seen"))).toBeNull();
+  expect(await page.evaluate(() => sessionStorage.getItem("seen"))).toBeNull();
 });
 
 test("the count on Why you're ahead follows Apply, and shows none while matches are being prepared", async ({ page }) => {
