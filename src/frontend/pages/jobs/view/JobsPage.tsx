@@ -201,11 +201,12 @@ export function JobsPage(props: JobsPageProps) {
                 </button>
               </div>
             ) : tab === "yours" && !ready ? (
-              <div className="notice">
-                <h3>See which jobs are yours</h3>
+              <div className="notice lead">
+                <h3>
+                  There’s a shortlist with <em>your name</em> on it
+                </h3>
                 <p>
-                  Add your profile and every job gets a match score, so the ones most likely to land you an{" "}
-                  <u className="em-u">interview</u> rise to the top.
+                  <strong>Our AI</strong> hunts down the jobs <u className="em-u">made for you</u>.
                 </p>
                 <button type="button" className="choose" onClick={props.goProfile}>
                   Add your profile
@@ -227,9 +228,13 @@ export function JobsPage(props: JobsPageProps) {
                 </button>
               </div>
             ) : tab === "applied" && !search.words ? (
-              <div className="notice">
-                <h3>Nothing applied to yet</h3>
-                <p>Jobs you open with Apply land here, so you can keep track of where you’ve been.</p>
+              <div className="notice lead">
+                <h3>
+                  Your <em>first yes</em> starts here
+                </h3>
+                <p>
+                  Hit <strong>Apply</strong> on a job you <u className="em-u">love</u> and we’ll keep track of it for you.
+                </p>
               </div>
             ) : search.words ? (
               <div className="notice">

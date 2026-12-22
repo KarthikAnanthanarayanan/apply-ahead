@@ -42,7 +42,14 @@ test("a signed-in user never sees the visitor's page while their account loads, 
   });
   await page.addInitScript(() => {
     const seen = ((window as unknown as { seen: string[] }).seen = [] as string[]);
-    const wrong = ["Straight from Aus", "Less saturated", "See which jobs are yours", "upload away", "See score", "Finish your profile"];
+    const wrong = [
+      "Straight from Aus",
+      "Less saturated",
+      "There’s a shortlist with your name on it",
+      "upload away",
+      "See score",
+      "Finish your profile",
+    ];
     const note = () => {
       for (const text of wrong) if (document.body?.innerText.includes(text) && !seen.includes(text)) seen.push(text);
       if (document.querySelector("#cta") && !seen.includes("Profile button")) seen.push("Profile button");
@@ -243,7 +250,7 @@ test("a tab clicked while the account loads stays the one shown, and after a ref
   });
   await page.goto("/");
   await tabOf(page, "applied").click();
-  await expect(heading(page, "Nothing applied to yet")).toBeVisible();
+  await expect(heading(page, "Your first yes starts here")).toBeVisible();
   await expect(tabOf(page, "applied")).toHaveAttribute("data-selected", "true");
   await page.reload();
   await tabOf(page, "more").click();

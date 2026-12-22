@@ -68,6 +68,7 @@ export function HowPage({
   }, []);
 
   const employers = stats ? `${countFormatter(stats.employers)} ` : ""; // the real count; until it's in, the line reads without it
+  const jobs = Math.floor((stats?.jobs ?? 0) / 1000) * 1000 || 17000;
   const steps = [
     { title: "Read", text: `Every night we check ${employers}career sites from small startups to big companies.` },
     { title: "Understood", text: "Our AI reads each ad like a recruiter would and picks out the role, its level and what it asks for." },
@@ -90,10 +91,20 @@ export function HowPage({
           </span>
           <h1 className="title">How we shortlist jobs</h1>
         </div>
-        <p className="lede">
-          Every night, our AI reads every new job, and when you open the app it works out how well each one fits <u>you</u>, so your best
-          options are waiting <strong>before anyone else has seen them</strong>.
-        </p>
+        <div className="pitch">
+          <p className="pitch-line">
+            <span>{countFormatter(jobs)}+ jobs.</span>{" "}
+            <span className="pitch-you">
+              One you.
+              <svg viewBox="0 0 200 14" preserveAspectRatio="none">
+                <path d="M4 10C52 3 128 2 196 7" />
+              </svg>
+            </span>
+          </p>
+          <p className="lede">
+            Our AI reads every single one to find the jobs with <strong>your name</strong> on them.
+          </p>
+        </div>
         <div className="stats">
           <div className="stat">
             <CountUp to={stats?.jobs ?? null} delay={120} />

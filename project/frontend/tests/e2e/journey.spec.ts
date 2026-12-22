@@ -157,7 +157,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(clicked.locator("h3")).toHaveText(firstTitle);
   await expect(clicked).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
   await clicked.locator("button", { hasText: "Move back" }).click();
-  await expect(heading(page, "Nothing applied to yet")).toBeVisible({ timeout: 1_000 });
+  await expect(heading(page, "Your first yes starts here")).toBeVisible({ timeout: 1_000 });
   await expect.poll(async () => (await feedbackOf(firstId)).row?.outcome).toBe(0);
 
   await page.locator("#avatar").click();
@@ -274,7 +274,7 @@ for (const { group, chip, query, passes } of [
 test("Yours shows a visitor what a profile gets them, and leads to Add your profile", async ({ page }) => {
   await page.goto("/");
   await tab(page, "yours").click();
-  await expect(heading(page, "See which jobs are yours")).toBeVisible();
+  await expect(heading(page, "There’s a shortlist with your name on it")).toBeVisible();
   await page.locator(".list .notice button", { hasText: "Add your profile" }).click();
   await expect(page).toHaveURL(/#profile$/);
   await expect(heading(page, "Your dream job is one upload away")).toBeVisible();
