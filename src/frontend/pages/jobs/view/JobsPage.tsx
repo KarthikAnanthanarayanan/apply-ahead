@@ -53,6 +53,7 @@ interface JobsPageProps {
   sentinel: RefObject<HTMLDivElement | null>;
   onApply: (job: Job) => void;
   tailor: TailorSession | null; // signed in with a confirmed profile: cards offer Tailor
+  leaving: ReadonlySet<string>; // cards sliding out of Applied
   onMoveBack: (job: Job) => void;
   goProfile: () => void;
   seeScore: () => void; // a visitor's "See score" on a row
@@ -119,7 +120,7 @@ export function JobsPage(props: JobsPageProps) {
             ) : (
               <TypingHeadline className="title" lines={lines} state={lineState} settle={!matchesLoading} />
             )}
-            <MatchingBanner loading={matchesLoading} />
+            <MatchingBanner loading={matchesLoading} yours={counts?.yours ?? null} />
             <SearchBox search={search} prompt={prompt} box={filterBox} />
           </div>
         </section>
@@ -268,6 +269,7 @@ export function JobsPage(props: JobsPageProps) {
               }
               onApply={props.onApply}
               onMoveBack={props.onMoveBack}
+              leaving={props.leaving.has(job.jobId)}
               onAddProfile={props.seeScore}
               tailor={props.tailor}
             />

@@ -18,6 +18,7 @@ export function JobCardView(props: {
   onUndoTailor: () => void;
   onMoveBack: () => void;
   onAddProfile: () => void;
+  leaving: boolean;
   children: ReactNode;
 }) {
   // metadata
@@ -46,7 +47,7 @@ export function JobCardView(props: {
   );
 
   return (
-    <article className="job" data-id={job.jobId}>
+    <article className={`job${props.leaving ? " leaving" : ""}`} data-id={job.jobId}>
       <div className="head">
         {!props.ready ? (
           <Teaser onClick={props.onAddProfile} />

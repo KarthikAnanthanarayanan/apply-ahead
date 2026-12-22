@@ -12,7 +12,8 @@ import { callbackProblem } from "./pages/auth/helpers/signIn";
 import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import { cardOf, closeUp, flyToTab, whenShown } from "./pages/jobs/helpers/flyToTab";
+import { cardOf, closeUp, flyFromTab, flyToTab, wait, whenShown } from "./pages/jobs/helpers/flyToTab";
+import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
   draftChanged,
@@ -35,7 +36,6 @@ import {
 } from "./pages/auth/helpers/auth";
 import { watchAway } from "./pages/jobs/helpers/away";
 import { initialsOf } from "./pages/jobs/helpers/format";
-import { wait } from "./pages/jobs/helpers/reducedMotion";
 import { viewFromHash, type View } from "./pages/jobs/helpers/router";
 import { readStored, writeStored } from "./pages/auth/helpers/storage";
 import { trapTab } from "./pages/jobs/helpers/trapTab";
@@ -51,7 +51,7 @@ import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 //      1 · routing
 //      2 · state
 //      3 · header menu
-//      4 · current view
+//      4 · hero art
 //      5 · modal focus
 //      6 · session
 //      7 · toasts
@@ -71,7 +71,7 @@ import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 //     21 · profile save bar
 //     22 · menu items
 //     23 · render
-//   helpers: page switching, header menu, session, job lists, profile
+//   helpers: page switching, hero art, header menu, session, job lists, profile
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -191,7 +191,7 @@ export default function App() {
 
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
-  const [toast, setToast] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
   const [accountLoaded, setAccountLoaded] = useState(() => !mayBeSignedIn());
   const [accountError, setAccountError] = useState("");
   const [accountAsk, setAccountAsk] = useState(0);
@@ -203,6 +203,7 @@ export default function App() {
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [modal, setModal] = useState<Modal | null>(null);
+  const [modalClosing, setModalClosing] = useState(false);
   const [keptView] = useState(() => JSON.parse(readStored("session", JOBS_VIEW_KEY) ?? "null") as JobsView | null);
   const [tab, setTab] = useState<Tab>(keptView?.tab ?? (accountLoaded ? "more" : "yours"));
   const [firstTab] = useState(tab);
@@ -279,11 +280,67 @@ export default function App() {
   }, []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 4 · current view
+  // 4 · hero art
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+  // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
+  // cinematic intro (info/helpers/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
+  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
+  const hero = useRef<HTMLElement>(null);
+  const climbFrame = useRef(0);
+  const climbNow = useRef(climb);
+  climbNow.current = climb;
   const viewNow = useRef(view);
   viewNow.current = view;
+
+  // A press on a main button sends a soft ripple out from where it was touched; with a fine pointer, the artwork drifts a
+  // few pixels towards it.
+  useEffect(() => {
+    const art = hero.current;
+    document.addEventListener("pointerdown", rippleOnPress, { passive: true });
+    const drifts = !!art && !!window.matchMedia?.("(hover:hover) and (pointer:fine)").matches;
+    if (drifts) {
+      art.addEventListener("pointermove", driftArt, { passive: true });
+      art.addEventListener("pointerleave", settleArt);
+    }
+    return () => {
+      document.removeEventListener("pointerdown", rippleOnPress);
+      art?.removeEventListener("pointermove", driftArt);
+      art?.removeEventListener("pointerleave", settleArt);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = hero.current;
+    if (!el || view === "privacy") return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let ended: ReturnType<typeof setTimeout> | undefined;
+    const badgePop = new AbortController();
+    if (view === "profile") placeClimber(el, climbNow.current, false, climbFrame);
+    void whenShown().then(() => {
+      if (stopped) return;
+      timer = setTimeout(() => (ended = playHero(el, view, climbNow.current, climbFrame, viewNow, badgePop)), 120);
+    });
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      clearTimeout(ended);
+      badgePop.abort();
+      // The page changed while its intro played: the art goes back to its size, and the intro can play on the next visit.
+      if (introState.active === view) {
+        introState.active = null;
+        el.classList.remove("cine");
+      }
+    };
+  }, [view]);
+
+  // The profile was confirmed while the page was open: the climber steps to the new point.
+  useEffect(() => {
+    if (view === "profile" && hero.current) placeClimber(hero.current, climb, false, climbFrame);
+  }, [climb, view]);
+
+  useEffect(() => () => cancelAnimationFrame(climbFrame.current), []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 5 · modal focus
@@ -325,12 +382,20 @@ export default function App() {
   // 7 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // One toast at a time.
-  const showToast = useCallback((text: string) => {
+  // One toast at a time: it rises in, and fades out before it goes.
+  const hideToast = useCallback(() => {
     clearTimeout(toastTimer.current);
-    setToast(text);
-    toastTimer.current = setTimeout(() => setToast(null), 4200);
+    setToast((t) => (t ? { ...t, leaving: true } : t));
+    toastTimer.current = setTimeout(() => setToast(null), 160);
   }, []);
+  const showToast = useCallback(
+    (text: string) => {
+      clearTimeout(toastTimer.current);
+      setToast({ text, leaving: false });
+      toastTimer.current = setTimeout(hideToast, 4200);
+    },
+    [hideToast],
+  );
   // Signed in with a confirmed profile: the cards offer Tailor.
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
@@ -526,7 +591,13 @@ export default function App() {
       if (stopped) return;
       if (now) setMatchesLoadingFor(now.loading ? userId : null);
       if (ended) {
-        request<SavedProfile>("/profile", readyToken).then(setSavedProfile, () => undefined);
+        request<SavedProfile>("/profile", readyToken).then(
+          (saved) => {
+            setSavedProfile(saved);
+            if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
+          },
+          () => undefined,
+        );
       }
       // An ask that failed is tried again only while they were being prepared.
       if (now ? now.loading : wereMatchesLoading.current) timer = setTimeout(() => void ask(), 3000);
@@ -650,12 +721,24 @@ export default function App() {
   );
 
   // A request failed: the job goes from the tab it was moved to (went) back to the one it came from (back), unless it
-  // has been moved again since.
+  // has been moved again since. A card on screen flies to its old tab; a card coming back glides in from where it went.
   const rollBack = useCallback(
-    (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
+    async (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
-      moveJob(job, went, back, appliedAt);
+      const shown = cardOf(job.jobId);
+      if (shown) {
+        flyingJobs.current.add(job.jobId);
+        await flyToTab(shown, back);
+        flyingJobs.current.delete(job.jobId);
+        if (moveVersions.current.get(job.jobId) !== version) {
+          shown.style.visibility = "";
+          return;
+        }
+      }
+      closeUp(() => moveJob(job, went, back, appliedAt));
+      const returned = shown ? null : cardOf(job.jobId);
+      if (returned) flyFromTab(returned, went);
     },
     [moveJob, showToast],
   );
@@ -673,9 +756,15 @@ export default function App() {
       if (card) await flyToTab(card, "applied");
       flyingJobs.current.delete(job.jobId);
       closeUp(() => moveJob(job, from, "applied", appliedAt));
+      document
+        .querySelector('.tabs [data-tab="applied"] .tab-n')
+        ?.animate([{ transform: "scale(1)" }, { transform: "scale(1.45)" }, { transform: "scale(1)" }], {
+          duration: 520,
+          easing: "cubic-bezier(.34,1.56,.64,1)",
+        });
       showToast(`${openedText(job)}. Saved to Applied.`);
       const result = await saving;
-      if (!result.ok) rollBack(job, version, result.error, "applied", from);
+      if (!result.ok) await rollBack(job, version, result.error, "applied", from);
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
@@ -694,17 +783,23 @@ export default function App() {
     [tab, moveToApplied, showToast],
   );
 
-  // Move back: the card goes from Applied to Yours when it has a score, or More roles when it doesn't.
+  // Move back: the card slides out of Applied to Yours when it has a score, or More roles when it doesn't.
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
   const moveBack = useCallback(
     async (job: Job, appliedAt: string | null) => {
-      if (tab !== "applied") return;
+      if (tab !== "applied" || flyingJobs.current.has(job.jobId)) return;
       const to: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId);
+      flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, false);
-      moveJob(job, "applied", to);
+      setLeaving((s) => new Set(s).add(job.jobId));
+      await wait(200);
+      flyingJobs.current.delete(job.jobId);
+      setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId)));
+      closeUp(() => moveJob(job, "applied", to));
       showToast("Moved back to your jobs.");
       const result = await saving;
-      if (!result.ok) rollBack(job, version, result.error, to, "applied", appliedAt ?? isoNow());
+      if (!result.ok) await rollBack(job, version, result.error, to, "applied", appliedAt ?? isoNow());
     },
     [tab, saveApplied, moveJob, showToast, rollBack],
   );
@@ -839,15 +934,19 @@ export default function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const openModal = useCallback((next: Modal) => {
+    setModalClosing(false);
     setModal((current) => {
       if (!current) modalOpener.current = document.activeElement;
       return next;
     });
   }, []);
 
-  const closeModal = useCallback((after?: () => void) => {
+  const closeModal = useCallback(async (after?: () => void) => {
     uploadRun.current++;
+    setModalClosing(true);
+    await wait(180);
     setModal(null);
+    setModalClosing(false);
     if (after) {
       after();
       return;
@@ -1361,6 +1460,8 @@ export default function App() {
       {/* ── hero art, page ────────────────────────────────────────────────────────────────────────────────────── */}
       <main>
         <section
+          ref={hero}
+          id="hero"
           className="hero"
           data-view={view === "privacy" ? "doc" : view === "how" ? "how" : view === "profile" ? "profile" : "main"}
           dangerouslySetInnerHTML={{ __html: HERO_ART }}
@@ -1383,6 +1484,7 @@ export default function App() {
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
                 matchesLoading={matchesLoading}
+                leaving={leaving}
                 loading={!matchingHere && list.loading && !accountError}
                 error={accountError || (!matchingHere && list.error) || null}
                 retry={accountError ? retryAccount : retry}
@@ -1513,8 +1615,8 @@ export default function App() {
       )}
       {/* ── toast ─────────────────────────────────────────────────────────────────────────────────────────────── */}
       {toast && (
-        <div className="toast">
-          <span>{toast}</span>
+        <div className={`toast${toast.leaving ? " out" : ""}`}>
+          <span>{toast.text}</span>
         </div>
       )}
       {/* ── modal ─────────────────────────────────────────────────────────────────────────────────────────────── */}
@@ -1522,7 +1624,7 @@ export default function App() {
           closed. */}
       {modal && (
         <div
-          className="modal"
+          className={`modal${modalClosing ? " closing" : ""}`}
           onClick={(e) => {
             if (e.target === e.currentTarget && modal.kind !== "parsing") void closeModal();
           }}
@@ -1581,13 +1683,130 @@ export default function App() {
 // helpers: page switching
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
+// Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
+// are in app.css). Without the API, the new page fades in and rises 8px instead.
 function swapPage(update: () => void, top = 0) {
-  flushSync(update);
-  window.scrollTo(0, top);
+  const show = () => {
+    flushSync(update);
+    window.scrollTo(0, top);
+  };
+  if (document.startViewTransition) {
+    const transition = document.startViewTransition(show);
+    // A page swap started while another animates skips the first, whose promises then reject: not an error.
+    transition.ready.catch(() => {});
+    transition.finished.catch(() => {});
+    return;
+  }
+  show();
+  document.getElementById("view")?.animate(
+    [
+      { opacity: 0, transform: "translateY(8px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    { duration: 260, delay: 60, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" },
+  );
 }
 
 function preloadPages() {
   Object.values(pageLoaders).forEach((load) => void load());
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: hero art
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const CLIMB_FROM = 0.04;
+
+function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
+  const path = root.querySelector<SVGPathElement>("#ptrail");
+  const climber = root.querySelector<SVGGElement>("#pclimber");
+  if (!path || !climber) return;
+  const length = path.getTotalLength();
+  const stand = (k: number) => {
+    const p = path.getPointAtLength(length * k);
+    const q = path.getPointAtLength(Math.min(length, length * k + 3));
+    const facing = q.x >= p.x ? 1 : -1;
+    climber.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${1.7 * facing} 1.7)`);
+  };
+  cancelAnimationFrame(raf.current);
+  if (!animate) return stand(target);
+  const start = performance.now();
+  const step = (now: number) => {
+    const k = Math.min(1, (now - start) / 1500);
+    const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    stand(CLIMB_FROM + (target - CLIMB_FROM) * eased);
+    if (k < 1) raf.current = requestAnimationFrame(step);
+  };
+  stand(CLIMB_FROM);
+  raf.current = requestAnimationFrame(step);
+}
+
+function playHero(
+  el: HTMLElement,
+  view: View,
+  climb: number,
+  raf: { current: number },
+  viewNow: { current: View },
+  listening: AbortController,
+) {
+  if (view === "profile") {
+    placeClimber(el, climb, true, raf);
+    // the climber's walk and the rocket's launch
+    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
+  }
+  el.classList.remove("play");
+  void el.offsetWidth;
+  el.classList.add("play");
+  if (view === "how") {
+    startIntro("how");
+    return undefined;
+  }
+  if (!startIntro("jobs")) return undefined;
+  const end = () => {
+    clearTimeout(ended);
+    listening.abort();
+    endIntro("jobs", () => viewNow.current);
+  };
+  const ended = setTimeout(end, 3200); // in case the badge's pop never ends
+  el.querySelector(".art-main .hbadge")?.addEventListener(
+    "animationend",
+    (event) => (event as AnimationEvent).animationName === "pop" && end(),
+    { signal: listening.signal },
+  );
+  return ended;
+}
+
+function rippleOnPress(event: PointerEvent) {
+  const button = (event.target as Element | null)?.closest?.<HTMLElement>(".choose, .apply, .cta");
+  if (!button || button.classList.contains("is-busy")) return;
+  const box = button.getBoundingClientRect();
+  const size = Math.max(box.width, box.height) * 2.2;
+  const dot = document.createElement("span");
+  dot.className = "ripple";
+  dot.style.cssText = `width:${size}px;height:${size}px;left:${event.clientX - box.left - size / 2}px;top:${event.clientY - box.top - size / 2}px`;
+  button.appendChild(dot);
+  setTimeout(() => dot.remove(), 700);
+}
+
+let driftFrame = 0;
+
+function driftArt(event: PointerEvent) {
+  const art = event.currentTarget as HTMLElement;
+  if (driftFrame) return;
+  const box = art.getBoundingClientRect();
+  const x = (event.clientX - box.left) / box.width - 0.5;
+  const y = (event.clientY - box.top) / box.height - 0.5;
+  driftFrame = requestAnimationFrame(() => {
+    driftFrame = 0;
+    art.style.setProperty("--px", `${(x * 16).toFixed(1)}px`);
+    art.style.setProperty("--py", `${(y * 8).toFixed(1)}px`);
+  });
+}
+
+function settleArt(event: PointerEvent) {
+  const art = event.currentTarget as HTMLElement;
+  art.style.setProperty("--px", "0px");
+  art.style.setProperty("--py", "0px");
 }
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1713,8 +1932,8 @@ function keptDraft(userId: string | null): KeptDraft | null {
   return kept?.userId === userId ? kept : null;
 }
 
-// Once Add your profile has arrived, brings "Choose your resume" into view, so the next step is obvious. It takes focus
-// too, so Enter opens the file chooser.
+// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
+// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
 function nudgeUpload() {
   setTimeout(() => {
     const button = document.querySelector<HTMLElement>(".welcome .upl");
@@ -1722,5 +1941,16 @@ function nudgeUpload() {
     const box = button.getBoundingClientRect();
     if (box.top < 80 || box.bottom > window.innerHeight - 24) button.scrollIntoView({ behavior: "smooth", block: "center" });
     button.querySelector("input")?.focus({ preventScroll: true });
+    document.documentElement.classList.add("nudge-upload");
+    const listening = new AbortController();
+    document.addEventListener(
+      "change",
+      (event) => {
+        if (!(event.target as Element).closest?.(".upl")) return;
+        document.documentElement.classList.remove("nudge-upload");
+        listening.abort();
+      },
+      { capture: true, signal: listening.signal },
+    );
   }, 700);
 }

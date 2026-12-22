@@ -31,15 +31,16 @@ describe("ParsingModal", () => {
     expect(hype(container).textContent).toBe(lines[0]);
   });
 
-  it("shows the current step on its own and stops on the last one", () => {
+  it("lists the steps, ticking each one off, and stops on the last one", () => {
     vi.useFakeTimers();
     const { container } = render(<ParsingModal />);
     const progress = () => container.querySelector<HTMLElement>(".progress span")?.style.transform;
-    const step = () => container.querySelector(".progress")?.nextElementSibling?.textContent;
+    const step = () => container.querySelector(".msteps .cur")?.textContent;
     expect(step()).toBe("Reading every line of your resume");
     expect(progress()).toBe("scaleX(0.250)");
     act(() => vi.advanceTimersByTime(STEP_MS));
     expect(step()).toBe("Finding what you’ve built");
+    expect(container.querySelectorAll(".msteps .done")).toHaveLength(1);
     expect(progress()).toBe("scaleX(0.500)");
     act(() => vi.advanceTimersByTime(STEP_MS * 10));
     expect(step()).toBe("Finding the roles you’d win");

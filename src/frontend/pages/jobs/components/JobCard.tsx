@@ -10,6 +10,7 @@ export const JobCard = memo(function JobCard(props: {
   appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
   onApply: (job: Job) => void;
   onMoveBack: (job: Job) => void;
+  leaving: boolean; // sliding out
   onAddProfile: () => void; // a visitor's "See score"
   tailor: TailorSession | null; // signed in with a confirmed profile: a job not applied to has Tailor beside Apply
 }) {
@@ -49,6 +50,7 @@ export const JobCard = memo(function JobCard(props: {
       onUndoTailor={undoTailor} // "Undo tailor" clicked
       onMoveBack={() => props.onMoveBack(job)} // "Move back" clicked: take it out of Applied
       onAddProfile={props.onAddProfile} // "See score" clicked: go to Add your profile
+      leaving={props.leaving} // sliding out of Applied
     >
       {tailoring &&
         tailor &&

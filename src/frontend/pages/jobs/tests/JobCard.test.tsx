@@ -34,7 +34,17 @@ function renderCard(
   tailor: TailorSession | null = visitor ? null : { token: "t", toast: vi.fn() },
   onApply = vi.fn(),
 ) {
-  return render(<JobCard job={job} appliedOn={appliedOn} onApply={onApply} onMoveBack={vi.fn()} onAddProfile={vi.fn()} tailor={tailor} />);
+  return render(
+    <JobCard
+      job={job}
+      appliedOn={appliedOn}
+      onApply={onApply}
+      onMoveBack={vi.fn()}
+      leaving={false}
+      onAddProfile={vi.fn()}
+      tailor={tailor}
+    />,
+  );
 }
 
 describe("JobCard's facts", () => {
@@ -126,7 +136,17 @@ describe("JobCard's Tailor", () => {
 
   it("gives a visitor Tailor, which opens Add your profile", () => {
     const onAddProfile = vi.fn();
-    render(<JobCard job={JOB} appliedOn={null} onApply={vi.fn()} onMoveBack={vi.fn()} onAddProfile={onAddProfile} tailor={null} />);
+    render(
+      <JobCard
+        job={JOB}
+        appliedOn={null}
+        onApply={vi.fn()}
+        onMoveBack={vi.fn()}
+        leaving={false}
+        onAddProfile={onAddProfile}
+        tailor={null}
+      />,
+    );
     fireEvent.click(tailorButton()!);
     expect(onAddProfile).toHaveBeenCalledOnce();
   });
