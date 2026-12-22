@@ -80,6 +80,26 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     }
   });
 
+  it("leaves them to be scored again when they save another profile while it runs", async () => {
+    await client.query("update profiles set wanted_roles = '{Nurse}', role_summaries = '{NULL}', level = 'entry' where id = $1", [user]);
+    const other = new pg.Client({ connectionString: DATABASE_URL });
+    await other.connect();
+    let scored: Promise<unknown> = Promise.resolve();
+    try {
+      await other.query("begin");
+      await other.query("select 1 from profiles where id = $1 for update", [user]);
+      scored = scoreMatches(user).catch((err: Error) => err);
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      await other.query("update profiles set wanted_roles = '{Electrician}' where id = $1", [user]);
+      await other.query("commit");
+      assert.equal(typeof (await scored), "string");
+      assert.equal(await scoredAt(), null);
+    } finally {
+      await other.end();
+      await scored;
+    }
+  });
+
   it("scores again after a deadlock with the nightly sync, once, and passes on any other error", async () => {
     let runs = 0;
     const failing = (code: string) => async () => {

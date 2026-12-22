@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { scoreJobs } from "./matchingSql.js";
 import { loadProfileForMatching, saveScoredAt } from "../../../database/queries/matching/profile/profiles.js";
 import { normaliseTitle } from "../../../database/queries/matching/ai/embedding/shared/titles.js";
@@ -7,7 +8,8 @@ import { modelInUse } from "./modelInUse.js";
 
 // Scores all the jobs that aren't scored for that user
 export async function scoreMatches(userId: string) {
-  const features = featureArgs(userId, await loadProfileForMatching(userId), new Date());
+  const profile = await loadProfileForMatching(userId);
+  const features = featureArgs(userId, profile, new Date());
   if (!features) return null;
   const { startingPoint, weights } = await modelInUse();
   await saveScoredAt(userId, null); // a run that fails part way leaves the user stale, to be scored again
@@ -19,7 +21,8 @@ export async function scoreMatches(userId: string) {
     weights.titleMatch, // $9
     weights.notYourLevel, // $10
   ]);
-  await saveScoredAt(userId, at);
+  const unchanged = isDeepStrictEqual(await loadProfileForMatching(userId), profile);
+  await saveScoredAt(userId, unchanged ? at : null);
   return at;
 }
 
