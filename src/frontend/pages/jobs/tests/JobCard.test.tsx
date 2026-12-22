@@ -1,7 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Job } from "../../../api/jobs";
-import type { Match } from "../../../api/matches";
+import type { Job, Match } from "../../../api/jobs";
 import { JobCard } from "../components/JobCard";
 import { tailoredJobs, type TailorSession } from "../components/TailorModal";
 

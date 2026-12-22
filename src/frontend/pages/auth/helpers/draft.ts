@@ -1,5 +1,5 @@
 import { CONTACT_FIELDS, type ConfirmedProfile, type Level } from "../../../api/profile";
-import type { ResumeProfile } from "../../../api/resume";
+import type { ResumeProfile } from "../../../api/profile";
 
 // There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut
 // offers a unified function to unify all sources into one data structure for displaying

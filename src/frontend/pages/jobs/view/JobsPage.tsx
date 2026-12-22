@@ -1,15 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import type { EmploymentType, Job, WorkMode } from "../../../api/jobs";
-import type { MatchCounts } from "../../../api/matches";
+import type { EmploymentType, Job, MatchCounts, WorkMode } from "../../../api/jobs";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../components/Icons";
-import { TypingHeadline } from "../components/TypingHeadline";
+import { headlineLines, TypingHeadline } from "../components/TypingHeadline";
 import { filterCount, WORK_MODES, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../helpers/filters";
-import { headlineLines } from "../helpers/headline";
 import { JobCard } from "../components/JobCard";
 import { MatchingBanner } from "../components/MatchingBanner";
-import { SkeletonRows } from "../components/SkeletonRows";
 import type { TailorSession } from "../components/TailorModal";
-import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/filters";
 
 export type Tab = keyof MatchCounts;
 const TABS: Tab[] = ["yours", "more", "applied"];
@@ -442,4 +439,22 @@ function setPanelOpen(next: boolean, timer: RefObject<ReturnType<typeof setTimeo
   setPanel(next ? "opening" : "closing");
   // Opening waits for the panel's fade in (app.css, 240ms) to finish; closing, for its "closing" animation.
   timer.current = setTimeout(() => setPanel(next ? "open" : "closed"), next ? 300 : 160);
+}
+
+export function SkeletonRows() {
+  return (
+    <div>
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="skel">
+          <i className="sk-ring" />
+          <div className="sk-lines">
+            <i className="sk-a" />
+            <i className="sk-b" />
+            <i className="sk-c" />
+          </div>
+          <i className="sk-btn" />
+        </div>
+      ))}
+    </div>
+  );
 }

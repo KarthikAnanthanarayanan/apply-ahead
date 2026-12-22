@@ -1,9 +1,7 @@
 import type { ReactNode, RefObject } from "react";
-import type { Job, TailorAi } from "../../../api/jobs";
-import { isMatch } from "../../../api/matches";
+import { isMatch, type Job, type TailorAi } from "../../../api/jobs";
 import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
-import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "../helpers/jobLabels";
-import { webLink } from "../helpers/webLink";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS, webLink } from "../helpers/filters";
 
 const CIRCUMFERENCE = 188.5;
 

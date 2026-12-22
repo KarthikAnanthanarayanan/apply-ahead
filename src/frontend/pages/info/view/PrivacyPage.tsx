@@ -1,4 +1,4 @@
-import type { View } from "../../jobs/helpers/router";
+import type { View } from "../../jobs/helpers/page";
 
 const PRIVACY_POLICY = `<article class="doc">
   <header class="doc-head"><h1 class="title">Privacy Policy</h1><p class="doc-meta">Last updated 20 December 2026</p>

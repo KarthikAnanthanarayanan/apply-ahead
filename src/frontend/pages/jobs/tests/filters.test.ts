@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "../../../api/jobs";
 import { filterCount, passesFilters, type Filters } from "../helpers/filters";
-import { readClicks, saveClicks } from "../helpers/visitorClicks";
+import { readClicks, saveClicks } from "../../auth/helpers/storage";
 
 const job = (patch: Partial<Job>) =>
   ({ jobId: "j", title: "t", company: null, location: null, workMode: null, employmentType: null, ...patch }) as Job;

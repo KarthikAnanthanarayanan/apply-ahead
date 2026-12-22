@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { Stats } from "../../../api/jobs";
 import { StarIcon } from "../../jobs/components/Icons";
-import { countFormatter } from "../../jobs/helpers/format";
+import { countFormatter } from "../../jobs/helpers/filters";
 import { introState, endIntro } from "../helpers/cinematicIntro";
 
 const TOUR_MS = [1900, 1500, 1900, 1400]; // Read, Understood, Shortlisted, Scored

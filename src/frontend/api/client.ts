@@ -1,4 +1,14 @@
-import { config } from "./config";
+const env = import.meta.env;
+
+if (!env.VITE_SUPABASE_URL || !env.VITE_SUPABASE_ANON_KEY) {
+  throw new Error("Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in secrets/frontend/.env.local");
+}
+
+export const config = {
+  apiBase: `${env.VITE_API_URL ?? ""}/api`,
+  supabaseUrl: env.VITE_SUPABASE_URL,
+  supabaseKey: env.VITE_SUPABASE_ANON_KEY,
+};
 
 const UNKNOWN_ERROR = "Something went wrong. Please try again.";
 const UNREACHABLE = "We couldn’t reach ApplyAhead. Check your connection and try again.";

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { errorMessage, request } from "../../../api/client";
 import type { Job, TailorAi } from "../../../api/jobs";
 import { AI_LABELS, TailorModalView } from "../view/TailorModalView";
-import { webLink } from "../helpers/webLink";
+import { webLink } from "../helpers/filters";
 
 // What the card needs to tailor: the signed-in user's token and the app's toast.
 export interface TailorSession {

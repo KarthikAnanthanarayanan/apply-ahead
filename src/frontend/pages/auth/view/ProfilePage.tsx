@@ -1,5 +1,5 @@
 import { useState, type ChangeEvent } from "react";
-import type { ResumeStatus } from "../../../api/resume";
+import type { ResumeStatus } from "../../../api/profile";
 import { UploadIcon } from "../../jobs/components/Icons";
 import { DoneRow, Section } from "../components/ProfileSection";
 import { CONTACT_FIELDS, type ConfirmedProfile, type ProfileProject, type ProfileRole } from "../../../api/profile";

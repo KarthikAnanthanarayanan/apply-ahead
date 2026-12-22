@@ -1,5 +1,32 @@
 import type { EmploymentType, Job, WorkMode } from "../../../api/jobs";
-import { WORK_MODE_LABELS } from "./jobLabels";
+
+// "12,345": a count as it reads in Australia.
+export const countFormatter = (n: number) => n.toLocaleString("en-AU");
+
+export function initialsOf(name: string | null | undefined, fallback: string): string {
+  const words = (name ?? "").split(/\s+/).filter(Boolean);
+  const letters = words
+    .slice(0, 2)
+    .map((word) => word[0]!.toUpperCase())
+    .join("");
+  return letters || fallback;
+}
+
+export function webLink(url: string | null): string | null {
+  const link = url?.trim() ?? "";
+  return /^https?:\/\//i.test(link) ? link : null;
+}
+
+export const EMPLOYMENT_TYPE_LABELS: Record<EmploymentType, string> = {
+  internship: "Internship",
+  graduate: "Graduate program",
+  full_time: "Full-time",
+  part_time: "Part-time",
+  contract: "Fixed-term", // the word for contract, temporary and fixed-term work
+  casual: "Casual",
+};
+
+export const WORK_MODE_LABELS: Record<WorkMode, string> = { on_site: "On-site", hybrid: "Hybrid", remote: "Remote" };
 
 // Filters for hiding jobs
 export const STATE_CODES = ["NSW", "VIC", "QLD", "SA", "WA", "TAS", "ACT", "NT"] as const;

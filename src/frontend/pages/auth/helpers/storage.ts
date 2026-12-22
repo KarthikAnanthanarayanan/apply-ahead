@@ -1,3 +1,5 @@
+import type { Job } from "../../../api/jobs";
+
 type Kind = "local" | "session";
 
 const STORE = "pending"; // the IndexedDB store holding a resume that's waiting for them to sign in
@@ -37,4 +39,16 @@ export function withStore<T>(mode: IDBTransactionMode, use: (store: IDBObjectSto
       request.transaction?.addEventListener("complete", () => db.close());
     };
   });
+}
+
+const KEY = "applyahead:clicked"; // localStorage key for a signed-out user's applied jobs
+
+type Click = { job: Job; at: string }; // the job, and when they applied
+
+export function readClicks(): Click[] {
+  return JSON.parse(readStored("local", KEY) ?? "[]");
+}
+
+export function saveClicks(clicks: Click[]): void {
+  writeStored("local", KEY, JSON.stringify(clicks));
 }

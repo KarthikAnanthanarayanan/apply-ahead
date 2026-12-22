@@ -1,18 +1,28 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { lazy, StrictMode, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import type { Session } from "@supabase/supabase-js";
 import { errorMessage, request } from "./api/client";
-import type { Job, Stats } from "./api/jobs";
-import { isMatch, type Match, type MatchCounts } from "./api/matches";
+import { isMatch, type Job, type Match, type MatchCounts, type Stats } from "./api/jobs";
 import type { ConfirmedProfile, SavedProfile } from "./api/profile";
-import { fetchLatestResume, type ResumeStatus } from "./api/resume";
+import { fetchLatestResume, type ResumeStatus } from "./api/profile";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
-import { callbackProblem } from "./pages/auth/helpers/signIn";
 import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
-import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/signInReturn";
+import { callbackProblem, type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/auth";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import { cardOf, closeUp, flyFromTab, flyToTab, wait, whenShown } from "./pages/jobs/helpers/flyToTab";
+import {
+  cardOf,
+  closeUp,
+  flyFromTab,
+  flyToTab,
+  trapTab,
+  viewFromHash,
+  wait,
+  watchAway,
+  whenShown,
+  type View,
+} from "./pages/jobs/helpers/page";
 import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
@@ -34,14 +44,10 @@ import {
   SESSION_KEY_PATTERN,
   signInCallback,
 } from "./pages/auth/helpers/auth";
-import { watchAway } from "./pages/jobs/helpers/away";
-import { initialsOf } from "./pages/jobs/helpers/format";
-import { viewFromHash, type View } from "./pages/jobs/helpers/router";
-import { readStored, writeStored } from "./pages/auth/helpers/storage";
-import { trapTab } from "./pages/jobs/helpers/trapTab";
-import { readClicks, saveClicks } from "./pages/jobs/helpers/visitorClicks";
-import { JobsPage, type Tab } from "./pages/jobs/view/JobsPage";
-import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
+import { initialsOf } from "./pages/jobs/helpers/filters";
+import { readClicks, readStored, saveClicks, writeStored } from "./pages/auth/helpers/storage";
+import { JobsPage, SkeletonRows, type Tab } from "./pages/jobs/view/JobsPage";
+import "./pages/jobs/view/app.css";
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 // App.tsx
@@ -142,7 +148,7 @@ const JOBS_VIEW_KEY = "applyahead:jobsView:2";
 const DRAFT_KEY = "applyahead:draft:2";
 const UPLOAD_KEY = "applyahead:upload";
 
-export default function App() {
+function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 1 · routing
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -1954,3 +1960,9 @@ function nudgeUpload() {
     );
   }, 700);
 }
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

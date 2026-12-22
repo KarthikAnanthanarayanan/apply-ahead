@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import type { TailorAi } from "../../../api/jobs";
-import { trapTab } from "../helpers/trapTab";
+import { trapTab } from "../helpers/page";
 import { CrossIcon, LiftArrowIcon, OutIcon, SparkIcon, TickIcon } from "../components/Icons";
 import type { Tailored } from "../components/TailorModal";
 

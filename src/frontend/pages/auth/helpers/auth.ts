@@ -1,5 +1,7 @@
 import type { Session, SupabaseClient } from "@supabase/supabase-js";
-import { config } from "../../../api/config";
+import { config } from "../../../api/client";
+import { readStored, withStore, writeStored } from "./storage";
+import type { ConfirmedProfile } from "../../../api/profile";
 
 // What google and supabase send back after signin/login
 export type SignInCallback = { kind: "none" } | { kind: "code" } | { kind: "error"; error: string; description: string };
@@ -56,4 +58,43 @@ export function hasStoredSession(): boolean {
 // Signed in, or just back from Google and about to be
 export function mayBeSignedIn(): boolean {
   return signInCallback.kind !== "none" || hasStoredSession(); // none means it returned from google and has no errror
+}
+
+// Sentinel errors that we return based on what supabase returns
+export const CANCELLED = "Sign-in was cancelled. Continue with Google to try again.";
+export const NO_EMAIL =
+  "That account didn’t give us a confirmed email address, which your ApplyAhead account needs. Use another Google account.";
+export const SIGN_IN_FAILED = "We couldn’t sign you in. Please try again.";
+
+export function callbackProblem(callback: SignInCallback, signedIn: boolean): string | null {
+  if (callback.kind === "none" || signedIn) return null;
+  if (callback.kind === "code") return SIGN_IN_FAILED; // the code couldn't be exchanged, e.g. it was opened in another browser
+  if (/unverified email|getting user email/i.test(callback.description)) return NO_EMAIL; // Email is invalid
+  if (callback.error === "access_denied" || /cancel|declined/i.test(callback.description)) return CANCELLED; // glitch error, try again
+  return SIGN_IN_FAILED;
+}
+
+// What user was doing before google sign in: upload resume | fill out basics | login
+export type PendingWork = { kind: "file"; file: File } | { kind: "basics"; draft: ConfirmedProfile } | null;
+
+// What they were doing is stored in session storage and file if exsits is stored in indexedDb
+type SignInReturn = { kind: "file"; file: File | null } | { kind: "basics"; draft: ConfirmedProfile } | { kind: "login" }; // like an enum pointer to PendingWork
+
+const KEY = "applyahead:signInReturn:2"; // sessionStorage key that SignInReturn is saved under (each user's browser has sep storage so only 1 flag req)
+const RESUME = "resume"; // key of the resume in that store; only one is kept at a time for a user (same as sessStorage above)
+
+// save draft (basics) OR resume
+export async function saveSignInReturn(work: PendingWork): Promise<void> {
+  if (work?.kind === "file") await withStore("readwrite", (store) => store.put(work.file, RESUME)).catch(() => {});
+  writeStored("session", KEY, JSON.stringify(work?.kind === "file" ? { kind: "file" } : (work ?? { kind: "login" })));
+}
+
+// Get stored then delete data
+export async function takeSignInReturn(): Promise<SignInReturn | null> {
+  const saved = JSON.parse(readStored("session", KEY) ?? "null") as SignInReturn | null;
+  writeStored("session", KEY, null);
+
+  const file = await withStore<File | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
+  await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
+  return saved?.kind === "file" ? { kind: "file", file: file ?? null } : saved;
 }

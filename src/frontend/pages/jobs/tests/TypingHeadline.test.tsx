@@ -1,20 +1,20 @@
 import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { TypingHeadline } from "../components/TypingHeadline";
-
-const LINES = ["Every Australian job", "Every Australian internship"];
-
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const text = (container: HTMLElement) => container.querySelector(".tw-text")?.textContent ?? "";
-const heading = (container: HTMLElement) => container.querySelector("h1")!;
-const wait = (ms: number) => {
-  for (let at = 0; at < ms; at += 10) act(() => void vi.advanceTimersByTime(10));
-};
+import { headlineLines, TypingHeadline } from "../components/TypingHeadline";
 
 describe("TypingHeadline", () => {
+  const LINES = ["Every Australian job", "Every Australian internship"];
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const text = (container: HTMLElement) => container.querySelector(".tw-text")?.textContent ?? "";
+  const heading = (container: HTMLElement) => container.querySelector("h1")!;
+  const wait = (ms: number) => {
+    for (let at = 0; at < ms; at += 10) act(() => void vi.advanceTimersByTime(10));
+  };
+
   it("types the first line, busy while it types", () => {
     vi.useFakeTimers();
     const { container } = render(<TypingHeadline className="title" lines={LINES} state="names" settle />);
@@ -91,5 +91,38 @@ describe("TypingHeadline", () => {
       seen.add(text(container));
     }
     expect(seen.has("Matching") && seen.has("Reading 20 jobs")).toBe(true);
+  });
+});
+
+describe("headlineLines", () => {
+  const base = { ready: true, matching: false, totalJobs: 12486 };
+
+  it("gives a visitor four lines that end on their next role", () => {
+    expect(headlineLines({ ...base, ready: false })).toEqual([
+      "Straight from Aus employers",
+      "The best side of the job market",
+      "Shortlisted for you",
+      "Your next role starts here",
+    ]);
+  });
+
+  it("counts the open jobs while matching", () => {
+    expect(headlineLines({ ...base, matching: true })).toEqual([
+      "Reading 12,486 jobs for you",
+      "Matching each one to your profile",
+      "Putting your best fits first",
+      "Finding your first matches",
+    ]);
+    expect(headlineLines({ ...base, matching: true, totalJobs: null })[0]).toBe("Reading every open job for you");
+  });
+
+  it("starts and ends on the shortlist being ready once matching is done", () => {
+    expect(headlineLines(base)).toEqual([
+      "Your shortlist is ready",
+      "Every Australian job",
+      "Every Australian internship",
+      "Jobs shortlisted for you",
+      "Your shortlist is ready",
+    ]);
   });
 });

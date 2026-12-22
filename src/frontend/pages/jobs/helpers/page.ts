@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import type { KeyboardEvent } from "react";
 
 const FLY_MS = 720;
 
@@ -84,4 +85,49 @@ export function closeUp(update: () => void): void {
 
 function rows(): HTMLElement[] {
   return [...document.querySelectorAll<HTMLElement>("article.job[data-id]")];
+}
+
+const VIEWS = ["jobs", "how", "profile", "privacy"] as const;
+export type View = (typeof VIEWS)[number];
+
+export function viewFromHash(hash: string): View {
+  const name = hash.replace(/^#/, "");
+  return (VIEWS as readonly string[]).includes(name) ? (name as View) : "jobs";
+}
+
+const AWAY_MS = 30 * 60_000;
+
+export function watchAway(run: () => Promise<void>): () => void {
+  let seenAt = Date.now();
+  const check = () => {
+    if (document.hidden) return;
+    const wasAway = Date.now() - seenAt > AWAY_MS;
+    seenAt = Date.now();
+    if (wasAway) run().catch(() => (seenAt = 0));
+  };
+  const timer = setInterval(check, 60_000);
+  document.addEventListener("visibilitychange", check);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener("visibilitychange", check);
+  };
+}
+
+export function trapTab(event: KeyboardEvent<HTMLElement>): void {
+  if (event.key !== "Tab") return;
+  const focusable = [
+    ...event.currentTarget.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ];
+  if (focusable.length === 0) return;
+  const first = focusable[0]!;
+  const last = focusable[focusable.length - 1]!;
+  if (event.shiftKey && (document.activeElement === first || document.activeElement === event.currentTarget)) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 }
