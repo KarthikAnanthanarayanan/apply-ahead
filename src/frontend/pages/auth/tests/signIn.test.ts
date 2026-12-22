@@ -3,7 +3,7 @@ import { callbackProblem, CANCELLED, SIGN_IN_FAILED, NO_EMAIL } from "../helpers
 
 afterEach(() => window.history.replaceState(null, "", "/"));
 
-// The page loading at this address: what lib/auth reads from it.
+// The page loading at this address: what helpers/auth reads from it.
 async function signInCallbackAt(path: string) {
   window.history.replaceState(null, "", path);
   vi.resetModules();

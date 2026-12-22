@@ -44,6 +44,41 @@ import { readClicks, saveClicks } from "./pages/jobs/helpers/visitorClicks";
 import { JobsPage, type Tab } from "./pages/jobs/view/JobsPage";
 import { SkeletonRows } from "./pages/jobs/components/SkeletonRows";
 
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// App.tsx
+//
+//   lazy pages, types
+//   App
+//      1 · routing
+//      2 · state
+//      3 · header menu
+//      4 · hero art
+//      5 · modal focus
+//      6 · session
+//      7 · toasts
+//      8 · stats, preload, page title
+//      9 · jobs tab, search, filters
+//     10 · job lists
+//     11 · matches loading
+//     12 · tab counts, moving jobs
+//     13 · apply, move back
+//     14 · account: load, sign out, refresh
+//     15 · modal open, close
+//     16 · resume upload
+//     17 · save profile
+//     18 · sign in with Google
+//     19 · infinite scroll
+//     20 · seen jobs tracking
+//     21 · profile save bar
+//     22 · menu items
+//     23 · render
+//   helpers: page switching, hero art, header menu, session, job lists, profile, tab visibility
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// lazy pages
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
 // Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
 const pageLoaders = {
   how: () => import("./pages/info/view/HowPage"),
@@ -57,192 +92,30 @@ const PrivacyPage = lazy(() => pageLoaders.privacy().then((m) => ({ default: m.P
 const AddProfilePage = lazy(() => pageLoaders.add().then((m) => ({ default: m.AddProfilePage }), unloaded));
 const ProfilePage = lazy(() => pageLoaders.profile().then((m) => ({ default: m.ProfilePage }), unloaded));
 
+function PageNotLoaded() {
+  return (
+    <section className="profile">
+      <div className="card">
+        <div className="notice">
+          <h1 className="title title-sm">We couldn’t load this page</h1>
+          <p role="alert">Check your connection and try again.</p>
+          <button type="button" className="ghost" onClick={() => window.location.reload()}>
+            Try again
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// types, storage keys
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
 type SignInState = { kind: "signin"; busy: boolean; error: string; fromLogin?: boolean };
 type Dialog = ParsingState | SignInState;
 
 const signInStart = { kind: "signin" as const, busy: false, error: "" };
-
-// Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
-// are in app.css). Without the API, the new page fades in and rises 8px instead.
-function swapPage(update: () => void, top = 0) {
-  if (prefersReducedMotion()) {
-    showSwapped(update, top);
-    return;
-  }
-  const doc = document as Document & {
-    startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> };
-  };
-  if (doc.startViewTransition) {
-    const transition = doc.startViewTransition(() => showSwapped(update, top));
-    // A page swap started while another animates skips the first, whose promises then reject: not an error.
-    transition.ready.catch(() => {});
-    transition.finished.catch(() => {});
-    return;
-  }
-  showSwapped(update, top);
-  document.getElementById("view")?.animate(
-    [
-      { opacity: 0, transform: "translateY(8px)" },
-      { opacity: 1, transform: "none" },
-    ],
-    {
-      duration: 260,
-      delay: 60,
-      fill: "backwards",
-      easing: "cubic-bezier(.2,.8,.2,1)",
-    },
-  );
-}
-
-function showSwapped(update: () => void, top: number) {
-  flushSync(update);
-  window.scrollTo(0, top);
-}
-
-const CLIMB_FROM = 0.04;
-
-function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
-  const path = root.querySelector<SVGPathElement>("#ptrail");
-  const climber = root.querySelector<SVGGElement>("#pclimber");
-  if (!path || !climber) return;
-  const length = path.getTotalLength();
-  cancelAnimationFrame(raf.current);
-  if (!animate || prefersReducedMotion()) {
-    standClimber(path, climber, length, target);
-    return;
-  }
-  const start = performance.now();
-  standClimber(path, climber, length, CLIMB_FROM);
-  raf.current = requestAnimationFrame((now) => climbStep(path, climber, length, target, start, raf, now));
-}
-
-function standClimber(path: SVGPathElement, climber: SVGGElement, length: number, k: number) {
-  const p = path.getPointAtLength(length * k);
-  const q = path.getPointAtLength(Math.min(length, length * k + 3));
-  const facing = q.x >= p.x ? 1 : -1;
-  climber.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${1.7 * facing} 1.7)`);
-}
-
-function climbStep(
-  path: SVGPathElement,
-  climber: SVGGElement,
-  length: number,
-  target: number,
-  start: number,
-  raf: { current: number },
-  now: number,
-) {
-  const k = Math.min(1, (now - start) / 1500);
-  const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-  standClimber(path, climber, length, CLIMB_FROM + (target - CLIMB_FROM) * eased);
-  if (k < 1) raf.current = requestAnimationFrame((next) => climbStep(path, climber, length, target, start, raf, next));
-}
-
-function menuEntries(menu: HTMLDivElement | null) {
-  return [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-}
-
-function focusEntry(event: KeyboardEvent, all: HTMLElement[], to: number) {
-  event.preventDefault();
-  all[(to + all.length) % all.length]?.focus();
-}
-
-function playHero(
-  el: HTMLElement,
-  view: View,
-  climb: number,
-  raf: { current: number },
-  viewNow: { current: View },
-  listening: AbortController,
-) {
-  if (view === "profile") {
-    placeClimber(el, climb, true, raf);
-    // the climber's walk and the rocket's launch
-    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
-  }
-  if (prefersReducedMotion()) return undefined;
-  el.classList.remove("play");
-  void el.offsetWidth;
-  el.classList.add("play");
-  if (view === "how") {
-    startIntro("how");
-    return undefined;
-  }
-  if (!startIntro("jobs")) return undefined;
-  const badge = el.querySelector(".art-main .hbadge");
-  const ended = setTimeout(() => endJobsIntro(ended, listening, viewNow), 3200); // in case the badge's pop never ends
-  badge?.addEventListener(
-    "animationend",
-    (event) => {
-      if ((event as AnimationEvent).animationName === "pop") endJobsIntro(ended, listening, viewNow);
-    },
-    { signal: listening.signal },
-  );
-  return ended;
-}
-
-function endJobsIntro(ended: ReturnType<typeof setTimeout>, listening: AbortController, viewNow: { current: View }) {
-  clearTimeout(ended);
-  listening.abort();
-  endIntro("jobs", () => viewNow.current);
-}
-
-// Runs once the tab is visible: at once (later false), or when it's next shown, unless the returned controller aborts.
-function whenShown(run: (later: boolean) => void): AbortController | undefined {
-  if (document.visibilityState !== "hidden") {
-    run(false);
-    return undefined;
-  }
-  const listening = new AbortController();
-  document.addEventListener(
-    "visibilitychange",
-    () => {
-      if (document.visibilityState === "hidden") return;
-      listening.abort();
-      run(true);
-    },
-    { signal: listening.signal },
-  );
-  return listening;
-}
-
-async function followSession(
-  sessionWatch: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
-  setSession: (session: Session | null) => void,
-  setAuthReady: (ready: boolean) => void,
-  setAccountError: (error: string) => void,
-) {
-  if (sessionWatch.started) return;
-  sessionWatch.started = true;
-  try {
-    const supabase = await loadSupabase();
-    if (sessionWatch.stopped) return;
-    sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
-    // Back from Google, this waits for the client to exchange the code for a session.
-    const { data: stored, error } = await supabase.auth.getSession();
-    if (sessionWatch.stopped) return;
-    if (error && hasStoredSession()) throw error;
-    setSession(stored.session);
-    setAuthReady(true);
-  } catch {
-    sessionWatch.started = false;
-    if (!sessionWatch.stopped) setAccountError("We couldn’t reach ApplyAhead. Check your connection and try again.");
-  }
-}
-
-function preloadPages() {
-  Object.values(pageLoaders).forEach((load) => void load());
-}
-
-function countField(t: Tab): keyof MatchCounts {
-  return t === "clicked" ? "applied" : t;
-}
-
-function nextVersion(versions: Map<string, number>, jobId: string) {
-  const version = (versions.get(jobId) ?? 0) + 1;
-  versions.set(jobId, version);
-  return version;
-}
 
 interface JobList {
   items: (Job | Match)[];
@@ -257,66 +130,11 @@ const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: null, load
 
 type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
 
-async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
-  // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
-  // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
-  const params = new URLSearchParams();
-  if (words) params.set("q", words);
-  if (cursor) params.set("cursor", cursor);
-  // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
-  for (const code of listFilters.where ?? []) params.append("state", code);
-  for (const mode of listFilters.mode ?? []) params.append("mode", mode);
-  for (const type of listFilters.type ?? []) params.append("type", type);
-  // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
-  if (auth && t === "more") {
-    // Every other open job, newest first, unscored.
-    const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
-    return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
-  } else if (auth) {
-    // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
-    const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
-    const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
-    const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-    return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
-  } else {
-    // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
-    const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
-    const feed = t === "more" ? await load : await load.catch(() => null);
-    const clicks = readClicks();
-    const applied = new Set(clicks.map(({ job }) => job.jobId));
-    const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
-    return {
-      items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
-      clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
-      nextCursor: t === "more" ? feed!.nextCursor : null,
-      total: feed?.total,
-    };
-  }
-}
-
-// The search rule the server uses too: every word typed is in the title or the company.
-function matchesSearch(job: Job, query: string): boolean {
-  const text = `${job.title} ${job.company ?? ""}`;
-  const words = query
-    .slice(0, 300)
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}+#.&'-]+/u)
-    .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
-    .filter(Boolean);
-  return [...new Set(words)]
-    .slice(0, 8)
-    .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
-}
-
 type SaveResult = { ok: true } | { ok: false; error: string };
 
-// "Opened Acme’s job page": where Apply went, without naming any job site.
-function openedText(job: Job): string {
-  const company = job.company?.trim();
-  return company ? `Opened ${company}’s job page` : "Opened the job’s page";
-}
+type KeptDraft = { userId: string | null; draft: Draft; reviewing: boolean };
 
-const isoNow = () => new Date().toISOString();
+type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
 
 const SEEN_KEY = "applyahead.seen";
 const NEEDS_PROFILE_KEY = "applyahead:needsProfile";
@@ -325,16 +143,11 @@ const JOBS_VIEW_KEY = "applyahead:jobsView";
 const DRAFT_KEY = "applyahead:draft";
 const UPLOAD_KEY = "applyahead:upload";
 
-type KeptDraft = { userId: string | null; draft: Draft; reviewing: boolean };
-
-function keptDraft(userId: string | null): KeptDraft | null {
-  const kept = JSON.parse(readStored("session", DRAFT_KEY) ?? "null") as KeptDraft | null;
-  return kept?.userId === userId ? kept : null;
-}
-
-type JobsView = { ready: boolean; tab: Tab; words: string; filters: Filters };
-
 export default function App() {
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 1 · routing
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
   const [view, setView] = useState<View>(() => viewFromHash(window.location.hash));
   // The page being shown or on its way: a page swap renders a moment later (a view transition first captures the old
   // page), and a Back or a link in that moment must compare against where it's going, not where it was.
@@ -372,6 +185,10 @@ export default function App() {
       setView(next);
     });
   }, []);
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 2 · state
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(() => !mayBeSignedIn());
@@ -413,7 +230,9 @@ export default function App() {
   const userMetadata = session?.user.user_metadata;
   const name = (userMetadata?.full_name as string | undefined) ?? (userMetadata?.name as string | undefined) ?? "";
 
-  // --- the header's account menu
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 3 · header menu
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // "Profile ▾" when signed out, the initials when signed in. Escape closes it and returns focus; Tab or a click
   // elsewhere closes it.
@@ -461,10 +280,12 @@ export default function App() {
     setNeedsProfile(needs);
   }, []);
 
-  // --- the hero art
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 4 · hero art
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Each page's art plays its intro on every visit, once the tab is visible; the first visit in a session also gets the
-  // cinematic intro (lib/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
+  // cinematic intro (info/helpers/cinematicIntro). Why you’re ahead ends its intro itself, once its pipeline's last badge pops.
   const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // where the climber walks to on the profile pages
   const hero = useRef<HTMLElement>(null);
   const climbFrame = useRef(0);
@@ -520,7 +341,9 @@ export default function App() {
 
   useEffect(() => () => cancelAnimationFrame(climbFrame.current), []);
 
-  // --- the dialog box
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 5 · modal focus
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Focus moves into it as it opens, and again when it changes to another dialog.
   const dialogBox = useRef<HTMLDivElement>(null);
@@ -528,6 +351,10 @@ export default function App() {
     const root = dialogBox.current;
     if (root) (root.querySelector<HTMLElement>("[data-autofocus]") ?? root).focus({ preventScroll: true });
   }, [dialog?.kind]);
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 6 · session
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // The signed-in session, if any. A visitor with nothing stored is known to be signed out at once, without loading the
   // Supabase client; it loads when a session may exist, or when one appears from signing in on another tab.
@@ -550,6 +377,10 @@ export default function App() {
     };
   }, []);
 
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 7 · toasts
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
   // One toast at a time: it rises in, and fades out before it goes.
   const hideToast = useCallback(() => {
     clearTimeout(toastTimer.current);
@@ -570,6 +401,10 @@ export default function App() {
   );
   // Signed in with a confirmed profile: the cards offer Tailor.
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 8 · stats, preload, page title
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   useEffect(() => {
     request<Stats>("/stats").then(setStats, () => setStats(null));
@@ -592,6 +427,10 @@ export default function App() {
     }[view];
     document.title = `${page} · ApplyAhead`;
   }, [view, hasProfile, accountLoaded]);
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 9 · jobs tab, search, filters
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
@@ -620,7 +459,9 @@ export default function App() {
     [query, searchWords],
   );
 
-  // --- the job lists
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 10 · job lists
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Each tab's list is held. A new tab, filter or search, or coming back to Jobs, reads it from the server again.
   const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
@@ -724,6 +565,10 @@ export default function App() {
     if (to !== undefined && Math.max(from, to) > tabsTop) window.scrollTo(0, to);
   }, []);
 
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 11 · matches loading
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
   // Whether the user's matches are being prepared, asked apart from the lists, so a new tab, filter or search doesn't
   // touch it. It's kept as the user they're being prepared for, so another's isn't shown.
   const [matchesLoadingFor, setMatchesLoadingFor] = useState<string | null>(null);
@@ -767,6 +612,10 @@ export default function App() {
       clearTimeout(timer);
     };
   }, [accountLoaded, onJobs, countShown, readyToken, userId, matchesLoadingAsk, loadList]);
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 12 · tab counts, moving jobs
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Until the counts for a new tab, filters or words are in, the tabs keep the last ones.
   const lastCounts = useRef<Record<Tab, number> | null>(null);
@@ -834,7 +683,9 @@ export default function App() {
     setMatchCounts((c) => c && { ...c, [countField(from)]: Math.max(0, c[countField(from)] - 1), [countField(to)]: c[countField(to)] + 1 });
   }, []);
 
-  // --- Apply and Move back
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 13 · apply, move back
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Every move shows at once; its request runs behind it, one job's requests in order. When one fails and nothing has
   // moved the job since, the job goes back where it was and the toast says why.
@@ -966,6 +817,10 @@ export default function App() {
     [tab, leaving, saveApplied, moveJob, showToast, rollBack],
   );
 
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 14 · account: load, sign out, refresh
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
   const resetSignedOut = useCallback(() => {
     uploadRun.current++;
     profileSaves.current++;
@@ -1087,7 +942,9 @@ export default function App() {
     return () => listening.abort();
   }, [refreshProfile]);
 
-  // --- dialogs
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 15 · modal open, close
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const openDialog = useCallback((next: Dialog) => {
     setDialogClosing(false);
@@ -1113,7 +970,9 @@ export default function App() {
     (dialogOpener.current as HTMLElement | null)?.focus?.({ preventScroll: true });
   }, []);
 
-  // --- resume upload
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 16 · resume upload
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
@@ -1198,7 +1057,9 @@ export default function App() {
     [dialog?.kind, session, showToast, openDialog, startUpload],
   );
 
-  // --- confirming and saving the profile
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 17 · save profile
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Once the profile is saved and its matches queued to be prepared, Jobs opens on Yours and every list loads again, saying
   // the matches are being prepared. If the save fails, the profile page stays with the draft to save again.
@@ -1264,7 +1125,9 @@ export default function App() {
     [token, userId, draft, openDialog, go, loadList, showToast, keepNeedsProfile, takeProfile],
   );
 
-  // --- signing in with Google, then carrying on with what the visitor was doing
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 18 · sign in with Google
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // Signing in in another tab reaches this tab as a session change.
   useEffect(() => {
@@ -1372,7 +1235,9 @@ export default function App() {
     return () => listening.abort();
   }, [updateSignIn]);
 
-  // --- the list shown
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 19 · infinite scroll
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // While the user's matches are being prepared, Yours keeps the rows it has until it has loaded again, so the list never
   // blinks back to the skeleton.
@@ -1393,7 +1258,9 @@ export default function App() {
     return () => observer.disconnect();
   }, [canLoadMore, view, list.nextCursor, loadList]);
 
-  // --- which of the top jobs in Yours the user looks at, for retraining the match model (no change on screen)
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 20 · seen jobs tracking
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // A card at least half on screen for 800ms counts as seen, once a session. Nothing here touches the cards or waits on
   // the network, so the list never notices; a batch that fails to send is dropped.
@@ -1478,7 +1345,9 @@ export default function App() {
     };
   }, [readyToken, watchingSeen, topIds, seenJobIds]);
 
-  // --- the profile bars
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 21 · profile save bar
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const setDraft = useCallback((patch: Partial<Draft>) => {
     setDraftState((d) => ({ ...d, ...patch }));
@@ -1488,6 +1357,10 @@ export default function App() {
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
   const reviewBar = view === "profile" && reviewing && !!session && !dialog;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !dialog;
+
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 22 · menu items
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const menuItems = signedIn
     ? [
@@ -1526,8 +1399,13 @@ export default function App() {
     onClick: () => setMenuOpen((was) => !was),
   };
 
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+  // 23 · render
+  // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
   return (
     <>
+      {/* ── header ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <button
         type="button"
         className="skip"
@@ -1616,6 +1494,7 @@ export default function App() {
           </div>
         </div>
       </header>
+      {/* ── hero art, page ────────────────────────────────────────────────────────────────────────────────────── */}
       <main>
         <section
           ref={hero}
@@ -1714,6 +1593,7 @@ export default function App() {
           </Suspense>
         </div>
       </main>
+      {/* ── footer ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <footer className="footer">
         <nav aria-label="Legal">
           <a
@@ -1729,6 +1609,7 @@ export default function App() {
         </nav>
         <p>© 2026 ApplyAhead</p>
       </footer>
+      {/* ── profile save bar ──────────────────────────────────────────────────────────────────────────────────── */}
       {(reviewBar || saveBar) && (
         <div className="fbar-wrap" key={reviewBar ? "review" : "save"}>
           <div className="fbar" role="region" aria-label="Actions">
@@ -1776,11 +1657,13 @@ export default function App() {
           </div>
         </div>
       )}
+      {/* ── toast ─────────────────────────────────────────────────────────────────────────────────────────────── */}
       {toast && (
         <div className={`toast${toast.leaving ? " out" : ""}`} role="status" aria-live="polite">
           <span>{toast.text}</span>
         </div>
       )}
+      {/* ── modal ─────────────────────────────────────────────────────────────────────────────────────────────── */}
       {/* The scrim fades and the panel scales in from .96; it closes faster than it opens. Tab stays inside it. Esc and the
           scrim close it (a dialog draws its own close button); the parsing dialog can't be closed. */}
       {dialog && (
@@ -1843,48 +1726,132 @@ export default function App() {
   );
 }
 
-function PageNotLoaded() {
-  return (
-    <section className="profile">
-      <div className="card">
-        <div className="notice">
-          <h1 className="title title-sm">We couldn’t load this page</h1>
-          <p role="alert">Check your connection and try again.</p>
-          <button type="button" className="ghost" onClick={() => window.location.reload()}>
-            Try again
-          </button>
-        </div>
-      </div>
-    </section>
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: page switching
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+// Swaps the page with the View Transitions API: the new page dissolves in over the old one and settles (the timings
+// are in app.css). Without the API, the new page fades in and rises 8px instead.
+function swapPage(update: () => void, top = 0) {
+  if (prefersReducedMotion()) {
+    showSwapped(update, top);
+    return;
+  }
+  const doc = document as Document & {
+    startViewTransition?: (cb: () => void) => { finished: Promise<void>; ready: Promise<void> };
+  };
+  if (doc.startViewTransition) {
+    const transition = doc.startViewTransition(() => showSwapped(update, top));
+    // A page swap started while another animates skips the first, whose promises then reject: not an error.
+    transition.ready.catch(() => {});
+    transition.finished.catch(() => {});
+    return;
+  }
+  showSwapped(update, top);
+  document.getElementById("view")?.animate(
+    [
+      { opacity: 0, transform: "translateY(8px)" },
+      { opacity: 1, transform: "none" },
+    ],
+    {
+      duration: 260,
+      delay: 60,
+      fill: "backwards",
+      easing: "cubic-bezier(.2,.8,.2,1)",
+    },
   );
 }
 
-async function signOutHere() {
-  await (await loadSupabase()).auth.signOut({ scope: "local" });
+function showSwapped(update: () => void, top: number) {
+  flushSync(update);
+  window.scrollTo(0, top);
 }
 
-// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
-// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
-function nudgeUpload() {
-  setTimeout(() => {
-    const button = document.querySelector<HTMLElement>(".welcome .upl");
-    if (!button) return;
-    const box = button.getBoundingClientRect();
-    if (box.top < 80 || box.bottom > window.innerHeight - 24)
-      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
-    button.querySelector("input")?.focus({ preventScroll: true });
-    document.documentElement.classList.add("nudge-upload");
-    const listening = new AbortController();
-    document.addEventListener(
-      "change",
-      (event) => {
-        if (!(event.target as Element).closest?.(".upl")) return;
-        document.documentElement.classList.remove("nudge-upload");
-        listening.abort();
-      },
-      { capture: true, signal: listening.signal },
-    );
-  }, 700);
+function preloadPages() {
+  Object.values(pageLoaders).forEach((load) => void load());
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: hero art
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+const CLIMB_FROM = 0.04;
+
+function placeClimber(root: HTMLElement, target: number, animate: boolean, raf: { current: number }) {
+  const path = root.querySelector<SVGPathElement>("#ptrail");
+  const climber = root.querySelector<SVGGElement>("#pclimber");
+  if (!path || !climber) return;
+  const length = path.getTotalLength();
+  cancelAnimationFrame(raf.current);
+  if (!animate || prefersReducedMotion()) {
+    standClimber(path, climber, length, target);
+    return;
+  }
+  const start = performance.now();
+  standClimber(path, climber, length, CLIMB_FROM);
+  raf.current = requestAnimationFrame((now) => climbStep(path, climber, length, target, start, raf, now));
+}
+
+function standClimber(path: SVGPathElement, climber: SVGGElement, length: number, k: number) {
+  const p = path.getPointAtLength(length * k);
+  const q = path.getPointAtLength(Math.min(length, length * k + 3));
+  const facing = q.x >= p.x ? 1 : -1;
+  climber.setAttribute("transform", `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) scale(${1.7 * facing} 1.7)`);
+}
+
+function climbStep(
+  path: SVGPathElement,
+  climber: SVGGElement,
+  length: number,
+  target: number,
+  start: number,
+  raf: { current: number },
+  now: number,
+) {
+  const k = Math.min(1, (now - start) / 1500);
+  const eased = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+  standClimber(path, climber, length, CLIMB_FROM + (target - CLIMB_FROM) * eased);
+  if (k < 1) raf.current = requestAnimationFrame((next) => climbStep(path, climber, length, target, start, raf, next));
+}
+
+function playHero(
+  el: HTMLElement,
+  view: View,
+  climb: number,
+  raf: { current: number },
+  viewNow: { current: View },
+  listening: AbortController,
+) {
+  if (view === "profile") {
+    placeClimber(el, climb, true, raf);
+    // the climber's walk and the rocket's launch
+    return startIntro("profile") ? setTimeout(() => endIntro("profile", () => viewNow.current), 1700) : undefined;
+  }
+  if (prefersReducedMotion()) return undefined;
+  el.classList.remove("play");
+  void el.offsetWidth;
+  el.classList.add("play");
+  if (view === "how") {
+    startIntro("how");
+    return undefined;
+  }
+  if (!startIntro("jobs")) return undefined;
+  const badge = el.querySelector(".art-main .hbadge");
+  const ended = setTimeout(() => endJobsIntro(ended, listening, viewNow), 3200); // in case the badge's pop never ends
+  badge?.addEventListener(
+    "animationend",
+    (event) => {
+      if ((event as AnimationEvent).animationName === "pop") endJobsIntro(ended, listening, viewNow);
+    },
+    { signal: listening.signal },
+  );
+  return ended;
+}
+
+function endJobsIntro(ended: ReturnType<typeof setTimeout>, listening: AbortController, viewNow: { current: View }) {
+  clearTimeout(ended);
+  listening.abort();
+  endIntro("jobs", () => viewNow.current);
 }
 
 function rippleOnPress(event: PointerEvent) {
@@ -1919,4 +1886,178 @@ function settleArt(event: PointerEvent) {
   const art = event.currentTarget as HTMLElement;
   art.style.setProperty("--px", "0px");
   art.style.setProperty("--py", "0px");
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: header menu
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+function menuEntries(menu: HTMLDivElement | null) {
+  return [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+}
+
+function focusEntry(event: KeyboardEvent, all: HTMLElement[], to: number) {
+  event.preventDefault();
+  all[(to + all.length) % all.length]?.focus();
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: session
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+async function followSession(
+  sessionWatch: { started: boolean; stopped: boolean; subscription: { unsubscribe: () => void } | null },
+  setSession: (session: Session | null) => void,
+  setAuthReady: (ready: boolean) => void,
+  setAccountError: (error: string) => void,
+) {
+  if (sessionWatch.started) return;
+  sessionWatch.started = true;
+  try {
+    const supabase = await loadSupabase();
+    if (sessionWatch.stopped) return;
+    sessionWatch.subscription = supabase.auth.onAuthStateChange((_event, next) => setSession(next)).data.subscription;
+    // Back from Google, this waits for the client to exchange the code for a session.
+    const { data: stored, error } = await supabase.auth.getSession();
+    if (sessionWatch.stopped) return;
+    if (error && hasStoredSession()) throw error;
+    setSession(stored.session);
+    setAuthReady(true);
+  } catch {
+    sessionWatch.started = false;
+    if (!sessionWatch.stopped) setAccountError("We couldn’t reach ApplyAhead. Check your connection and try again.");
+  }
+}
+
+async function signOutHere() {
+  await (await loadSupabase()).auth.signOut({ scope: "local" });
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: job lists
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
+  // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
+  // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
+  const params = new URLSearchParams();
+  if (words) params.set("q", words);
+  if (cursor) params.set("cursor", cursor);
+  // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
+  for (const code of listFilters.where ?? []) params.append("state", code);
+  for (const mode of listFilters.mode ?? []) params.append("mode", mode);
+  for (const type of listFilters.type ?? []) params.append("type", type);
+  // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
+  if (auth && t === "more") {
+    // Every other open job, newest first, unscored.
+    const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
+    return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
+  } else if (auth) {
+    // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
+    const tabPath = t === "clicked" ? "/jobs/applied" : "/jobs/yours";
+    const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
+    const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
+    return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
+  } else {
+    // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
+    const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
+    const feed = t === "more" ? await load : await load.catch(() => null);
+    const clicks = readClicks();
+    const applied = new Set(clicks.map(({ job }) => job.jobId));
+    const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
+    return {
+      items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
+      clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
+      nextCursor: t === "more" ? feed!.nextCursor : null,
+      total: feed?.total,
+    };
+  }
+}
+
+// The search rule the server uses too: every word typed is in the title or the company.
+function matchesSearch(job: Job, query: string): boolean {
+  const text = `${job.title} ${job.company ?? ""}`;
+  const words = query
+    .slice(0, 300)
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}+#.&'-]+/u)
+    .map((word) => word.replace(/^[.'-]+|[.'-]+$/g, ""))
+    .filter(Boolean);
+  return [...new Set(words)]
+    .slice(0, 8)
+    .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
+}
+
+function countField(t: Tab): keyof MatchCounts {
+  return t === "clicked" ? "applied" : t;
+}
+
+function nextVersion(versions: Map<string, number>, jobId: string) {
+  const version = (versions.get(jobId) ?? 0) + 1;
+  versions.set(jobId, version);
+  return version;
+}
+
+// "Opened Acme’s job page": where Apply went, without naming any job site.
+function openedText(job: Job): string {
+  const company = job.company?.trim();
+  return company ? `Opened ${company}’s job page` : "Opened the job’s page";
+}
+
+const isoNow = () => new Date().toISOString();
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: profile
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+function keptDraft(userId: string | null): KeptDraft | null {
+  const kept = JSON.parse(readStored("session", DRAFT_KEY) ?? "null") as KeptDraft | null;
+  return kept?.userId === userId ? kept : null;
+}
+
+// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
+// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
+function nudgeUpload() {
+  setTimeout(() => {
+    const button = document.querySelector<HTMLElement>(".welcome .upl");
+    if (!button) return;
+    const box = button.getBoundingClientRect();
+    if (box.top < 80 || box.bottom > window.innerHeight - 24)
+      button.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "center" });
+    button.querySelector("input")?.focus({ preventScroll: true });
+    document.documentElement.classList.add("nudge-upload");
+    const listening = new AbortController();
+    document.addEventListener(
+      "change",
+      (event) => {
+        if (!(event.target as Element).closest?.(".upl")) return;
+        document.documentElement.classList.remove("nudge-upload");
+        listening.abort();
+      },
+      { capture: true, signal: listening.signal },
+    );
+  }, 700);
+}
+
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+// helpers: tab visibility
+// ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+
+// Runs once the tab is visible: at once (later false), or when it's next shown, unless the returned controller aborts.
+function whenShown(run: (later: boolean) => void): AbortController | undefined {
+  if (document.visibilityState !== "hidden") {
+    run(false);
+    return undefined;
+  }
+  const listening = new AbortController();
+  document.addEventListener(
+    "visibilitychange",
+    () => {
+      if (document.visibilityState === "hidden") return;
+      listening.abort();
+      run(true);
+    },
+    { signal: listening.signal },
+  );
+  return listening;
 }
