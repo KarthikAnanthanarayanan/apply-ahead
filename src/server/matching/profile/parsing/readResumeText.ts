@@ -55,7 +55,7 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
 
   // creates new child process (seperate server just running JUST this file)
   const reader = fork(fileURLToPath(import.meta.url), [READER], {
-    execArgv: [...process.execArgv, `--max-old-space-size=${HEAP_MB}`],
+    execArgv: [`--max-old-space-size=${HEAP_MB}`],
     serialization: "advanced",
     stdio: ["ignore", "ignore", "ignore", "ipc"],
   });

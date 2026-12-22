@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
 import { describe, it, mock } from "node:test";
 import { constants, deflateRawSync, deflateSync } from "node:zlib";
 import { detectFormat, readResumeText } from "../readResumeText.js";
@@ -80,6 +82,18 @@ describe("readResumeText", () => {
   it("reads a PDF's and a .docx's text", async () => {
     assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
     assert.equal(await readResumeText(docx("Registered nurse"), DOCX), "Registered nurse");
+  });
+
+  it("starts its reader without this process's TypeScript loader, which takes 400 MB a reader", async () => {
+    const fork = mock.method(childProcess, "fork");
+    syncBuiltinESMExports();
+    try {
+      await readResumeText(NURSE, PDF);
+      assert.deepEqual((fork.mock.calls[0]!.arguments[2] as { execArgv: string[] }).execArgv, ["--max-old-space-size=256"]);
+    } finally {
+      mock.restoreAll();
+      syncBuiltinESMExports();
+    }
   });
 
   it("fails a zip bomb on its own when it runs out of memory, and reads the next file", async () => {
