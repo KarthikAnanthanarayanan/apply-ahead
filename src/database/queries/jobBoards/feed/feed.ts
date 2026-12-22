@@ -4,10 +4,10 @@ import type { EmploymentType, WorkMode } from "../../../../server/jobBoards/inge
 
 // The search bar and filter chips, each null when off.
 export interface JobFilters {
-  words: string[] | null; // word-start regular expressions a job's title or company must all match: ["(^|\\W)react"]
-  states: (typeof STATE_NAMES)[keyof typeof STATE_NAMES][] | null; // full names: ["New South Wales", "Victoria"]
-  modes: WorkMode[] | null; // work modes: ["remote", "hybrid"]
-  types: EmploymentType[] | null; // employment types: ["internship", "graduate"]
+  words?: string[]; // word-start regular expressions a job's title or company must all match: ["(^|\\W)react"]
+  states?: (typeof STATE_NAMES)[keyof typeof STATE_NAMES][]; // full names: ["New South Wales", "Victoria"]
+  modes?: WorkMode[]; // work modes: ["remote", "hybrid"]
+  types?: EmploymentType[]; // employment types: ["internship", "graduate"]
 }
 
 export interface FeedRow {
@@ -50,7 +50,16 @@ export async function loadFeedRows(
        and ($7::uuid is null or (j.posted_at, j.id) < ($6::timestamptz, $7))
      order by j.posted_at desc, j.id desc
      limit $8`,
-    [filters.words, filters.states, filters.modes, filters.types, userId, after?.[0] ?? null, after?.[1] ?? null, limit],
+    [
+      filters.words ?? null,
+      filters.states ?? null,
+      filters.modes ?? null,
+      filters.types ?? null,
+      userId,
+      after?.[0] ?? null,
+      after?.[1] ?? null,
+      limit,
+    ],
   );
   return rows;
 }
@@ -59,7 +68,7 @@ export async function loadFeedRows(
 export async function countFeed(filters: JobFilters): Promise<number> {
   const { rows } = await databasePool().query<{ n: number }>(
     `select count(*)::int as n from jobs j where ${PASSES_FILTERS} and j.apply_url is distinct from ''`,
-    [filters.words, filters.states, filters.modes, filters.types],
+    [filters.words ?? null, filters.states ?? null, filters.modes ?? null, filters.types ?? null],
   );
   return rows[0]!.n;
 }

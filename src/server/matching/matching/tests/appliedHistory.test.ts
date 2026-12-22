@@ -14,7 +14,7 @@ const { DATABASE_URL } = process.env;
 
 // A user's Yours and Applied counts.
 async function views(id: string) {
-  const { yours, applied } = await countMatchViews(id, { words: null, states: null, modes: null, types: null });
+  const { yours, applied } = await countMatchViews(id, {});
   return { yours, applied };
 }
 
@@ -90,7 +90,7 @@ describe("applied history", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
          select $1, n, $2, 'https://example.com' from unnest('{1,2,3}'::text[]) n returning id`,
         [companyId, board],
       );
-      const filters = { words: [board], states: null, modes: null, types: null };
+      const filters = { words: [board] };
       await setApplied(other, added.rows[0]!.id);
       assert.deepEqual(await countMatchViews(other, filters), { yours: 0, more: 2, applied: 1 });
 

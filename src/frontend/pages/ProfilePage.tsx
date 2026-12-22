@@ -41,9 +41,9 @@ export function ProfilePage({
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   const [editingRole, setEditingRole] = useState<number | null>(null);
-  const roles = draft.experience;
+  const roles = draft.experience ?? [];
   const [editingProject, setEditingProject] = useState<number | null>(null);
-  const projects = draft.projects;
+  const projects = draft.projects ?? [];
   return (
     <section className="profile" aria-labelledby="pr-h">
       <div className="card phead">
@@ -73,7 +73,7 @@ export function ProfilePage({
                   className="input"
                   id={`c-${field}`}
                   placeholder={CONTACT_LABELS[field]}
-                  value={draft.contact[field]}
+                  value={draft.contact?.[field] ?? ""}
                   onChange={(e) => setDraft({ contact: { ...draft.contact, [field]: e.target.value } })}
                 />
               </Fragment>
@@ -105,7 +105,7 @@ export function ProfilePage({
                           className={key === "dates" ? "select" : "input"}
                           id={`e${i}${id}`}
                           placeholder={placeholder}
-                          value={role[key]}
+                          value={role[key] ?? ""}
                           onChange={(e) => changeRole(roles, setDraft, i, { [key]: e.target.value })}
                         />
                       </Fragment>
@@ -119,7 +119,7 @@ export function ProfilePage({
                     id={`e${i}p`}
                     rows={4}
                     placeholder="What you did, one per line"
-                    value={role.points.join("\n")}
+                    value={(role.points ?? []).join("\n")}
                     onChange={(e) => changeRole(roles, setDraft, i, { points: e.target.value.split("\n") })}
                   />
                   <DoneRow
@@ -132,7 +132,7 @@ export function ProfilePage({
                   <button type="button" className="rowbtn" aria-label={`Edit ${role.title || "role"}`} onClick={() => setEditingRole(i)}>
                     <span>
                       <strong>{role.title || "Untitled role"}</strong>
-                      {role.company.trim() && <span className="muted"> · {role.company}</span>}
+                      {role.company?.trim() && <span className="muted"> · {role.company}</span>}
                     </span>
                     <span className="when">{role.dates}</span>
                   </button>
@@ -145,7 +145,7 @@ export function ProfilePage({
             className="addlink"
             aria-label="Add experience"
             onClick={() => {
-              setDraft({ experience: [...roles, { title: "", company: "", dates: "", points: [] }] });
+              setDraft({ experience: [...roles, {}] });
               setEditingRole(roles.length);
               focusSoon(`e${roles.length}t`);
             }}
@@ -157,7 +157,7 @@ export function ProfilePage({
           <ol className="items">
             {projects.map((project, i) => {
               // A project is kept as "Title: description", as a resume's projects are read; the two are edited apart.
-              const [title, body] = projectParts(project.desc);
+              const [title, body] = projectParts(project.desc ?? "");
               return editingProject === i ? (
                 <li key={i} className="item">
                   <div className="where">
@@ -213,7 +213,7 @@ export function ProfilePage({
             className="addlink"
             aria-label="Add project"
             onClick={() => {
-              setDraft({ projects: [...projects, { name: "", desc: "", tools: [] }] });
+              setDraft({ projects: [...projects, {}] });
               setEditingProject(projects.length);
               focusSoon(`p${projects.length}`);
             }}
@@ -230,7 +230,7 @@ export function ProfilePage({
             id="p-ach"
             rows={3}
             placeholder="Awards, scholarships and leadership, one per line"
-            value={draft.achievements.join("\n")}
+            value={(draft.achievements ?? []).join("\n")}
             onChange={(e) => setDraft({ achievements: e.target.value.split("\n") })}
           />
         </Section>
@@ -243,7 +243,7 @@ export function ProfilePage({
             id="p-cert"
             rows={3}
             placeholder="Certifications, one per line, e.g. AWS Certified Solutions Architect – Associate, 2025"
-            value={draft.certifications.join("\n")}
+            value={(draft.certifications ?? []).join("\n")}
             onChange={(e) => setDraft({ certifications: e.target.value.split("\n") })}
           />
         </Section>
@@ -264,7 +264,7 @@ function removeItem(
   setEditing: (i: number | null) => void,
   i: number,
 ) {
-  setDraft({ [key]: draft[key].filter((_, j) => j !== i) });
+  setDraft({ [key]: (draft[key] ?? []).filter((_, j) => j !== i) });
   setEditing(null);
 }
 
@@ -274,10 +274,16 @@ function projectParts(desc: string): [string, string] {
   return titled ? [titled[1]!, titled[2] ?? ""] : ["", desc];
 }
 
-function changeProject(projects: Draft["projects"], setDraft: (patch: Partial<Draft>) => void, i: number, title: string, body: string) {
+function changeProject(
+  projects: NonNullable<Draft["projects"]>,
+  setDraft: (patch: Partial<Draft>) => void,
+  i: number,
+  title: string,
+  body: string,
+) {
   const tidyTitle = title.replace(/:/g, " ").trimStart(); // a colon would end the title early
   const desc = `${tidyTitle}: ${body}`;
-  const named = title !== projectParts(projects[i]!.desc)[0];
+  const named = title !== projectParts(projects[i]!.desc ?? "")[0];
   setDraft({ projects: projects.map((p, j) => (j === i ? { ...p, desc, name: named ? tidyTitle.trim() : p.name } : p)) });
 }
 

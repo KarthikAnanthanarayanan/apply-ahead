@@ -11,11 +11,10 @@ import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignO
 import { callbackProblem } from "./features/auth/signIn";
 import { SignInDialog } from "./project/features/auth/SignInDialog";
 import { type PendingWork, saveSignInReturn, takeSignInReturn } from "./features/auth/signInReturn";
-import { NO_FILTERS, passesFilters, type Filters } from "./features/jobs/filters";
+import { passesFilters, type Filters } from "./features/jobs/filters";
 import { canAnimate, cardOf, closeUp, flyFromTab, flyToTab } from "./project/features/jobs/flyToTab";
 import { tailoredJobs } from "./features/jobs/TailorDialog";
 import {
-  blankDraft,
   draftChanged,
   draftFromProfile,
   draftFromResume,
@@ -257,9 +256,9 @@ async function readPage(t: Tab, auth: string | null, words: string, listFilters:
   if (words) params.set("q", words);
   if (cursor) params.set("cursor", cursor);
   // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
-  for (const code of listFilters.where) params.append("state", code);
-  for (const mode of listFilters.mode) params.append("mode", mode);
-  for (const type of listFilters.type) params.append("type", type);
+  for (const code of listFilters.where ?? []) params.append("state", code);
+  for (const mode of listFilters.mode ?? []) params.append("mode", mode);
+  for (const type of listFilters.type ?? []) params.append("type", type);
   // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
   if (auth && t === "more") {
     // Every other open job, newest first, unscored.
@@ -375,8 +374,8 @@ export default function App() {
   const [savedProfile, setSavedProfile] = useState<SavedProfile | null>(null);
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
-  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? blankDraft);
-  const [savedDraft, setSavedDraft] = useState<Draft>(blankDraft); // the saved profile, to tell what's changed
+  const [draft, setDraftState] = useState<Draft>(() => keptDraft(null)?.draft ?? {});
+  const [savedDraft, setSavedDraft] = useState<Draft>({}); // the saved profile, to tell what's changed
   const [formError, setFormError] = useState("");
   const [needsProfile, setNeedsProfile] = useState(() => readStored("session", NEEDS_PROFILE_KEY) !== null); // they tried to log in with no profile: Create profile says to make one
   const [dialog, setDialog] = useState<Dialog | null>(null);
@@ -387,7 +386,7 @@ export default function App() {
   const [tabFor, setTabFor] = useState<boolean | null>(null);
   const [query, setQueryText] = useState(keptView?.words ?? "");
   const [searchWords, setSearchWords] = useState(keptView?.words ?? ""); // the keywords the lists are filtered by: the box's, once Enter is pressed
-  const [filters, setFilters] = useState<Filters>(keptView?.filters ?? NO_FILTERS);
+  const [filters, setFilters] = useState<Filters>(keptView?.filters ?? {});
   const [stats, setStats] = useState<Stats | null>(null);
   const [restores, setRestores] = useState(0); // drafts put back after signing in: the profile page starts afresh with each
 
@@ -969,11 +968,11 @@ export default function App() {
     setSavedProfile(null);
     setResume(null);
     setReviewing(false);
-    setDraftState(blankDraft);
-    setSavedDraft(blankDraft);
+    setDraftState({});
+    setSavedDraft({});
     setQueryText("");
     setSearchWords("");
-    setFilters(NO_FILTERS);
+    setFilters({});
     keepNeedsProfile(false);
   }, [keepNeedsProfile]);
 
@@ -1199,11 +1198,11 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const submitProfile = useCallback(
     async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: Draft = draft) => {
-      const problem = toSave.roles.length === 0 ? "Add at least one role first" : draftProblem(toSave);
+      const problem = !toSave.roles?.length ? "Add at least one role first" : draftProblem(toSave);
       if (problem) {
         if (kind === "create") {
           setFormError(problem);
-          if (toSave.roles.length === 0) document.getElementById("b-role")?.focus();
+          if (!toSave.roles?.length) document.getElementById("b-role")?.focus();
         } else showToast(problem);
         return;
       }

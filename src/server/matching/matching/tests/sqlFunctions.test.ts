@@ -18,14 +18,13 @@ const bob = randomUUID();
 const title = `test title ${alice}`;
 const jobs: Record<string, string> = {};
 let company: string;
-const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
 
-const list = (userId: string, limit: number, after: [number, string] | null = null) => loadYoursRows(NO_FILTERS, limit, after, userId);
+const list = (userId: string, limit: number, after: [number, string] | null = null) => loadYoursRows({}, limit, after, userId);
 // Alice's two jobs scoring 70, by job id, highest first.
 const tied = () => [jobs.remote!, jobs.unknown!].sort().reverse();
 
 // Alice's Applied, paged by date.
-const appliedView = (limit = 10, after: [string, string] | null = null) => loadAppliedRows(NO_FILTERS, limit, after, alice);
+const appliedView = (limit = 10, after: [string, string] | null = null) => loadAppliedRows({}, limit, after, alice);
 
 // The job ids of Alice's matches in a view.
 async function viewIds(name: "yours" | "applied") {
@@ -34,7 +33,7 @@ async function viewIds(name: "yours" | "applied") {
 
 // The test's jobs in the feed, leaving out those graded for userId.
 async function feedIds(userId: string | null) {
-  return (await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${title}`] }, 100000, null, userId)).map((r) => r.job_id).sort();
+  return (await loadFeedRows({ words: [`(^|\\W)${title}`] }, 100000, null, userId)).map((r) => r.job_id).sort();
 }
 
 // Runs the match and feed queries against the database inside a transaction that is rolled back.
@@ -135,8 +134,8 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       assert.ok(!(await viewIds("yours")).includes(jobs.unknown!));
       assert.ok(!(await viewIds("applied")).includes(jobs.unknown!));
       const all = (await client.query<{ n: number }>("select count(*)::int as n from jobs")).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, NO_FILTERS), { yours: 2, more: all - 2, applied: 0 });
-      const more = await loadFeedRows(NO_FILTERS, 100000, null, alice);
+      assert.deepEqual(await countMatchViews(alice, {}), { yours: 2, more: all - 2, applied: 0 });
+      const more = await loadFeedRows({}, 100000, null, alice);
       assert.ok(
         more.some((row) => row.job_id === jobs.unknown),
         "its job is in More roles",
@@ -159,7 +158,7 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
           [alice],
         )
       ).rows[0]!.n;
-      assert.deepEqual(await countMatchViews(alice, NO_FILTERS), { yours: 2, more: others, applied: 1 });
+      assert.deepEqual(await countMatchViews(alice, {}), { yours: 2, more: others, applied: 1 });
     } finally {
       await client.query("rollback to savepoint bands");
     }

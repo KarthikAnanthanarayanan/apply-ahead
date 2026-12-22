@@ -3,7 +3,7 @@ import type { EmploymentType, Job, WorkMode } from "../api/jobs";
 import type { Match } from "../api/matches";
 import { ArrowIcon, FilterIcon, SearchIcon, StarIcon } from "../project/components/Icons";
 import { TypingHeadline } from "../project/features/jobs/TypingHeadline";
-import { filterCount, WORK_MODES, NO_FILTERS, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
+import { filterCount, WORK_MODES, STATE_CODES, EMPLOYMENT_TYPES, type Filters } from "../features/jobs/filters";
 import { headlineLines } from "../project/features/jobs/headline";
 import { JobCard } from "../features/jobs/JobCard";
 import { MatchingBanner } from "../project/features/jobs/MatchingBanner";
@@ -244,7 +244,7 @@ export function JobsPage(props: {
                   type="button"
                   className="ghost"
                   onClick={() => {
-                    filterBox.onFilters(NO_FILTERS);
+                    filterBox.onFilters({});
                     filterButton.current?.focus({ preventScroll: true });
                   }}
                 >
@@ -454,9 +454,9 @@ function SearchBox({
                     key={value}
                     type="button"
                     className="fchip"
-                    aria-pressed={(filters[group] as string[]).includes(value)}
+                    aria-pressed={((filters[group] ?? []) as string[]).includes(value)}
                     onClick={() => {
-                      const values = filters[group] as string[];
+                      const values = (filters[group] ?? []) as string[];
                       onFilters({ ...filters, [group]: values.includes(value) ? values.filter((v) => v !== value) : [...values, value] });
                     }}
                   >
@@ -476,7 +476,7 @@ function SearchBox({
               type="button"
               className="textbtn"
               onClick={() => {
-                onFilters(NO_FILTERS);
+                onFilters({});
                 box.button.current?.focus({ preventScroll: true });
               }}
             >

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { UploadIcon } from "../project/components/Icons";
-import { blankDraft, draftChanged, RESUME_ACCEPT, type Draft } from "../features/profile/draft";
+import { draftChanged, RESUME_ACCEPT, type Draft } from "../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../features/profile/fields";
 import { prefersReducedMotion } from "../project/lib/reducedMotion";
 
@@ -23,7 +23,7 @@ export function AddProfilePage({
   onFile: (event: ChangeEvent<HTMLInputElement>) => void;
   onCreate: () => void; // Create my profile from the basics
 }) {
-  const [open, setOpen] = useState(() => draftChanged(draft, blankDraft));
+  const [open, setOpen] = useState(() => draftChanged(draft, {}));
   const [closing, setClosing] = useState(false);
   const openedByHand = useRef(false);
   const basics = useRef<HTMLElement>(null);

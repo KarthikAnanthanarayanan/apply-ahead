@@ -21,7 +21,16 @@ export async function loadAppliedRows(
        and ($7::uuid is null or (m.applied_at, m.job_id) < ($6::timestamptz, $7))
      order by m.applied_at desc, m.job_id desc
      limit $8`,
-    [filters.words, filters.states, filters.modes, filters.types, userId, after?.[0] ?? null, after?.[1] ?? null, limit],
+    [
+      filters.words ?? null,
+      filters.states ?? null,
+      filters.modes ?? null,
+      filters.types ?? null,
+      userId,
+      after?.[0] ?? null,
+      after?.[1] ?? null,
+      limit,
+    ],
   );
   return rows;
 }

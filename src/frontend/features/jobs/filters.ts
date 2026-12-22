@@ -18,20 +18,20 @@ export const WORK_MODES = Object.keys(WORK_MODE_LABELS) as WorkMode[];
 export const EMPLOYMENT_TYPES: EmploymentType[] = ["full_time", "part_time", "casual", "contract", "internship", "graduate"];
 
 export interface Filters {
-  where: StateCode[];
-  mode: WorkMode[];
-  type: EmploymentType[];
+  where?: StateCode[];
+  mode?: WorkMode[];
+  type?: EmploymentType[];
 }
 
-export const NO_FILTERS: Filters = { where: [], mode: [], type: [] };
-
 export function filterCount(filters: Filters): number {
-  return filters.where.length + filters.mode.length + filters.type.length;
+  return (filters.where?.length ?? 0) + (filters.mode?.length ?? 0) + (filters.type?.length ?? 0);
 }
 
 // Should this job be included for these set of filters?
 export function passesFilters(job: Job, filters: Filters): boolean {
-  const { where, mode, type } = filters;
+  const where = filters.where ?? [];
+  const mode = filters.mode ?? [];
+  const type = filters.type ?? [];
   return (
     (!where.length ||
       job.workMode === "remote" ||

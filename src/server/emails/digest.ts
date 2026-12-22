@@ -88,7 +88,7 @@ export async function sendDigests(): Promise<void> {
   for (const user of await loadDigestUsers()) {
     try {
       if (await areMatchesStale(user.id)) await scoreMatches(user.id);
-      const matches = await loadYoursRows({ words: null, states: null, modes: null, types: null }, 10_000, null, user.id);
+      const matches = await loadYoursRows({}, 10_000, null, user.id);
       const newMatches = matches.filter((match) => Date.parse(match.posted_at) > user.email_at.getTime());
       const jobs = newMatches.slice(0, JOBS_PER_DIGEST).map(toMatch);
       if (jobs.length > 0) {

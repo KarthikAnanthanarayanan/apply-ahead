@@ -9,14 +9,16 @@ import {
 } from "../../api/profile";
 import type { ResumeProfile } from "../../api/resume";
 
+// There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut 
+// offers a unified function to unify all sources into one data structure for displaying 
+
 export const MAX_ROLES = 5;
-export const MAX_SKILLS = 30; // as the server takes
+export const MAX_SKILLS = 30;
 const MAX_ACHIEVEMENTS = 12;
 const MAX_CERTIFICATIONS = 8;
 export const RESUME_ACCEPT = ".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-// Entry covers internships and graduate roles; Senior covers leads and managers.
 export const LEVEL_CHOICES: { label: string; level: Level }[] = [
   { label: "Entry", level: "entry" },
   { label: "Mid", level: "mid" },
@@ -24,49 +26,30 @@ export const LEVEL_CHOICES: { label: string; level: Level }[] = [
 ];
 
 export interface RoleDraft {
-  title: string;
-  company: string;
-  dates: string; // "Jul 2026 – Present"
-  points: string[];
+  title?: string;
+  company?: string;
+  dates?: string;
+  points?: string[];
 }
 
 export interface Draft {
-  roles: string[];
-  level: Level;
-  yearsExperience: number | null; // from the resume, not on the page, saved with the profile for matching
-  skills: string[];
-  institution: string;
-  degree: string; // the qualification
-  gradYear: string;
-  gradMonth: number | null; // 1-12, kept from the resume as it is
-  completed: boolean; // false: the year is when they expect to finish
-  grade: string; // "WAM 95.40"
-  moreEducation: Education[]; // entries after the first, kept as they are
-  experience: RoleDraft[];
-  projects: { name: string; desc: string; tools: string[] }[];
-  contact: Record<(typeof CONTACT_FIELDS)[number], string>;
-  achievements: string[]; // one per line as typed
-  certifications: string[]; // one per line as typed
+  roles?: string[];
+  level?: Level;
+  yearsExperience?: number | null; // from the resume, not on the page, saved with the profile for matching
+  skills?: string[];
+  institution?: string;
+  degree?: string; // the qualification
+  gradYear?: string;
+  gradMonth?: number | null; // 1-12, kept from the resume as it is
+  completed?: boolean; // false: the year is when they expect to finish
+  grade?: string; // "WAM 95.40"
+  moreEducation?: Education[]; // entries after the first, kept as they are
+  experience?: RoleDraft[];
+  projects?: { name?: string; desc?: string; tools?: string[] }[];
+  contact?: Partial<Record<(typeof CONTACT_FIELDS)[number], string>>;
+  achievements?: string[]; // one per line as typed
+  certifications?: string[]; // one per line as typed
 }
-
-export const blankDraft: Draft = {
-  roles: [],
-  level: "entry",
-  yearsExperience: null,
-  skills: [],
-  institution: "",
-  degree: "",
-  gradYear: "",
-  gradMonth: null,
-  completed: true,
-  grade: "",
-  moreEducation: [],
-  experience: [],
-  projects: [],
-  contact: { name: "", phone: "", email: "", location: "", linkedin: "", github: "", website: "" },
-  achievements: [],
-  certifications: [],
-};
 
 function details(
   education: Education[],
@@ -85,7 +68,7 @@ function details(
     completed: first?.completed ?? true,
     grade: first?.grade ?? "",
     moreEducation: more,
-    contact: { ...blankDraft.contact, ...Object.fromEntries(CONTACT_FIELDS.map((field) => [field, contact[field] ?? ""])) },
+    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, contact[field] ?? ""])),
     achievements,
     certifications,
     experience: experience.map((role) => ({
@@ -152,15 +135,15 @@ export function draftChanged(draft: Draft, original: Draft): boolean {
 }
 
 export function profileFromDraft(draft: Draft): ConfirmedProfile {
-  const qualification = draft.degree.trim();
-  const institution = draft.institution.trim();
-  const year = Number(draft.gradYear);
-  const grade = draft.grade.trim();
+  const qualification = (draft.degree ?? "").trim();
+  const institution = (draft.institution ?? "").trim();
+  const year = Number(draft.gradYear ?? "");
+  const grade = (draft.grade ?? "").trim();
   return {
-    wanted_roles: draft.roles,
-    level: draft.level,
-    years_experience: draft.yearsExperience,
-    skills: draft.skills,
+    wanted_roles: draft.roles ?? [],
+    level: draft.level ?? "entry",
+    years_experience: draft.yearsExperience ?? null,
+    skills: draft.skills ?? [],
     education: [
       ...(qualification || institution || year || grade
         ? [
@@ -169,41 +152,41 @@ export function profileFromDraft(draft: Draft): ConfirmedProfile {
               institution: institution || null,
               graduation_year: year || null,
               ...(year && draft.gradMonth ? { graduation_month: draft.gradMonth } : {}),
-              completed: draft.completed,
+              completed: draft.completed ?? true,
               grade: grade || null,
             },
           ]
         : []),
-      ...draft.moreEducation,
+      ...(draft.moreEducation ?? []),
     ],
-    experience: draft.experience
+    experience: (draft.experience ?? [])
       .map((role) => {
         // "Feb 2024 – Present" back into start and end; an empty or "Present" end is the current role.
-        const dates = role.dates
+        const dates = (role.dates ?? "")
           .replace(/(\d{4})\s*-\s*(?=[a-z]|\d{4}|(?:1[3-9]|[2-9]\d)$)/gi, "$1 – ")
           .split(/\s+(?:[–—-]|to)\s+|\s*[–—]\s*/i)
           .map((part) => part.trim());
         const [start = "", ...rest] = dates.length === 1 ? ["", ...dates] : dates;
         const end = rest.join(" – ");
         return {
-          title: role.title.trim(),
-          company: role.company.trim() || null,
+          title: (role.title ?? "").trim(),
+          company: (role.company ?? "").trim() || null,
           start: start ? readDate(start) : null,
           end: !end || /^(present|current|now)$/i.test(end) ? null : readDate(end),
-          highlights: role.points.map((point) => point.trim()).filter(Boolean),
+          highlights: (role.points ?? []).map((point) => point.trim()).filter(Boolean),
         };
       })
       .filter((role) => role.title || role.company || role.start || role.end || role.highlights.length),
-    projects: draft.projects
+    projects: (draft.projects ?? [])
       .map((project) => {
-        const description = project.desc.trim().replace(/^:\s*/, "");
-        const lead = /^([^:]{1,60}):(?:\s|$)/.exec(project.desc.trim());
-        return { name: lead ? lead[1]!.trim() : project.name, description, tools: project.tools };
+        const description = (project.desc ?? "").trim().replace(/^:\s*/, "");
+        const lead = /^([^:]{1,60}):(?:\s|$)/.exec((project.desc ?? "").trim());
+        return { name: lead ? lead[1]!.trim() : (project.name ?? ""), description, tools: project.tools ?? [] };
       })
       .filter((project) => project.description),
-    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, draft.contact[field].trim() || null])),
-    achievements: draft.achievements.map((line) => line.trim()).filter(Boolean),
-    certifications: draft.certifications.map((line) => line.trim()).filter(Boolean),
+    contact: Object.fromEntries(CONTACT_FIELDS.map((field) => [field, (draft.contact?.[field] ?? "").trim() || null])),
+    achievements: (draft.achievements ?? []).map((line) => line.trim()).filter(Boolean),
+    certifications: (draft.certifications ?? []).map((line) => line.trim()).filter(Boolean),
   };
 }
 

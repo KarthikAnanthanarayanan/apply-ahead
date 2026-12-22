@@ -1,11 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useReducer } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { blankDraft, type Draft } from "../../../../features/profile/draft";
+import { type Draft } from "../../../../features/profile/draft";
 import { ChipsField, EducationField, LevelField } from "../../../../features/profile/fields";
 
-function Harness({ start, field }: { start: Partial<Draft>; field: "level" | "roles" | "education" }) {
-  const [draft, setDraft] = useReducer((d: Draft, patch: Partial<Draft>) => ({ ...d, ...patch }), { ...blankDraft, ...start });
+function Harness({ start, field }: { start: Draft; field: "level" | "roles" | "education" }) {
+  const [draft, setDraft] = useReducer((d: Draft, patch: Partial<Draft>) => ({ ...d, ...patch }), start);
   if (field === "education")
     return (
       <>

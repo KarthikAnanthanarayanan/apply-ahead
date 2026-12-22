@@ -11,13 +11,12 @@ import "../../../../env/server.js";
 describe("readJobFilters", () => {
   it("passes no filter when the query has none", () => {
     const filters = readJobFilters({});
-    assert.deepEqual(filters, { words: null, states: null, modes: null, types: null });
+    assert.deepEqual(filters, {});
   });
 
   it("turns state codes into the full names jobs hold", () => {
     const filters = readJobFilters({ state: ["VIC", "NSW"], mode: ["remote"], type: ["internship", "graduate"] });
     assert.deepEqual(filters, {
-      words: null,
       states: ["Victoria", "New South Wales"],
       modes: ["remote"],
       types: ["internship", "graduate"],
@@ -26,9 +25,7 @@ describe("readJobFilters", () => {
 
   it("leaves out a state, mode or type it doesn't know", () => {
     assert.deepEqual(readJobFilters({ state: ["Victoria", "VIC"], mode: ["office"], type: ["fixed_term", "casual"] }), {
-      words: null,
       states: ["Victoria"],
-      modes: null,
       types: ["casual"],
     });
   });

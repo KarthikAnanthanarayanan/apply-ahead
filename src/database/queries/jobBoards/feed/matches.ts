@@ -28,7 +28,16 @@ export async function loadYoursRows(
        and ($7::uuid is null or (m.match_score, m.job_id) < ($6::smallint, $7))
      order by m.match_score desc, m.job_id desc
      limit $8`,
-    [filters.words, filters.states, filters.modes, filters.types, userId, after?.[0] ?? null, after?.[1] ?? null, limit],
+    [
+      filters.words ?? null,
+      filters.states ?? null,
+      filters.modes ?? null,
+      filters.types ?? null,
+      userId,
+      after?.[0] ?? null,
+      after?.[1] ?? null,
+      limit,
+    ],
   );
   return rows;
 }
@@ -55,7 +64,7 @@ export async function countMatchViews(userId: string, filters: JobFilters): Prom
      select (select count(*)::int from mine where applied_at is null and open) as yours,
             (select count(*)::int from jobs j where ${PASSES_FILTERS} and j.apply_url is distinct from '') - (select count(*)::int from mine where open) as more,
             (select count(*)::int from mine where applied_at is not null) as applied`,
-    [filters.words, filters.states, filters.modes, filters.types, userId],
+    [filters.words ?? null, filters.states ?? null, filters.modes ?? null, filters.types ?? null, userId],
   );
   return rows[0]!;
 }

@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { blankDraft } from "../../../../features/profile/draft";
 import { saveSignInReturn, takeSignInReturn } from "../../../../features/auth/signInReturn";
 
-const draft = { ...blankDraft, roles: ["Electrician"], institution: "TAFE NSW" };
+const draft = { roles: ["Electrician"], institution: "TAFE NSW" };
 
 afterEach(() => window.sessionStorage.clear());
 

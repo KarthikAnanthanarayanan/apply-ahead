@@ -28,7 +28,7 @@ export function ChipsField({
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
-  const chips = draft[field];
+  const chips = draft[field] ?? [];
   const noun = field === "roles" ? "role" : "skill";
   const max = field === "roles" ? MAX_ROLES : MAX_SKILLS;
   const showInput = !onProfile || adding || chips.length === 0;
@@ -118,7 +118,7 @@ function addChip(field: "roles" | "skills", text: string, chips: string[], setDr
 // One Tab stop: the arrow keys move the choice along, as in any radio group.
 export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   const group = useRef<HTMLDivElement>(null);
-  const at = LEVEL_CHOICES.findIndex((choice) => choice.level === draft.level);
+  const at = LEVEL_CHOICES.findIndex((choice) => choice.level === (draft.level ?? "entry"));
   return (
     <div className="field" role="radiogroup" aria-label="Level">
       <div
@@ -139,7 +139,7 @@ export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDra
             type="button"
             role="radio"
             className="seg"
-            aria-checked={draft.level === level}
+            aria-checked={(draft.level ?? "entry") === level}
             tabIndex={i === Math.max(at, 0) ? 0 : -1}
             onClick={() => setDraft({ level })}
           >
@@ -165,7 +165,7 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             className="input"
             id={`${prefix}-inst`}
             placeholder="Institution"
-            value={draft.institution}
+            value={draft.institution ?? ""}
             onChange={(e) => setDraft({ institution: e.target.value })}
           />
         </div>
@@ -177,7 +177,7 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             className="input"
             id={`${prefix}-deg`}
             placeholder="Degree"
-            value={draft.degree}
+            value={draft.degree ?? ""}
             onChange={(e) => setDraft({ degree: e.target.value })}
           />
         </div>
@@ -191,7 +191,7 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             inputMode="numeric"
             maxLength={4}
             placeholder="Grad year"
-            value={draft.gradYear}
+            value={draft.gradYear ?? ""}
             onChange={(e) => {
               const gradYear = e.target.value.replace(/\D/g, "").slice(0, 4);
               // A year later than this one, or this one until November, means still studying.
@@ -208,7 +208,7 @@ export function EducationField({ prefix, draft, setDraft }: { prefix: string; dr
             className="input"
             id={`${prefix}-grade`}
             placeholder="WAM or GPA (optional)"
-            value={draft.grade}
+            value={draft.grade ?? ""}
             onChange={(e) => setDraft({ grade: e.target.value })}
           />
         </div>

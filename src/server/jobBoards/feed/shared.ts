@@ -54,10 +54,10 @@ export function readJobFilters(query: Query): JobFilters {
   const types = known(query.type, TYPES);
   return {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
-    words: words.length ? words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) : null,
-    states: states.length ? states.map((code) => STATE_NAMES[code]) : null,
-    modes: modes.length ? modes : null,
-    types: types.length ? types : null,
+    ...(words.length ? { words: words.map((word) => `(^|\\W)${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) } : {}),
+    ...(states.length ? { states: states.map((code) => STATE_NAMES[code]) } : {}),
+    ...(modes.length ? { modes } : {}),
+    ...(types.length ? { types } : {}),
   };
 }
 

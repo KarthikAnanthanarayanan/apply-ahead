@@ -17,19 +17,16 @@ const agency = `Pearl Recruitment ${tag}`; // a recruitment agency: its jobs are
 const user = randomUUID();
 const jobs: Record<string, string> = {};
 
-const NO_FILTERS: JobFilters = { words: null, states: null, modes: null, types: null };
-
-const feed = async (filters: Partial<JobFilters>, limit = 10) =>
-  (await loadFeedRows({ ...NO_FILTERS, ...filters }, limit, null, null)).map((r) => r.job_id);
-const count = (filters: Partial<JobFilters>) => countFeed({ ...NO_FILTERS, ...filters });
-const matches = (view: "yours" | "applied", filters: Partial<JobFilters> = {}) =>
-  (view === "yours" ? loadYoursRows : loadAppliedRows)({ ...NO_FILTERS, ...filters }, 10, null, user);
-const list = async (filters: Partial<JobFilters>) => (await matches("yours", filters)).map((r) => r.job_id);
+const feed = async (filters: JobFilters, limit = 10) => (await loadFeedRows(filters, limit, null, null)).map((r) => r.job_id);
+const count = (filters: JobFilters) => countFeed(filters);
+const matches = (view: "yours" | "applied", filters: JobFilters = {}) =>
+  (view === "yours" ? loadYoursRows : loadAppliedRows)(filters, 10, null, user);
+const list = async (filters: JobFilters) => (await matches("yours", filters)).map((r) => r.job_id);
 
 const agencyCard = (rows: { job_id: string; company: string | null }[]) => rows.find((r) => r.job_id === jobs.agencyGrad);
 
-async function viewCounts(filters: Partial<JobFilters>) {
-  const { yours, applied } = await countMatchViews(user, { ...NO_FILTERS, ...filters });
+async function viewCounts(filters: JobFilters) {
+  const { yours, applied } = await countMatchViews(user, filters);
   return { yours, applied };
 }
 
@@ -101,7 +98,7 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     const paged: string[] = [];
     let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const result = await loadFeedRows({ ...NO_FILTERS, words: [`(^|\\W)${tag}`] }, 2, cursor, null);
+      const result = await loadFeedRows({ words: [`(^|\\W)${tag}`] }, 2, cursor, null);
       paged.push(...result.map((r) => r.job_id));
       if (result.length === 0) break;
       cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
@@ -113,10 +110,10 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   it("shows a recruitment agency's job in every feed, the visitor's included, under the name it's attributed to", async () => {
     const words = [`(^|\\W)${tag}`];
     // The visitor feed, and its count, found by the agency's name as well as the title.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, null))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ words: words }, 10, null, null))?.company, agency);
     assert.equal(await count({ words: ["(^|\\W)pearl recruitment", `(^|\\W)${tag}`] }), 1);
     // A signed-in user's More roles: the jobs not graded for them.
-    assert.equal(agencyCard(await loadFeedRows({ ...NO_FILTERS, words: words }, 10, null, user))?.company, agency);
+    assert.equal(agencyCard(await loadFeedRows({ words: words }, 10, null, user))?.company, agency);
     await client.query("savepoint agency");
     try {
       // Yours, then Applied, once it's matched.
@@ -130,11 +127,11 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
   });
 
   it("pages through the whole unfiltered feed in posting order without repeats", async () => {
-    const rows = (await loadFeedRows(NO_FILTERS, 60, null, null)).map((r) => r.job_id);
+    const rows = (await loadFeedRows({}, 60, null, null)).map((r) => r.job_id);
     const paged: string[] = [];
     let cursor: [string, string] | null = null;
     for (let page = 0; page < 4; page++) {
-      const result = await loadFeedRows(NO_FILTERS, 15, cursor, null);
+      const result = await loadFeedRows({}, 15, cursor, null);
       paged.push(...result.map((r) => r.job_id));
       cursor = [result.at(-1)!.posted_at, result.at(-1)!.job_id];
     }
@@ -170,7 +167,7 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
 
   it("counts every tab with the search words as well as the filters", async () => {
     const words = [`(^|\\W)${tag}`];
-    assert.deepEqual(await countMatchViews(user, { ...NO_FILTERS, words: words }), { yours: 3, more: 5, applied: 0 });
+    assert.deepEqual(await countMatchViews(user, { words: words }), { yours: 3, more: 5, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)react"], states: ["Victoria"] }), { yours: 2, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
   });
