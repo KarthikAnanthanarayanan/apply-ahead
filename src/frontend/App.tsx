@@ -19,7 +19,7 @@ import { isMatch, type Job, type MatchCounts, type Stats, type Tab } from "./api
 import { fetchLatestResume, uploadResume, type ConfirmedProfile, type ResumeStatus, type SavedProfile } from "./api/profile";
 import { HERO_ART } from "./pages/jobs/components/heroArt";
 import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignOutIcon, StarIcon } from "./pages/jobs/components/Icons";
-import { ModalBox, SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
+import { ModalBox, SignInModal } from "./pages/auth/components/SignInModal";
 import {
   initialsOf,
   joinPages,
@@ -171,10 +171,7 @@ function PageNotLoaded() {
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // the two modals: reading your resume, and sign in
-type SignInState = { kind: "signin" } & Pick<SignInProps, "busy" | "error" | "fromLogin">;
-type Modal = { kind: "parsing" } | SignInState;
-
-const signInStart = { kind: "signin" as const, busy: false, error: "" };
+type Modal = { kind: "parsing" } | { kind: "signin"; busy?: boolean; error?: string; fromLogin?: boolean };
 
 function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -832,7 +829,7 @@ function App() {
       const current = await currentSession().catch(() => session);
       if (!current) {
         pendingWork.current = { kind: "file", file };
-        openModal(signInStart);
+        openModal({ kind: "signin" });
         return;
       }
       void startUpload(file, current.access_token);
@@ -859,7 +856,7 @@ function App() {
       }
       if (!accessToken) {
         pendingWork.current = { kind: "basics", draft: toSave };
-        openModal(signInStart);
+        openModal({ kind: "signin" });
         return;
       }
       if (submitting.current) return;
@@ -932,7 +929,10 @@ function App() {
   }, [session, modal, accountLoaded]);
 
   // changes the sign-in modal's button or error, if it's open
-  const updateSignIn = useCallback((patch: Partial<SignInState>) => setModal((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)), []);
+  const updateSignIn = useCallback(
+    (patch: { busy?: boolean; error?: string }) => setModal((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)),
+    [],
+  );
 
   // back from Google: they're where they left off, and their resume or profile carries on; if it failed, sign-in says why
   const returnChecked = useRef(false);
@@ -970,7 +970,7 @@ function App() {
       go(settled && !savedProfile?.profile ? "profile" : view, basics || !onProfilePage ? putBack : undefined);
       if (!session) {
         pendingWork.current = work;
-        openModal({ ...signInStart, error: problem ?? "", fromLogin: signInReturn.kind === "login" });
+        openModal({ kind: "signin", error: problem ?? "", fromLogin: signInReturn.kind === "login" });
         return;
       }
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
@@ -1075,7 +1075,7 @@ function App() {
           icon: LogInIcon,
           run: () => {
             pendingWork.current = null;
-            openModal({ ...signInStart, fromLogin: true });
+            openModal({ kind: "signin", fromLogin: true });
           },
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
@@ -1296,8 +1296,8 @@ function App() {
             <ParsingModal />
           ) : (
             <SignInModal
-              busy={modal.busy}
-              error={modal.error}
+              busy={!!modal.busy}
+              error={modal.error ?? ""}
               fromLogin={modal.fromLogin}
               onGoogle={() => void continueWithGoogle()}
               onClose={() => void closeModal()}
