@@ -1673,9 +1673,16 @@ test("jobs a visitor applied to are in Applied once they sign in, and no longer 
   await (await opened).close();
   await page.bringToFront();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toHaveCount(0);
+  const { matches } = await callApi<{ matches: { jobId: string }[] }>("/jobs/yours", { token: session.access_token });
+  await page.evaluate((job) => {
+    const clicks = JSON.parse(localStorage.getItem("applyahead:clicked")!);
+    localStorage.setItem("applyahead:clicked", JSON.stringify([...clicks, { job, at: new Date().toISOString() }]));
+  }, matches[0]!);
   await storeSession(page, session, true);
   await page.reload();
   await expect(card(page)).toBeVisible();
+  await expect(tabOf(page, "applied")).toContainText("2");
+  await expect(page.locator(`article.job[data-id="${matches[0]!.jobId}"]`)).toHaveCount(0);
   await tabOf(page, "applied").click();
   await expect(page.locator(`article.job[data-id="${jobId}"]`)).toBeVisible();
   await expect.poll(() => page.evaluate(() => localStorage.getItem("applyahead:clicked"))).toBe("[]");
