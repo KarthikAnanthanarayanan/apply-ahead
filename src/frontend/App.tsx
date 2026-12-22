@@ -159,17 +159,17 @@ function App() {
     return () => listening.abort();
   }, []);
 
-  // Goes to a page; before runs inside the same update, so the new page renders with its state already set.
-  const go = useCallback((next: View, before?: () => void) => {
+  // Goes to a page; alsoChange runs inside the same update, so the new page renders with its state already set.
+  const go = useCallback((next: View, alsoChange?: () => void) => {
     if (window.location.hash !== `#${next}`) window.history.pushState({ view: next }, "", `#${next}`);
-    if (next === viewTo.current && !before) {
+    if (next === viewTo.current && !alsoChange) {
       window.scrollTo({ top: 0, behavior: "smooth" });
       return;
     }
     viewScroll.current[viewTo.current] = window.scrollY;
     viewTo.current = next;
     swapPage(() => {
-      before?.();
+      alsoChange?.();
       setView(next);
     });
   }, []);
