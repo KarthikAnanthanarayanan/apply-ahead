@@ -3,42 +3,21 @@ import { flushSync } from "react-dom";
 import { CrossIcon } from "../../jobs/components/Icons";
 import { LEVEL_CHOICES, MAX_ROLES, MAX_SKILLS, type Draft } from "../helpers/draft";
 
-type SetDraft = (patch: Partial<Draft>) => void;
+export type SetDraft = (patch: Partial<Draft>) => void;
 
-// Data rendering for the fields in Profile page which basic details adn after-resume-parse files share
-
-export function ChipsField({
-  id,
-  field,
-  draft,
-  setDraft,
-  placeholder,
-  onProfile = false,
-}: {
-  id: string;
-  field: "roles" | "skills";
-  draft: Draft;
-  setDraft: SetDraft;
-  placeholder: string;
-  onProfile?: boolean; // a profile section: chips and "+ Add", the input only while adding
-}) {
+export function BasicChipsField(props: { id: string; field: "roles" | "skills"; draft: Draft; setDraft: SetDraft; placeholder: string }) {
   const [text, setText] = useState("");
-  const [adding, setAdding] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const addButton = useRef<HTMLButtonElement>(null);
-  const chips = draft[field] ?? [];
-  const noun = field === "roles" ? "role" : "skill";
-  const max = field === "roles" ? MAX_ROLES : MAX_SKILLS;
-  const showInput = !onProfile || adding || chips.length === 0;
+  const chips = props.draft[props.field] ?? [];
+  const noun = props.field === "roles" ? "role" : "skill";
+  const max = props.field === "roles" ? MAX_ROLES : MAX_SKILLS;
 
   return (
     <div className="field" ref={root}>
-      {showInput && (
-        <label className={onProfile ? "sr" : "h3"} htmlFor={id}>
-          {field === "roles" ? "Roles" : "Skills"}
-        </label>
-      )}
+      <label className="h3" htmlFor={props.id}>
+        {props.field === "roles" ? "Roles" : "Skills"}
+      </label>
       <div className="chipbox">
         {chips.map((chip, i) => (
           <span key={chip} className="tag">
@@ -47,72 +26,51 @@ export function ChipsField({
               type="button"
               aria-label={`Remove ${chip}`}
               onClick={() => {
-                flushSync(() => setDraft({ [field]: chips.filter((c) => c !== chip) }));
+                flushSync(() => props.setDraft({ [props.field]: chips.filter((c) => c !== chip) }));
                 const buttons = root.current?.querySelectorAll<HTMLElement>(".tag button");
-                (buttons?.[i] ?? buttons?.[i - 1] ?? addButton.current ?? input.current)?.focus();
+                (buttons?.[i] ?? buttons?.[i - 1] ?? input.current)?.focus();
               }}
             >
               <CrossIcon />
             </button>
           </span>
         ))}
-        {showInput ? (
-          <input
-            ref={input}
-            id={id}
-            value={text}
-            placeholder={onProfile || !chips.length ? placeholder : `+ Add a ${noun}`}
-            autoComplete="off"
-            onChange={(e) => setText(e.target.value)}
-            onBlur={() => {
-              addChip(field, text, chips, setDraft, setText);
-              if (onProfile) setTimeout(() => document.activeElement !== input.current && setAdding(false), 120);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                addChip(field, text, chips, setDraft, setText);
-              } else if (e.key === "Escape" && onProfile && adding) {
-                e.preventDefault();
-                setText("");
-                flushSync(() => setAdding(false));
-                addButton.current?.focus();
-              } else if (e.key === "Backspace" && !text && chips.length) {
-                setDraft({ [field]: chips.slice(0, -1) });
-              }
-            }}
-          />
-        ) : (
-          <button
-            type="button"
-            className="addlink"
-            aria-label={`Add a ${noun}`}
-            ref={addButton}
-            onClick={() => {
-              flushSync(() => setAdding(true));
-              input.current?.focus();
-            }}
-          >
-            + Add
-          </button>
-        )}
+        <input
+          ref={input}
+          id={props.id}
+          value={text}
+          placeholder={chips.length ? `+ Add a ${noun}` : props.placeholder}
+          autoComplete="off"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={() => addChip(props.field, text, chips, props.setDraft, setText)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              addChip(props.field, text, chips, props.setDraft, setText);
+            } else if (e.key === "Backspace" && !text && chips.length) {
+              props.setDraft({ [props.field]: chips.slice(0, -1) });
+            }
+          }}
+        />
       </div>
-      {showInput && chips.length >= max && text.trim() && (
+      {chips.length >= max && text.trim() && (
         <p role="alert" className="err">
-          You can have up to {max} {field}. Remove one to add another.
+          You can have up to {max} {props.field}. Remove one to add another.
         </p>
       )}
     </div>
   );
 }
 
-function addChip(field: "roles" | "skills", text: string, chips: string[], setDraft: SetDraft, setText: (text: string) => void) {
+export function addChip(field: "roles" | "skills", text: string, chips: string[], setDraft: SetDraft, setText: (text: string) => void) {
   const chip = text.trim();
   if (!chip || chips.length >= (field === "roles" ? MAX_ROLES : MAX_SKILLS)) return;
   const kept = chips.some((c) => c.toLowerCase() === chip.toLowerCase());
   setDraft({ [field]: kept ? chips : [...chips, chip] });
   setText("");
 }
+
+// Data rendering for the fields in Profile page which basic details adn after-resume-parse files share
 
 export function LevelField({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   const group = useRef<HTMLDivElement>(null);

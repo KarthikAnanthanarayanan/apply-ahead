@@ -4,7 +4,8 @@ import { UploadIcon } from "../../jobs/components/Icons";
 import { DoneRow, Section } from "../components/ProfileSection";
 import { CONTACT_FIELDS } from "../../../api/profile";
 import { RESUME_ACCEPT, type Draft, type RoleDraft } from "../helpers/draft";
-import { ChipsField, EducationField, LevelField } from "../components/fields";
+import { EducationField, LevelField } from "../components/basic";
+import { ResumeChipsField } from "../components/resume";
 
 // What each contact box asks for, in the order the resume's header gives them.
 const CONTACT_LABELS: Record<(typeof CONTACT_FIELDS)[number], string> = {
@@ -81,11 +82,11 @@ export function ProfilePage({
           </div>
         </Section>
         <Section title="Roles">
-          <ChipsField id="p-role" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" onProfile />
+          <ResumeChipsField id="p-role" field="roles" draft={draft} setDraft={setDraft} placeholder="Role title" />
           <LevelField draft={draft} setDraft={setDraft} />
         </Section>
         <Section title="Skills">
-          <ChipsField id="p-skill" field="skills" draft={draft} setDraft={setDraft} placeholder="Skill" onProfile />
+          <ResumeChipsField id="p-skill" field="skills" draft={draft} setDraft={setDraft} placeholder="Skill" />
         </Section>
         <Section title="Education">
           <EducationField prefix="p" draft={draft} setDraft={setDraft} />

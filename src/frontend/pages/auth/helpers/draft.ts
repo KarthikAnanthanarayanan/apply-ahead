@@ -9,8 +9,8 @@ import {
 } from "../../../api/profile";
 import type { ResumeProfile } from "../../../api/resume";
 
-// There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut 
-// offers a unified function to unify all sources into one data structure for displaying 
+// There are 2 types of draft, one from resume (which is gemini) AND one from profile (gemini + user edits) -> this jsut
+// offers a unified function to unify all sources into one data structure for displaying
 
 export const MAX_ROLES = 5;
 export const MAX_SKILLS = 30;
