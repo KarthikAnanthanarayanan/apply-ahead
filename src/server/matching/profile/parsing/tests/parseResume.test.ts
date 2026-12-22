@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { after, afterEach, before, describe, it } from "node:test";
 import { deflateSync } from "node:zlib";
 import pg from "pg";
@@ -38,7 +38,7 @@ const resume = async (file: Uint8Array | null) => {
   await client.query(
     `insert into resumes (user_id, file_hash) values ($1, $2)
      on conflict (user_id) do update set file_hash = excluded.file_hash, uploaded_at = now(), parse_status = 'parsing', gemini_profile = null`,
-    [user, randomUUID()],
+    [user, file ? createHash("sha256").update(file).digest("hex") : randomUUID()],
   );
 };
 const status = async () =>
@@ -100,6 +100,15 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await parse();
     const { rows } = await client.query("select file_hash, parse_status, gemini_profile from resumes where user_id = $1", [user]);
     assert.deepEqual(rows, [{ file_hash: "newer", parse_status: "parsing", gemini_profile: null }]);
+    assert.ok(await downloadResumeFile(user));
+  });
+
+  it("never reads another upload's file as this one: the job is retried, and nothing is saved or deleted", async () => {
+    const calls = gemini(() => answerWith(PROFILE));
+    await resume(pdfOf(RESUME_TEXT));
+    await uploadResumeFile(user, pdfOf(`${RESUME_TEXT}\nAnother upload`), "application/pdf");
+    await assert.rejects(parse());
+    assert.deepEqual([calls.count, await status()], [0, "parsing"]);
     assert.ok(await downloadResumeFile(user));
   });
 
