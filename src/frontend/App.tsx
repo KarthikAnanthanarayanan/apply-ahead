@@ -11,18 +11,7 @@ import { ChevronIcon, CreateProfileIcon, LogInIcon, LogoIcon, ProfileIcon, SignO
 import { SignInModal, type SignInProps } from "./pages/auth/components/SignInModal";
 import { callbackProblem, type PendingWork, saveSignInReturn, takeSignInReturn } from "./pages/auth/helpers/auth";
 import { passesFilters, type Filters } from "./pages/jobs/helpers/filters";
-import {
-  cardOf,
-  closeUp,
-  flyFromTab,
-  flyToTab,
-  trapTab,
-  viewFromHash,
-  wait,
-  watchAway,
-  whenShown,
-  type View,
-} from "./pages/jobs/helpers/page";
+import { cardOf, closeUp, flyCard, trapTab, viewFromHash, wait, watchAway, whenShown, type View } from "./pages/jobs/helpers/page";
 import { introState, endIntro, startIntro } from "./pages/info/helpers/cinematicIntro";
 import { tailoredJobs } from "./pages/jobs/components/TailorModal";
 import {
@@ -735,7 +724,7 @@ function App() {
       const shown = cardOf(job.jobId);
       if (shown) {
         flyingJobs.current.add(job.jobId);
-        await flyToTab(shown, back);
+        await flyCard(shown, "to", back);
         flyingJobs.current.delete(job.jobId);
         if (moveVersions.current.get(job.jobId) !== version) {
           shown.style.visibility = "";
@@ -744,7 +733,7 @@ function App() {
       }
       closeUp(() => moveJob(job, went, back, appliedAt));
       const returned = shown ? null : cardOf(job.jobId);
-      if (returned) flyFromTab(returned, went);
+      if (returned) await flyCard(returned, "from", went);
     },
     [moveJob, showToast],
   );
@@ -759,7 +748,7 @@ function App() {
       await wait(150);
       if (await whenShown()) await wait(350);
       const card = cardOf(job.jobId);
-      if (card) await flyToTab(card, "applied");
+      if (card) await flyCard(card, "to", "applied");
       flyingJobs.current.delete(job.jobId);
       closeUp(() => moveJob(job, from, "applied", appliedAt));
       document

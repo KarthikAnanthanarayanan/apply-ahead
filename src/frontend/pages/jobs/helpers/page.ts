@@ -1,11 +1,9 @@
 import { flushSync } from "react-dom";
 import type { KeyboardEvent } from "react";
 
-const FLY_MS = 720;
-
 export const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-export async function flyToTab(card: HTMLElement, tab: string): Promise<void> {
+export async function flyCard(card: HTMLElement, way: "to" | "from", tab: string): Promise<void> {
   const target = document.querySelector<HTMLElement>(`.tabs [data-tab="${tab}"]`);
   if (!target) return;
   const from = card.getBoundingClientRect();
@@ -25,27 +23,11 @@ export async function flyToTab(card: HTMLElement, tab: string): Promise<void> {
       { transform: "translate(0,-10px) scale(1.02)", opacity: 1, boxShadow: "0 18px 40px -12px rgba(15,23,42,.28)", offset: 0.18 },
       { transform: `translate(${dx}px,${dy}px) scale(0.08)`, opacity: 0.15, boxShadow: "0 0 0 rgba(15,23,42,0)" },
     ],
-    { duration: FLY_MS, easing: "cubic-bezier(.55,0,.25,1)", fill: "forwards" },
+    { duration: 720, easing: "cubic-bezier(.55,0,.25,1)", fill: "forwards", direction: way === "to" ? "normal" : "reverse" },
   );
   await flight.finished.catch(() => undefined);
   ghost.remove();
-}
-
-export function flyFromTab(card: HTMLElement, tab: string): void {
-  const source = document.querySelector<HTMLElement>(`.tabs [data-tab="${tab}"]`);
-  if (!source) return;
-  const from = source.getBoundingClientRect();
-  const to = card.getBoundingClientRect();
-  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
-  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  card.animate(
-    [
-      { transform: `translate(${dx}px,${dy}px) scale(0.08)`, opacity: 0.15 },
-      { transform: "translate(0,-6px) scale(1.01)", opacity: 1, offset: 0.82 },
-      { transform: "none", opacity: 1 },
-    ],
-    { duration: FLY_MS, easing: "cubic-bezier(.22,1,.36,1)" },
-  );
+  if (way === "from") card.style.visibility = "";
 }
 
 export function whenShown(): Promise<boolean> {
