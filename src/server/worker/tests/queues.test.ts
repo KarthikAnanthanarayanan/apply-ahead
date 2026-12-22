@@ -202,6 +202,27 @@ describe("a user's job whose worker died", { skip: !process.env.DATABASE_URL && 
   });
 });
 
+describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  it("is still retried after an hour of failures, at most two minutes apart", async () => {
+    const boss = await newBoss();
+    const queue = `test-outage-${randomUUID().slice(0, 8)}`;
+    try {
+      await boss.createQueue(queue, QUEUE_SETTINGS[PREPARE_MATCHES]!);
+      const id = await boss.send(queue, {});
+      await boss.getDb().executeSql("update pgboss.job set retry_count = 30 where id = $1", [id]);
+      await boss.fetch(queue);
+      await boss.fail(queue, id!);
+      const { rows } = await boss
+        .getDb()
+        .executeSql("select state, start_after <= now() + interval '121 seconds' as soon from pgboss.job where id = $1", [id]);
+      assert.deepEqual(rows, [{ state: "retry", soon: true }]);
+    } finally {
+      await boss.deleteQueue(queue).catch(() => {});
+      await boss.stop({ graceful: false });
+    }
+  });
+});
+
 describe("workThrough", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   it("runs every waiting job without a pause when more wait than it runs at once, and a user's second job after their first", async () => {
     const boss = await newBoss(WORKER_BOSS_OPTIONS);
@@ -338,15 +359,15 @@ describe("one job a user at a time", { skip: !process.env.DATABASE_URL && "DATAB
 });
 
 describe("prepare-matches", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
-  it("retries a failed preparation three times, then says the user's newest job failed", async () => {
+  it("retries a failed preparation 60 times, about two hours, then says the user's newest job failed", async () => {
     const queue = `test-prepare-${randomUUID().slice(0, 8)}`;
     const boss = await newBoss();
-    await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0, retryBackoff: false });
+    await boss.createQueue(queue, { ...QUEUE_SETTINGS[PREPARE_MATCHES]!, retryDelay: 0, retryDelayMax: 0 });
     try {
       await queueForUser(boss, queue, "u1");
       const newest = async (userId: string) => (await boss.findJobs(queue, { key: `user:${userId}` })).at(-1);
       assert.equal((await newest("u1"))?.state, "created");
-      for (const state of ["retry", "retry", "retry", "failed"]) {
+      for (const state of [...Array<string>(60).fill("retry"), "failed"]) {
         const [job] = await boss.fetch(queue);
         await boss.fail(queue, job!.id, { message: "embedding their profile failed" });
         assert.deepEqual(await newest("u1").then((job) => [job?.state, job?.data]), [state, { userId: "u1" }]);

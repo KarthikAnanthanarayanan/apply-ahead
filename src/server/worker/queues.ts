@@ -64,8 +64,9 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
   [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, heartbeatSeconds: 60, notify: true },
   [PREPARE_MATCHES]: {
     policy: "stately",
-    retryLimit: 3,
+    retryLimit: 60,
     retryDelay: 10,
+    retryDelayMax: 2 * 60,
     retryBackoff: true,
     expireInSeconds: 15 * 60,
     heartbeatSeconds: 60,
