@@ -13,8 +13,8 @@ export interface TailorSession {
 
 // response for GET /api/tailor/:jobId
 interface Tailored {
-  prompt: string;
-  links: { chatgpt: string; claude: string };
+  chatgpt: string;
+  claude: string;
 }
 
 type Ai = "ChatGPT" | "Claude";
@@ -39,6 +39,7 @@ export function TailorDialog(props: {
   const token = props.session.token;
   const onClose = props.onClose;
 
+  // Get and set the prompt
   useEffect(() => {
     request<Tailored>(`/tailor/${encodeURIComponent(jobId)}`, token).then(
       // Get tailored jobs
@@ -47,7 +48,7 @@ export function TailorDialog(props: {
     );
   }, [jobId, token, tries]);
 
-  // Focus moves into the dialog as it opens; Escape closes it.
+  // close when apply is clicked, background or x button
   useEffect(() => {
     box.current?.focus({ preventScroll: true });
     const closeOnEscape = (event: KeyboardEvent) => event.key === "Escape" && onClose();
@@ -57,7 +58,6 @@ export function TailorDialog(props: {
 
   const pick = (ai: Ai) => {
     if (!tailored) return;
-    copyNow(tailored.prompt);
     const before = props.tailoredIn;
     tailoredJobs.set(jobId, ai);
     props.onSent(ai);
@@ -82,7 +82,7 @@ export function TailorDialog(props: {
       view={props.tailoredIn && !picking ? "sent" : error && !tailored ? "failed" : "choose"}
       error={error}
       sentTo={props.tailoredIn}
-      links={tailored && tailored.links}
+      links={tailored}
       applyUrl={webLink(props.job.applyUrl)}
       onClose={onClose}
       onTryAgain={() => {
@@ -101,23 +101,4 @@ export function tailoredAi(job: Job): Ai | null {
   const picked = tailoredJobs.get(job.jobId);
   if (picked !== undefined) return picked;
   return job.tailoredIn ? (job.tailoredIn === "claude" ? "Claude" : "ChatGPT") : null;
-}
-
-// Copies inside the click itself, before the new tab takes the focus the clipboard needs.
-function copyNow(text: string) {
-  const area = document.createElement("textarea");
-  area.value = text;
-  area.setAttribute("readonly", "");
-  area.style.position = "fixed";
-  area.style.opacity = "0";
-  document.body.appendChild(area);
-  area.select();
-  let copied = false;
-  try {
-    copied = document.execCommand("copy");
-  } catch {
-    copied = false;
-  }
-  area.remove();
-  if (!copied) navigator.clipboard?.writeText(text).catch(() => {});
 }

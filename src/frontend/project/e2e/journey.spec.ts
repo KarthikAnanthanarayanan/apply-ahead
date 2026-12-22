@@ -487,20 +487,19 @@ test("How's count of jobs shortlisted is the number in Yours, leaving out the jo
 });
 
 test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored after a reload until it's undone", async ({ page }) => {
-  const token = await matchedUser(page);
+  await matchedUser(page);
   await page.goto("/");
   const card = page.locator("article.job").first();
   const jobId = (await card.getAttribute("data-id"))!;
   await card.getByRole("button", { name: /^Tailor your resume for/ }).click();
   const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
-  const { prompt } = await callApi<{ prompt: string }>(`/tailor/${jobId}`, { token });
   for (const [ai, site] of [
     ["ChatGPT", "https://chatgpt.com/?q="],
     ["Claude", "https://claude.ai/new?q="],
   ] as const) {
     const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai} , opens with your prompt`) }).getAttribute("href"))!;
     expect(href.startsWith(site)).toBe(true);
-    expect(new URL(href).searchParams.get("q")).toBe(prompt);
+    expect(new URL(href).searchParams.get("q")).toMatch(/^You are an expert Australian resume writer[^]*\nTHE JOB\n[^]*\nMY PROFILE\n/);
   }
   await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
   const opened = page.context().waitForEvent("page");

@@ -17,5 +17,5 @@ export async function tailorResume(userId: string, jobId: string, claims: Record
   const metadata = (claims.user_metadata ?? {}) as Record<string, unknown>;
   const name = [metadata.full_name, metadata.name].find((value): value is string => typeof value === "string") ?? "";
   const prompt = buildTailorPrompt({ job: { title: job.title, company: job.company_name, ad: job.ad }, user: { name }, profile });
-  return { ok: true as const, prompt, links: tailorLinks(prompt) };
+  return { ok: true as const, links: tailorLinks(prompt) };
 }

@@ -115,7 +115,6 @@ describe("JobCard's Apply", () => {
 });
 
 describe("JobCard's Tailor", () => {
-  const PROMPT = "You are an expert.";
   const LINKS = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p" };
   let session: TailorSession;
   let answer: object;
@@ -123,12 +122,11 @@ describe("JobCard's Tailor", () => {
   beforeEach(() => {
     tailoredJobs.clear();
     session = { token: "t", toast: vi.fn() };
-    answer = { prompt: PROMPT, links: LINKS };
+    answer = LINKS;
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 })),
     );
-    document.execCommand = vi.fn(() => true);
     document.addEventListener("click", stopNavigation);
   });
   afterEach(() => {
@@ -211,7 +209,6 @@ describe("JobCard's Tailor", () => {
     expect(document.querySelector("pre")).toBeNull(); // the prompt isn't shown, only opened
 
     fireEvent.click(chatgpt);
-    expect(document.execCommand).toHaveBeenCalledWith("copy");
     expect(session.toast).toHaveBeenCalledWith("Opened ChatGPT with your prompt.");
     expect(await screen.findByText("Opened in ChatGPT")).toBeTruthy();
     expect(screen.getByRole("button", { name: /^Resume tailored/ })).toBeTruthy();

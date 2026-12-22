@@ -1889,10 +1889,10 @@ test("a visitor's More roles count is the list's length when one of their applie
   await page.goto("/");
   const { jobs } = await callApi<{ jobs: { jobId: string; title: string }[] }>("/jobs/more");
   const words = jobs[0]!.title;
-  await page.evaluate(
-    (job) => localStorage.setItem("applyahead:clicked", JSON.stringify({ closed: { at: new Date().toISOString(), job } })),
-    { ...jobs[0]!, jobId: "closed" },
-  );
+  await page.evaluate((job) => localStorage.setItem("applyahead:clicked", JSON.stringify([{ at: new Date().toISOString(), job }])), {
+    ...jobs[0]!,
+    jobId: "closed",
+  });
   await page.reload();
   await searchBox(page).fill(words);
   await searchBox(page).press("Enter");

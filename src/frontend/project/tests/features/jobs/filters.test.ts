@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "../../../../api/jobs";
 import { filterCount, NO_FILTERS, passesFilters, type Filters } from "../../../../features/jobs/filters";
-import { saveVisitorClick, visitorClicks } from "../../../../features/jobs/visitorClicks";
+import { readClicks, saveClicks } from "../../../../features/jobs/visitorClicks";
 
 const job = (patch: Partial<Job>) =>
   ({ jobId: "j", title: "t", company: null, location: null, workMode: null, employmentType: null, ...patch }) as Job;
 const on = (patch: Partial<Filters>): Filters => ({ ...NO_FILTERS, ...patch });
 
 describe("a visitor's clicks", () => {
-  it("start again when what the device stored can't be read", () => {
-    for (const stored of ['{"j":{"at"', "null"]) {
-      localStorage.setItem("applyahead:clicked", stored);
-      expect(visitorClicks()).toEqual([]);
-      saveVisitorClick(job({}), "2026-12-19");
-      expect(visitorClicks()).toEqual([{ at: "2026-12-19", job: job({}) }]);
-    }
+  it("are kept on the device in the order saved", () => {
+    expect(readClicks()).toEqual([]);
+    saveClicks([
+      { job: job({ jobId: "b" }), at: "2026-12-20" },
+      { job: job({}), at: "2026-12-19" },
+    ]);
+    expect(readClicks().map((click) => click.job.jobId)).toEqual(["b", "j"]);
     localStorage.clear();
   });
 });

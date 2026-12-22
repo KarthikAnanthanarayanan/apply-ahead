@@ -575,15 +575,15 @@ describe("GET /api/tailor/:jobId", () => {
   const token = signToken(claims);
   const tailorApp = (tailorResume: Fakes["tailorResume"]) => app({ tailorResume });
 
-  it("returns the prompt and links for the token's user, with the token's claims", async () => {
+  it("returns the links for the token's user, with the token's claims", async () => {
     const asked: unknown[] = [];
     const links = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p" };
     const res = await tailorApp(async (...args) => {
       asked.push(args);
-      return { ok: true, prompt: "p", links };
+      return { ok: true, links };
     }).request(`/api/tailor/${JOB_ID}?userId=bob`, { headers: auth(token) });
     assert.equal(res.status, 200);
-    assert.deepEqual(await res.json(), { prompt: "p", links });
+    assert.deepEqual(await res.json(), links);
     assert.deepEqual(asked, [["alice", JOB_ID, claims]]);
   });
 

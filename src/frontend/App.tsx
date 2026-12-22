@@ -33,7 +33,7 @@ import { prefersReducedMotion, wait } from "./project/lib/reducedMotion";
 import { viewFromHash, type View } from "./lib/router";
 import { readStored, writeStored } from "./lib/storage";
 import { trapTab } from "./lib/trapTab";
-import { saveVisitorClick, visitorClicks } from "./features/jobs/visitorClicks";
+import { readClicks, saveClicks } from "./features/jobs/visitorClicks";
 import { JobsPage, type Tab } from "./pages/JobsPage";
 import { SkeletonRows } from "./project/features/jobs/SkeletonRows";
 
@@ -275,7 +275,7 @@ async function readPage(t: Tab, auth: string | null, words: string, listFilters:
     // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
     const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
     const feed = t === "more" ? await load : await load.catch(() => null);
-    const clicks = visitorClicks();
+    const clicks = readClicks();
     const applied = new Set(clicks.map(({ job }) => job.jobId));
     const kept = t === "clicked" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
     return {
@@ -627,7 +627,7 @@ export default function App() {
   );
   const [matchCounts, setMatchCounts] = useState<MatchCounts | null>(null);
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
-  const [visitorApplied, setVisitorApplied] = useState(() => visitorClicks().length);
+  const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
   const loadRun = useRef(0); // only the latest load is shown
   const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: searchWords, list };
   const listContext = useRef(listNow);
@@ -680,7 +680,7 @@ export default function App() {
             loaded: true,
           };
         });
-        if (!auth) setVisitorApplied(visitorClicks().length);
+        if (!auth) setVisitorApplied(readClicks().length);
         if (page.counts) setMatchCounts(page.counts);
         if (page.total !== undefined) setFeedTotal(page.total);
         return true;
@@ -768,7 +768,7 @@ export default function App() {
       return matchCounts ? { yours: matchCounts.yours, more: matchCounts.more, clicked: matchCounts.applied } : lastCounts.current;
     }
     const applied =
-      visitorApplied && visitorClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
+      visitorApplied && readClicks().filter(({ job }) => passesFilters(job, filters) && matchesSearch(job, searchWords)).length;
     const rows = lists.more?.loaded && !lists.more.nextCursor ? lists.more.items.length : null;
     return {
       yours: 0,
@@ -838,7 +838,9 @@ export default function App() {
     (job: Job | Match, applied: boolean): Promise<SaveResult> => {
       movesMade.current++;
       if (!readyToken) {
-        const saved = saveVisitorClick(job, applied ? isoNow() : null);
+        const others = readClicks().filter((click) => click.job.jobId !== job.jobId);
+        saveClicks(applied ? [{ job, at: isoNow() }, ...others] : others);
+        const saved = readClicks().some((click) => click.job.jobId === job.jobId) === applied;
         return Promise.resolve(saved ? { ok: true } : { ok: false, error: "Your browser didn’t let us save this job to Applied." });
       }
       const before = saveQueues.current.get(job.jobId) ?? Promise.resolve<SaveResult>({ ok: true });
