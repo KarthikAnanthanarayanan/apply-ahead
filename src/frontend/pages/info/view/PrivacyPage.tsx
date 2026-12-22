@@ -1,8 +1,5 @@
 import type { View } from "../../jobs/helpers/router";
 
-// The privacy policy. Matches flag no requirements, Google's AI also turns the roles a user wants into embeddings, some
-// Apply links open a listing rather than the employer's own site, and a resume chosen before signing in waits in the
-// browser.
 const PRIVACY_POLICY = `<article class="doc">
   <header class="doc-head"><h1 class="title">Privacy Policy</h1><p class="doc-meta">Last updated 20 December 2026</p>
   <p class="doc-lede">Your resume says a lot about you. This policy explains, in plain English, what ApplyAhead collects, why, who helps us run the service, and the control you have over all of it.</p></header>
@@ -48,7 +45,6 @@ const PRIVACY_POLICY = `<article class="doc">
   <p class="doc-back"><a href="#jobs" data-nav="jobs">Back to jobs</a></p>
   </article>`;
 
-// The policy is static markup; its contents links scroll to their section and Back to jobs goes home.
 export function PrivacyPage({ go }: { go: (view: View) => void }) {
   return (
     <div

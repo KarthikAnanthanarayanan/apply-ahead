@@ -2,8 +2,7 @@ import type { Stats } from "../../../api/jobs";
 import { StarIcon } from "../../jobs/components/Icons";
 import { countFormatter } from "../../jobs/helpers/format";
 
-// The four step icons on Why you’re ahead: a magnifier over an ad,
-// a ticked checklist, a funnel and a score ring.
+// The icons we render for explanation
 const STEP_ICONS = [
   `<rect class="m-ad" x="4" y="3" width="28" height="26" rx="4"/><rect class="m-adline" x="9" y="9" width="18" height="2.6" rx="1.3"/><rect class="m-adline" x="9" y="14.5" width="13" height="2.6" rx="1.3"/><rect class="m-adline" x="9" y="20" width="16" height="2.6" rx="1.3"/><g class="m-glass"><circle cx="38" cy="15" r="7.5"/><path d="M43.5 20.5l6 6"/></g>`,
   `<g class="m-item"><circle cx="10" cy="6" r="4.2"/><path d="M8 6.2l1.5 1.5 3-3.2"/></g><rect class="m-row" x="18" y="4.7" width="28" height="2.8" rx="1.4"/><g class="m-item"><circle cx="10" cy="16" r="4.2"/><path d="M8 16.2l1.5 1.5 3-3.2"/></g><rect class="m-row" x="18" y="14.7" width="22" height="2.8" rx="1.4"/><g class="m-item"><circle cx="10" cy="26" r="4.2"/><path d="M8 26.2l1.5 1.5 3-3.2"/></g><rect class="m-row" x="18" y="24.7" width="25" height="2.8" rx="1.4"/>`,
