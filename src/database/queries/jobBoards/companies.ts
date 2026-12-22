@@ -46,11 +46,15 @@ export async function recordFetchFailure(companyId: string): Promise<void> {
 }
 
 // Prosple is never deleted: it's a default board (added by a migration), not one discovery finds, so it wouldn't come back.
+// Nor is any company of a board most of whose companies are failing: the board is down, not its companies gone.
 export async function deleteCompaniesWithFetchFailures(minFailures: number): Promise<void> {
   const { rows } = await databasePool().query<{ id: string; jobs: string[] }>(
     `select c.id, array(select board_job_id from jobs where company_id = c.id) as jobs
      from companies c
-     where fetch_failures >= $1 and job_board <> 'prosple'`,
+     where fetch_failures >= $1 and job_board <> 'prosple' and job_board not in (
+       select job_board from companies
+       group by job_board
+       having count(*) >= 10 and count(*) filter (where fetch_failures >= $1) > count(*) / 2)`,
     [minFailures],
   );
   for (const company of rows) await deleteCompanyJobsById(company.id, company.jobs);
