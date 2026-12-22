@@ -70,10 +70,10 @@ import "./pages/jobs/view/app.css";
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-// lazy pages
+// lazy pages (pages where the code is only downlaoded when you open them)
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-// Jobs comes with the page; the others load when first opened, or once the page has settled, so they're there in time.
+// Jobs comes with the page and the others load when first opened, or once the page has settled, so they're there in time
 const pageLoaders = {
   how: () => import("./pages/info/view/HowPage"),
   privacy: () => import("./pages/info/view/PrivacyPage"),
