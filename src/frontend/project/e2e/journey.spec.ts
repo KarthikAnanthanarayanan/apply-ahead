@@ -523,7 +523,7 @@ test("Tailor opens ChatGPT or Claude with the prompt, and the job stays Tailored
   await expect(tailored.getByRole("button", { name: /^Tailor your resume for/ })).toBeVisible();
 });
 
-test("a prompt too long for a link opens plain ChatGPT and Claude, to paste it in", async ({ page }) => {
+test("a profile too long for a link still opens ChatGPT and Claude with the prompt in", async ({ page }) => {
   const user = await createUser("long");
   madeUsers.push(user.id);
   const session = await sessionFor(user.email);
@@ -545,15 +545,20 @@ test("a prompt too long for a link opens plain ChatGPT and Claude, to paste it i
     .getByRole("button", { name: /^Tailor your resume for/ })
     .click();
   const dialog = page.getByRole("dialog", { name: "Tailor your resume" });
-  await expect(dialog.getByRole("link", { name: /^ChatGPT ?: your prompt is copied/ })).toHaveAttribute("href", "https://chatgpt.com/");
-  await expect(dialog.getByRole("link", { name: /^Claude ?: your prompt is copied/ })).toHaveAttribute("href", "https://claude.ai/new");
-  await expect(dialog.getByText(/^Then paste and (press Enter ⏎|tap Send)$/)).toBeVisible();
+  for (const [ai, start] of [
+    ["ChatGPT", "https://chatgpt.com/?q="],
+    ["Claude", "https://claude.ai/new?q="],
+  ] as const) {
+    const href = (await dialog.getByRole("link", { name: new RegExp(`^${ai}, opens with your prompt`) }).getAttribute("href"))!;
+    expect(href.startsWith(start) && href.length - start.length <= 16_000 && href.includes("Ran+the+electrical+fit-out"), ai).toBe(true);
+  }
+  await expect(dialog.getByText(/^Then (press Enter ⏎|tap Send)$/)).toBeVisible();
   const opened = page.context().waitForEvent("page");
   await dialog.getByRole("link", { name: /^ChatGPT/ }).click();
   await (await opened).close();
   await page.bringToFront();
-  await expect(page.getByRole("status").filter({ hasText: "Prompt copied. Paste it in ChatGPT." })).toBeVisible();
-  await expect(dialog.getByText(/^Paste, then (press Enter ⏎|tap Send) there$/)).toBeVisible();
+  await expect(page.getByRole("status").filter({ hasText: "Opened ChatGPT with your prompt." })).toBeVisible();
+  await expect(dialog.getByText("Opened in ChatGPT")).toBeVisible();
 });
 
 // Signed in, adding a resume.

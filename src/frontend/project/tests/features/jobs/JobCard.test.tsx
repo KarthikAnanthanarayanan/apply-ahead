@@ -116,7 +116,7 @@ describe("JobCard's Apply", () => {
 
 describe("JobCard's Tailor", () => {
   const PROMPT = "You are an expert.";
-  const LINKS = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p", prefilled: true };
+  const LINKS = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p" };
   let session: TailorSession;
   let answer: object;
 
@@ -221,18 +221,6 @@ describe("JobCard's Tailor", () => {
     fireEvent.click(screen.getByRole("link", { name: /^Apply\s*\(opens the employer’s site in a new tab\)$/ }));
     expect(onApply).toHaveBeenCalledWith(MATCH, expect.anything());
     expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("marks a prompt too long for a link to paste", async () => {
-    answer = {
-      prompt: PROMPT,
-      links: { chatgpt: "https://chatgpt.com/", claude: "https://claude.ai/new", prefilled: false },
-    };
-    renderCard(false, MATCH, null, session);
-    fireEvent.click(screen.getByRole("button", { name: /^Tailor/ }));
-    const claude = await screen.findByRole("link", { name: "Claude: your prompt is copied, paste it in the new tab" });
-    fireEvent.click(claude);
-    expect(session.toast).toHaveBeenCalledWith("Prompt copied. Paste it in Claude.");
   });
 
   it("closes on Escape, giving focus back to Tailor", async () => {

@@ -11,19 +11,17 @@ export interface TailorSession {
   toast: (text: string) => void;
 }
 
-// GET /api/tailor/:jobId
+// response for GET /api/tailor/:jobId
 interface Tailored {
   prompt: string;
-  links: { chatgpt: string; claude: string; prefilled: boolean }; // prefilled false: plain pages, the prompt is pasted
+  links: { chatgpt: string; claude: string };
 }
 
 type Ai = "ChatGPT" | "Claude";
 
-// The jobs tailored this session and the AI each was opened in, over the lists loaded before (saved on the server).
-export const tailoredJobs = new Map<string, Ai | null>();
+export const tailoredJobs = new Map<string, Ai | null>(); // jobs tailored this session (jobId: claude...)
 
-// Tailor your resume: a picture (the resume being rewritten), and the AIs to open the prompt in. A picked AI's link opens it in a new tab (a real link, so it's
-// never blocked) and copies the prompt as a spare.
+// Model for tailoring resume
 export function TailorDialog(props: {
   job: Job | Match;
   session: TailorSession;
@@ -42,14 +40,11 @@ export function TailorDialog(props: {
   const onClose = props.onClose;
 
   useEffect(() => {
-    let on = true;
     request<Tailored>(`/tailor/${encodeURIComponent(jobId)}`, token).then(
-      (answer) => on && setTailored(answer),
-      (err: unknown) => on && setError(errorMessage(err)),
+      // Get tailored jobs
+      (answer) => setTailored(answer),
+      (err: unknown) => setError(errorMessage(err)),
     );
-    return () => {
-      on = false;
-    };
   }, [jobId, token, tries]);
 
   // Focus moves into the dialog as it opens; Escape closes it.
@@ -73,7 +68,7 @@ export function TailorDialog(props: {
       props.onSent(before);
       props.session.toast(`This job couldn’t be marked Tailored. ${errorMessage(err)}`);
     });
-    props.session.toast(tailored.links.prefilled ? `Opened ${ai} with your prompt.` : `Prompt copied. Paste it in ${ai}.`);
+    props.session.toast(`Opened ${ai} with your prompt.`);
   };
 
   const apply = (event: MouseEvent<HTMLAnchorElement>) => {

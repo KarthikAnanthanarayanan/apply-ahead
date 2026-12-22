@@ -7,7 +7,7 @@ export function TailorDialogView(props: {
   view: "failed" | "sent" | "choose";
   error: string;
   sentTo: string | null;
-  links: { chatgpt: string; claude: string; prefilled: boolean } | null; // null while the prompt loads
+  links: { chatgpt: string; claude: string } | null; // null while the prompt loads
   applyUrl: string | null;
   onClose: () => void;
   onTryAgain: () => void;
@@ -16,9 +16,7 @@ export function TailorDialogView(props: {
   onApply: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const links = props.links;
-  const prefilled = links?.prefilled ?? true;
-  // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone), or paste first when the prompt was too long
-  // for the link.
+  // The one step left in ChatGPT or Claude: press Enter (tap Send on a phone).
   const [verb, keyName] = window.matchMedia?.("(pointer:coarse)").matches ? ["tap", "Send"] : ["press", "Enter ⏎"];
   const key = (
     <>
@@ -51,7 +49,6 @@ export function TailorDialogView(props: {
                 <TickIcon />
                 <span>
                   <b>Opened in {props.sentTo}</b>
-                  {!prefilled && <i>Paste, then {key} there</i>}
                 </span>
                 <button type="button" className="tl-again" onClick={props.onChange}>
                   Change
@@ -87,13 +84,11 @@ export function TailorDialogView(props: {
                   >
                     {ai}
                     <OutIcon />
-                    <span className="sr">
-                      {prefilled ? ", opens with your prompt in a new tab" : ": your prompt is copied, paste it in the new tab"}
-                    </span>
+                    <span className="sr">, opens with your prompt in a new tab</span>
                   </a>
                 ))}
               </div>
-              <p className="tl-hint">{prefilled ? <>Then {key}</> : <>Then paste and {key}</>}</p>
+              <p className="tl-hint">Then {key}</p>
             </>
           )}
         </div>

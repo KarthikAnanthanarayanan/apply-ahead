@@ -577,7 +577,7 @@ describe("GET /api/tailor/:jobId", () => {
 
   it("returns the prompt and links for the token's user, with the token's claims", async () => {
     const asked: unknown[] = [];
-    const links = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p", prefilled: true };
+    const links = { chatgpt: "https://chatgpt.com/?q=p", claude: "https://claude.ai/new?q=p" };
     const res = await tailorApp(async (...args) => {
       asked.push(args);
       return { ok: true, prompt: "p", links };
