@@ -86,7 +86,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   const uploadRate = rateLimit("upload", 10, HOUR); // each upload is parsed by Gemini
   const uploadSizeLimit = sizeLimit(MAX_FILE_BYTES + 64 * 1024, FILE_TOO_LARGE); // the form's own bytes around the file
   app.get("/api/resume", statusRate, getResumeStatus);
-  app.post("/api/resume", uploadRate, uploadSizeLimit, postResume(boss));
+  app.post("/api/resume", rateLimit("upload", 3, 10_000), uploadRate, uploadSizeLimit, postResume(boss));
 
   // Profile
   const profileRate = rateLimit("profile", 120, MINUTE);

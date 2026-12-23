@@ -470,6 +470,16 @@ describe("hardening", () => {
     }
   });
 
+  it("takes three uploads from a user in a burst, so a few accounts can't use up the server's memory", async () => {
+    const api = app();
+    const statuses = await Promise.all(
+      ["alice", "alice", "alice", "alice", "bob"].map(
+        async (user) => (await api.request("/api/resume", { method: "POST", headers: auth(`${user}-token`), body: new FormData() })).status,
+      ),
+    );
+    assert.deepEqual(statuses, [400, 400, 400, 429, 400]);
+  });
+
   it("limits requests per address before checking tokens", async () => {
     const api = app();
     const junk = { authorization: "Bearer junk", "x-forwarded-for": "6.6.6.6, 10.0.0.1" };
