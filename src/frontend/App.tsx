@@ -521,7 +521,7 @@ function App() {
   // 11 · tab counts, moving jobs
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // the number on each tab 
+  // the number on each tab
   const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
     if (ready) return matchCounts ?? lastCounts.current; // has a profile, stop here and send matcehs or lastCounts
@@ -529,13 +529,14 @@ function App() {
     const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
     const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
     let more = lastCounts.current?.more ?? 0;
+
     if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
     else if (feedTotal !== null) more = Math.max(0, feedTotal - applied);
     return { yours: 0, more, applied };
   }, [ready, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
 
-  // Try again on a list that didn't load
+  // Try again on a list that didn't load (retry button when server messes up etc.)
   const retry = useCallback(() => {
     void loadList(list.items.length ? list.nextCursor : null);
     setMatchesLoadingAsk((n) => n + 1);
@@ -547,13 +548,18 @@ function App() {
       const { token: auth, words, filters: on } = listContext.current;
       const passes = matchesSearch(job, words) && passesFilters(job, on);
       movesMade.current++;
-      setList(from, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== job.jobId) }));
-      if (passes) setList(to, (l) => withJob(l, to, job, appliedAt));
+
+      setList(from, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== job.jobId) })); // remove that one job
+      if (passes) setList(to, (l) => withJob(l, to, job, appliedAt)); // add job to other list
+
+      // not signed in users, update counts
       if (!auth) {
         const change = to === "applied" ? 1 : from === "applied" ? -1 : 0;
         setVisitorApplied((n) => Math.max(0, n + change));
         return;
       }
+
+      // same thing for normal users
       const change = to === "yours" ? 1 : from === "yours" ? -1 : 0;
       setSavedProfile((s) => s && { ...s, matches: Math.max(0, s.matches + change) });
       if (passes) setMatchCounts((c) => c && { ...c, [from]: Math.max(0, c[from] - 1), [to]: c[to] + 1 });

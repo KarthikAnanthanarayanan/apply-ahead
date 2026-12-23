@@ -140,16 +140,17 @@ export function joinPages(earlier: ListPage | null, next: ListPage): ListPage {
   };
 }
 
-// The tab's list with the job in it: Yours by score then job id (as the server orders it), More roles newest first,
-// Applied at the top.
+// Add job to that list
 export function withJob(list: JobList, tab: Tab, job: Job, appliedAt?: string): JobList {
   if (!list.loaded) return list;
   const rest = list.items.filter((item) => item.jobId !== job.jobId);
+
   const goesBefore = (other: Job) => {
-    if (tab !== "yours" || !isMatch(job) || !isMatch(other)) return other.postedAt < job.postedAt;
-    if (other.matchScore !== job.matchScore) return other.matchScore < job.matchScore;
-    return other.jobId < job.jobId;
+    if (tab !== "yours" || !isMatch(job) || !isMatch(other)) return other.postedAt < job.postedAt; // applied feed
+    if (other.matchScore !== job.matchScore) return other.matchScore < job.matchScore; // yours feed
+    return other.jobId < job.jobId; // more feed
   };
+
   const found = rest.findIndex(goesBefore);
   const last = found === -1 ? rest.length : found;
   const at = tab === "applied" ? 0 : last;
