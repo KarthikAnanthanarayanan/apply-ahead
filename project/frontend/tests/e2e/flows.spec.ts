@@ -2244,3 +2244,24 @@ test("a page opened while matches are being found still shows them when its firs
   await page.goto("/");
   await expect(card(page)).toBeVisible();
 });
+
+test("looking at another tab as the matches arrive doesn't leave Yours saying there are none", async ({ page }) => {
+  await matchedUser(page);
+  let ready = false;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading: !ready } }));
+  await page.route(/\/api\/jobs\/yours/, async (route) => {
+    if (!ready) return route.fulfill({ json: noMatches });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator('.scan[data-state="busy"]')).toBeVisible();
+  ready = true;
+  await page.waitForRequest(/\/api\/jobs\/yours/);
+  await tabOf(page, "more").click();
+  await expect(page.locator('.scan[data-state="busy"]')).toHaveCount(0);
+  await tabOf(page, "yours").click();
+  await expect(page.locator(".skel, .list .notice, article.job").first()).toBeVisible();
+  expect(await page.locator(".list").innerText()).not.toContain("No strong matches yet");
+  await expect(card(page)).toBeVisible();
+});

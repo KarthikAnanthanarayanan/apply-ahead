@@ -499,6 +499,7 @@ function App() {
       const shown = listContext.current.tab;
       setLists((all) => ({ [shown]: all[shown] })); // the other tabs' jobs are out of date
       const loaded = await loadList(null);
+      if (listContext.current.tab !== shown) setLists((all) => ({ ...all, [shown]: undefined }));
       if (stopped) return;
       if (!loaded) {
         timer = setTimeout(() => void ask(), 3000);
