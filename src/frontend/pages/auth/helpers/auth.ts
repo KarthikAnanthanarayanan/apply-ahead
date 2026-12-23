@@ -43,6 +43,7 @@ export async function currentSession(): Promise<Session | null> {
   return data.session;
 }
 
+// issue if expired
 export async function freshToken(userId: string | null, token: string): Promise<string> {
   const session = await currentSession().catch(() => null);
   return session?.user.id === userId ? session!.access_token : token; // still same person in that session, use that token, if use the freshly passed in one

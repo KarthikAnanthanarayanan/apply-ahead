@@ -44,7 +44,7 @@ export async function flyCard(card: HTMLElement, way: "to" | "from", tab: string
   if (way === "from") card.style.visibility = "";
 }
 
-// A job landed in the tab: its count grows for a moment.
+// A job landed in the tab SO INCREASE
 export function bumpCount(tab: string): void {
   document
     .querySelector(`.tabs [data-tab="${tab}"] .tab-n`)
@@ -54,12 +54,13 @@ export function bumpCount(tab: string): void {
     });
 }
 
+// wait until user is back on page
 export function whenShown(): Promise<boolean> {
   if (document.visibilityState !== "hidden") return Promise.resolve(false);
   return new Promise((resolve) => {
     const stop = listen(document, "visibilitychange", () => {
       if (document.visibilityState === "hidden") return;
-      stop();
+      stop(); // there back so stop listening and resolve
       resolve(true);
     });
   });
@@ -69,6 +70,7 @@ export function cardOf(jobId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`article.job[data-id="${jobId.replace(/["\\]/g, "\\$&")}"]`);
 }
 
+// makes cards slide into place when one is added/removed
 export function closeUp(update: () => void): void {
   const before = new Map(rows().map((row) => [row.dataset.id!, row.getBoundingClientRect().top]));
   flushSync(update);
@@ -202,7 +204,7 @@ export function whenNear(el: Element, run: () => void): () => void {
   return () => observer.disconnect();
 }
 
-// Runs one job's requests one after another. Gives back what went wrong, or null.
+// Riuns the given job
 export function inOrder(queues: Map<string, Promise<string | null>>, jobId: string, run: () => Promise<void>): Promise<string | null> {
   const queued = (queues.get(jobId) ?? Promise.resolve()).then(run).then(() => null, errorMessage);
   queues.set(jobId, queued);
@@ -212,7 +214,7 @@ export function inOrder(queues: Map<string, Promise<string | null>>, jobId: stri
   return queued;
 }
 
-// Numbers each move of a job, so an old move that fails late can't undo a newer one.
+// Increments version for that job
 export function nextVersion(versions: Map<string, number>, jobId: string): number {
   const version = (versions.get(jobId) ?? 0) + 1;
   versions.set(jobId, version);

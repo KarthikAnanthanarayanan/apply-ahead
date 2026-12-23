@@ -520,7 +520,7 @@ function App() {
   }, [accountLoaded, onJobs, countShown, readyToken, userId, matchesLoadingAsk, loadList]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 11 · tab counts, moving jobs
+  // 11 · apply AND move back after applying (optimsitic frontend)
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // the number on each tab
@@ -569,18 +569,23 @@ function App() {
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 12 · apply, move back
+  // 12 · apply AND move back after applying (backend)
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const moveVersions = useRef(new Map<string, number>()); // each job's latest move: only that one can be undone
+  // {
+  // "job-abc" → 1,   // Applied once
+  // "job-xyz" → 3,   // Applied, moved back, Applied again
+  // }
+  const moveVersions = useRef(new Map<string, number>());
 
-  // saves an Apply or Move back behind the scenes, one at a time per job; gives back the error, if any
+  // saves an Apply or Move back behind the scenes, one at a time per job and gives back the error
   const saveApplied = useCallback(
     async (job: Job, applied: boolean): Promise<string | null> => {
       movesMade.current++;
       if (!readyToken) {
         return saveClick(job, applied, userId) ? null : "Your browser didn’t let us save this job to Applied.";
       }
+
       return inOrder(saveQueues.current, job.jobId, async () => {
         const auth = await freshToken(userId, readyToken);
         await request(`/jobs/${encodeURIComponent(job.jobId)}/applied`, auth, applied ? "POST" : "DELETE");
@@ -596,55 +601,65 @@ function App() {
     void Promise.all(moves).then(() => loadList(null));
   }, [readyToken, saveApplied, loadList]);
 
-  // when saving fails, the job goes back to the tab it came from and a toast says why
+  // when saving fails, the job goes back to the tab it came from and a toast says why (due to optimistic UI)
   const rollBack = useCallback(
     async (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
       const shown = cardOf(job.jobId);
       if (shown) {
-        flyingJobs.current.add(job.jobId);
+        flyingJobs.current.add(job.jobId); // so we can't click on the jobs mid-flight to avoid being flown
         await flyCard(shown, "to", back);
         flyingJobs.current.delete(job.jobId);
+
         if (moveVersions.current.get(job.jobId) !== version) {
           shown.style.visibility = "";
           return;
         }
       }
-      closeUp(() => moveJob(job, went, back, appliedAt));
+      closeUp(() => moveJob(job, went, back, appliedAt)); // moveJob -> withJob -> at (closeup is animtion)
+
       const returned = shown ? null : cardOf(job.jobId);
-      if (returned) await flyCard(returned, "from", went);
+      if (returned) await flyCard(returned, "from", went); // it runs when the user is in the feed that hte card is going back to which makes returend be that returned card and thus flies to that feed, what if user was on anopther feed,
     },
     [moveJob, showToast],
   );
 
-  // Apply: the card flies to the Applied tab
+  // Click Apply and the card flies to the Applied tab
   const moveToApplied = useCallback(
     async (job: Job) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
-      const version = nextVersion(moveVersions.current, job.jobId);
+      const version = nextVersion(moveVersions.current, job.jobId); // increase v
       const appliedAt = new Date().toISOString();
+
+      // start saving, but don't wait for it yet
       flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
+
+      // the job opened in a new browser tab, so wait until they're back to see the card fly
       await wait(150);
       if (await whenShown()) await wait(350);
       const card = cardOf(job.jobId);
       if (card) await flyCard(card, "to", "applied");
       flyingJobs.current.delete(job.jobId);
+
+      // move the job on screen (fly JOB FIRST then take it off the screen with move job) -> OPTIMSITC
       closeUp(() => moveJob(job, from, "applied", appliedAt));
       bumpCount("applied");
       showToast(`${openedText(job)}. Saved to Applied.`);
+
+      // the save failed, so put it back
       const error = await saving;
       if (error) await rollBack(job, version, error, "applied", from);
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
 
-  // clicking Apply opens the job's own page and moves the job; on the Applied tab it only opens the page
+  // wrapper function for validation
   const applyToJob = useCallback(
     (job: Job) => {
       if (tab === "applied") {
-        showToast(`${openedText(job)} again.`);
+        showToast(`${openedText(job)} again.`); // only one toast shown
         return;
       }
       if (flyingJobs.current.has(job.jobId)) return;
@@ -653,21 +668,31 @@ function App() {
     [tab, moveToApplied, showToast],
   );
 
-  // Move back: the card slides out of Applied, to Yours if it has a score or More roles if it doesn't
+  // Move back SO the card slides out of Applied -> Yours if it has a score OR More roles if it doesn't
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
+
   const moveBack = useCallback(
     async (job: Job, appliedAt: string | null) => {
       if (tab !== "applied" || flyingJobs.current.has(job.jobId)) return;
-      const to: Tab = isMatch(job) ? "yours" : "more";
+
+      const to: Tab = isMatch(job) ? "yours" : "more"; // has a score: Yours, if not: More roles
       const version = nextVersion(moveVersions.current, job.jobId);
+
+      // start saving, but don't wait for it -> OPTIMSTIC
       flyingJobs.current.add(job.jobId);
       const saving = saveApplied(job, false);
+
+      // slide the card out
       setLeaving((s) => new Set(s).add(job.jobId));
-      await wait(200);
+      await wait(200); // leaving animation plays
+      setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId))); // so it doesn't play again
       flyingJobs.current.delete(job.jobId);
-      setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId)));
+
+      // move the job on screen
       closeUp(() => moveJob(job, "applied", to));
       showToast("Moved back to your jobs.");
+
+      // the save failed, so put it back in Applied with its original time
       const error = await saving;
       if (error) await rollBack(job, version, error, to, "applied", appliedAt ?? new Date().toISOString());
     },
