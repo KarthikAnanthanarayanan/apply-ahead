@@ -14,7 +14,7 @@ const HYPE_LINES = [
   "Pulled from startups, big companies and everyone in between.",
 ];
 
-const STEP_MS = 650;
+const STEP_MS = 3250;
 const LINE_MS = 3250; // each line stays this long before the next rises in
 
 export function ParsingModal() {
@@ -24,9 +24,9 @@ export function ParsingModal() {
     return () => clearInterval(timer);
   }, []);
 
-  const stepIndex = Math.min(ticks, PARSING_STEPS.length - 1);
+  const stepIndex = Math.min(ticks, PARSING_STEPS.length);
   const lineIndex = Math.floor((ticks * STEP_MS) / LINE_MS) % HYPE_LINES.length;
-  const share = (stepIndex + 1) / PARSING_STEPS.length;
+  const share = (stepIndex + 1) / (PARSING_STEPS.length + 1);
 
   return (
     <>
