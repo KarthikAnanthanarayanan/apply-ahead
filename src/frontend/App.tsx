@@ -400,7 +400,7 @@ function App() {
       const refresh = !cursor && shown.loaded; // reload an already loaded page with fresh data (cursor -> start from top + loaded means already shown)
       const run = ++loadRun.current;
 
-      const replaced = () => loadRun.current !== run || listContext.current.key !== key || listContext.current.tab !== t;
+      const replaced = () => loadRun.current !== run || listContext.current.key !== key;
 
       if (!refresh) setList(t, (was) => ({ ...was, loading: true, error: "" }));
 
@@ -615,11 +615,6 @@ function App() {
         movingJobs.current.add(job.jobId); // so we can't click on the jobs mid-flight to avoid being flown
         await flyCard(shown, "to", back);
         movingJobs.current.delete(job.jobId);
-
-        if (moveVersions.current.get(job.jobId) !== version) {
-          shown.style.visibility = "";
-          return;
-        }
       }
       closeUp(() => moveJob(job, went, back, appliedAt)); // moveJob -> withJob -> at (closeup is animtion)
 
@@ -677,7 +672,7 @@ function App() {
 
   const moveBack = useCallback(
     async (job: Job, appliedAt: string | null) => {
-      if (tab !== "applied" || movingJobs.current.has(job.jobId)) return;
+      if (movingJobs.current.has(job.jobId)) return;
 
       const to: Tab = isMatch(job) ? "yours" : "more"; // has a score: Yours, if not: More roles
       const version = nextVersion(moveVersions.current, job.jobId);
@@ -700,7 +695,7 @@ function App() {
       const error = await saving;
       if (error) await rollBack(job, version, error, to, "applied", appliedAt ?? new Date().toISOString());
     },
-    [tab, saveApplied, moveJob, showToast, rollBack],
+    [saveApplied, moveJob, showToast, rollBack],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -834,7 +829,6 @@ function App() {
       return;
     }
     await movesSettled();
-    if (submitting.current) return;
     const saves = profileSaves.current;
     const moves = movesMade.current;
     const saved = await request<SavedProfile>("/profile", data.session.access_token);
@@ -851,11 +845,10 @@ function App() {
   useEffect(() => {
     const refreshAll = async () => {
       await refreshProfile();
-      await movesSettled();
       if (viewTo.current === "jobs" && !(await loadList(null))) throw new Error("The list wasn't refreshed.");
     };
     return watchAway(refreshAll, () => void refreshProfile().catch(() => undefined));
-  }, [loadList, refreshProfile, movesSettled]);
+  }, [loadList, refreshProfile]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 14 · modal open, close
@@ -950,7 +943,6 @@ function App() {
   // 16 · save profile
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const submitting = useRef(false); // stops a double click saving twice
   const [saving, setSaving] = useState(false);
   // saves the profile and opens Yours; if saving fails, they stay on the profile with their changes
   const submitProfile = useCallback(
@@ -968,8 +960,6 @@ function App() {
         openModal({ kind: "signin" });
         return;
       }
-      if (submitting.current) return;
-      submitting.current = true;
       setSaving(true);
       hideToast();
       const body = profileFromDraft(toSave);
@@ -991,10 +981,10 @@ function App() {
         showToast(err instanceof Error && !(Number(err.cause) >= 500) ? err.message : "We couldn’t save your profile. Please try again.");
         return;
       } finally {
-        submitting.current = false;
         setSaving(false);
       }
       if (run !== profileSaves.current) return;
+      profileSaves.current++;
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
@@ -1065,7 +1055,7 @@ function App() {
         setRestores((n) => n + 1);
       };
 
-      if (session && signInReturn.kind === "login" && savedProfile && !savedProfile.profile && !resume) {
+      if (session && signInReturn.kind === "login" && !savedProfile?.profile && !resume) {
         go("profile", putBack);
         nudgeUpload();
         return;
