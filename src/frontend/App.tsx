@@ -949,6 +949,7 @@ function App() {
   const submitProfile = useCallback(
     async (kind: "create" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
       const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
+
       if (problem) {
         if (kind === "create") {
           setFormError(problem);
@@ -961,6 +962,7 @@ function App() {
         openModal({ kind: "signin" });
         return;
       }
+      if (saving) return;
       setSaving(true);
       hideToast();
       const body = profileFromDraft(toSave);
@@ -997,7 +999,7 @@ function App() {
       });
       void loadList(null);
     },
-    [token, userId, draft, openModal, go, loadList, showToast, hideToast, takeProfile, clearSearch],
+    [token, userId, draft, saving, openModal, go, loadList, showToast, hideToast, takeProfile, clearSearch],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
