@@ -982,6 +982,7 @@ function App() {
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body); // just clean up what the FE wants to save so we can save clean version in backend as server requires a certain format
       const run = ++profileSaves.current;
+      let saved = false;
 
       try {
         const auth = await freshToken(userId, accessToken);
@@ -996,13 +997,14 @@ function App() {
           return;
         }
         await request("/profile/confirm", auth, "POST", body); // append new profile
+        saved = true;
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile"); // stay in profile page SO WE CAN BRING THEM BACK IF THEY CLICKED ELSEWHERE
         showToast(err instanceof Error && !(Number(err.cause) >= 500) ? err.message : "We couldn’t save your profile. Please try again.");
         return;
       } finally {
-        setSaving(false);
+        if (!saved || run !== profileSaves.current) setSaving(false);
       }
 
       if (run !== profileSaves.current) return;
@@ -1010,6 +1012,7 @@ function App() {
 
       // successful AND past early returns so go to jobs feed
       go("jobs", () => {
+        setSaving(false);
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
         setReviewing(false);

@@ -2265,3 +2265,23 @@ test("looking at another tab as the matches arrive doesn't leave Yours saying th
   expect(await page.locator(".list").innerText()).not.toContain("No strong matches yet");
   await expect(card(page)).toBeVisible();
 });
+
+test("holding Enter on Save and rescore saves once", async ({ page }) => {
+  await matchedUser(page);
+  let saves = 0;
+  await page.route("**/api/profile/confirm", async (route) => {
+    saves++;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fulfill({ status: 202 });
+  });
+  await page.goto("/#profile");
+  await page.locator("#c-phone").fill("0400 000 000");
+  await expect(actions(page)).toBeVisible();
+  await page.evaluate(() => {
+    const press = setInterval(() => document.querySelector<HTMLElement>(".fbar .choose")?.click(), 5);
+    setTimeout(() => clearInterval(press), 2000);
+  });
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(2000);
+  expect(saves).toBe(1);
+});
