@@ -116,15 +116,11 @@ export function buildTailorPrompt({
       "Before you send the PDF: have you measured how full the page is, and looked at it? Under 90%, cramped or overlapping, fix it and check again (OUTPUT, steps 2 to 4).",
     ].join("\n");
 
-  let ad = (job.ad ?? "").slice(0, MAX_AD_CHARS).toWellFormed();
-  let lines = profileLines;
-  let prompt = promptWith(ad, lines);
-  while (linkQuery(prompt).length > MAX_QUERY_CHARS) {
-    if (ad) ad = ad.slice(0, -100).toWellFormed();
-    else lines = lines.slice(0, -1);
-    prompt = promptWith(ad, lines);
-  }
-  return prompt;
+  let size = linkQuery(promptWith("", [])).length;
+  const lines = profileLines.filter((line) => (size += linkQuery(`\n${line}`).length) <= MAX_QUERY_CHARS);
+  let ad = lines.length < profileLines.length ? "" : (job.ad ?? "").slice(0, MAX_AD_CHARS).toWellFormed();
+  while (ad && linkQuery(promptWith(ad, lines)).length > MAX_QUERY_CHARS) ad = ad.slice(0, -100).toWellFormed();
+  return promptWith(ad, lines);
 }
 
 function monthYear(date: string) {
