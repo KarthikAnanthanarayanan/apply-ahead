@@ -41,7 +41,7 @@ ${body.join("\n\n")}
   return { subject, html };
 }
 
-export async function sendHealthEmail(send = sendWithResend, now = new Date()): Promise<{ date: string; live: number } | null> {
+export async function sendHealthEmail(now = new Date()): Promise<{ date: string; live: number } | null> {
   if (process.env.HEALTH_EMAIL_ENABLED !== "true") return null;
   const date = now.toLocaleDateString("en-CA", { timeZone: SCHEDULE_TIME_ZONE });
 
@@ -52,12 +52,12 @@ export async function sendHealthEmail(send = sendWithResend, now = new Date()): 
   ]);
   if (sent.rowCount) return null;
 
-  await send({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats(now)) }, date);
+  await sendWithResend({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats(now)) }, date);
   resetMemory();
   return { date, live: (await row("select count(*)::int as live from jobs")).live };
 }
 
-export async function sendWithResend(email: Email, date: string): Promise<void> {
+async function sendWithResend(email: Email, date: string): Promise<void> {
   if (settings.resendApiKey === null) return console.log(`Health email, logged instead of sent: ${email.subject}`);
   const sent = await request("https://api.resend.com/emails", email, {
     Authorization: `Bearer ${settings.resendApiKey}`,

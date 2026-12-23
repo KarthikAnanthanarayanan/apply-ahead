@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { after, before, describe, it } from "node:test";
+import { after, before, beforeEach, describe, it } from "node:test";
 import { PgBoss } from "pg-boss";
+import { settings } from "../../../env/server.js";
 import { HEALTH_EMAIL } from "../../worker/queues.js";
 import { type Stat, healthEmail, sendHealthEmail } from "../health.js";
 import { type Email, RED, readStats } from "../helpers.js";
@@ -71,15 +72,28 @@ describe("each limit, just under and just over", () => {
 
 describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   const day = new Date("2099-03-04T21:00:00Z");
+  const realFetch = globalThis.fetch;
   let boss: PgBoss;
+  let sent: (Email & { key: string | null })[];
   before(async () => {
+    settings.resendApiKey = "test";
+    globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      assert.equal(String(url), "https://api.resend.com/emails");
+      sent.push({ ...JSON.parse(String(init!.body)), key: new Headers(init!.headers).get("Idempotency-Key") });
+      return Response.json({ id: "1" });
+    }) as typeof fetch;
     boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, max: 2, supervise: false, schedule: false });
     boss.on("error", () => {});
     await boss.start();
     if (!(await boss.getQueue(HEALTH_EMAIL))) await boss.createQueue(HEALTH_EMAIL, { policy: "exclusive" });
     await boss.getDb().executeSql("delete from pgboss.job where name = $1 and output->>'date' like '2099-%'", [HEALTH_EMAIL]);
   });
+  beforeEach(() => {
+    sent = [];
+  });
   after(async () => {
+    globalThis.fetch = realFetch;
+    settings.resendApiKey = null;
     await boss.getDb().executeSql("delete from pgboss.job where name = $1 and output->>'date' like '2099-%'", [HEALTH_EMAIL]);
     await boss.stop({ graceful: false });
     delete process.env.HEALTH_EMAIL_ENABLED;
@@ -124,30 +138,28 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
 
   it("is switched off by default and sends nothing", async () => {
     delete process.env.HEALTH_EMAIL_ENABLED;
-    const sent: Email[] = [];
-    assert.equal(await sendHealthEmail(async (email) => void sent.push(email), day), null);
+    assert.equal(await sendHealthEmail(day), null);
     assert.equal(sent.length, 0);
   });
 
   it("sends from and to karthik, with one stat that can't be read, and never twice on one Sydney date", async () => {
     process.env.HEALTH_EMAIL_ENABLED = "true";
     delete process.env.HEALTH_ACCESS_LOG;
-    const sent: Email[] = [];
-    const send = async (email: Email) => void sent.push(email);
-    const output = await sendHealthEmail(send, day);
+    const output = await sendHealthEmail(day);
     assert.equal(output?.date, "2099-03-05");
     assert.equal(typeof output?.live, "number");
     assert.equal(sent.length, 1);
     assert.equal(sent[0]!.from, "karthik@applyahead.com.au");
     assert.equal(sent[0]!.to, "karthik@applyahead.com.au");
     assert.equal(sent[0]!.subject, "❌");
+    assert.equal(sent[0]!.key, "health-2099-03-05");
     assert.ok(sent[0]!.html.includes(">?</td>"));
     await boss.send(HEALTH_EMAIL, {});
     const [job] = await boss.fetch(HEALTH_EMAIL);
     await boss.complete(HEALTH_EMAIL, job!.id, output);
-    assert.equal(await sendHealthEmail(send, new Date("2099-03-05T12:59:00Z")), null);
+    assert.equal(await sendHealthEmail(new Date("2099-03-05T12:59:00Z")), null);
     assert.equal(sent.length, 1);
-    assert.equal((await sendHealthEmail(send, new Date("2099-03-05T13:00:00Z")))?.date, "2099-03-06");
+    assert.equal((await sendHealthEmail(new Date("2099-03-05T13:00:00Z")))?.date, "2099-03-06");
     assert.equal(sent.length, 2);
   });
 });
