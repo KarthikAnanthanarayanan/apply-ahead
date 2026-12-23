@@ -815,13 +815,16 @@ function App() {
     // pageNow.current = whats on page atm
     // saved.profile = what server saved
 
-    // fromProfile is different from savedDraft when their profile was changed somewhere else, like on their phone and doesn't match server
-    // page.draft is different from savedDraft when they've typed something here and haven't saved it
+    // THIS IS NOT OPTIMSITIC
+    // page.draft        the form, what they see and type in
+    // page.savedDraft   what the server had last time this page asked
+    // fromProfile       what the server has now
     const canUpdateForm = draftChanged(fromProfile, page.savedDraft) && !draftChanged(page.draft, page.savedDraft);
     if (!page.reviewing && (!page.savedProfile?.profile || canUpdateForm)) setDraftState(fromProfile);
   }, []);
 
-  // reads their profile again, unless they're saving it or moving a job
+  // asks backend for profile and wraps above function in a condiitonal call
+  // ignores the answer if they saved, applied to a job or switched user while it waited
   const refreshProfile = useCallback(async () => {
     if (!accountLoadedFor.current) return;
     const { data, error } = await (await loadSupabase()).auth.getSession();
@@ -836,6 +839,11 @@ function App() {
     const moves = movesMade.current;
     const saved = await request<SavedProfile>("/profile", data.session.access_token);
     const sameUser = accountLoadedFor.current === data.session.user.id;
+
+    // this is for changing a profile in another device
+
+    // when we gavenjt saved anymore ties and also havent applied for anymore jobs,
+    // get the latest server profile and make frontend states reflect that saved profile
     if (sameUser && profileSaves.current === saves && movesMade.current === moves) takeProfile(saved);
   }, [takeProfile, movesSettled]);
 
