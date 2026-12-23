@@ -688,11 +688,11 @@ function App() {
       setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId))); // so it doesn't play again
       movingJobs.current.delete(job.jobId);
 
-      // move the job on screen
+      // move the job on screen (more after playing animation)
       closeUp(() => moveJob(job, "applied", to));
       showToast("Moved back to your jobs.");
 
-      // the save failed, so put it back in Applied with its original time
+      // backend failed so rollback
       const error = await saving;
       if (error) await rollBack(job, version, error, to, "applied", appliedAt ?? new Date().toISOString());
     },
