@@ -918,7 +918,7 @@ function App() {
       const file = event.target.files?.[0]; // only 1 file
       event.target.value = "";
 
-      if (!file || modal?.kind === "parsing") return; // can't upload another resume whilst in the parsing modal
+      if (!file) return;
 
       const problem = fileProblem(file);
       if (problem) {
@@ -936,7 +936,7 @@ function App() {
 
       void startUpload(file, current.access_token);
     },
-    [modal?.kind, session, showToast, openModal, startUpload],
+    [session, showToast, openModal, startUpload],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -944,7 +944,8 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   const [saving, setSaving] = useState(false);
-  // saves the profile and opens Yours; if saving fails, they stay on the profile with their changes
+
+  // saves the profile and opens Yours AND if saving fails, they stay on the profile with their changes
   const submitProfile = useCallback(
     async (kind: "create" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
       const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
@@ -1137,7 +1138,6 @@ function App() {
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
   const discard = () => {
-    if (saving) return;
     setDraftState(savedDraft);
     setReviewing(false);
     setFormError("");
