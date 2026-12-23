@@ -2316,3 +2316,11 @@ test("Sign out signs out this device even when the sign-in service is slow", asy
   await expect(page.locator("#cta")).toBeVisible({ timeout: 8000 });
   expect(await page.evaluate(() => Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key)))).toBe(false);
 });
+
+test("logging in while an earlier resume is still being read waits for it", async ({ page }) => {
+  await newUser(page);
+  await page.addInitScript(() => sessionStorage.getItem("signInReturn") ?? sessionStorage.setItem("signInReturn", '{"kind":"login"}'));
+  await page.route(/\/api\/resume$/, (route) => route.fulfill({ json: { status: "parsing", profile: null } }));
+  await page.goto("/#profile");
+  await expect(page.locator(".modal h2", { hasText: "Reading your resume" })).toBeVisible();
+});

@@ -1132,6 +1132,7 @@ function App() {
       // easy branches
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
       else if (work?.kind === "basics") void submitProfile("create", session.access_token, work.draft);
+      else if (resume?.status === "parsing") void startUpload(null, session.access_token);
     })();
   }, [accountLoaded]);
 
