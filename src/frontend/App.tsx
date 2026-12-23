@@ -924,7 +924,7 @@ function App() {
       const file = event.target.files?.[0]; // only 1 file
       event.target.value = "";
 
-      if (!file) return;
+      if (!file || modal?.kind === "parsing") return;
 
       const problem = fileProblem(file);
       if (problem) {
@@ -942,7 +942,7 @@ function App() {
 
       void startUpload(file, current.access_token);
     },
-    [session, showToast, openModal, startUpload],
+    [modal?.kind, session, showToast, openModal, startUpload],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
