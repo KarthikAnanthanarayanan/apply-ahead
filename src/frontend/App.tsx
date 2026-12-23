@@ -498,8 +498,12 @@ function App() {
     const showMatches = async () => {
       const shown = listContext.current.tab;
       setLists((all) => ({ [shown]: all[shown] })); // the other tabs' jobs are out of date
-      await loadList(null);
+      const loaded = await loadList(null);
       if (stopped) return;
+      if (!loaded) {
+        timer = setTimeout(() => void ask(), 3000);
+        return;
+      }
       setMatchesLoadingFor(null);
       const saved = await request<SavedProfile>("/profile", readyToken).catch(() => null);
       if (!saved) return;

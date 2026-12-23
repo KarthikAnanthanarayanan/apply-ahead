@@ -2213,3 +2213,23 @@ test("an uploaded resume is scored, and Jobs opens, only once Find my matches is
     await expect(page.locator("article.job .tile .num").first()).toHaveText(/^\d+$/, { timeout: 120_000 });
   }
 });
+
+const noMatches = { matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } };
+
+test("matches that are ready but fail to load once are asked for again, never called no matches", async ({ page }) => {
+  await matchedUser(page);
+  let ready = false;
+  let failed = false;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading: !ready } }));
+  await page.route(/\/api\/jobs\/yours/, (route) => {
+    if (!ready) return route.fulfill({ json: noMatches });
+    if (failed) return route.fallback();
+    failed = true;
+    return route.fulfill({ status: 503, json: { error: "Something went wrong. Please try again." } });
+  });
+  await page.goto("/");
+  await expect(page.locator('.scan[data-state="busy"]')).toBeVisible();
+  ready = true;
+  await expect(card(page)).toBeVisible();
+  expect(failed).toBe(true);
+});
