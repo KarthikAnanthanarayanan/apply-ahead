@@ -946,7 +946,7 @@ function App() {
   const [saving, setSaving] = useState(false);
   // saves the profile and opens Yours; if saving fails, they stay on the profile with their changes
   const submitProfile = useCallback(
-    async (kind: "create" | "confirm" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
+    async (kind: "create" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
       const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
       if (problem) {
         if (kind === "create") {
@@ -1371,11 +1371,7 @@ function App() {
                 Discard
               </button>
             )}
-            <button
-              type="button"
-              className={`choose${saving ? " is-busy" : ""}`}
-              onClick={() => void submitProfile(reviewBar ? "confirm" : "save")}
-            >
+            <button type="button" className={`choose${saving ? " is-busy" : ""}`} onClick={() => void submitProfile("save")}>
               {reviewBar ? "Find my matches" : "Save and rescore"}
             </button>
           </div>
