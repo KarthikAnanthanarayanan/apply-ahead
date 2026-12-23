@@ -194,7 +194,7 @@ function watchCards(jobIds: string[], onSeen: (jobId: string) => void): () => vo
   };
 }
 
-// Calls run once el is less than 600px below the screen.
+// calls when we are reaching bottom (i.e. 600px from the bottom of screen)
 export function whenNear(el: Element, run: () => void): () => void {
   const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && run(), {
     rootMargin: "600px 0px",

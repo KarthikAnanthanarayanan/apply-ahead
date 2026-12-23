@@ -1152,15 +1152,18 @@ function App() {
   // 18 · infinite scroll
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // while their matches are being found, Yours keeps the jobs it's showing
+  // server's still finding your matches & user is on your's tab FOR finding matches banner and loading look
   const matchingHere = matchesLoading && tab === "yours";
 
-  // more jobs load as they get near the bottom
+  // see if next cursor exists and that list is not nearly done (server sets nextCursor)
   const canLoadMore = !!list.nextCursor && !list.loading && !list.error && !matchingHere;
-  const sentinel = useRef<HTMLDivElement>(null);
+
+  const sentinel = useRef<HTMLDivElement>(null); // invisable div lower than the last job on feed
+
   useEffect(() => {
-    if (!sentinel.current || !canLoadMore) return;
-    return whenNear(sentinel.current, () => void loadList(list.nextCursor));
+    if (!sentinel.current || !canLoadMore) return; // if we aren't at the last job or cant load more, stop
+
+    return whenNear(sentinel.current, () => void loadList(list.nextCursor)); // triggers loadList when we near bottom
   }, [canLoadMore, view, list.nextCursor, loadList]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
