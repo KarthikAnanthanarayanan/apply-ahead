@@ -164,7 +164,7 @@ export function keepDraft(kept: KeptDraft | null): void {
   writeStored("session", KEPT_DRAFT_KEY, kept && JSON.stringify(kept));
 }
 
-// Why a chosen resume can't be used, or null when it can.
+// Easy and quick validations before saving resume
 export function fileProblem(file: File): string | null {
   if (/\.doc$/i.test(file.name)) return "That’s an older Word file. Save it as .docx or PDF and choose it again.";
   if (!/\.(pdf|docx)$/i.test(file.name) && !RESUME_ACCEPT.split(",").includes(file.type)) return "That file isn’t a PDF or Word document.";
@@ -173,7 +173,7 @@ export function fileProblem(file: File): string | null {
   return null;
 }
 
-// Asks every 1.5 seconds, for 3 minutes at most, until the resume has been read. null when another upload replaced it.
+// Wait for resume to be parsed by continously polling the endpoint
 export async function waitForResume(accessToken: string, replaced: () => boolean): Promise<ResumeStatus | null> {
   let missed = 0;
   for (let poll = 0; poll < 120; poll++) {
@@ -181,11 +181,12 @@ export async function waitForResume(accessToken: string, replaced: () => boolean
     if (replaced()) return null;
     const current = await currentSession().catch(() => null);
     const status = await fetchLatestResume(current?.access_token ?? accessToken).catch((err: unknown) => {
-      if (++missed === 15) throw err;
+      if (++missed === 15) throw err; // missed is for fetching errors 15 in a row NOT iterations
       return null;
     });
     if (status) missed = 0;
     if (status && status.status !== "parsing") return replaced() ? null : status;
   }
+
   throw new Error("Reading your resume is taking longer than it should. Please try again.");
 }

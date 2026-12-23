@@ -885,26 +885,32 @@ function App() {
   // 15 · resume upload
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // uploads the resume, waits while it's read, then opens it to review; no file means one is already being read
+  // uploads the resume and waits while it's read then opens it to review
+  // no file means one is already being read AND NO IT DOESN'T MEAN THEY HAVEN'T UPLOADED RESUME YET because this function would never have been called
   const startUpload = useCallback(
     async (file: File | null, accessToken: string) => {
       const run = ++uploadRun.current;
-      const replaced = () => run !== uploadRun.current;
+      const replaced = () => run !== uploadRun.current; // neweer resume replaced old one
+
       openModal({ kind: "parsing" });
+
       try {
         if (file) await uploadResume(file, accessToken);
         const read = await waitForResume(accessToken, replaced);
         if (!read) return;
+
         const parsed = read.status === "failed" ? null : read.profile;
         if (!parsed) {
           void closeModal(() => showToast("We couldn’t read that resume. Try another file."));
           return;
         }
+
         const review = () => {
-          setResume(read);
-          setDraftState(draftFromResume(parsed));
-          setReviewing(true);
+          setResume(read); // gemini parsing of resume
+          setDraftState(draftFromResume(parsed)); // set the draft which is the resume + user changes
+          setReviewing(true); // set reviewing true for modal of "find my matches" to pop up
         };
+
         void closeModal(() => go("profile", review));
       } catch (err) {
         if (!replaced()) void closeModal(() => showToast(errorMessage(err)));
@@ -913,23 +919,28 @@ function App() {
     [openModal, closeModal, showToast, go],
   );
 
-  // they chose a resume: it uploads, or waits while they sign in
+  // uploading resume WRAPPING ABOVE
   const onFile = useCallback(
     async (event: ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0];
+      const file = event.target.files?.[0]; // only 1 file
       event.target.value = "";
-      if (!file || modal?.kind === "parsing") return;
+
+      if (!file || modal?.kind === "parsing") return; // can't upload another resume whilst in the parsing modal
+
       const problem = fileProblem(file);
       if (problem) {
         showToast(problem);
         return;
       }
+
+      // if not signed in, get that modal up
       const current = await currentSession().catch(() => session);
       if (!current) {
         pendingWork.current = { kind: "file", file };
         openModal({ kind: "signin" });
         return;
       }
+
       void startUpload(file, current.access_token);
     },
     [modal?.kind, session, showToast, openModal, startUpload],
