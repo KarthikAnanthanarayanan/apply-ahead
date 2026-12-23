@@ -389,8 +389,10 @@ function App() {
 
   // waits until every Apply and Move back is saved and no card is flying
   const movesSettled = useCallback(async () => {
-    await Promise.all(saveQueues.current.values());
-    while (movingJobs.current.size) await wait(100);
+    while (saveQueues.current.size || movingJobs.current.size) {
+      await Promise.all(saveQueues.current.values());
+      if (movingJobs.current.size) await wait(100);
+    }
   }, []);
 
   // loads tabs for whichever tab you are on

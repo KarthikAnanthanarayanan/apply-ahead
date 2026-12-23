@@ -327,6 +327,39 @@ test("a list on its way when a job is applied to doesn't bring the job back, or 
   expect(await tabCount(page, "applied")).toBe(1);
 });
 
+test("a job applied to while the list waits on another job's save doesn't come back", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const releases: (() => void)[] = [];
+  await page.route(/\/api\/jobs\/[^/]+\/applied$/, async (route) => {
+    await new Promise<void>((resolve) => releases.push(resolve));
+    await route.continue();
+  });
+  const applyToFirst = async () => {
+    const jobId = (await card(page).getAttribute("data-id"))!;
+    const opened = page.context().waitForEvent("page");
+    await card(page).locator("a.apply").click();
+    await (await opened).close();
+    await page.bringToFront();
+    const applied = page.locator(`article.job[data-id="${jobId}"]`);
+    await expect(applied).toHaveCount(0);
+    return applied;
+  };
+  await applyToFirst();
+  await tabOf(page, "more").click();
+  await tabOf(page, "yours").click();
+  await page.waitForTimeout(600);
+  const second = await applyToFirst();
+  releases[0]!();
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(400);
+    await expect(second).toHaveCount(0, { timeout: 1 });
+  }
+  releases[1]!();
+  await expect.poll(() => tabCount(page, "applied")).toBe(2);
+});
+
 async function pdfOf(page: Page, text: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
   const writer = await page.context().newPage();
   await writer.setContent("<pre></pre>");
