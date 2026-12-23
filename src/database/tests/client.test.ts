@@ -35,6 +35,21 @@ describe("queryInParallel", { skip: !DATABASE_URL && "DATABASE_URL isn't set" },
     assert.ok(Date.now() - started < 300, `waited ${Date.now() - started}ms`);
     assert.equal((await Promise.all(heavy)).length, 8);
   });
+
+  it("rejects a heavy query whose connection the database drops, without ending the process, and runs the next one", async () => {
+    await closeDatabasePool();
+    const admin = new pg.Client({ connectionString: DATABASE_URL });
+    await admin.connect();
+    const heavy = assert.rejects(queryInParallel("select pg_sleep(5) as dropped_heavy", []));
+    await sleep(300);
+    await admin.query(
+      "select pg_terminate_backend(pid) from pg_stat_activity where query like '%dropped_heavy%' and pid <> pg_backend_pid()",
+    );
+    await admin.end();
+    await heavy;
+    await sleep(200);
+    assert.deepEqual((await queryInParallel("select 1 as one", [])).rows, [{ one: 1 }]);
+  });
 });
 
 describe("retrySave", () => {
