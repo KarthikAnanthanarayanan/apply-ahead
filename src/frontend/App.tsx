@@ -861,18 +861,21 @@ function App() {
   // 14 · modal open, close
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // opens a modal, or swaps the one that's open
+  // opens a modal, or swaps the one that's open (shared between 2 modals as only one can be open at 1 time)
   const openModal = useCallback((next: Modal) => {
-    setModalClosing(false);
-    setModal(next);
+    setModalClosing(false); // stop the modal fade out
+    setModal(next); // replaces previous modal (closeModal can close current modal by setting it null)
   }, []);
 
-  // fades the modal out, then does what comes next
+  // fades the modal out and sets it to null
   const closeModal = useCallback(async (after?: () => void) => {
+    // after could be for showing toast etc.
     uploadRun.current++;
     setModalClosing(true);
     await wait(180);
+
     setModal(null);
+
     setModalClosing(false);
     if (after) after();
     else pendingWork.current = null;
