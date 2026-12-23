@@ -5,7 +5,7 @@ import "../../../../env/server.js";
 import pg from "pg";
 import { FEATURES, type Feature, type Model } from "../../matching/matchFormula.js";
 import { retrainFromUsers } from "../retrainFromUsers.js";
-import { loadTrainingJobs, type TrainingJob } from "../trainingSql.js";
+import { loadTrainingJobs, TEACHERS, type TrainingJob } from "../trainingSql.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -213,5 +213,15 @@ describe("training SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.equal((await lessons()).size, 0);
     for (let i = 0; i < 30; i++) await job({ applied: minutesAgo(i * 2), at: minutesAgo(i * 2), place: 1 });
     assert.equal((await lessons()).size, 25);
+  });
+
+  it("learns from the 1,000 users with the newest feedback, so a night's training stays short", async () => {
+    await q("insert into auth.users (id, created_at) select gen_random_uuid(), '2000-01-01' from generate_series(1, 1001)");
+    await q(`insert into job_matches (user_id, job_id, feedback_at)
+             select id, gen_random_uuid(), now() - row_number() over (order by id) * interval '1 minute' from auth.users where created_at = '2000-01-01'`);
+    const teachers = (await q(TEACHERS, [new Date(0)])).rows.map((teacher) => teacher.user_id);
+    const [oldest] = (await q("select user_id from job_matches order by feedback_at limit 1")).rows;
+    assert.equal(teachers.length, 1000);
+    assert.ok(!teachers.includes(oldest.user_id));
   });
 });
