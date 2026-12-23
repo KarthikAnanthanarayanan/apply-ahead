@@ -14,7 +14,7 @@ const upTo = <T extends z.ZodType>(entry: T, max: number) =>
 // Trimmed, on one line: control characters, line breaks and broken unicode become spaces.
 const text = z
   .string()
-  .overwrite((value) => value.replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]+/gu, " "))
+  .overwrite((value) => value.slice(0, 5_000).replace(/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]+/gu, " "))
   .trim();
 
 // Text a resume may not give: null when it doesn't, missing in a profile saved before the field.
@@ -78,9 +78,9 @@ export const ConfirmedProfileSchema = z.object({
   level: z.enum(LEVELS),
   years_experience: years.default(null),
   skills: upTo(text, 30).default([]),
-  education: z.array(education).default([]),
-  experience: z.array(role).default([]),
-  projects: z.array(project).default([]),
+  education: upTo(education, 20).default([]),
+  experience: upTo(role.extend({ highlights: upTo(text, 40) }), 40).default([]),
+  projects: upTo(project.extend({ tools: upTo(text, 40) }), 40).default([]),
   contact: contact.default({}),
   achievements: upTo(text, 12).default([]),
   certifications: upTo(text, 8).default([]),

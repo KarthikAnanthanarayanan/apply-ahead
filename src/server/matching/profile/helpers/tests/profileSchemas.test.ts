@@ -24,6 +24,21 @@ describe("ConfirmedProfileSchema", () => {
     const { wanted_roles } = ConfirmedProfileSchema.parse({ level: "mid", wanted_roles: [`${"a".repeat(99)}😀`, "b".repeat(101)] });
     assert.deepEqual(wanted_roles, ["a".repeat(99), "b".repeat(100)]);
   });
+
+  it("cuts every list and text a client can send", () => {
+    const many = Array(500).fill("a");
+    const parsed = ConfirmedProfileSchema.parse({
+      level: "mid",
+      wanted_roles: ["Nurse"],
+      skills: ["s".repeat(60_000)],
+      education: Array(500).fill({ qualification: "BSc", institution: null, graduation_year: null, completed: true }),
+      experience: Array(500).fill({ title: "Nurse", company: null, start: null, end: null, highlights: many }),
+      projects: Array(500).fill({ name: "P", description: "D", tools: many }),
+    });
+    const { skills, education, experience, projects } = parsed;
+    assert.deepEqual([skills[0]!.length, education.length, experience.length, projects.length], [5_000, 20, 40, 40]);
+    assert.deepEqual([experience[0]!.highlights.length, projects[0]!.tools.length], [40, 40]);
+  });
 });
 
 describe("ResumeProfileSchema", () => {
