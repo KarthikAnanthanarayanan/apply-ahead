@@ -11,6 +11,7 @@ export const PREPARE_MATCHES = "prepare-matches";
 export const RECALIBRATE_MATCHING = "recalibrate-matching";
 export const DISCOVER_COMPANIES = "discover-companies";
 export const SEND_DIGESTS = "send-digests";
+export const HEALTH_EMAIL = "health-email";
 
 export const SCHEDULE_TIME_ZONE = "Australia/Sydney";
 // Not 2am: daylight saving skips it one night a year.
@@ -19,6 +20,7 @@ export const SCHEDULES: Record<string, string> = {
   [DISPATCH_JOB_SYNCS]: "0 3 * * *",
   [EMBED_JOBS]: "0 7 * * *",
   [DISCOVER_COMPANIES]: "0 10 * * 6",
+  [HEALTH_EMAIL]: "0 8 * * *",
 };
 
 export const SYNC_JOBS_QUEUES: Record<JobBoard, string> = {
@@ -60,6 +62,7 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
   [RECALIBRATE_MATCHING]: step(HOUR),
   [DISCOVER_COMPANIES]: step(12 * HOUR, HOUR),
   [SEND_DIGESTS]: { ...step(HOUR), retryLimit: 0 },
+  [HEALTH_EMAIL]: step(15 * 60, 5 * 60),
   // A user is waiting: one job a user at a time (stately), and a new one wakes the worker at once (notify).
   [PARSE_RESUME]: { policy: "stately", retryLimit: 2, retryDelay: 20, expireInSeconds: 15 * 60, heartbeatSeconds: 60, notify: true },
   [PREPARE_MATCHES]: {

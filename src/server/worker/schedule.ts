@@ -7,11 +7,13 @@ import { embedJobs } from "../matching/ai/embedding/jobs/embedJobs.js";
 import { cleanseData } from "../cleanse/cleanseData.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { retrainFromUsers } from "../matching/training/retrainFromUsers.js";
+import { sendHealthEmail } from "../health/health.js";
 import {
   CLEANSE_DATA,
   DISCOVER_COMPANIES,
   DISPATCH_JOB_SYNCS,
   EMBED_JOBS,
+  HEALTH_EMAIL,
   RECALIBRATE_MATCHING,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
@@ -88,4 +90,6 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
 
   // When scheduler puts in nightly message to retrain weights
   await boss.work(RECALIBRATE_MATCHING, () => retrainFromUsers());
+
+  await boss.work(HEALTH_EMAIL, () => sendHealthEmail());
 }
