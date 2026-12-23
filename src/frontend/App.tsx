@@ -378,9 +378,8 @@ function App() {
   if (heldKey !== listsKey) {
     // ensure UI and user state matches
     setHeldKey(listsKey);
+    if (lists.more?.loaded && !lists.more.nextCursor) setFeedTotal(lists.more.items.length);
     setLists({});
-    setMatchCounts(null);
-    setFeedTotal(null);
     tabScroll.current = {};
   }
 
@@ -435,7 +434,10 @@ function App() {
         // set states
         if (!auth) setVisitorApplied(readClicks().length);
         if (read.counts) setMatchCounts(read.counts);
-        if (read.total !== undefined) setFeedTotal(read.total);
+        if (read.total !== undefined) {
+          const applied = readClicks().filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)).length;
+          setFeedTotal(Math.max(0, read.total - applied));
+        }
         return true;
       } catch (err) {
         if (!replaced()) setList(t, (was) => ({ ...was, loading: false, error: refresh ? was.error : errorMessage(err) }));
@@ -522,19 +524,17 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // the number on each tab
-  const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
-    if (ready) return matchCounts ?? lastCounts.current; // has a profile, stop here and send matcehs or lastCounts
+    if (ready) return matchCounts; // has a profile, stop here and send matcehs
 
     const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
     const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
-    let more = lastCounts.current?.more ?? 0;
+    let more = 0;
 
     if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
-    else if (feedTotal !== null) more = Math.max(0, feedTotal - applied);
+    else if (feedTotal !== null) more = feedTotal;
     return { yours: 0, more, applied };
   }, [ready, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
-  lastCounts.current = tabCounts;
 
   // Try again on a list that didn't load (retry button when server messes up etc.)
   const retry = useCallback(() => {
@@ -556,6 +556,7 @@ function App() {
       if (!auth) {
         const change = to === "applied" ? 1 : from === "applied" ? -1 : 0;
         setVisitorApplied((n) => Math.max(0, n + change));
+        if (passes) setFeedTotal((n) => (n === null ? n : Math.max(0, n - change)));
         return;
       }
 
@@ -685,6 +686,7 @@ function App() {
     forgetSeenJobs();
     setModal((current) => (current?.kind === "parsing" ? null : current));
     setSavedProfile(null);
+    setMatchCounts(null);
     setResume(null);
     setReviewing(false);
     setDraftState(EMPTY_PROFILE);
