@@ -18,7 +18,7 @@ const BATCH_DONE = new Set<string>([
 // Embed using Gemini's Batch API
 // texts sent:   ["title: Graduate Nurse | text: ...", "title: Data Analyst | text: ...", ...]   (300)
 // returns:      [[0.0213, -0.1187, ...], [0.0871, 0.0034, ...], ...]                           (300 vectors)
-export async function embedByBatch(texts: string[]): Promise<number[][]> {
+export async function embedByBatch(texts: string[]): Promise<(number[] | undefined)[]> {
   // already batched before it gets here
   const batchJob = await withRetries(settings.geminiEmbeddingModel, () =>
     // wrapper for 3 expo retries passing in the model to store when a certain model blocked you out
@@ -47,7 +47,7 @@ export async function embedByBatch(texts: string[]): Promise<number[][]> {
   if (batchJob.state !== JobState.JOB_STATE_SUCCEEDED)
     throw new Error(`Gemini batch ${batchJob.name} ended ${batchJob.state}: ${batchJob.error?.message ?? "no reason given"}`); // throw error to be caught in withRetries
 
-  return batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response!.embedding!.values!);
+  return batchJob.dest!.inlinedEmbedContentResponses!.map((inlinedResponse) => inlinedResponse.response?.embedding?.values);
 }
 
 // One embedding per profile component

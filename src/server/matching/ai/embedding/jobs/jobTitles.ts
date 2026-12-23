@@ -14,7 +14,7 @@ export async function embedJobTitles(cleanTitles: string[] | null = null): Promi
     const vectors = await embedByBatch(rows.map((row) => similarityText(row.clean_title)));
 
     await saveJobTitleEmbeddings(
-      rows.map((row, i) => ({ clean_title: row.clean_title, embedding: JSON.stringify(vectors[i]!.slice(0, 128)) })), // halfvec(128): the first dimensions rank as the whole does
+      rows.flatMap((row, i) => (vectors[i] ? { clean_title: row.clean_title, embedding: JSON.stringify(vectors[i].slice(0, 128)) } : [])), // halfvec(128): the first dimensions rank as the whole does
     );
   }
 }

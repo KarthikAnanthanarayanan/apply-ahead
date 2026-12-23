@@ -111,4 +111,20 @@ describe("embedding", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () =>
       [kept, kept],
     );
   });
+  it("saves the other embeddings of a batch with a text Gemini refuses", async () => {
+    const [refused, fine] = [`a refused ${run}`, `b fine ${run}`];
+    await addJobs([refused, fine].map((title) => ({ title, clean_title: title })));
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (!String(input).includes(":asyncBatchEmbedContent")) return realFetch(input, init);
+      const inlinedResponses = [
+        { error: { code: 400, message: "blocked" } },
+        { response: { embedding: { values: Array.from({ length: 768 }, (_, k) => k) } } },
+      ];
+      const metadata = { state: "BATCH_STATE_SUCCEEDED", output: { inlinedEmbedContentResponses: { inlinedResponses } } };
+      return Response.json({ name: "batches/test", metadata });
+    }) as typeof fetch;
+    await embedJobTitles([refused, fine]);
+    const { rows } = await client.query("select title from title_embeddings where title = any($1)", [[refused, fine]]);
+    assert.deepEqual(rows, [{ title: fine }]);
+  });
 });
