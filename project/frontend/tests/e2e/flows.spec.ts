@@ -2233,3 +2233,14 @@ test("matches that are ready but fail to load once are asked for again, never ca
   await expect(card(page)).toBeVisible();
   expect(failed).toBe(true);
 });
+
+test("a page opened while matches are being found still shows them when its first question fails", async ({ page }) => {
+  await matchedUser(page);
+  let asked = 0;
+  await page.route("**/api/jobs/loading", (route) =>
+    ++asked === 1 ? route.fulfill({ status: 503, json: { error: "x" } }) : route.fulfill({ json: { loading: asked < 4 } }),
+  );
+  await page.route(/\/api\/jobs\/yours/, (route) => (asked < 4 ? route.fulfill({ json: noMatches }) : route.fallback()));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+});

@@ -516,10 +516,9 @@ function App() {
       if (stopped) return;
       const wasLoading = wereMatchesLoading.current;
       const loading = answer ? answer.loading : wasLoading; // no answer: assume nothing changed
-      if (loading) {
-        setMatchesLoadingFor(userId);
-        timer = setTimeout(() => void ask(), 3000);
-      } else if (wasLoading) await showMatches();
+      if (loading) setMatchesLoadingFor(userId);
+      if (loading || !answer) timer = setTimeout(() => void ask(), 3000);
+      else if (wasLoading) await showMatches();
     };
 
     void ask();
