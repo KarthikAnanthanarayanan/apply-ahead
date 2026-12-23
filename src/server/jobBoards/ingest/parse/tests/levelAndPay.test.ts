@@ -116,6 +116,14 @@ describe("jobFacts", () => {
   });
 });
 
+describe("jobFacts on an ad with a huge run of spaces", () => {
+  it("answers quickly", () => {
+    const started = performance.now();
+    jobFacts("Nurse", `5${" ".repeat(40_000)}x`);
+    assert.ok(performance.now() - started < 200);
+  });
+});
+
 describe("jobFacts job type from the title", () => {
   it("gives intern or graduate as the job type when the title says so, at entry level", () => {
     assert.deepEqual(jobFacts("2028 Technology Graduate Program", ""), { level: "entry", employmentType: "graduate" });
