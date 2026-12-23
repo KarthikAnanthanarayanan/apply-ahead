@@ -1065,9 +1065,13 @@ function App() {
         return;
       }
       let work: PendingWork = null;
-      if (signInReturn.kind === "file" && signInReturn.file) work = { kind: "file", file: signInReturn.file };
-      if (signInReturn.kind === "basics" && !savedProfile?.profile) work = signInReturn;
-      const basics = work?.kind === "basics" ? work.draft : null;
+      let basics: ConfirmedProfile | null = null;
+      if (signInReturn.kind === "file" && signInReturn.file) {
+        work = { kind: "file", file: signInReturn.file };
+      } else if (signInReturn.kind === "basics" && !savedProfile?.profile) {
+        work = signInReturn;
+        basics = signInReturn.draft;
+      }
       const putBack = () => {
         if (basics) setDraftState(basics);
         setRestores((n) => n + 1);
