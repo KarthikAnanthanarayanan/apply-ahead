@@ -1225,8 +1225,9 @@ function App() {
           icon: SignOutIcon,
           run: async () => {
             wasSignedIn.current = false;
-            const { error } = await (await loadSupabase()).auth.signOut();
-            if (error) await signOutHere();
+            const { auth } = await loadSupabase();
+            const { error } = await Promise.race([auth.signOut(), wait(3000).then(() => ({ error: true }))]);
+            if (error) void signOutHere();
             saveClicks(readClicks().filter((click) => click.by !== userId));
             resetSignedOut();
             setSession(null);

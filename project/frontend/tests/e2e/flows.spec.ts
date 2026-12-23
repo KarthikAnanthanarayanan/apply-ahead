@@ -2305,3 +2305,14 @@ test("a tab clicked after the session ran out renews it first", async ({ page })
   await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
   expect(renewed).toBe(true);
 });
+
+test("Sign out signs out this device even when the sign-in service is slow", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.route("**/auth/v1/logout**", () => {}); // never answered
+  await page.locator("#avatar").click();
+  await menuItem(page, "Sign out").click();
+  await expect(page.locator("#cta")).toBeVisible({ timeout: 8000 });
+  expect(await page.evaluate(() => Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key)))).toBe(false);
+});
