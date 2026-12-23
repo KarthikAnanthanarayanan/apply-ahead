@@ -51,6 +51,10 @@ describe("readResumeText", () => {
     assert.match(await readResumeText(NURSE, PDF), /Registered nurse/);
   });
 
+  it("stops reading a small PDF that unpacks to hundreds of megabytes", async () => {
+    await assert.rejects(readResumeText(pdfWith(deflateSync(Buffer.alloc(500 * 1024 * 1024, " "))), PDF), /too much memory/);
+  });
+
   it("fails a small file that inflates to far more than its text, which the heap limit doesn't count", async () => {
     const megabyte = deflateRawSync(Buffer.alloc(1024 * 1024), { finishFlush: constants.Z_SYNC_FLUSH });
     const data = Buffer.concat([...Array<Buffer>(2_000).fill(megabyte), deflateRawSync(Buffer.alloc(0))]);
