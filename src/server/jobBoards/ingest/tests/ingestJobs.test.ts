@@ -165,6 +165,16 @@ describe("fillDescriptions", () => {
     assert.deepEqual(asked, ["j0", "j1", "j2", "j3", "j4"]);
   });
 
+  it("stops for the night once five in a row time out, so one company doesn't hold up its board", async () => {
+    let asked = 0;
+    globalThis.fetch = (async () => {
+      asked++;
+      throw new DOMException("timed out", "TimeoutError");
+    }) as typeof fetch;
+    await fillDescriptions(company, "workday", rowsOf(20));
+    assert.equal(asked, 5);
+  });
+
   it("keeps going past refusals that aren't in a row", async () => {
     const rows = rowsOf(8);
     let n = 0;

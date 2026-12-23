@@ -149,8 +149,7 @@ export async function fillDescriptions(company: Company, jobBoard: DescriptionBo
     await waitForBoardSlot(paceKey(jobBoard, company.company_board_id));
     const fetchedDescription = await DESCRIPTION_FETCHERS[jobBoard](company.company_board_id, row.board_job_id);
     if (fetchedDescription.ok && fetchedDescription.description) row.raw = { ...row.raw, description: fetchedDescription.description };
-    limitedInARow =
-      !fetchedDescription.ok && (fetchedDescription.status === 429 || fetchedDescription.status === 503) ? limitedInARow + 1 : 0;
+    limitedInARow = !fetchedDescription.ok && [undefined, 429, 503].includes(fetchedDescription.status) ? limitedInARow + 1 : 0;
     if (limitedInARow >= MAX_LIMITED_IN_A_ROW) break;
   }
 }
