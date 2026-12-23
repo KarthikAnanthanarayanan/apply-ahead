@@ -1375,6 +1375,18 @@ test("signing out clears the search and filters, so the next person starts with 
   }
 });
 
+test("saving a profile clears the search and filters, so the new matches open unfiltered", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await searchAndFilter(page);
+  await page.locator("#avatar").click();
+  await menuItem(page, "Your profile").click();
+  await removeChip(page, "Leading Hand Electrician").click();
+  await actions(page).locator("button", { hasText: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await expectNoSearchOrFilter(page);
+});
+
 test("a resume uploaded by mistake can be discarded, leaving the saved profile as it was", async ({ page }) => {
   await matchedUser(page);
   await page.goto("/#profile");

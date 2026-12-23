@@ -1013,6 +1013,7 @@ function App() {
         setMatchesLoadingAsk((n) => n + 1);
         setTab("yours");
         clearSearch();
+        setFilters({});
       });
       void loadList(null);
     },
