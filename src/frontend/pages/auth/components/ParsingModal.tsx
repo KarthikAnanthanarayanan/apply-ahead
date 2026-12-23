@@ -8,11 +8,7 @@ const PARSING_STEPS = [
   "Finding the roles you’d win",
 ];
 
-const HYPE_LINES = [
-  "This is LinkedIn on steroids.",
-  "Finding the best jobs you’d never have seen.",
-  "Pulled from startups, big companies and everyone in between.",
-];
+const HYPE_LINES = ["This is LinkedIn on steroids.", "Finding the best jobs you’d never have seen.", "Pulled from startups and firms."];
 
 const STEP_MS = 3250;
 const LINE_MS = 3250; // each line stays this long before the next rises in

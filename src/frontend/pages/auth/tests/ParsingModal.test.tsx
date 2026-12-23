@@ -13,11 +13,7 @@ describe("ParsingModal", () => {
   it("rotates the motivating lines above the steps, one at a time, for as long as it's open", () => {
     vi.useFakeTimers();
     const { container } = render(<ParsingModal />);
-    const lines = [
-      "This is LinkedIn on steroids.",
-      "Finding the best jobs you’d never have seen.",
-      "Pulled from startups, big companies and everyone in between.",
-    ];
+    const lines = ["This is LinkedIn on steroids.", "Finding the best jobs you’d never have seen.", "Pulled from startups and firms."];
     expect(hype(container).nextElementSibling?.className).toBe("progress");
     expect(hype(container).querySelectorAll(".hype-t")).toHaveLength(1);
     expect(hype(container).textContent).toBe(lines[0]);
