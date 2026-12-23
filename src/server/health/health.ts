@@ -1,7 +1,9 @@
 import { escapeUTF8 } from "entities";
 import { databasePool } from "../../database/client.js";
+import { settings } from "../../env/server.js";
+import { request } from "../jobBoards/clients/common/http.js";
 import { HEALTH_EMAIL, SCHEDULE_TIME_ZONE } from "../worker/queues.js";
-import { readStats, resetMemory, row, sendWithResend } from "./helpers.js";
+import { type Email, readStats, resetMemory, row } from "./helpers.js";
 
 const ADDRESS = "karthik@applyahead.com.au";
 const FONT = "font-family:'Segoe UI',Arial,sans-serif;";
@@ -42,12 +44,24 @@ ${body.join("\n\n")}
 export async function sendHealthEmail(send = sendWithResend, now = new Date()): Promise<{ date: string; live: number } | null> {
   if (process.env.HEALTH_EMAIL_ENABLED !== "true") return null;
   const date = now.toLocaleDateString("en-CA", { timeZone: SCHEDULE_TIME_ZONE });
+
+  // is there a finished health email for today, if so don't send it again
   const sent = await databasePool().query("select 1 from pgboss.job where name = $1 and state = 'completed' and output->>'date' = $2", [
     HEALTH_EMAIL,
     date,
   ]);
   if (sent.rowCount) return null;
+
   await send({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats(now)) }, date);
   resetMemory();
   return { date, live: (await row("select count(*)::int as live from jobs")).live };
+}
+
+export async function sendWithResend(email: Email, date: string): Promise<void> {
+  if (settings.resendApiKey === null) return console.log(`Health email, logged instead of sent: ${email.subject}`);
+  const sent = await request("https://api.resend.com/emails", email, {
+    Authorization: `Bearer ${settings.resendApiKey}`,
+    "Idempotency-Key": `health-${date}`,
+  });
+  if (!sent.ok) throw new Error(`Resend: ${sent.reason}`);
 }

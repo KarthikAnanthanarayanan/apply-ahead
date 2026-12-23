@@ -1,8 +1,6 @@
 import { open, statfs } from "node:fs/promises";
 import { freemem, totalmem } from "node:os";
 import { databasePool } from "../../database/client.js";
-import { settings } from "../../env/server.js";
-import { request } from "../jobBoards/clients/common/http.js";
 import { CLEANSE_DATA, DISPATCH_JOB_SYNCS, HEALTH_EMAIL, PREPARE_MATCHES, SYNC_JOBS_QUEUES } from "../worker/queues.js";
 import type { Stat } from "./health.js";
 
@@ -10,6 +8,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type Email = { from: string; to: string; subject: string; html: string };
 
+// calculates memory WHEN SERVER IS LOADED
 let memoryPeak = 0;
 export const sampleMemory = () => (memoryPeak = Math.max(memoryPeak, 100 * (1 - freemem() / totalmem())));
 export const resetMemory = () => (memoryPeak = 0);
@@ -155,13 +154,4 @@ export async function readStats(now = new Date()): Promise<[string, Stat[]][]> {
       ),
     ]),
   );
-}
-
-export async function sendWithResend(email: Email, date: string): Promise<void> {
-  if (settings.resendApiKey === null) return console.log(`Health email, logged instead of sent: ${email.subject}`);
-  const sent = await request("https://api.resend.com/emails", email, {
-    Authorization: `Bearer ${settings.resendApiKey}`,
-    "Idempotency-Key": `health-${date}`,
-  });
-  if (!sent.ok) throw new Error(`Resend: ${sent.reason}`);
 }
