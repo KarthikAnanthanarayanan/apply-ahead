@@ -122,8 +122,7 @@ export function swapPage(update: () => void, top = 0) {
   );
 }
 
-// Once Add your profile has arrived, brings "Choose your resume" into view and sets it pulsing three times (app.css), so
-// the next step is obvious. It takes focus too, so Enter opens the file chooser. Choosing a file stops it.
+// Uplaod magnifying animation
 export function nudgeUpload() {
   setTimeout(() => {
     const button = document.querySelector<HTMLElement>(".welcome .upl");

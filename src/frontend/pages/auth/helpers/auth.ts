@@ -102,7 +102,7 @@ export function followSession(
   };
 }
 
-// Leaves for Google, which sends the browser back to this page.
+// Leaves for Google signin
 export async function goToGoogle(): Promise<void> {
   const { origin, pathname, hash } = window.location;
   const supabase = await loadSupabase();
@@ -110,10 +110,13 @@ export async function goToGoogle(): Promise<void> {
     provider: "google",
     options: { redirectTo: `${origin}${pathname}${hash}` },
   });
+
   if (error) throw error;
 }
 
-// Takes Google's code or error off the address, so a reload or a shared link doesn't repeat it.
+// Takes Google's error stuff of the address so users aren't blocked everytime
+// applyahead.com.au/?code=4f8a2c...#jobs      signed in
+// applyahead.com.au/?error=access_denied#jobs  cancelled
 export function clearCallbackAddress(): void {
   const address = new URL(window.location.href);
   const before = address.search;
@@ -132,6 +135,7 @@ export const NO_EMAIL =
   "That account didn’t give us a confirmed email address, which your ApplyAhead account needs. Use another Google account.";
 export const SIGN_IN_FAILED = "We couldn’t sign you in. Please try again.";
 
+// return proper sentinel error
 export function callbackProblem(callback: SignInCallback, signedIn: boolean): string | null {
   if (callback.kind === "none" || signedIn) return null;
   if (callback.kind === "code") return SIGN_IN_FAILED; // the code couldn't be exchanged, e.g. it was opened in another browser
@@ -168,11 +172,14 @@ export function searchBeforeSignIn(): { words: string; filters: Filters } | null
 
 // Get stored then delete data
 export async function takeSignInReturn(): Promise<SignInReturn | null> {
-  const saved = readStored<SignInReturn>("session", KEY);
-  writeStored("session", KEY, null);
+  // { kind: "basics", draft: { wanted_roles, skills, ... } }
+  const saved = readStored<SignInReturn>("session", KEY); // get profile hand-written
+  writeStored("session", KEY, null); // delete profile
 
-  const kept = await withStore<KeptResume | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined);
-  const file = kept && new File([kept.bytes], kept.name, { type: kept.type });
-  await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {});
+  // { name: "resume.pdf", type: "application/pdf", bytes }
+  const kept = await withStore<KeptResume | undefined>("readonly", (store) => store.get(RESUME)).catch(() => undefined); // get resume
+  const file = kept && new File([kept.bytes], kept.name, { type: kept.type }); // make file a nice format
+  await withStore("readwrite", (store) => store.delete(RESUME)).catch(() => {}); // delete resume
+
   return saved?.kind === "file" ? { kind: "file", file: file ?? null } : saved;
 }

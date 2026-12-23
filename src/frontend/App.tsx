@@ -1021,17 +1021,28 @@ function App() {
   // 17 · sign in with Google
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // they signed in on another tab: the sign-in modal closes here, and what they were doing carries on
+  // EDGE CASE incoming: this effect runs in the forgotten session page to close the modal
+  // Tab 1: picks a resume → "Sign in to continue" pop-up
+  // gets distracted, leaves it there
+  // Tab 2: opens ApplyAhead again from LinkedIn, logs in there
+  // Back to tab 1: the pop-up's still asking them to sign in, but they already are
   useEffect(() => {
-    if (!session || modal?.kind !== "signin" || modal.busy) return;
-    if (!accountLoaded || accountLoadedFor.current !== session.user.id) return;
-    void takeSignInReturn();
+    if (!session || modal?.kind !== "signin" || modal.busy) return; // !session AS thats not the edge case they are targeting
+
+    if (!accountLoaded || accountLoadedFor.current !== session.user.id) return; // mismatch so wait until person's account has finished loading
+
+    void takeSignInReturn(); // delete the sign-in user info and resume stored AS this effect runs after all successful
+
+    // use pendingWork heap instead of browser storage
     const work = pendingWork.current;
-    pendingWork.current = null;
+    pendingWork.current = null; // set to null as mistaken file should be reuploded instead of retried
+
     if (work?.kind === "file") {
+      // opens modal to show parsing animation regardless
       void startUpload(work.file, session.access_token);
       return;
     }
+
     void closeModal(() => {
       const basics = work?.kind === "basics" && !savedProfile?.profile;
       if (basics && !resume?.profile) {
@@ -1041,7 +1052,6 @@ function App() {
       go(basics ? "profile" : "jobs");
       showToast(`Signed in as ${session.user.email}.`);
     });
-    // the rest is read as it is at the moment they sign in
   }, [session, modal, accountLoaded]);
 
   // changes the sign-in modal's button or error, if it's open
@@ -1050,20 +1060,27 @@ function App() {
     [],
   );
 
-  // back from Google: they're where they left off, and their resume or profile carries on; if it failed, sign-in says why
+  // normal case where they return from google and we should pick off the previously uploaded resume to parse it
   const returnChecked = useRef(false);
+
   useEffect(() => {
-    if (!accountLoaded || returnChecked.current) return;
-    returnChecked.current = true;
+    if (!accountLoaded || returnChecked.current) return; // don't run if google account isn't loaded
+
+    returnChecked.current = true; // so we don't check again OR display the same errors from prev checks
+
     const problem = callbackProblem(signInCallback, !!session);
-    clearCallbackAddress();
+    clearCallbackAddress(); // clear URL
+
     void (async () => {
-      const signInReturn = await takeSignInReturn();
+      const signInReturn = await takeSignInReturn(); // gets user data WITH resume etc. then deletes it from storage
+
       if (!signInReturn) {
         if (problem) showToast(problem);
-        if (session && resume?.status === "parsing") void startUpload(null, session.access_token);
+        if (session && resume?.status === "parsing") void startUpload(null, session.access_token); // continue upload after sign-in
         return;
       }
+
+      // branch into resume and bascis
       let work: PendingWork = null;
       let basics: ConfirmedProfile | null = null;
       if (signInReturn.kind === "file" && signInReturn.file) {
@@ -1072,33 +1089,43 @@ function App() {
         work = signInReturn;
         basics = signInReturn.draft;
       }
+
+      // put back what u typed in that form
       const putBack = () => {
         if (basics) setDraftState(basics);
         setRestores((n) => n + 1);
       };
 
+      // just press login SO ALL THEY DO IS CLICK UPLOAD
       if (session && signInReturn.kind === "login" && !savedProfile?.profile && !resume) {
-        go("profile", putBack);
+        go("profile");
         nudgeUpload();
         return;
       }
+
       const settled = !!session && !work;
-      if (settled && signInReturn.kind === "file") showToast("Signed in. Choose your resume again to upload it.");
-      else if (settled) showToast(`Signed in as ${session.user.email}.`);
+      if (settled && signInReturn.kind === "file")
+        showToast("Signed in. Choose your resume again to upload it."); // resume couldn't be saved
+      else if (settled) showToast(`Signed in as ${session.user.email}.`); // successfully signed in adn uploaded
 
       const onProfilePage = !!savedProfile?.profile || !!resume?.profile;
+      // if profile loaded GO TO PROFILE PAGE TO CONFIRM OR JUST BACK TO THE PAGE U WERE ON (since they were yanked to profile by google signin)
       go(settled && !savedProfile?.profile ? "profile" : view, basics || !onProfilePage ? putBack : undefined);
+
+      // sign-in first
       if (!session) {
         pendingWork.current = work;
         openModal({ kind: "signin", error: problem ?? "", fromLogin: signInReturn.kind === "login" });
         return;
       }
+
+      // easy branches
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
       else if (work?.kind === "basics") void submitProfile("create", session.access_token, work.draft);
     })();
   }, [accountLoaded]);
 
-  // back from Google with the Back button: the sign-in button works again
+  // when they click continue with google but then back arrow as they change mind
   useEffect(
     () =>
       listen<PageTransitionEvent>(window, "pageshow", (event) => {
@@ -1109,14 +1136,14 @@ function App() {
     [updateSignIn],
   );
 
-  // Continue with Google: saves what they were doing first, so it can carry on when they're back
+  // Continue with Google BUT save first
   const continueWithGoogle = async () => {
     updateSignIn({ busy: true, error: "" });
     await saveSignInReturn(pendingWork.current, search.words, filters);
     try {
       await goToGoogle();
     } catch {
-      void takeSignInReturn();
+      void takeSignInReturn(); // delete shit if sign-in messed up
       updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
     }
   };
