@@ -946,49 +946,63 @@ function App() {
   const [saving, setSaving] = useState(false);
 
   // saves the profile and opens Yours AND if saving fails, they stay on the profile with their changes
+  //
+  // called for resume & hand-written setups BUT resume just has an extra setup
   const submitProfile = useCallback(
     async (kind: "create" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
       const problem = draftProblem(toSave);
 
       if (problem) {
+        // save by hand
         if (kind === "create") {
           setFormError(problem);
           if (!toSave.wanted_roles.length) document.getElementById("b-role")?.focus();
-        } else showToast(problem);
+        } else showToast(problem); // save by resume
         return;
       }
 
+      // sign in before saving
       if (!accessToken) {
         pendingWork.current = { kind: "basics", draft: toSave };
         openModal({ kind: "signin" });
         return;
       }
-      if (saving) return;
+
+      if (saving) return; // if another request is being saved, stop this
+
       setSaving(true);
-      hideToast();
+      hideToast(); // hide toast if there was one from a previous error
+
       const body = profileFromDraft(toSave);
-      const confirmed = draftFromProfile(body);
+      const confirmed = draftFromProfile(body); // just clean up what the FE wants to save so we can save clean version in backend as server requires a certain format
       const run = ++profileSaves.current;
+
       try {
         const auth = await freshToken(userId, accessToken);
-        const latest = kind === "create" ? await request<SavedProfile>("/profile", auth) : null;
-        if (run !== profileSaves.current) return;
+        const latest = kind === "create" ? await request<SavedProfile>("/profile", auth) : null; // get latest profile
+
+        if (run !== profileSaves.current) return; // this is old version as profile has already been overwritten by another
+
+        // create a profile BUT somehow the user already has ane xisting one, therefore they shoudl edit not create
         if (latest?.profile) {
           takeProfile(latest);
           showToast("You already have a profile, so we’ve opened it.");
           return;
         }
-        await request("/profile/confirm", auth, "POST", body);
+        await request("/profile/confirm", auth, "POST", body); // append new profile
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
-        go("profile");
+        go("profile"); // stay in profile page SO WE CAN BRING THEM BACK IF THEY CLICKED ELSEWHERE
         showToast(err instanceof Error && !(Number(err.cause) >= 500) ? err.message : "We couldn’t save your profile. Please try again.");
         return;
       } finally {
         setSaving(false);
       }
+
       if (run !== profileSaves.current) return;
       profileSaves.current++;
+
+      // successful AND past early returns so go to jobs feed
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
