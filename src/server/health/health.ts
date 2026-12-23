@@ -52,7 +52,7 @@ export async function sendHealthEmail(now = new Date()): Promise<{ date: string;
   ]);
   if (sent.rowCount) return null;
 
-  await sendWithResend({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats(now)) }, date);
+  await sendWithResend({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats()) }, date);
   resetMemory();
   return { date, live: (await row("select count(*)::int as live from jobs")).live };
 }
@@ -63,5 +63,6 @@ async function sendWithResend(email: Email, date: string): Promise<void> {
     Authorization: `Bearer ${settings.resendApiKey}`,
     "Idempotency-Key": `health-${date}`,
   });
-  if (!sent.ok) throw new Error(`Resend: ${sent.reason}`);
+
+  if (!sent.ok) throw new Error(`Resend: ${sent.reason}`); // retrying
 }

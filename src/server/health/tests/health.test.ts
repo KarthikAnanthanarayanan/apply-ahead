@@ -1,17 +1,16 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { after, before, beforeEach, describe, it } from "node:test";
+import { after, afterEach, before, beforeEach, describe, it } from "node:test";
+import pg from "pg";
 import { PgBoss } from "pg-boss";
+import { type Database, useDatabaseForTests } from "../../../database/client.js";
 import { settings } from "../../../env/server.js";
-import { HEALTH_EMAIL } from "../../worker/queues.js";
+import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../../worker/queues.js";
 import { type Stat, healthEmail, sendHealthEmail } from "../health.js";
 import { type Email, RED, readStats } from "../helpers.js";
 
 const stat = (label: string, value: string, red = false): Stat => ({ label, value, red });
 const allGood: [string, Stat[]][] = [
-  ["Failed", [stat("Site requests", "0%"), stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190")]],
+  ["Failed", [stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190")]],
   ["Used", [stat("Database", "59%"), stat("Memory", "58%"), stat("Disk", "31%")]],
   [
     "Site",
@@ -19,20 +18,13 @@ const allGood: [string, Stat[]][] = [
       stat("New users", "46"),
       stat("Applies", "131"),
       stat("Live jobs", "17,310"),
-      stat("Jobs added", "420"),
-      stat("Jobs removed", "150"),
+      stat("Jobs since yesterday", "+115"),
       stat("Hours since full sync", "4"),
     ],
   ],
 ];
 const allRed = allGood.map(([title, stats]): [string, Stat[]] => [title, stats.map((s) => ({ ...s, red: true }))]);
 const valueOf = (sections: [string, Stat[]][], label: string) => sections.flatMap(([, stats]) => stats).find((s) => s.label === label)!;
-const accessLog = (lines: unknown[]) => {
-  const file = path.join(tmpdir(), `health-${process.pid}-${Math.random()}.log`);
-  writeFileSync(file, lines.map((line) => (typeof line === "string" ? line : JSON.stringify(line))).join("\n"));
-  return file;
-};
-const hit = (uri: string, status: number, ts = Date.now() / 1000) => ({ ts, request: { uri }, status });
 
 describe("healthEmail", () => {
   it("all good: ✅, no preview, nothing red", () => {
@@ -45,10 +37,10 @@ describe("healthEmail", () => {
   it("everything red: ❌, every cell red, the preview names each stat", () => {
     const { subject, html } = healthEmail(allRed);
     assert.equal(subject, "❌");
-    assert.equal(html.match(/#c02418/g)!.length, 26);
+    assert.equal(html.match(/#c02418/g)!.length, 22);
     assert.ok(
       html.includes(
-        ">Site requests, job boards, resumes, scoring, database, memory, disk, new users, applies, live jobs, jobs added, jobs removed, hours since full sync</div>",
+        ">Job boards, resumes, scoring, database, memory, disk, new users, applies, live jobs, jobs since yesterday, hours since full sync</div>",
       ),
     );
   });
@@ -61,11 +53,10 @@ describe("healthEmail", () => {
 
 describe("each limit, just under and just over", () => {
   it("turns red only past its limit", () => {
-    assert.deepEqual([RED.siteRequests(1), RED.siteRequests(1.01)], [false, true]);
     assert.deepEqual([RED.resumes(2, 10), RED.resumes(3, 10), RED.resumes(0, 0)], [false, true, false]);
     assert.deepEqual([RED.used(80), RED.used(80.1)], [false, true]);
     assert.deepEqual([RED.liveJobs(13_500), RED.liveJobs(13_499)], [false, true]);
-    assert.deepEqual([RED.jobsRemoved(100, 1000), RED.jobsRemoved(101, 1000)], [false, true]);
+    assert.deepEqual([RED.jobsSinceYesterday(-100, 1000), RED.jobsSinceYesterday(-101, 1000)], [false, true]);
     assert.deepEqual([RED.hoursSinceSync(26), RED.hoursSinceSync(27)], [false, true]);
   });
 });
@@ -97,43 +88,6 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
     await boss.getDb().executeSql("delete from pgboss.job where name = $1 and output->>'date' like '2099-%'", [HEALTH_EMAIL]);
     await boss.stop({ graceful: false });
     delete process.env.HEALTH_EMAIL_ENABLED;
-    delete process.env.HEALTH_ACCESS_LOG;
-  });
-
-  it("counts our own API's 5xx in the last 24 hours, leaving out /health, other pages, older lines and broken lines", async () => {
-    const old = Date.now() / 1000 - 25 * 60 * 60;
-    process.env.HEALTH_ACCESS_LOG = accessLog([
-      hit("/api/jobs/more", 200),
-      hit("/api/jobs/more?q=x", 502),
-      hit("/api/health", 500),
-      hit("/health", 500),
-      hit("/", 500),
-      hit("/api/stats", 500, old),
-      "{not json",
-    ]);
-    assert.deepEqual(valueOf(await readStats(), "Site requests"), stat("Site requests", "50%", true));
-    process.env.HEALTH_ACCESS_LOG = accessLog([hit("/api/stats", 500), ...Array.from({ length: 99 }, () => hit("/api/stats", 200))]);
-    assert.deepEqual(valueOf(await readStats(), "Site requests"), stat("Site requests", "1%"));
-  });
-
-  it("shows ? in red for a missing access log, and still reads the rest", async () => {
-    process.env.HEALTH_ACCESS_LOG = path.join(tmpdir(), "no-such-access.log");
-    const sections = await readStats();
-    assert.deepEqual(valueOf(sections, "Site requests"), stat("Site requests", "?", true));
-    assert.match(valueOf(sections, "Live jobs").value, /^[\d,]+$/);
-    assert.match(valueOf(sections, "Database").value, /^[\d.]+%$/);
-  });
-
-  it("with no users yet: nothing new, no resumes, no requests, and none of it red", async () => {
-    process.env.HEALTH_ACCESS_LOG = accessLog([]);
-    const sections = await readStats(new Date("2000-01-01T00:00:00Z"));
-    for (const [label, value] of [
-      ["New users", "0"],
-      ["Applies", "0"],
-      ["Resumes", "0 of 0"],
-      ["Site requests", "0%"],
-    ])
-      assert.deepEqual(valueOf(sections, label), stat(label, value));
   });
 
   it("is switched off by default and sends nothing", async () => {
@@ -142,18 +96,16 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
     assert.equal(sent.length, 0);
   });
 
-  it("sends from and to karthik, with one stat that can't be read, and never twice on one Sydney date", async () => {
+  it("sends from and to karthik, and never twice on one Sydney date", async () => {
     process.env.HEALTH_EMAIL_ENABLED = "true";
-    delete process.env.HEALTH_ACCESS_LOG;
     const output = await sendHealthEmail(day);
     assert.equal(output?.date, "2099-03-05");
     assert.equal(typeof output?.live, "number");
     assert.equal(sent.length, 1);
     assert.equal(sent[0]!.from, "karthik@applyahead.com.au");
     assert.equal(sent[0]!.to, "karthik@applyahead.com.au");
-    assert.equal(sent[0]!.subject, "❌");
     assert.equal(sent[0]!.key, "health-2099-03-05");
-    assert.ok(sent[0]!.html.includes(">?</td>"));
+    assert.ok(sent[0]!.html.includes(">Live jobs</td>"));
     await boss.send(HEALTH_EMAIL, {});
     const [job] = await boss.fetch(HEALTH_EMAIL);
     await boss.complete(HEALTH_EMAIL, job!.id, output);
@@ -161,5 +113,60 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
     assert.equal(sent.length, 1);
     assert.equal((await sendHealthEmail(new Date("2099-03-05T13:00:00Z")))?.date, "2099-03-06");
     assert.equal(sent.length, 2);
+  });
+});
+
+describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  const client = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  const completed = (queue: string, hoursAgo: number, output: object | null = null) =>
+    client.query(
+      `insert into pgboss.job (name, state, created_on, started_on, completed_on, output)
+       values ($1, 'completed', now() - $2 * interval '1 hour', now() - $2 * interval '1 hour', now() - $2 * interval '1 hour', $3)`,
+      [queue, hoursAgo, output],
+    );
+  const read = async (label: string) => valueOf(await readStats(), label);
+
+  before(() => client.connect());
+  beforeEach(async () => {
+    await client.query("begin");
+    await client.query("delete from pgboss.job where name = any($1)", [[HEALTH_EMAIL, ...Object.values(SYNC_JOBS_QUEUES)]]);
+    await client.query("create temp table jobs on commit drop as select n as id from generate_series(1, 900) n");
+    useDatabaseForTests(client);
+  });
+  afterEach(async () => {
+    useDatabaseForTests(null);
+    await client.query("rollback");
+  });
+  after(() => client.end());
+
+  it("compares live jobs with the last email that was sent, red once they fell by more than 10%", async () => {
+    const label = "Jobs since yesterday";
+    assert.deepEqual(await read(label), stat(label, "-"));
+    await completed(HEALTH_EMAIL, 72, { date: "2099-03-02", live: 785 });
+    assert.deepEqual(await read(label), stat(label, "+115"));
+    await completed(HEALTH_EMAIL, 48, { date: "2099-03-03", live: 1000 });
+    await completed(HEALTH_EMAIL, 24);
+    assert.deepEqual(await read(label), stat(label, "-100"));
+    await completed(HEALTH_EMAIL, 1, { date: "2099-03-04", live: 1200 });
+    assert.deepEqual(await read(label), stat(label, "-300", true));
+  });
+
+  it("counts whole hours since the last completed sync job, and shows ? in red without one", async () => {
+    const label = "Hours since full sync";
+    assert.deepEqual(await read(label), stat(label, "?", true));
+    await completed(SYNC_JOBS_QUEUES.lever, 27.5);
+    assert.deepEqual(await read(label), stat(label, "27", true));
+    await completed(SYNC_JOBS_QUEUES.ashby, 4.5);
+    assert.deepEqual(await read(label), stat(label, "4"));
+  });
+
+  it("shows ? in red for a stat that can't be read, and still reads the rest", async () => {
+    const query = (sql: string, params: unknown[]) =>
+      sql.includes("job_matches") ? Promise.reject(new Error("unreadable")) : client.query(sql, params);
+    useDatabaseForTests({ query } as unknown as Database);
+    const sections = await readStats();
+    assert.deepEqual(valueOf(sections, "Applies"), stat("Applies", "?", true));
+    assert.deepEqual(valueOf(sections, "Live jobs"), stat("Live jobs", "900", true));
+    assert.match(valueOf(sections, "Database").value, /^[\d.]+%$/);
   });
 });
