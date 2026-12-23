@@ -153,11 +153,13 @@ interface KeptDraft {
   reviewing: boolean;
 }
 
+// returns the stored draft in storage
 export function keptDraft(userId: string | null): KeptDraft | null {
   const kept = readStored<KeptDraft>("session", KEPT_DRAFT_KEY);
   return kept && kept.userId === userId ? { ...kept, draft: { ...EMPTY_PROFILE, ...kept.draft } } : null;
 }
 
+// write profile changes -> confirmedProfile to browser storage
 export function keepDraft(kept: KeptDraft | null): void {
   writeStored("session", KEPT_DRAFT_KEY, kept && JSON.stringify(kept));
 }

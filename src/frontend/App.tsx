@@ -720,13 +720,19 @@ function App() {
     setFilters({});
   }, [clearSearch]);
 
-  // once signed in, loads their profile, or the resume they still have to review
-  const accountLoadedFor = useRef<string | null>(null);
+  // once signed in WE load their profile OR the resume they still have to review (edge cases)
+  const accountLoadedFor = useRef<string | null>(null); // userId or null
   const wasSignedIn = useRef(hasStoredSession());
+
+  // runs when someone signs-in or signs-out
+  // signed-out: clear their stuff
+  // refresh login token: makes effect run every hr
+  // signed-in: load thier account
   useEffect(() => {
-    if (!authReady) return;
+    if (!authReady) return; // wait for auth (if no auth, effect likely ran on mount when login wasn't checked)
+
     if (!userId || !token) {
-      if (accountLoadedFor.current) resetSignedOut();
+      if (accountLoadedFor.current) resetSignedOut(); // sign-out case
       accountLoadedFor.current = null;
       setAccountError("");
       setAccountLoaded(true);
@@ -734,30 +740,45 @@ function App() {
       wasSignedIn.current = false;
       return;
     }
+
+    // else, it has to be sign-in case
     wasSignedIn.current = true;
-    if (accountLoadedFor.current === userId) return;
+    if (accountLoadedFor.current === userId) return; // same person loaded so all good
+
+    // someone else is loaded, so stop and reset
     if (accountLoadedFor.current) resetSignedOut();
     accountLoadedFor.current = null;
     let cancelled = false;
     setAccountLoaded(false);
     setAccountError("");
+
+    // fill in current fe state with saved profile
     void (async () => {
       try {
         const [loadedProfile, latestResume] = await Promise.all([request<SavedProfile>("/profile", token), fetchLatestResume(token)]);
-        if (cancelled) return;
+
+        if (cancelled) return; // cleanup runs and the void function doesn't have to finbish executing as react will execute the cleap
+
         accountLoadedFor.current = userId;
         setSavedProfile(loadedProfile);
         setResume(latestResume);
+
         const kept = keptDraft(userId);
         const fromResume = latestResume?.status === "ready" ? latestResume.profile : null;
+
+        // LOADING PROFILE
+
+        // saved profile
         if (loadedProfile.profile) {
-          const fromProfile = draftFromProfile(loadedProfile.profile);
+          const fromProfile = draftFromProfile(loadedProfile.profile); // cleanup the backend resposne
           setDraftState(kept?.draft ?? fromProfile);
           setSavedDraft(fromProfile);
           setReviewing(!!kept?.reviewing);
+          // profile not saved but resume read
         } else if (fromResume) {
           setDraftState(kept?.reviewing ? kept.draft : draftFromResume(fromResume));
           setReviewing(true);
+          // no saved or resume (hand-write) - only save profile row (below, no resume row)
         } else if (kept) setDraftState(kept.draft);
         setAccountLoaded(true);
       } catch (err) {
@@ -766,6 +787,7 @@ function App() {
         else setAccountError(errorMessage(err));
       }
     })();
+
     return () => {
       cancelled = true;
     };
@@ -779,17 +801,25 @@ function App() {
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
   // shows the newest saved profile, without touching anything they're part way through typing
-  const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing });
+  const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing }); // setting up types then shoving data in
   profileNow.current = { savedProfile, draft, savedDraft, reviewing };
+
   const takeProfile = useCallback((saved: SavedProfile) => {
     const now = profileNow.current;
-    setSavedProfile(saved);
+    setSavedProfile(saved); // server profile
     if (!saved.profile) return;
     const fromProfile = draftFromProfile(saved.profile);
-    setSavedDraft(fromProfile);
+    setSavedDraft(fromProfile); // frontend
+
+    // profileNow.current = whats on page atm
+    // saved.profile = what server saved
+
+    // fromProfile is different from savedDraft when their profile was changed somewhere else, like on their phone and doesn't match server
+    // now.draft is different from savedDraft when they've typed something here and haven't saved it
     const changed = draftChanged(fromProfile, now.savedDraft) && !draftChanged(now.draft, now.savedDraft);
     if (!now.reviewing && (!now.savedProfile?.profile || changed)) setDraftState(fromProfile);
   }, []);
+
   // reads their profile again, unless they're saving it or moving a job
   const refreshProfile = useCallback(async () => {
     if (!accountLoadedFor.current) return;
