@@ -225,7 +225,11 @@ function App() {
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [draft, setDraftState] = useState<ConfirmedProfile>(() => keptDraft(null)?.draft ?? EMPTY_PROFILE);
-  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile after pressing confirm/save matches
+  // the saved profile in the form's shape, to tell what they've changed
+  const savedDraft = useMemo(
+    () => (savedProfile?.profile ? draftFromProfile(savedProfile.profile) : EMPTY_PROFILE),
+    [savedProfile?.profile],
+  );
   const [formError, setFormError] = useState("");
   const [modal, setModal] = useState<Modal | null>(null);
   const [modalClosing, setModalClosing] = useState(false);
@@ -497,7 +501,7 @@ function App() {
       setMatchesLoadingFor(null);
       const saved = await request<SavedProfile>("/profile", readyToken).catch(() => null);
       if (!saved) return;
-      setSavedProfile(saved);
+      setSavedProfile((s) => s && { ...s, matches: saved.matches });
       if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
     };
 
@@ -715,7 +719,6 @@ function App() {
     setResume(null);
     setReviewing(false);
     setDraftState(EMPTY_PROFILE);
-    setSavedDraft(EMPTY_PROFILE);
     clearSearch();
     setFilters({});
   }, [clearSearch]);
@@ -772,7 +775,6 @@ function App() {
         if (loadedProfile.profile) {
           const fromProfile = draftFromProfile(loadedProfile.profile); // cleanup the backend resposne
           setDraftState(kept?.draft ?? fromProfile);
-          setSavedDraft(fromProfile);
           setReviewing(!!kept?.reviewing);
           // profile not saved but resume read
         } else if (fromResume) {
@@ -801,23 +803,22 @@ function App() {
   }, [accountLoaded, userId, draft, savedDraft, reviewing]);
 
   // shows the newest saved profile, without touching anything they're part way through typing
-  const profileNow = useRef({ savedProfile, draft, savedDraft, reviewing }); // setting up types then shoving data in
-  profileNow.current = { savedProfile, draft, savedDraft, reviewing };
+  const pageNow = useRef({ savedProfile, draft, savedDraft, reviewing }); // setting up types then shoving data in
+  pageNow.current = { savedProfile, draft, savedDraft, reviewing };
 
   const takeProfile = useCallback((saved: SavedProfile) => {
-    const now = profileNow.current;
+    const page = pageNow.current;
     setSavedProfile(saved); // server profile
     if (!saved.profile) return;
     const fromProfile = draftFromProfile(saved.profile);
-    setSavedDraft(fromProfile); // frontend
 
-    // profileNow.current = whats on page atm
+    // pageNow.current = whats on page atm
     // saved.profile = what server saved
 
     // fromProfile is different from savedDraft when their profile was changed somewhere else, like on their phone and doesn't match server
-    // now.draft is different from savedDraft when they've typed something here and haven't saved it
-    const changed = draftChanged(fromProfile, now.savedDraft) && !draftChanged(now.draft, now.savedDraft);
-    if (!now.reviewing && (!now.savedProfile?.profile || changed)) setDraftState(fromProfile);
+    // page.draft is different from savedDraft when they've typed something here and haven't saved it
+    const canUpdateForm = draftChanged(fromProfile, page.savedDraft) && !draftChanged(page.draft, page.savedDraft);
+    if (!page.reviewing && (!page.savedProfile?.profile || canUpdateForm)) setDraftState(fromProfile);
   }, []);
 
   // reads their profile again, unless they're saving it or moving a job
@@ -974,7 +975,6 @@ function App() {
       if (run !== profileSaves.current) return;
       go("jobs", () => {
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
-        setSavedDraft(confirmed);
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
         setReviewing(false);
         setMatchesLoadingFor(userId);
