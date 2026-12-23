@@ -168,26 +168,33 @@ export function watchAway(onAway: () => Promise<void>, onShown: () => void = () 
 // Calls onSeen for each of these jobs' cards once at least half of it has been on screen for 800ms and stores to localstorage for retraining
 function watchCards(jobIds: string[], onSeen: (jobId: string) => void): () => void {
   const timers = new Map<Element, ReturnType<typeof setTimeout>>();
+
+  // custom rules to observe like more than half of the job card seen
   const observer = new IntersectionObserver(
     (entries) => {
       for (const { target, isIntersecting, intersectionRatio } of entries) {
         clearTimeout(timers.get(target));
         timers.delete(target);
         if (!isIntersecting || intersectionRatio < 0.5) continue;
+
         const seen = () => {
           timers.delete(target);
           observer.unobserve(target);
+          // save to backend
           onSeen((target as HTMLElement).dataset.id!);
         };
+
         timers.set(target, setTimeout(seen, 800));
       }
     },
     { threshold: [0, 0.5] },
   );
+
   for (const id of jobIds) {
     const card = cardOf(id);
     if (card) observer.observe(card);
   }
+
   return () => {
     observer.disconnect();
     timers.forEach((timer) => clearTimeout(timer));
@@ -244,43 +251,24 @@ export function useToast() {
 
 const SEEN_KEY = "seen";
 
-// Saves seenJobs for retraining and hands back delete function
+// send top cards
 export function useSeenJobs(token: string | null, watching: boolean, jobIds: string[]): () => void {
-  const [seen] = useState(() => new Set(readStored<string[]>("session", SEEN_KEY))); // get the jobs stored as seen
-  const waiting = useRef<string[]>([]);
-
-  // send them every 15 seconds, and when they leave the page
-  useEffect(() => {
-    if (!token) return;
-    const send = () => {
-      const ids = waiting.current.splice(0);
-      if (ids.length) void request("/jobs/seen", token, "POST", { jobIds: ids }, true).catch(() => undefined);
-    };
-    const timer = setInterval(send, 15_000);
-    const stop = listen(document, "visibilitychange", () => {
-      if (document.visibilityState === "hidden") send();
-    });
-    return () => {
-      clearInterval(timer);
-      stop();
-    };
-  }, [token]);
+  const [seen] = useState(() => new Set(readStored<string[]>("session", SEEN_KEY))); // already sent
 
   const ids = jobIds.join(",");
   useEffect(() => {
     if (!token || !watching || !ids) return;
-    const unseen = ids.split(",").filter((id) => !seen.has(id));
-    return watchCards(unseen, (id) => {
-      if (seen.has(id)) return;
+
+    const toWatch = ids.split(",").filter((id) => !seen.has(id));
+    return watchCards(toWatch, (id) => {
       seen.add(id);
       writeStored("session", SEEN_KEY, JSON.stringify([...seen]));
-      waiting.current.push(id);
+      void request("/jobs/seen", token, "POST", { jobIds: [id] }, true).catch(() => undefined);
     });
   }, [token, watching, ids, seen]);
 
   return useCallback(() => {
     seen.clear();
-    waiting.current = [];
     writeStored("session", SEEN_KEY, null);
   }, [seen]);
 }

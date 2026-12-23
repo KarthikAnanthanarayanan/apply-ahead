@@ -1170,8 +1170,10 @@ function App() {
   // 19 · seen jobs tracking
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // notes which of their top 20 matches they've looked at, so their matches can improve
-  const topIds = list.items.slice(0, 20).map((item) => item.jobId);
+  // slice top 20 for retraining
+  const topIds = list.items.slice(0, 20).map((item) => item.jobId); // just top 20 from their list
+
+  // hands back function for deleting seen jobs
   const forgetSeenJobs = useSeenJobs(readyToken, onJobs && tab === "yours", topIds);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
