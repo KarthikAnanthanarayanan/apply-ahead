@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { Job, Match } from "../../../api/jobs";
+import type { Job } from "../../../api/jobs";
 import { JobCard } from "../components/JobCard";
 import { tailoredJobs, type TailorSession } from "../components/TailorModal";
 
@@ -16,7 +16,7 @@ const JOB: Job = {
   postedAt: new Date().toISOString(),
 };
 
-const MATCH: Match = { ...JOB, matchScore: 82, appliedAt: null };
+const MATCH: Job = { ...JOB, matchScore: 82, appliedAt: null };
 
 const ago = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000 - 60_000).toISOString();
 const postedChip = (postedAt: string) =>

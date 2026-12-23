@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { request } from "../../../api/client";
-import { isMatch, type EmploymentType, type Job, type Match, type MatchCounts, type Tab, type WorkMode } from "../../../api/jobs";
+import { isMatch, type EmploymentType, type Job, type MatchCounts, type Tab, type WorkMode } from "../../../api/jobs";
 import { readClicks } from "../../auth/helpers/storage";
 
 export const countFormatter = (n: number) => n.toLocaleString("en-AU");
@@ -98,7 +98,7 @@ export async function readPage(t: Tab, auth: string | null, words: string, listF
   } else if (auth) {
     // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
     const tabPath = t === "applied" ? "/jobs/applied" : "/jobs/yours";
-    const mine = await request<{ matches: Match[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
+    const mine = await request<{ matches: Job[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
     const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
     return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
   } else {

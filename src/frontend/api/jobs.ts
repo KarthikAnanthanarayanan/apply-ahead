@@ -14,16 +14,13 @@ export interface Job {
   employmentType: EmploymentType | null;
   postedAt: string;
   tailoredIn?: TailorAi | null; // the AI the user opened the job's Tailor prompt in
+  matchScore?: number | null; // 0-100; null for a More roles job applied to before it was scored
+  appliedAt?: string | null;
 }
 
 export interface Stats {
   jobs: number;
   employers: number;
-}
-
-export interface Match extends Job {
-  matchScore: number | null; // 0-100; null for a More roles job applied to before it was scored
-  appliedAt: string | null;
 }
 
 export interface MatchCounts {
@@ -34,6 +31,6 @@ export interface MatchCounts {
 
 export type Tab = keyof MatchCounts;
 
-export function isMatch(job: Job): job is Match & { matchScore: number } {
-  return "matchScore" in job && job.matchScore !== null;
+export function isMatch(job: Job): job is Job & { matchScore: number } {
+  return typeof job.matchScore === "number";
 }
