@@ -165,7 +165,7 @@ export function watchAway(onAway: () => Promise<void>, onShown: () => void = () 
   };
 }
 
-// Calls onSeen for each of these jobs' cards once at least half of it has been on screen for 800ms.
+// Calls onSeen for each of these jobs' cards once at least half of it has been on screen for 800ms and stores to localstorage for retraining
 function watchCards(jobIds: string[], onSeen: (jobId: string) => void): () => void {
   const timers = new Map<Element, ReturnType<typeof setTimeout>>();
   const observer = new IntersectionObserver(
@@ -244,41 +244,27 @@ export function useToast() {
 
 const SEEN_KEY = "seen";
 
-// Tells the server which of these jobs the user has looked at, each one once a session. Returns what forgets them all,
-// for signing out.
+// Saves seenJobs for retraining and hands back delete function
 export function useSeenJobs(token: string | null, watching: boolean, jobIds: string[]): () => void {
-  const [seen] = useState(() => new Set(readStored<string[]>("session", SEEN_KEY)));
+  const [seen] = useState(() => new Set(readStored<string[]>("session", SEEN_KEY))); // get the jobs stored as seen
   const waiting = useRef<string[]>([]);
-  const tokenNow = useRef(token);
-  tokenNow.current = token;
 
-  const send = useCallback(() => {
-    const ids = waiting.current.splice(0);
-    if (ids.length === 0 || !tokenNow.current) return;
-    // keepalive lets it finish as the page goes away
-    void request("/jobs/seen", tokenNow.current, "POST", { jobIds: ids }, true).catch(() => undefined);
-  }, []);
-
-  // Sends what's waiting every 15 seconds, and when the page is hidden or closed.
+  // send them every 15 seconds, and when they leave the page
   useEffect(() => {
     if (!token) return;
+    const send = () => {
+      const ids = waiting.current.splice(0);
+      if (ids.length) void request("/jobs/seen", token, "POST", { jobIds: ids }, true).catch(() => undefined);
+    };
     const timer = setInterval(send, 15_000);
-    const stopHidden = listen(document, "visibilitychange", () => {
+    const stop = listen(document, "visibilitychange", () => {
       if (document.visibilityState === "hidden") send();
     });
-    const stopClosed = listen(window, "pagehide", send);
     return () => {
       clearInterval(timer);
-      stopHidden();
-      stopClosed();
-      send();
+      stop();
     };
-  }, [token, send]);
-
-  // Leaving the list sends what's waiting.
-  useEffect(() => {
-    if (!watching) send();
-  }, [watching, send]);
+  }, [token]);
 
   const ids = jobIds.join(",");
   useEffect(() => {
@@ -294,6 +280,7 @@ export function useSeenJobs(token: string | null, watching: boolean, jobIds: str
 
   return useCallback(() => {
     seen.clear();
+    waiting.current = [];
     writeStored("session", SEEN_KEY, null);
   }, [seen]);
 }
