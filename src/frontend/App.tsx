@@ -1140,6 +1140,7 @@ function App() {
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
   const discard = () => {
+    if (saving) return;
     setDraftState(savedDraft);
     setReviewing(false);
     setFormError("");

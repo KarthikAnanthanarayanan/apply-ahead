@@ -131,6 +131,11 @@ describe("profile draft", () => {
     expect(draftProblem({ ...draft, achievements: Array.from({ length: 13 }, (_, i) => `Award ${i}`) })).toBe(
       "You can have up to 12 achievements. Remove 1 to save.",
     );
+    const many = (count: number) => Array.from({ length: count }, (_, i) => `Item ${i}`);
+    expect(draftProblem({ ...draft, wanted_roles: many(5), skills: many(30) })).toBeNull();
+    expect(draftProblem({ ...draft, wanted_roles: many(6) })).toBe("You can have up to 5 roles. Remove 1 to save.");
+    expect(draftProblem({ ...draft, skills: many(32) })).toBe("You can have up to 30 skills. Remove 2 to save.");
+    expect(draftProblem({ ...draft, certifications: many(9) })).toBe("You can have up to 8 certifications. Remove 1 to save.");
     expect(draftProblem({ ...draft, education: [{ ...draft.education[0]!, graduation_year: 26 }] })).toBe(
       "Write the graduation year in full, like 2027.",
     );
