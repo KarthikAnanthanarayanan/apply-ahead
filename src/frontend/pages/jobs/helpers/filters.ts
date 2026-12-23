@@ -81,28 +81,26 @@ export const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: nul
 export type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
 
 export async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
-  // A visitor's More roles is the public feed, newest first, without the jobs they've applied to; their Applied is
-  // kept on their device; Yours needs a profile, so it has nothing to load. A user's tabs are their matches.
+  // build params
   const params = new URLSearchParams();
   if (words) params.set("q", words);
   if (cursor) params.set("cursor", cursor);
-  // The filters, as the server reads them (server/jobBoards/feed/listFeed.ts).
   for (const code of listFilters.where ?? []) params.append("state", code);
   for (const mode of listFilters.mode ?? []) params.append("mode", mode);
   for (const type of listFilters.type ?? []) params.append("type", type);
-  // A user's every tab answers with all three tabs' counts for the words and filters; the visitor feed with its total.
+
+  // more API req
   if (auth && t === "more") {
-    // Every other open job, newest first, unscored.
     const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
     return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
   } else if (auth) {
-    // Yours: every job scored 30+, topped up to 250, best first; Applied: newest applied first.
+    // Applied | Yours API req
     const tabPath = t === "applied" ? "/jobs/applied" : "/jobs/yours";
     const mine = await request<{ matches: Job[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
     const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
     return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
   } else {
-    // Yours and Applied still read the feed, for More roles' count; if that fails, they keep the last one.
+    // Visitor more API req (API request for more | mock API for apply due to visitor)
     const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
     const feed = t === "more" ? await load : await load.catch(() => null);
     const clicks = readClicks();

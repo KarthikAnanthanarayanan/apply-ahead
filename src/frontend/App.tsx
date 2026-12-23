@@ -349,28 +349,34 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // each tab's jobs are kept, so switching tabs shows them at once while they load again
-  const listsKey = JSON.stringify([ready ? userId : null, filters, search.words]);
-  const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({});
-  const list = lists[tab] ?? unloadedList;
-  const setList = useCallback(
-    (t: Tab, change: (was: JobList) => JobList) => setLists((all) => ({ ...all, [t]: change(all[t] ?? unloadedList) })),
-    [],
-  );
+  const listsKey = JSON.stringify([ready ? userId : null, filters, search.words]); // label for who's looking and filters
+  const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({}); // saved jobs for every 1 of the 3 tabs
+  const list = lists[tab] ?? unloadedList; // current tab job list
+  // changes one tab's jobs, leaves the others alone
+  const setList = useCallback((tabToChange: Tab, change: (old: JobList) => JobList) => {
+    setLists((all) => {
+      const old = all[tabToChange] ?? unloadedList;
+      return { ...all, [tabToChange]: change(old) };
+    });
+  }, []);
+
+  // all metadata states
   const [matchCounts, setMatchCounts] = useState<MatchCounts | null>(null);
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
-  const loadRun = useRef(0); // only the latest load counts
+  const loadRun = useRef(0);
   const listNow = { key: listsKey, token: readyToken, tab, filters, words: search.words, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
-  const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order
-  const flyingJobs = useRef(new Set<string>()); // jobs whose card is mid-animation
-  const movesMade = useRef(0); // goes up with every move, so a list read before it isn't shown
-  const tabScroll = useRef<Partial<Record<Tab, number>>>({}); // how far down each tab was left
+  const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order (jobId: promise)
+  const flyingJobs = useRef(new Set<string>()); // jobs whose card is mid-animation (jobId...)
+  const movesMade = useRef(0); // whgenerv a jobs move this state increases so the old list isn't loaded, but rather its loaded again
+  const tabScroll = useRef<Partial<Record<Tab, number>>>({}); // how far down each tab was scrolled down (tab: pixels down)
 
   // a new search, filter or user clears every tab's jobs and scroll position
   const [heldKey, setHeldKey] = useState(listsKey);
   if (heldKey !== listsKey) {
+    // ensure UI and user state matches
     setHeldKey(listsKey);
     setLists({});
     setMatchCounts(null);
@@ -384,33 +390,49 @@ function App() {
     while (flyingJobs.current.size) await wait(100);
   }, []);
 
-  // loads the tab's first jobs, or the next ones down; the jobs already showing stay up meanwhile
+  // loads tabs for whichever tab you are on
   const loadList = useCallback(
     async (cursor: string | null): Promise<boolean> => {
       const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
-      const refresh = !cursor && shown.loaded;
+      const refresh = !cursor && shown.loaded; // reload an already loaded page with fresh data (cursor -> start from top + loaded means already shown)
       const run = ++loadRun.current;
+
       const replaced = () => loadRun.current !== run || listContext.current.key !== key || listContext.current.tab !== t;
+
       if (!refresh) setList(t, (was) => ({ ...was, loading: true, error: "" }));
+
       try {
         let page = null as ListPage | null;
         let moves = 0;
-        // a refresh reads as many jobs as are showing, and starts again if one is moved meanwhile
-        while (!page || (refresh && page.nextCursor && page.items.length < shown.items.length)) {
+
+        // a reload keeps going until it has as many jobs as were showing
+        const needsMore = (p: ListPage) => refresh && !!p.nextCursor && p.items.length < shown.items.length;
+
+        while (!page || needsMore(page)) {
+          // let any Apply or Move back finish first
           await movesSettled();
           if (replaced()) return true;
+
+          // a job moved since the last page, so start again
           if (moves !== movesMade.current) page = null;
           moves = movesMade.current;
+
+          // get the next jobs from the server
           const next = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
+
+          // a job moved while we waited, so throw these away and try again
           const moved = moves !== movesMade.current || flyingJobs.current.size > 0;
           page = moved ? null : joinPages(page, next);
         }
+
         const read = page;
         setList(t, (was) => {
           const { items, clickedAt, nextCursor } = joinPages(cursor ? was : null, read);
           return { items, clickedAt, nextCursor, loading: false, error: "", loaded: true };
         });
+
+        // set states
         if (!auth) setVisitorApplied(readClicks().length);
         if (read.counts) setMatchCounts(read.counts);
         if (read.total !== undefined) setFeedTotal(read.total);
@@ -425,6 +447,7 @@ function App() {
 
   const onJobs = view === "jobs";
   const countShown = onJobs || view === "how";
+
   // loads the jobs when they open Jobs or change tab, search or filters
   useEffect(() => {
     if (!accountLoaded || !onJobs) return;
@@ -450,40 +473,43 @@ function App() {
   // 10 · matches loading
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // after they save a profile, a banner says their matches are being found
+  // after they save a profile, a banner says their matches are being found and these states inform that banner
   const [matchesLoadingFor, setMatchesLoadingFor] = useState<string | null>(null);
   const [matchesLoadingAsk, setMatchesLoadingAsk] = useState(0); // goes up to ask the server again now
   const matchesLoading = !!readyToken && matchesLoadingFor === userId;
   const wereMatchesLoading = useRef(matchesLoading);
   wereMatchesLoading.current = matchesLoading;
 
-  // asks the server every 3 seconds until their matches are ready, then shows them with confetti
+  // asks the server every 3 seconds until their matches are ready
   useEffect(() => {
     if (!accountLoaded || !countShown || !readyToken) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const ask = async () => {
-      const now = await request<{ loading: boolean }>("/jobs/loading", readyToken).catch(() => null);
+
+    // when ready show the new matches, hide the banner, then confetti
+    const showMatches = async () => {
+      const shown = listContext.current.tab;
+      setLists((all) => ({ [shown]: all[shown] })); // the other tabs' jobs are out of date
+      await loadList(null);
       if (stopped) return;
-      const ended = !!now && !now.loading && wereMatchesLoading.current;
-      if (ended) {
-        const shown = listContext.current.tab;
-        setLists((all) => ({ [shown]: all[shown] }));
-        await loadList(null);
-      }
-      if (stopped) return;
-      if (now) setMatchesLoadingFor(now.loading ? userId : null);
-      if (ended) {
-        request<SavedProfile>("/profile", readyToken).then(
-          (saved) => {
-            setSavedProfile(saved);
-            if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
-          },
-          () => undefined,
-        );
-      }
-      if (now ? now.loading : wereMatchesLoading.current) timer = setTimeout(() => void ask(), 3000);
+      setMatchesLoadingFor(null);
+      const saved = await request<SavedProfile>("/profile", readyToken).catch(() => null);
+      if (!saved) return;
+      setSavedProfile(saved);
+      if (saved.matches > 0) void import("./pages/auth/helpers/celebrate").then((m) => m.celebrate());
     };
+
+    const ask = async () => {
+      const answer = await request<{ loading: boolean }>("/jobs/loading", readyToken).catch(() => null);
+      if (stopped) return;
+      const wasLoading = wereMatchesLoading.current;
+      const loading = answer ? answer.loading : wasLoading; // no answer: assume nothing changed
+      if (loading) {
+        setMatchesLoadingFor(userId);
+        timer = setTimeout(() => void ask(), 3000);
+      } else if (wasLoading) await showMatches();
+    };
+
     void ask();
     return () => {
       stopped = true;

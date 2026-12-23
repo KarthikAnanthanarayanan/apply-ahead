@@ -1,7 +1,6 @@
 const COLOURS = ["#1A66DB", "#8DB6F7", "#B7A5EE", "#F4C58A", "#86D3A8", "#C9DBFB"];
 
-// Confetti across the page once a shortlist is ready, bursting up from the headline, which lifts a little at the same
-// moment.
+// Confetti and the lift and close!
 export function celebrate(): void {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
