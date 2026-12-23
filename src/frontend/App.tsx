@@ -521,10 +521,11 @@ function App() {
   // 11 · tab counts, moving jobs
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // the number on each tab; the last ones stay up until new ones arrive
+  // the number on each tab 
   const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
-    if (ready) return matchCounts ?? lastCounts.current;
+    if (ready) return matchCounts ?? lastCounts.current; // has a profile, stop here and send matcehs or lastCounts
+
     const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
     const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
     let more = lastCounts.current?.more ?? 0;
