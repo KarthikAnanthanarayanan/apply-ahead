@@ -48,7 +48,7 @@ export async function freshToken(userId: string | null, token: string): Promise<
   return session?.user.id === userId ? session!.access_token : token; // still same person in that session, use that token, if use the freshly passed in one
 }
 
-// Has this browser got a saved sign-in? (It may have expired.)
+// Has this browser got a saved sign-in? ( as it It may have expired)
 export function hasStoredSession(): boolean {
   try {
     return Object.keys(localStorage).some((key) => SESSION_KEY_PATTERN.test(key));
@@ -59,10 +59,10 @@ export function hasStoredSession(): boolean {
 
 // Signed in, or just back from Google and about to be
 export function mayBeSignedIn(): boolean {
-  return signInCallback.kind !== "none" || hasStoredSession(); // none means it returned from google and has no errror
+  return signInCallback.kind !== "none" || hasStoredSession(); // not none means they did come back from google
 }
 
-// Follows the signed-in session, here and from signing in on another tab. Supabase loads only when there may be one.
+// Follows the signed-in session, here and from signing in on another tab. Supabase loads only when there may be one
 export function followSession(
   onSession: (session: Session | null) => void,
   onReady: () => void,
@@ -73,17 +73,16 @@ export function followSession(
   let subscription: { unsubscribe: () => void } | null = null;
 
   const start = async () => {
-    if (started) return;
+    if (started) return; // has effect kicked off
     started = true;
     try {
-      const supabase = await loadSupabase();
+      const supabase = await loadSupabase(); // supabase conn
       if (stopped) return;
       subscription = supabase.auth.onAuthStateChange((_event, next) => onSession(next)).data.subscription;
-      // Back from Google, this waits for the client to exchange the code for a session.
-      const { data, error } = await supabase.auth.getSession();
+      const { data, error } = await supabase.auth.getSession(); // reads the saved login, and refreshes it if it's expired
       if (stopped) return;
-      if (error && hasStoredSession()) throw error;
-      onSession(data.session);
+      if (error && hasStoredSession()) throw error; // error retrieving the stored details of the user
+      onSession(data.session); // change session
       onReady();
     } catch {
       started = false;
@@ -96,7 +95,7 @@ export function followSession(
     if (event.key && SESSION_KEY_PATTERN.test(event.key) && event.newValue) void start();
   });
   return () => {
-    stopped = true;
+    stopped = true; // has react cleaned up
     subscription?.unsubscribe();
     stopListening();
   };

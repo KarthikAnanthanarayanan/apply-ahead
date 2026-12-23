@@ -219,10 +219,11 @@ export function nextVersion(versions: Map<string, number>, jobId: string): numbe
   return version;
 }
 
-// One toast at a time: it stays 4 seconds, then fades out before it goes.
+// One toast at a time so it cancels old ones and only shows the new ones, RETURNS FUNCTIONS FOR SHOWING NAD CANCELLING
 export function useToast() {
   const [toast, setToast] = useState<{ text: string; leaving: boolean } | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   const showToast = useCallback((text: string) => {
     clearTimeout(timer.current);
     setToast({ text, leaving: false });
@@ -231,10 +232,12 @@ export function useToast() {
       timer.current = setTimeout(() => setToast(null), 160);
     }, 4200);
   }, []);
+
   const hideToast = useCallback(() => {
     clearTimeout(timer.current);
     setToast(null);
   }, []);
+
   return { toast, showToast, hideToast };
 }
 

@@ -48,6 +48,7 @@ export function endIntro(view: string, currentView: () => string): boolean {
 const CLIMB_FROM = 0.04;
 let climbFrame = 0;
 
+// Saving profile passes in target to create an animation of the climber going up
 export function placeClimber(root: HTMLElement, target: number, animate: boolean): void {
   const path = root.querySelector<SVGPathElement>("#ptrail");
   const climber = root.querySelector<SVGGElement>("#pclimber");
@@ -75,7 +76,7 @@ export function placeClimber(root: HTMLElement, target: number, animate: boolean
   climbFrame = requestAnimationFrame(step);
 }
 
-// Plays the page's art once the tab is visible, with the cinematic intro on the first visit. Returns its cleanup.
+// Plays hero animation
 export function playHero(el: HTMLElement, view: View, climb: { current: number }, viewNow: { current: View }): () => void {
   if (view === "privacy") return () => {};
   let stopped = false;
@@ -116,14 +117,13 @@ export function playHero(el: HTMLElement, view: View, climb: { current: number }
     clearTimeout(starting);
     clearTimeout(ending);
     stopBadge();
-    // The page changed while its intro played: the art goes back to its size, and the intro can play on the next visit.
     if (introState.active !== view) return;
     introState.active = null;
     el.classList.remove("cine");
   };
 }
 
-// A press on a main button sends a soft ripple out; with a mouse, the artwork drifts a few pixels towards it.
+// the wave/ripple inside the button spreads out
 export function followPointer(art: HTMLElement): () => void {
   const stops = [listen<PointerEvent>(document, "pointerdown", rippleOnPress, { passive: true })];
   if (window.matchMedia?.("(hover:hover) and (pointer:fine)").matches) {

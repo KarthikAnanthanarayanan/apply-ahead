@@ -122,7 +122,6 @@ import "./pages/jobs/view/app.css";
 // lazy pages (pages where the code is only downloaded when you open them)
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-// Jobs comes with the site. The others download when first opened, or a few seconds in, so they open without a wait
 const pageLoaders = {
   how: () => import("./pages/info/view/HowPage").then((file) => file.HowPage),
   privacy: () => import("./pages/info/view/PrivacyPage").then((file) => file.PrivacyPage),
@@ -130,7 +129,7 @@ const pageLoaders = {
   profile: () => import("./pages/auth/view/ProfilePage").then((file) => file.ProfilePage),
 };
 
-// lazy needs { default: page }. After a click we import the page's code and lazy renders it, or PageNotLoaded if the download fails
+// before 4s of site loading, lazyload by only downloading current file
 function lazyPage<Props>(load: () => Promise<ComponentType<Props>>) {
   return lazy(() =>
     load().then(
@@ -145,13 +144,12 @@ const PrivacyPage = lazyPage(pageLoaders.privacy);
 const AddProfilePage = lazyPage(pageLoaders.add);
 const ProfilePage = lazyPage(pageLoaders.profile);
 
-// downloads every page's code ahead of time
+// after 4s of site loading, preload as code will be downloaded
 function preloadPages() {
   Object.values(pageLoaders).forEach((load) => void load());
   void loadSupabase().catch(() => {});
 }
 
-// what they see when a page's code can't be downloaded
 function PageNotLoaded() {
   return (
     <section className="profile">
@@ -170,7 +168,7 @@ function PageNotLoaded() {
 // types
 // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-// the two modals: reading your resume, and sign in
+// the two modal state shapes for reading your resume AND google sign in
 type Modal = { kind: "parsing" } | { kind: "signin"; busy?: boolean; error?: string; fromLogin?: boolean };
 
 function App() {
@@ -227,7 +225,7 @@ function App() {
   const [resume, setResume] = useState<ResumeStatus | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [draft, setDraftState] = useState<ConfirmedProfile>(() => keptDraft(null)?.draft ?? EMPTY_PROFILE);
-  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile, to tell what they've changed
+  const [savedDraft, setSavedDraft] = useState<ConfirmedProfile>(EMPTY_PROFILE); // the saved profile after pressing confirm/save matches
   const [formError, setFormError] = useState("");
   const [modal, setModal] = useState<Modal | null>(null);
   const [modalClosing, setModalClosing] = useState(false);
@@ -237,17 +235,17 @@ function App() {
   const { search, clearSearch } = useSearch(keptSearch?.words ?? "");
   const [filters, setFilters] = useState<Filters>(keptSearch?.filters ?? {});
   const [stats, setStats] = useState<Stats | null>(null);
-  const [restores, setRestores] = useState(0); // goes up when a draft is put back after sign-in, so Add your profile opens with it
+  const [restores, setRestores] = useState(0); // increments to tell react to rebuild profile page
 
   const pendingWork = useRef<PendingWork>(null);
-  const uploadRun = useRef(0); // only the latest upload counts
-  const profileSaves = useRef(0); // only the latest save counts
+  const uploadRun = useRef(0); // current upload number so an old, slow upload cannot overwrite a newer one
+  const profileSaves = useRef(0); // same as above but this isn't for resume, its for saving profile -> confirmedProfile
 
   const token = session?.access_token ?? null;
   const userId = session?.user.id ?? null;
   const signedIn = !!session;
   const ready = !!session && !!savedProfile?.profile;
-  const readyToken = ready ? token : null; // signed in with a profile: the tabs list their matches
+  const readyToken = ready ? token : null; // signed in with a profile so give token for appending to server
   const hasProfile = !!session && (!!savedProfile?.profile || reviewing);
   const userMetadata = session?.user.user_metadata;
   const name = (userMetadata?.full_name as string | undefined) ?? (userMetadata?.name as string | undefined) ?? "";
@@ -258,7 +256,7 @@ function App() {
 
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // while the avatar menu is open, a click outside closes it
+  // when the avatar menu is open, a click outside closes it
   useEffect(() => {
     if (!menuOpen) return;
     return listen(
@@ -271,22 +269,21 @@ function App() {
     );
   }, [menuOpen]);
 
-  // signing in or out closes the menu, because the button it hangs from changes
+  // if signedIn changes menaing the session meaning the user who signed in changes, then close the dropdown
   useEffect(() => setMenuOpen(false), [signedIn]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 4 · hero art
+  // 4 · hero art (art section on top of every page)
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // how far up the climber walks: further once they have a profile
-  const hero = useRef<HTMLElement>(null);
+  const climb = ready || !accountLoaded ? 0.78 : hasProfile ? 0.6 : 0.42; // how far up the climber walks, further once they have a profile
   const climbNow = useRef(climb);
   climbNow.current = climb;
 
-  // a press on a main button ripples, and the art drifts a little towards the mouse
+  const hero = useRef<HTMLElement>(null);
+
   useEffect(() => followPointer(hero.current!), []);
 
-  // the page's art plays each time they open it
   useEffect(() => playHero(hero.current!, view, climbNow, viewTo), [view]);
 
   // saving a profile moves the climber up
@@ -298,34 +295,35 @@ function App() {
   // 5 · session
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // keeps them signed in after a refresh, and signs this tab in when they sign in on another
+  // loads on mount to keep user signed in
   useEffect(() => followSession(setSession, () => setAuthReady(true), setAccountError), []);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 6 · toasts
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  const { toast, showToast, hideToast } = useToast();
+  const { toast, showToast, hideToast } = useToast(); // just popups
 
-  // signed in with a profile, each card has a Tailor button
+  // need to create an object then pass into tailor file as tailor is defined in there
+  // i.e. instead of showToast("Signed out") -> tailor.toast("tailored")
   const tailor = useMemo(() => (readyToken ? { token: readyToken, toast: showToast } : null), [readyToken, showToast]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 7 · stats, preload, page title
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // the live job count
   useEffect(() => {
-    request<Stats>("/stats").then(setStats, () => setStats(null));
+    request<Stats>("/stats").then(setStats, () => setStats(null)); // call stats API to set stats on mount  (shortlisted for you comes from profile)
   }, []);
 
-  // downloads the other pages once this one has settled
+  // before 4s: lazy load to ensure fast speed as not all code is downloaded
+  // after 4s: preload pages to download code to be fast between clicks
   useEffect(() => {
     const timer = setTimeout(preloadPages, 4000);
     return () => clearTimeout(timer);
   }, []);
 
-  // the browser tab's title
+  // the browser tab's title on URL after #
   useEffect(() => {
     const page = {
       jobs: "Jobs",
@@ -337,13 +335,13 @@ function App() {
   }, [view, hasProfile, accountLoaded]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-  // 8 · jobs tab, search, filters
+  // 8 · jobs tab
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // with a profile they start on Yours, without one on More roles; a tab clicked while loading is kept
+  // with a profile they start on Yours, without one on More roles
   if (accountLoaded && tabFor !== ready) {
     setTabFor(ready);
-    if (tabFor !== null || tab === "yours") setTab(ready ? "yours" : "more");
+    if (tabFor !== null || tab === "yours") setTab(ready ? "yours" : "more"); // boolean to the actual tab (tabFor changes when ready changes)
   }
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
