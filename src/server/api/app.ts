@@ -99,7 +99,7 @@ export function createApp(boss: PgBoss, corsOrigins: string[]): Hono {
   const listRate = rateLimit("match list", 120, MINUTE);
   const loadingRate = rateLimit("loading", 120, MINUTE);
   const appliedRate = rateLimit("applied", 120, MINUTE);
-  const seenRate = rateLimit("seen", 30, MINUTE);
+  const seenRate = rateLimit("seen", 120, MINUTE);
   app.get("/api/jobs/yours", listRate, getYours);
   app.get("/api/jobs/applied", listRate, getApplied);
   app.get("/api/jobs/loading", loadingRate, getLoading(boss));
