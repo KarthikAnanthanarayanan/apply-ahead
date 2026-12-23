@@ -81,7 +81,7 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     after = nextSearchAfter;
   }
 
-  return { ok: true, jobs: [...jobs.values()] };
+  return { ok: true, jobs: [...jobs.values()], partial: readCount < total };
 }
 
 export function opportunityToJob(opportunity: Record<string, unknown>, now: number): FetchedJob | null {

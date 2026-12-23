@@ -118,6 +118,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   try {
     // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)
     const listingShrank =
+      fetched.partial ||
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {

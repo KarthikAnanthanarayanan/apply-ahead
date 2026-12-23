@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import "../../../../env/server.js";
+import { settings } from "../../../../env/server.js";
 import pg from "pg";
 import { ingestCompany, type Company } from "../ingestJobs.js";
 
@@ -11,13 +11,15 @@ const client = new pg.Client({ connectionString: DATABASE_URL });
 const run = randomUUID().slice(0, 8);
 const company: Company = { id: "", name: `Empty Listing Test ${run}`, job_board: "greenhouse", company_board_id: `test-empty-${run}` };
 let listed: Record<string, unknown>[] = [];
+let total = 0;
 const realFetch = globalThis.fetch;
 
 const posting = (id: number) => ({
   id,
   title: `Nurse ${run} ${id}`,
+  name: `Nurse ${run} ${id}`,
   company_name: company.name,
-  location: { name: "Sydney, NSW" },
+  location: { name: "Sydney, NSW", city: "Sydney", country: "au" },
   updated_at: "2000-01-01T00:00:00Z", // last in the feed, so other test files paging its newest jobs never meet these
   absolute_url: `https://example.com/jobs/${id}`,
   content: `&lt;p&gt;Care for patients on ward ${id}.&lt;/p&gt;`,
@@ -62,6 +64,8 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
       const url = String(input instanceof Request ? input.url : input);
       if (url.startsWith(`https://boards-api.greenhouse.io/v1/boards/${company.company_board_id}/jobs`))
         return Response.json({ jobs: listed });
+      if (url.startsWith(`https://api.smartrecruiters.com/v1/companies/${company.company_board_id}/postings`))
+        return url.includes("?") ? Response.json({ content: listed, totalFound: total }) : new Response("", { status: 404 });
       return realFetch(input, init);
     }) as typeof fetch;
   });
@@ -114,5 +118,18 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     await night();
     assert.equal(await jobCount(), 0);
     assert.equal(await emptiedAt(), null);
+  });
+
+  it("keeps the missing jobs for a night when the board lists fewer than the total it gives", async () => {
+    company.job_board = "smartrecruiters";
+    settings.syncStartIntervalMs = 0;
+    await storeOnly(postings(1, 5));
+    listed = postings(1, 4);
+    total = 5;
+    await night();
+    assert.equal(await jobCount(), 5);
+    assert.notEqual(await emptiedAt(), null);
+    await night();
+    assert.equal(await jobCount(), 4);
   });
 });

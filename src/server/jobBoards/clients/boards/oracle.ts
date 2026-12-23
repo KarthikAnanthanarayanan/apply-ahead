@@ -32,7 +32,8 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
         jobs.push(job);
       }
     }
-    if (requisitions.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= search.TotalJobsCount) return { ok: true, jobs };
+    if (requisitions.length < PAGE_SIZE || (page + 1) * PAGE_SIZE >= search.TotalJobsCount)
+      return { ok: true, jobs, partial: page * PAGE_SIZE + requisitions.length < search.TotalJobsCount };
     if (!storedJobIds && jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery needs only one Australian job
   }
 }

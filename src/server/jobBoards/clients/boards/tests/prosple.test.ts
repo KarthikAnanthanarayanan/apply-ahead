@@ -62,6 +62,18 @@ describe("prosple fetchJobs", () => {
     assert.equal(asked[0]!.headers.get("x-prosple-client-secret"), "secret-1");
   });
 
+  it("says its list is partial when Prosple stops before the total it gave", async () => {
+    const asked = serve(() => {
+      const page = fixture("page1");
+      page.data.opportunitiesSearch.resultCount = 40;
+      if (asked.length > 1) page.data.opportunitiesSearch.opportunities = [];
+      return Response.json(page);
+    });
+    const res = await fetchJobs("6");
+    assert.ok(res.ok);
+    assert.equal(res.partial, true);
+  });
+
   it("fails, closing nothing, when a page doesn't load, Prosple refuses us, or errors or changes shape", async () => {
     serve((body) =>
       (body.variables.parameters.range as { offset?: number }).offset === 0
