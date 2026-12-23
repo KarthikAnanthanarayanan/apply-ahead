@@ -147,16 +147,14 @@ export function withJob(list: JobList, tab: Tab, job: Job, appliedAt?: string): 
 
   const goesBefore = (other: Job) => {
     if (tab !== "yours" || !isMatch(job) || !isMatch(other)) return other.postedAt < job.postedAt; // applied feed
-    if (other.matchScore !== job.matchScore) return other.matchScore < job.matchScore; // yours feed
-    return other.jobId < job.jobId; // more feed
+    if (other.matchScore !== job.matchScore) return other.matchScore < job.matchScore; // yours feed by score
+    return other.jobId < job.jobId; // yours feed by id
   };
 
-  const found = rest.findIndex(goesBefore);
-  const last = found === -1 ? rest.length : found;
-  const at = tab === "applied" ? 0 : last;
-  if (at === rest.length && list.nextCursor) return { ...list, items: rest }; // it belongs on a page not loaded yet
-  const clickedAt = appliedAt ? { ...list.clickedAt, [job.jobId]: appliedAt } : list.clickedAt;
-  return { ...list, items: [...rest.slice(0, at), job, ...rest.slice(at)], clickedAt };
+  const at = tab === "applied" ? 0 : rest.findIndex(goesBefore); // get index and applied is 0 as order by applied first
+  if (at === -1 && list.nextCursor) return { ...list, items: rest }; // belongs further down, in jobs not loaded yet
+  rest.splice(at === -1 ? rest.length : at, 0, job); // put it in its spot, or last
+  return { ...list, items: rest, clickedAt: appliedAt ? { ...list.clickedAt, [job.jobId]: appliedAt } : list.clickedAt };
 }
 
 // "Opened Acme’s job page": where Apply went, without naming any job site.
