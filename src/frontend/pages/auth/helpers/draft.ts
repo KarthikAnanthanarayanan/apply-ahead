@@ -69,13 +69,14 @@ export function draftFromResume({ suggested_roles, ...resume }: ResumeProfile): 
 // cutting error handling to prevent increase in gemini cost and server overload
 export function draftProblem(draft: ConfirmedProfile): string | null {
   const { wanted_roles, skills, achievements, certifications, education } = profileFromDraft(draft);
-  const limits: [string, string[], number][] = [
-    ["roles", wanted_roles, MAX_ROLES],
-    ["skills", skills, MAX_SKILLS],
-    ["achievements", achievements, MAX_ACHIEVEMENTS],
-    ["certifications", certifications, MAX_CERTIFICATIONS],
+  const limits: [string, string[], number, number][] = [
+    ["roles", wanted_roles, 1, MAX_ROLES],
+    ["skills", skills, 0, MAX_SKILLS],
+    ["achievements", achievements, 0, MAX_ACHIEVEMENTS],
+    ["certifications", certifications, 0, MAX_CERTIFICATIONS],
   ];
-  for (const [name, items, max] of limits) {
+  for (const [name, items, min, max] of limits) {
+    if (items.length < min) return `Add at least ${min === 1 ? `one ${name.slice(0, -1)}` : `${min} ${name}`} first`;
     if (items.length > max) return `You can have up to ${max} ${name}. Remove ${items.length - max} to save.`;
   }
   const year = education[0]?.graduation_year;

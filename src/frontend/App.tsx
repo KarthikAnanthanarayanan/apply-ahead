@@ -948,7 +948,7 @@ function App() {
   // saves the profile and opens Yours AND if saving fails, they stay on the profile with their changes
   const submitProfile = useCallback(
     async (kind: "create" | "save", accessToken: string | null = token, toSave: ConfirmedProfile = draft) => {
-      const problem = !toSave.wanted_roles.length ? "Add at least one role first" : draftProblem(toSave);
+      const problem = draftProblem(toSave);
 
       if (problem) {
         if (kind === "create") {
@@ -957,6 +957,7 @@ function App() {
         } else showToast(problem);
         return;
       }
+
       if (!accessToken) {
         pendingWork.current = { kind: "basics", draft: toSave };
         openModal({ kind: "signin" });

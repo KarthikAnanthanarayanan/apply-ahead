@@ -133,6 +133,8 @@ describe("profile draft", () => {
     );
     const many = (count: number) => Array.from({ length: count }, (_, i) => `Item ${i}`);
     expect(draftProblem({ ...draft, wanted_roles: many(5), skills: many(30) })).toBeNull();
+    expect(draftProblem({ ...draft, wanted_roles: [] })).toBe("Add at least one role first");
+    expect(draftProblem({ ...draft, skills: [], achievements: [], certifications: [] })).toBeNull();
     expect(draftProblem({ ...draft, wanted_roles: many(6) })).toBe("You can have up to 5 roles. Remove 1 to save.");
     expect(draftProblem({ ...draft, skills: many(32) })).toBe("You can have up to 30 skills. Remove 2 to save.");
     expect(draftProblem({ ...draft, certifications: many(9) })).toBe("You can have up to 8 certifications. Remove 1 to save.");
