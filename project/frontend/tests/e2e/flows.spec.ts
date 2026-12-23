@@ -2285,3 +2285,23 @@ test("holding Enter on Save and rescore saves once", async ({ page }) => {
   await page.waitForTimeout(2000);
   expect(saves).toBe(1);
 });
+
+test("a tab clicked after the session ran out renews it first", async ({ page }) => {
+  await matchedUser(page);
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + ((window as unknown as { ahead?: number }).ahead ?? 0);
+  });
+  let renewed = false;
+  page.on("request", (request) => (renewed ||= /\/auth\/v1\/token/.test(request.url())));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.route(/\/api\/jobs\/more/, (route) =>
+    renewed ? route.fallback() : route.fulfill({ status: 401, json: { error: "Sign in to continue." } }),
+  );
+  await page.evaluate(() => ((window as unknown as { ahead: number }).ahead = 2 * 60 * 60 * 1000));
+  await tabOf(page, "more").click();
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
+  expect(renewed).toBe(true);
+});

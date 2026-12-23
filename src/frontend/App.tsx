@@ -369,7 +369,7 @@ function App() {
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
   const loadRun = useRef(0);
-  const listNow = { key: listsKey, token: readyToken, tab, filters, words: search.words, list };
+  const listNow = { key: listsKey, userId, token: readyToken, tab, filters, words: search.words, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order (jobId: promise)
@@ -398,7 +398,7 @@ function App() {
   // loads tabs for whichever tab you are on
   const loadList = useCallback(
     async (cursor: string | null): Promise<boolean> => {
-      const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
+      const { key, userId: who, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
       const refresh = !cursor && shown.loaded; // reload an already loaded page with fresh data (cursor -> start from top + loaded means already shown)
       const run = ++loadRun.current;
 
@@ -423,7 +423,7 @@ function App() {
           moves = movesMade.current;
 
           // get the next jobs from the server
-          const next = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
+          const next = await readPage(t, auth && (await freshToken(who, auth)), words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
 
           // a job moved while we waited, so throw these away and try again
