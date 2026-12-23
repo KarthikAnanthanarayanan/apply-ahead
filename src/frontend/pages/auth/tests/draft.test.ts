@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ConfirmedProfile } from "../../../api/profile";
 import { searchBeforeSignIn } from "../helpers/auth";
 import {
@@ -9,6 +9,7 @@ import {
   EMPTY_PROFILE,
   keptDraft,
   profileFromDraft,
+  waitForResume,
 } from "../helpers/draft";
 import { readClicks } from "../helpers/storage";
 
@@ -224,5 +225,17 @@ describe("education and dates", () => {
       [null, null],
     ]);
     expect(profileFromDraft(draftFromProfile(sent)).experience).toEqual(sent.experience);
+  });
+});
+
+describe("waiting for a resume", () => {
+  it("never says a resume failed while it's still being read", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", async () => Response.json({ status: "parsing", profile: null }));
+    const waited = waitForResume("token", () => false).catch((err: Error) => err.message);
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(await waited).toBe("Your resume is still being read. Refresh the page in a minute to see it.");
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 });
