@@ -1180,19 +1180,24 @@ function App() {
   // 20 · profile save bar
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
-  // typing in the profile changes the draft and clears the error
+  // typing in the profile changes the draft and clears the error IF THERE IS
   const setDraft = useCallback((patch: Partial<ConfirmedProfile>) => {
     setDraftState((d) => ({ ...d, ...patch }));
-    setFormError("");
+    setFormError(""); // dw its pressed in create
   }, []);
-  // Try again when their account didn't load
+
+  // Function for retry button
   const retryAccount = () => (authReady && session ? setAccountAsk((n) => n + 1) : window.location.reload());
-  // the bar at the bottom of the profile: check a new resume, or save changes
+
+  // this is for the bar at the bottom of the profile, e.g. check a new resume, save changes (new resume vs later change)
   const reviewBar = view === "profile" && reviewing && !!session && !modal;
   const saveBar = view === "profile" && ready && !reviewing && draftChanged(draft, savedDraft) && !modal;
+
+  // discard changes button
   const discard = () => {
-    if (saving) return;
-    setDraftState(savedDraft);
+    if (saving) return; // saving profile? don't discard
+
+    setDraftState(savedDraft); // reset it back
     setReviewing(false);
     setFormError("");
   };
