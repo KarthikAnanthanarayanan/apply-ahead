@@ -369,7 +369,7 @@ function App() {
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order (jobId: promise)
-  const flyingJobs = useRef(new Set<string>()); // jobs whose card is mid-animation (jobId...)
+  const movingJobs = useRef(new Set<string>()); // jobs whose card is mid-animation (jobId...)
   const movesMade = useRef(0); // whgenerv a jobs move this state increases so the old list isn't loaded, but rather its loaded again
   const tabScroll = useRef<Partial<Record<Tab, number>>>({}); // how far down each tab was scrolled down (tab: pixels down)
 
@@ -386,7 +386,7 @@ function App() {
   // waits until every Apply and Move back is saved and no card is flying
   const movesSettled = useCallback(async () => {
     await Promise.all(saveQueues.current.values());
-    while (flyingJobs.current.size) await wait(100);
+    while (movingJobs.current.size) await wait(100);
   }, []);
 
   // loads tabs for whichever tab you are on
@@ -421,7 +421,7 @@ function App() {
           if (replaced()) return true;
 
           // a job moved while we waited, so throw these away and try again
-          const moved = moves !== movesMade.current || flyingJobs.current.size > 0;
+          const moved = moves !== movesMade.current || movingJobs.current.size > 0;
           page = moved ? null : joinPages(page, next);
         }
 
@@ -608,9 +608,9 @@ function App() {
       showToast(error);
       const shown = cardOf(job.jobId);
       if (shown) {
-        flyingJobs.current.add(job.jobId); // so we can't click on the jobs mid-flight to avoid being flown
+        movingJobs.current.add(job.jobId); // so we can't click on the jobs mid-flight to avoid being flown
         await flyCard(shown, "to", back);
-        flyingJobs.current.delete(job.jobId);
+        movingJobs.current.delete(job.jobId);
 
         if (moveVersions.current.get(job.jobId) !== version) {
           shown.style.visibility = "";
@@ -633,7 +633,7 @@ function App() {
       const appliedAt = new Date().toISOString();
 
       // start saving, but don't wait for it yet
-      flyingJobs.current.add(job.jobId);
+      movingJobs.current.add(job.jobId);
       const saving = saveApplied(job, true);
 
       // the job opened in a new browser tab, so wait until they're back to see the card fly
@@ -641,7 +641,7 @@ function App() {
       if (await whenShown()) await wait(350);
       const card = cardOf(job.jobId);
       if (card) await flyCard(card, "to", "applied");
-      flyingJobs.current.delete(job.jobId);
+      movingJobs.current.delete(job.jobId);
 
       // move the job on screen (fly JOB FIRST then take it off the screen with move job) -> OPTIMSITC
       closeUp(() => moveJob(job, from, "applied", appliedAt));
@@ -662,7 +662,7 @@ function App() {
         showToast(`${openedText(job)} again.`); // only one toast shown
         return;
       }
-      if (flyingJobs.current.has(job.jobId)) return;
+      if (movingJobs.current.has(job.jobId)) return;
       void moveToApplied(job);
     },
     [tab, moveToApplied, showToast],
@@ -673,20 +673,20 @@ function App() {
 
   const moveBack = useCallback(
     async (job: Job, appliedAt: string | null) => {
-      if (tab !== "applied" || flyingJobs.current.has(job.jobId)) return;
+      if (tab !== "applied" || movingJobs.current.has(job.jobId)) return;
 
       const to: Tab = isMatch(job) ? "yours" : "more"; // has a score: Yours, if not: More roles
       const version = nextVersion(moveVersions.current, job.jobId);
 
       // start saving, but don't wait for it -> OPTIMSTIC
-      flyingJobs.current.add(job.jobId);
+      movingJobs.current.add(job.jobId);
       const saving = saveApplied(job, false);
 
       // slide the card out
       setLeaving((s) => new Set(s).add(job.jobId));
       await wait(200); // leaving animation plays
       setLeaving((s) => new Set([...s].filter((id) => id !== job.jobId))); // so it doesn't play again
-      flyingJobs.current.delete(job.jobId);
+      movingJobs.current.delete(job.jobId);
 
       // move the job on screen
       closeUp(() => moveJob(job, "applied", to));
