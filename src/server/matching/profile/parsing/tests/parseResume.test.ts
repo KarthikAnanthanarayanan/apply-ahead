@@ -7,7 +7,7 @@ import "../../../../../env/server.js";
 import { supabase } from "../../../../../database/client.js";
 import { downloadResumeFile, uploadResumeFile } from "../../../../../database/queries/matching/profile/parsing/resumes.js";
 import { parseResume } from "../parseResume.js";
-import { answerWith, gemini, pdfWith, PROFILE, RESUME_TEXT } from "./fakeResumeAndGemini.js";
+import { answerWith, docx, gemini, pdfWith, PROFILE, RESUME_TEXT } from "./fakeResumeAndGemini.js";
 
 const { DATABASE_URL } = process.env;
 const realFetch = globalThis.fetch;
@@ -82,6 +82,23 @@ describe("parseResume", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () 
     await parse();
     assert.equal(await status(), "failed");
     assert.equal(calls.count, 0);
+  });
+
+  it("reads a resume holding one very long word without holding up the worker", async () => {
+    gemini(() => answerWith(PROFILE));
+    await resume(docx(`Experience, Education 2024, Skills ${"a".repeat(60_000)}`));
+    let longest = 0;
+    let last = performance.now();
+    const tick = () => {
+      longest = Math.max(longest, performance.now() - last);
+      last = performance.now();
+    };
+    const timer = setInterval(tick, 10);
+    await parse();
+    clearInterval(timer);
+    tick();
+    assert.equal(await status(), "ready");
+    assert.ok(longest < 1_000, `held up for ${Math.round(longest)} ms`);
   });
 
   it("fails one whose file is already gone on its last attempt, asking for it again", async () => {

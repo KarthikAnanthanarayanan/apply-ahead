@@ -48,4 +48,4 @@ const RESUME_SECTIONS: RegExp[] = [
   /\b(volunteer(ing)?|achievements|awards|interests)\b/i,
 ];
 const YEAR = /\b(19[6-9]\d|20[0-4]\d)\b/;
-const CONTACT = /[\w.+-]+@[\w-]+\.[\w.]+|(\+?61|\b0)[2-478](\s?\d){8}\b|linkedin\.com/i;
+const CONTACT = /[\w.+-]@[\w-]+\.[\w.]|(\+?61|\b0)[2-478](\s?\d){8}\b|linkedin\.com/i;
