@@ -349,9 +349,7 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // each tab's jobs are kept, so switching tabs shows them at once while they load again
-  const listOwner = ready && token ? `u:${userId ?? ""}` : "v";
-  const listsKey = `${listOwner}|${JSON.stringify(filters)}|${search.words}`;
-  const listKey = `${listsKey}|${tab}`;
+  const listsKey = JSON.stringify([ready ? userId : null, filters, search.words]);
   const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({});
   const list = lists[tab] ?? unloadedList;
   const setList = useCallback(
@@ -362,7 +360,7 @@ function App() {
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
   const loadRun = useRef(0); // only the latest load counts
-  const listNow = { key: listKey, who: listOwner, token: readyToken, tab, filters, words: search.words, list };
+  const listNow = { key: listsKey, token: readyToken, tab, filters, words: search.words, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order
@@ -392,7 +390,7 @@ function App() {
       const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
       const refresh = !cursor && shown.loaded;
       const run = ++loadRun.current;
-      const replaced = () => loadRun.current !== run || listContext.current.key !== key;
+      const replaced = () => loadRun.current !== run || listContext.current.key !== key || listContext.current.tab !== t;
       if (!refresh) setList(t, (was) => ({ ...was, loading: true, error: "" }));
       try {
         let page = null as ListPage | null;
@@ -436,7 +434,7 @@ function App() {
     }
     const timer = setTimeout(() => void loadList(null), 300);
     return () => clearTimeout(timer);
-  }, [accountLoaded, onJobs, listKey, loadList]);
+  }, [accountLoaded, onJobs, listsKey, tab, loadList]);
 
   // each tab goes back to where they'd scrolled to
   const changeTab = useCallback((next: Tab) => {
@@ -500,14 +498,14 @@ function App() {
   // the number on each tab; the last ones stay up until new ones arrive
   const lastCounts = useRef<MatchCounts | null>(null);
   const tabCounts = useMemo<MatchCounts | null>(() => {
-    if (listOwner !== "v") return matchCounts ?? lastCounts.current;
+    if (ready) return matchCounts ?? lastCounts.current;
     const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
     const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
     let more = lastCounts.current?.more ?? 0;
     if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
     else if (feedTotal !== null) more = Math.max(0, feedTotal - applied);
     return { yours: 0, more, applied };
-  }, [listOwner, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
+  }, [ready, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
   lastCounts.current = tabCounts;
 
   // Try again on a list that didn't load
@@ -519,12 +517,12 @@ function App() {
   // moves a job from one tab to another on screen, with the counts
   const moveJob = useCallback(
     (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
-      const { who, words, filters: on } = listContext.current;
+      const { token: auth, words, filters: on } = listContext.current;
       const passes = matchesSearch(job, words) && passesFilters(job, on);
       movesMade.current++;
       setList(from, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== job.jobId) }));
       if (passes) setList(to, (l) => withJob(l, to, job, appliedAt));
-      if (who === "v") {
+      if (!auth) {
         const change = to === "applied" ? 1 : from === "applied" ? -1 : 0;
         setVisitorApplied((n) => Math.max(0, n + change));
         return;
