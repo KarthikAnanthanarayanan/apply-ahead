@@ -13,7 +13,6 @@ import {
   QUEUE_SETTINGS,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
-  SEND_DIGESTS,
   SYNC_JOBS_QUEUES,
   EMBED_JOBS,
   NOTIFY_POLLING_SECONDS,
@@ -71,10 +70,6 @@ describe("schedules", () => {
       const wrong = [...shown].slice(1, -1).filter(([, count]) => count !== 1);
       assert.deepEqual(wrong, [], `${cron} is skipped or repeated on these days`);
     }
-  });
-
-  it("send no digest emails, which need an opt-in and an unsubscribe first", () => {
-    assert.ok(!(SEND_DIGESTS in SCHEDULES));
   });
 });
 

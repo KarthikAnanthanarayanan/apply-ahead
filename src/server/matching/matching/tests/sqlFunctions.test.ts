@@ -4,7 +4,7 @@ import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
 import { useDatabaseForTests } from "../../../../database/client.js";
-import { type JobFilters, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
+import { loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
 import { areMatchesStale } from "../../../../database/queries/matching/profile/profiles.js";

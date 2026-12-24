@@ -43,7 +43,6 @@ ${body.join("\n\n")}
 }
 
 export async function sendHealthEmail(now = new Date()): Promise<{ date: string; live: number } | null> {
-  if (process.env.HEALTH_EMAIL_ENABLED !== "true") return null;
   const date = now.toLocaleDateString("en-CA", { timeZone: SCHEDULE_TIME_ZONE });
 
   // is there a finished health email for today, if so don't send it again

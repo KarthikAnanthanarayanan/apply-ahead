@@ -8,6 +8,7 @@ import { cleanseData } from "../cleanse/cleanseData.js";
 import { discoverCompanies } from "../jobBoards/discovery/discoverCompanies.js";
 import { retrainFromUsers } from "../matching/training/retrainFromUsers.js";
 import { sendHealthEmail } from "../health/health.js";
+import { sendDigests } from "../emails/digest.js";
 import {
   CLEANSE_DATA,
   DISCOVER_COMPANIES,
@@ -28,8 +29,6 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   // this puts the initial message in each of the queues
   for (const [queue, cron] of Object.entries(SCHEDULES))
     await boss.schedule(queue, cron, {}, { tz: SCHEDULE_TIME_ZONE, singletonKey: queue });
-  // Digest emails stay off until people can opt in and unsubscribe (sendDigests is ready for then).
-  await boss.unschedule(SEND_DIGESTS);
 
   // Triggered by the message in this DISPATCH_JOBN_SYNCS queue for triggering the dispatching of each company in board-specific queue
   await boss.work(DISPATCH_JOB_SYNCS, async () => {
@@ -92,4 +91,6 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   await boss.work(RECALIBRATE_MATCHING, () => retrainFromUsers());
 
   await boss.work(HEALTH_EMAIL, () => sendHealthEmail());
+
+  await boss.work(SEND_DIGESTS, () => sendDigests());
 }

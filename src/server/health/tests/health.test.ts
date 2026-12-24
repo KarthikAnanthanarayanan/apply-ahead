@@ -124,17 +124,9 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
     settings.resendApiKey = null;
     await boss.getDb().executeSql("delete from pgboss.job where name = $1 and output->>'date' like '2099-%'", [HEALTH_EMAIL]);
     await boss.stop({ graceful: false });
-    delete process.env.HEALTH_EMAIL_ENABLED;
-  });
-
-  it("is switched off by default and sends nothing", async () => {
-    delete process.env.HEALTH_EMAIL_ENABLED;
-    assert.equal(await sendHealthEmail(day), null);
-    assert.equal(sent.length, 0);
   });
 
   it("sends from and to karthik, and never twice on one Sydney date", async () => {
-    process.env.HEALTH_EMAIL_ENABLED = "true";
     const output = await sendHealthEmail(day);
     assert.equal(output?.date, "2099-03-05");
     assert.equal(typeof output?.live, "number");
