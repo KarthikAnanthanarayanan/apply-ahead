@@ -5,26 +5,28 @@ import { PgBoss } from "pg-boss";
 import { type Database, useDatabaseForTests } from "../../../database/client.js";
 import { settings } from "../../../env/server.js";
 import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../../worker/queues.js";
-import { type Stat, healthEmail, sendHealthEmail } from "../health.js";
-import { type Email, RED, readStats } from "../helpers.js";
+import { healthEmail, sendHealthEmail } from "../health.js";
+import { type HealthEmail, readStats } from "../helpers.js";
 
-const stat = (label: string, value: string, red = false): Stat => ({ label, value, red });
-const allGood: [string, Stat[]][] = [
-  ["Failed", [stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190")]],
-  ["Used", [stat("Database", "59%"), stat("Memory", "58%"), stat("Disk", "31%")]],
-  [
-    "Site",
-    [
-      stat("New users", "46"),
-      stat("Applies", "131"),
-      stat("Live jobs", "17,310"),
-      stat("Jobs since yesterday", "+115"),
-      stat("Hours since full sync", "4"),
-    ],
+const stat = (label: string, value: string, red = false) => ({ label, value, red });
+const allGood: HealthEmail = {
+  Failed: [stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190")],
+  Used: [stat("Database", "59%"), stat("Memory", "58%"), stat("Disk", "31%")],
+  Site: [
+    stat("New users", "46"),
+    stat("Applies", "131"),
+    stat("Live jobs", "17,310"),
+    stat("Jobs since yesterday", "+115"),
+    stat("Hours since full sync", "4"),
   ],
-];
-const allRed = allGood.map(([title, stats]): [string, Stat[]] => [title, stats.map((s) => ({ ...s, red: true }))]);
-const valueOf = (sections: [string, Stat[]][], label: string) => sections.flatMap(([, stats]) => stats).find((s) => s.label === label)!;
+};
+const allRed: HealthEmail = Object.fromEntries(
+  Object.entries(allGood).map(([title, stats]) => [title, stats.map((s) => ({ ...s, red: true }))]),
+);
+const valueOf = (email: HealthEmail, label: string) =>
+  Object.values(email)
+    .flat()
+    .find((s) => s.label === label)!;
 
 describe("healthEmail", () => {
   it("all good: ✅, no preview, nothing red", () => {
@@ -46,18 +48,53 @@ describe("healthEmail", () => {
   });
 
   it("escapes every value", () => {
-    const { html } = healthEmail([["Failed", [stat("<b>", `"&<script>`)]]]);
+    const { html } = healthEmail({ Failed: [stat("<b>", `"&<script>`)] });
     assert.ok(!html.includes("<script>") && !html.includes("<b>") && html.includes("&lt;script&gt;"));
   });
 });
 
 describe("each limit, just under and just over", () => {
-  it("turns red only past its limit", () => {
-    assert.deepEqual([RED.resumes(2, 10), RED.resumes(3, 10), RED.resumes(0, 0)], [false, true, false]);
-    assert.deepEqual([RED.used(80), RED.used(80.1)], [false, true]);
-    assert.deepEqual([RED.liveJobs(13_500), RED.liveJobs(13_499)], [false, true]);
-    assert.deepEqual([RED.jobsSinceYesterday(-100, 1000), RED.jobsSinceYesterday(-101, 1000)], [false, true]);
-    assert.deepEqual([RED.hoursSinceSync(26), RED.hoursSinceSync(27)], [false, true]);
+  afterEach(() => {
+    useDatabaseForTests(null);
+    delete process.env.HEALTH_DB_LIMIT_MB;
+  });
+
+  it("turns red only past its limit", async () => {
+    process.env.HEALTH_DB_LIMIT_MB = "1000";
+    const under = {
+      failing: 0,
+      boards: 13,
+      failed: 2,
+      finished: 10,
+      unscored: 0,
+      users: 9,
+      mb: 800,
+      live: 13_500,
+      before: 15_000,
+      hours: 26,
+    };
+    const over = {
+      failing: 1,
+      boards: 13,
+      failed: 3,
+      finished: 10,
+      unscored: 1,
+      users: 9,
+      mb: 801,
+      live: 13_499,
+      before: 15_000,
+      hours: 27,
+    };
+    const labels = ["Job boards", "Resumes", "Scoring", "Database", "Live jobs", "Jobs since yesterday", "Hours since full sync"];
+    for (const [row, red] of [
+      [under, false],
+      [over, true],
+      [{ ...under, failed: 0, finished: 0 }, false],
+    ] as const) {
+      useDatabaseForTests({ query: async () => ({ rows: [row] }) } as unknown as Database);
+      const email = await readStats();
+      for (const label of labels) assert.equal(valueOf(email, label).red, red, label);
+    }
   });
 });
 
@@ -65,7 +102,7 @@ describe("readStats and sendHealthEmail", { skip: !process.env.DATABASE_URL && "
   const day = new Date("2099-03-04T21:00:00Z");
   const realFetch = globalThis.fetch;
   let boss: PgBoss;
-  let sent: (Email & { key: string | null })[];
+  let sent: { from: string; to: string; subject: string; html: string; key: string | null }[];
   before(async () => {
     settings.resendApiKey = "test";
     globalThis.fetch = (async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -164,9 +201,9 @@ describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't s
     const query = (sql: string, params: unknown[]) =>
       sql.includes("job_matches") ? Promise.reject(new Error("unreadable")) : client.query(sql, params);
     useDatabaseForTests({ query } as unknown as Database);
-    const sections = await readStats();
-    assert.deepEqual(valueOf(sections, "Applies"), stat("Applies", "?", true));
-    assert.deepEqual(valueOf(sections, "Live jobs"), stat("Live jobs", "900", true));
-    assert.match(valueOf(sections, "Database").value, /^[\d.]+%$/);
+    const email = await readStats();
+    assert.deepEqual(valueOf(email, "Applies"), stat("Applies", "?", true));
+    assert.deepEqual(valueOf(email, "Live jobs"), stat("Live jobs", "900", true));
+    assert.match(valueOf(email, "Database").value, /^[\d.]+%$/);
   });
 });

@@ -3,23 +3,24 @@ import { databasePool } from "../../database/client.js";
 import { settings } from "../../env/server.js";
 import { request } from "../jobBoards/clients/common/http.js";
 import { HEALTH_EMAIL, SCHEDULE_TIME_ZONE } from "../worker/queues.js";
-import { type Email, readStats, resetMemory, row } from "./helpers.js";
+import { type HealthEmail, readStats, resetMemory } from "./helpers.js";
 
 const ADDRESS = "karthik@applyahead.com.au";
 const FONT = "font-family:'Segoe UI',Arial,sans-serif;";
 
-export type Stat = { label: string; value: string; red: boolean };
-
-export function healthEmail(sections: [string, Stat[]][]): { subject: string; html: string } {
-  const red = sections.flatMap(([, stats]) => stats.filter((stat) => stat.red).map((stat) => stat.label));
+export function healthEmail(email: HealthEmail): { subject: string; html: string } {
+  const red = Object.values(email)
+    .flat()
+    .filter((stat) => stat.red)
+    .map((stat) => stat.label);
   const subject = red.length ? "❌" : "✅";
   const preview = red.join(", ").replace(/, (.)/g, (_, first: string) => `, ${first.toLowerCase()}`);
-  const cell = (stat: Stat, text: string, extra: string) =>
-    `<td${extra ? ' align="right"' : ""} style="${FONT}font-size:15px;${extra}color:${stat.red ? "#c02418" : "#0b0b10"};padding:4px 0;">${escapeUTF8(text)}</td>`;
-  const body = sections.map(([title, stats], i) =>
+  const cell = (text: string, red: boolean, extra: string) =>
+    `<td${extra ? ' align="right"' : ""} style="${FONT}font-size:15px;${extra}color:${red ? "#c02418" : "#0b0b10"};padding:4px 0;">${escapeUTF8(text)}</td>`;
+  const body = Object.entries(email).map(([title, stats], i) =>
     [
       `<tr><td colspan="2" style="${FONT}font-size:13px;color:#5c5c5c;padding:${i ? "20px" : "0px"} 0 4px;">${escapeUTF8(title)}</td></tr>`,
-      ...stats.map((stat) => `<tr>${cell(stat, stat.label, "")}${cell(stat, stat.value, "font-weight:bold;")}</tr>`),
+      ...stats.map((stat) => `<tr>${cell(stat.label, stat.red, "")}${cell(stat.value, stat.red, "font-weight:bold;")}</tr>`),
     ].join("\n"),
   );
   const html = `<!DOCTYPE html>
@@ -52,17 +53,23 @@ export async function sendHealthEmail(now = new Date()): Promise<{ date: string;
   ]);
   if (sent.rowCount) return null;
 
-  await sendWithResend({ from: ADDRESS, to: ADDRESS, ...healthEmail(await readStats()) }, date);
+  const email = healthEmail(await readStats());
+  await sendWithResend(email.subject, email.html, date);
   resetMemory();
-  return { date, live: (await row("select count(*)::int as live from jobs")).live };
+  const jobs = await databasePool().query("select count(*)::int as live from jobs");
+  return { date, live: jobs.rows[0].live };
 }
 
-async function sendWithResend(email: Email, date: string): Promise<void> {
-  if (settings.resendApiKey === null) return console.log(`Health email, logged instead of sent: ${email.subject}`);
-  const sent = await request("https://api.resend.com/emails", email, {
-    Authorization: `Bearer ${settings.resendApiKey}`,
-    "Idempotency-Key": `health-${date}`,
-  });
+async function sendWithResend(subject: string, html: string, date: string): Promise<void> {
+  if (settings.resendApiKey === null) return console.log(`Health email, logged instead of sent: ${subject}`);
+  const sent = await request(
+    "https://api.resend.com/emails",
+    { from: ADDRESS, to: ADDRESS, subject, html },
+    {
+      Authorization: `Bearer ${settings.resendApiKey}`,
+      "Idempotency-Key": `health-${date}`,
+    },
+  );
 
   if (!sent.ok) throw new Error(`Resend: ${sent.reason}`); // retrying
 }
