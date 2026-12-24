@@ -26,7 +26,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       if (country && country !== "Australia") continue;
       await waitForBoardSlot(paceKey("bamboohr", companyBoardId));
       const detail = await request(`${careersPage}/${encodeURIComponent(valid.id)}/detail`);
-      if (!detail.ok && detail.status === 404) continue; // closed since the list was read
+      if (!detail.ok && detail.status && ![429, 503].includes(detail.status)) continue; // closed since the list was read
       if (!detail.ok) return detail;
       const found = isRecord(detail.body) && isRecord(detail.body.result) ? detail.body.result.jobOpening : null;
       if (!isRecord(found)) continue;

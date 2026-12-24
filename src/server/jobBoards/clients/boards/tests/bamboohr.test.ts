@@ -5,8 +5,9 @@ import { settings } from "../../../../../env/server.js";
 
 const realFetch = globalThis.fetch;
 const pageInterval = settings.syncStartIntervalMs;
-before(() => (settings.syncStartIntervalMs = 0));
-after(() => (settings.syncStartIntervalMs = pageInterval));
+const retries = settings.boardRequestRetries;
+before(() => (settings.syncStartIntervalMs = settings.boardRequestRetries = 0));
+after(() => ((settings.syncStartIntervalMs = pageInterval), (settings.boardRequestRetries = retries)));
 afterEach(() => {
   globalThis.fetch = realFetch;
 });
@@ -58,17 +59,21 @@ describe("bamboohr placing a job from its detail", () => {
     );
   });
 
-  it("skips a job whose detail has another shape and keeps the rest", async () => {
+  it("skips a job whose detail is broken and keeps the rest, but fails when rate limited", async () => {
     serve([job("60"), job("61")], { "60": { city: "Riverstone", state: null, postalCode: "2765", addressCountry: "Australia" } });
     const served = globalThis.fetch;
+    for (const broken of [json({ result: [] }), new Response("", { status: 500 }), new Response("", { status: 403 })]) {
+      globalThis.fetch = ((url: string) => (url.endsWith("/61/detail") ? Promise.resolve(broken) : served(url))) as typeof fetch;
+      const res = await fetchJobs("nwcc", new Set());
+      assert.ok(res.ok);
+      assert.deepEqual(
+        res.jobs.map((j) => j.boardJobId),
+        ["60"],
+      );
+    }
     globalThis.fetch = ((url: string) =>
-      url.endsWith("/61/detail") ? Promise.resolve(json({ result: [] })) : served(url)) as typeof fetch;
-    const res = await fetchJobs("nwcc");
-    assert.ok(res.ok);
-    assert.deepEqual(
-      res.jobs.map((j) => j.boardJobId),
-      ["60"],
-    );
+      url.endsWith("/61/detail") ? Promise.resolve(new Response("", { status: 429 })) : served(url)) as typeof fetch;
+    assert.equal((await fetchJobs("nwcc", new Set())).ok, false);
   });
 
   it("sends no detail request for a stored job: its list town places it and ingest keeps its description", async () => {
