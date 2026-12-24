@@ -1,7 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { freemem, totalmem } from "node:os";
 import { databasePool } from "../../database/client.js";
-import { HEALTH_EMAIL, PREPARE_MATCHES, SYNC_JOBS_QUEUES } from "../worker/queues.js";
+import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../worker/queues.js";
 
 export type HealthEmail = Record<string, { label: string; value: string; red: boolean }[]>;
 
@@ -11,7 +11,7 @@ export const sampleMemory = () => (memoryPeak = Math.max(memoryPeak, 100 * (1 - 
 export const resetMemory = () => (memoryPeak = 0);
 setInterval(sampleMemory, 60_000).unref();
 
-// amoutn of jobs
+// amoutn of job boards failed as of last night's sync
 async function jobBoards() {
   const result = await databasePool().query(
     `select count(*) filter (where failing)::int as failing, count(*)::int as boards
@@ -21,6 +21,7 @@ async function jobBoards() {
   return { value: `${count.failing} of ${count.boards}`, red: count.failing > 0 };
 }
 
+// amoutn of failed resumes in last 24 hours
 async function resumes() {
   const result = await databasePool().query(
     `select count(*) filter (where parse_status = 'failed')::int as failed, count(*) filter (where parse_status <> 'parsing')::int as finished
@@ -30,34 +31,37 @@ async function resumes() {
   return { value: `${count.failed} of ${count.finished}`, red: count.failed > 0.2 * count.finished };
 }
 
+// users that weren't scored_at
 async function scoring() {
   const result = await databasePool().query(
-    `select count(*) filter (where scored_at is null and not exists (select 1 from pgboss.job j where j.name = $1
-       and j.singleton_key = 'user:' || p.id and j.created_on > now() - interval '1 hour'))::int as unscored, count(*)::int as users
-     from profiles p where cardinality(wanted_roles) > 0`,
-    [PREPARE_MATCHES],
+    `select count(*) filter (where scored_at is null)::int as unscored, count(*)::int as users
+     from profiles where cardinality(wanted_roles) > 0`,
   );
   const count = result.rows[0];
   return { value: `${count.unscored} of ${count.users}`, red: count.unscored > 0 };
 }
 
+// storage / total storage for db capacity
 async function database() {
   const result = await databasePool().query("select pg_database_size(current_database())::float8 / 1024 ^ 2 as mb");
   const used = (100 * result.rows[0].mb) / (Number(process.env.HEALTH_DB_LIMIT_MB) || 500);
   return { value: `${Number(used.toFixed(1))}%`, red: used > 80 };
 }
 
+// uses file level function to get meory / total memory used
 async function memory() {
   const used = sampleMemory();
   return { value: `${Number(used.toFixed(1))}%`, red: used > 80 };
 }
 
+// code, files etc. / total allocated by server
 async function disk() {
   const space = await statfs("/");
   const used = 100 * (1 - space.bavail / space.blocks);
   return { value: `${Number(used.toFixed(1))}%`, red: used > 80 };
 }
 
+// how many users per last 24 hrs
 async function newUsers() {
   const result = await databasePool().query(
     "select count(*)::int as new_users from auth.users where created_at > now() - interval '24 hours'",
@@ -65,6 +69,7 @@ async function newUsers() {
   return { value: result.rows[0].new_users.toLocaleString("en-AU"), red: false };
 }
 
+// how many applies per last 24 hrs
 async function applies() {
   const result = await databasePool().query(
     "select count(*)::int as applies from job_matches where applied_at > now() - interval '24 hours'",
@@ -72,14 +77,20 @@ async function applies() {
   return { value: result.rows[0].applies.toLocaleString("en-AU"), red: false };
 }
 
-// amount of jobs stored
+// how many tailored per last 24 hrs
+async function tailored() {
+  const result = await databasePool().query("select count(*)::int as tailored from tailored_jobs where at > now() - interval '24 hours'");
+  return { value: result.rows[0].tailored.toLocaleString("en-AU"), red: false };
+}
+
+// amount of jobs stored total
 async function liveJobs() {
   const result = await databasePool().query("select count(*)::int as live from jobs");
   const live = result.rows[0].live;
   return { value: live.toLocaleString("en-AU"), red: live < 13_500 };
 }
 
-// amount of jobs in last
+// amount of jobs that came in yesterday
 async function jobsSinceYesterday() {
   const result = await databasePool().query(
     `select (select count(*)::int from jobs) as live,
@@ -118,6 +129,7 @@ export async function readStats(): Promise<HealthEmail> {
     Site: [
       await read("New users", newUsers),
       await read("Applies", applies),
+      await read("Tailored", tailored),
       await read("Live jobs", liveJobs),
       await read("Jobs since yesterday", jobsSinceYesterday),
       await read("Hours since full sync", hoursSinceSync),

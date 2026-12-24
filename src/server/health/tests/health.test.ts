@@ -15,6 +15,7 @@ const allGood: HealthEmail = {
   Site: [
     stat("New users", "46"),
     stat("Applies", "131"),
+    stat("Tailored", "38"),
     stat("Live jobs", "17,310"),
     stat("Jobs since yesterday", "+115"),
     stat("Hours since full sync", "4"),
@@ -39,10 +40,10 @@ describe("healthEmail", () => {
   it("everything red: ❌, every cell red, the preview names each stat", () => {
     const { subject, html } = healthEmail(allRed);
     assert.equal(subject, "❌");
-    assert.equal(html.match(/#c02418/g)!.length, 22);
+    assert.equal(html.match(/#c02418/g)!.length, 24);
     assert.ok(
       html.includes(
-        ">Job boards, resumes, scoring, database, memory, disk, new users, applies, live jobs, jobs since yesterday, hours since full sync</div>",
+        ">Job boards, resumes, scoring, database, memory, disk, new users, applies, tailored, live jobs, jobs since yesterday, hours since full sync</div>",
       ),
     );
   });
@@ -195,6 +196,13 @@ describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't s
     assert.deepEqual(await read(label), stat(label, "27", true));
     await completed(SYNC_JOBS_QUEUES.ashby, 4.5);
     assert.deepEqual(await read(label), stat(label, "4"));
+  });
+
+  it("counts the jobs tailored in the last 24 hours", async () => {
+    await client.query(
+      "create temp table tailored_jobs on commit drop as select now() - h * interval '1 hour' as at from unnest(array[1, 23, 25]) h",
+    );
+    assert.deepEqual(await read("Tailored"), stat("Tailored", "2"));
   });
 
   it("shows ? in red for a stat that can't be read, and still reads the rest", async () => {
