@@ -909,6 +909,8 @@ test("everything on Jobs works from the keyboard, focus is always visible, and E
   await page.keyboard.press("ArrowRight");
   await expect(tabOf(page, "more")).toHaveAttribute("data-selected", "true");
   await expect(card(page)).toBeVisible();
+  for (const key of ["End", "Home", "ArrowDown", "Alt+ArrowRight"]) await page.keyboard.press(key);
+  await expect(tabOf(page, "more")).toHaveAttribute("data-selected", "true");
   const tailor = card(page).locator("button.tailor");
   await tailor.focus();
   await page.keyboard.press("Enter");

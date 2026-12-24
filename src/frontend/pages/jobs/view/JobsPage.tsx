@@ -153,10 +153,8 @@ export function JobsPage(props: JobsPageProps) {
           ref={tabList}
           onKeyDown={(event: KeyboardEvent<HTMLDivElement>) => {
             const at = TABS.indexOf(tab);
-            const to = { ArrowRight: at + 1, ArrowDown: at + 1, ArrowLeft: at - 1, ArrowUp: at - 1, Home: 0, End: TABS.length - 1 }[
-              event.key
-            ];
-            if (to === undefined) return;
+            const to = { ArrowRight: at + 1, ArrowLeft: at - 1 }[event.key];
+            if (to === undefined || event.altKey || event.metaKey || event.ctrlKey) return;
             event.preventDefault();
             const next = TABS[(to + TABS.length) % TABS.length]!;
             switchTab(next, tab, onTab, tabPanel);
