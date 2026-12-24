@@ -11,8 +11,8 @@ const MAX_PDF_PAGES = 20; // so we don't slow stuff down
 const READER = "reader"; // the argument of a reader process, which runs this file
 const TIMEOUT_MS = 30_000;
 const HEAP_MB = 256;
-const MAX_READER_BYTES = 400 * 1024 ** 2;
-const MAX_READERS = 2;
+const MAX_READER_BYTES = 300 * 1024 ** 2;
+const MAX_READERS = 1;
 
 let readers = 0;
 const waiting: (() => void)[] = [];
