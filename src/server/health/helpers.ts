@@ -3,7 +3,12 @@ import { freemem, totalmem } from "node:os";
 import { databasePool } from "../../database/client.js";
 import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../worker/queues.js";
 
-export type HealthEmail = Record<string, { label: string; value: string; red: boolean }[]>;
+type Stat = { label: string; value: string; red: boolean };
+export type HealthEmail = {
+  Failed: Stat[];
+  Used: Stat[];
+  Site: Stat[];
+};
 
 // every minute while the server is running, check memory and keep the highest %
 let memoryPeak = 0;
@@ -100,10 +105,12 @@ async function jobsSinceYesterday() {
   );
   const jobs = result.rows[0];
   if (jobs.before === null) return { value: "-", red: false };
+
   const change = jobs.live - jobs.before;
   return { value: change.toLocaleString("en-AU", { signDisplay: "exceptZero" }), red: change < -0.1 * jobs.before };
 }
 
+// number of hours since sync
 async function hoursSinceSync() {
   const result = await databasePool().query(
     "select floor(extract(epoch from now() - max(completed_on)) / 3600)::int as hours from pgboss.job where name = any($1) and state = 'completed'",
@@ -114,14 +121,35 @@ async function hoursSinceSync() {
   return { value: hours.toLocaleString("en-AU"), red: hours > 26 };
 }
 
+// gets stats and returns
 async function read(label: string, getStat: () => Promise<{ value: string; red: boolean }>) {
   try {
     return { label, ...(await getStat()) };
   } catch {
-    return { label, value: "?", red: true };
+    return { label, value: "?", red: true }; // show red if stat cannot be fetched as that part could be broken
   }
 }
 
+// {
+//   Failed: [
+//     { label: "Job boards", value: "0 of 13", red: false },
+//     { label: "Resumes", value: "3 of 8", red: true },
+//     { label: "Scoring", value: "0 of 61", red: false },
+//   ],
+//   Used: [
+//     { label: "Database", value: "42%", red: false },
+//     { label: "Memory", value: "71%", red: false },
+//     { label: "Disk", value: "38%", red: false },
+//   ],
+//   Site: [
+//     { label: "New users", value: "4", red: false },
+//     { label: "Applies", value: "12", red: false },
+//     { label: "Tailored", value: "7", red: false },
+//     { label: "Live jobs", value: "17,155", red: false },
+//     { label: "Jobs since yesterday", value: "+115", red: false },
+//     { label: "Hours since full sync", value: "4", red: false },
+//   ],
+// }
 export async function readStats(): Promise<HealthEmail> {
   return {
     Failed: [await read("Job boards", jobBoards), await read("Resumes", resumes), await read("Scoring", scoring)],
