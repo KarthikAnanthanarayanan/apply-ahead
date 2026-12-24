@@ -327,6 +327,39 @@ test("a list on its way when a job is applied to doesn't bring the job back, or 
   expect(await tabCount(page, "applied")).toBe(1);
 });
 
+test("a job applied to while the list waits on another job's save doesn't come back", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  const releases: (() => void)[] = [];
+  await page.route(/\/api\/jobs\/[^/]+\/applied$/, async (route) => {
+    await new Promise<void>((resolve) => releases.push(resolve));
+    await route.continue();
+  });
+  const applyToFirst = async () => {
+    const jobId = (await card(page).getAttribute("data-id"))!;
+    const opened = page.context().waitForEvent("page");
+    await card(page).locator("a.apply").click();
+    await (await opened).close();
+    await page.bringToFront();
+    const applied = page.locator(`article.job[data-id="${jobId}"]`);
+    await expect(applied).toHaveCount(0);
+    return applied;
+  };
+  await applyToFirst();
+  await tabOf(page, "more").click();
+  await tabOf(page, "yours").click();
+  await page.waitForTimeout(600);
+  const second = await applyToFirst();
+  releases[0]!();
+  for (let i = 0; i < 8; i++) {
+    await page.waitForTimeout(400);
+    await expect(second).toHaveCount(0, { timeout: 1 });
+  }
+  releases[1]!();
+  await expect.poll(() => tabCount(page, "applied")).toBe(2);
+});
+
 async function pdfOf(page: Page, text: string): Promise<{ name: string; mimeType: string; buffer: Buffer }> {
   const writer = await page.context().newPage();
   await writer.setContent("<pre></pre>");
@@ -1342,6 +1375,18 @@ test("signing out clears the search and filters, so the next person starts with 
   }
 });
 
+test("saving a profile clears the search and filters, so the new matches open unfiltered", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await searchAndFilter(page);
+  await page.locator("#avatar").click();
+  await menuItem(page, "Your profile").click();
+  await removeChip(page, "Leading Hand Electrician").click();
+  await actions(page).locator("button", { hasText: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await expectNoSearchOrFilter(page);
+});
+
 test("a resume uploaded by mistake can be discarded, leaving the saved profile as it was", async ({ page }) => {
   await matchedUser(page);
   await page.goto("/#profile");
@@ -2167,4 +2212,115 @@ test("an uploaded resume is scored, and Jobs opens, only once Find my matches is
     expect(confirms).toBe(upload);
     await expect(page.locator("article.job .tile .num").first()).toHaveText(/^\d+$/, { timeout: 120_000 });
   }
+});
+
+const noMatches = { matches: [], nextCursor: null, counts: { yours: 0, more: 0, applied: 0 } };
+
+test("matches that are ready but fail to load once are asked for again, never called no matches", async ({ page }) => {
+  await matchedUser(page);
+  let ready = false;
+  let failed = false;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading: !ready } }));
+  await page.route(/\/api\/jobs\/yours/, (route) => {
+    if (!ready) return route.fulfill({ json: noMatches });
+    if (failed) return route.fallback();
+    failed = true;
+    return route.fulfill({ status: 503, json: { error: "Something went wrong. Please try again." } });
+  });
+  await page.goto("/");
+  await expect(page.locator('.scan[data-state="busy"]')).toBeVisible();
+  ready = true;
+  await expect(card(page)).toBeVisible();
+  expect(failed).toBe(true);
+});
+
+test("a page opened while matches are being found still shows them when its first question fails", async ({ page }) => {
+  await matchedUser(page);
+  let asked = 0;
+  await page.route("**/api/jobs/loading", (route) =>
+    ++asked === 1 ? route.fulfill({ status: 503, json: { error: "x" } }) : route.fulfill({ json: { loading: asked < 4 } }),
+  );
+  await page.route(/\/api\/jobs\/yours/, (route) => (asked < 4 ? route.fulfill({ json: noMatches }) : route.fallback()));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+});
+
+test("looking at another tab as the matches arrive doesn't leave Yours saying there are none", async ({ page }) => {
+  await matchedUser(page);
+  let ready = false;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading: !ready } }));
+  await page.route(/\/api\/jobs\/yours/, async (route) => {
+    if (!ready) return route.fulfill({ json: noMatches });
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return route.fallback();
+  });
+  await page.goto("/");
+  await expect(page.locator('.scan[data-state="busy"]')).toBeVisible();
+  ready = true;
+  await page.waitForRequest(/\/api\/jobs\/yours/);
+  await tabOf(page, "more").click();
+  await expect(page.locator('.scan[data-state="busy"]')).toHaveCount(0);
+  await tabOf(page, "yours").click();
+  await expect(page.locator(".skel, .list .notice, article.job").first()).toBeVisible();
+  expect(await page.locator(".list").innerText()).not.toContain("No strong matches yet");
+  await expect(card(page)).toBeVisible();
+});
+
+test("holding Enter on Save and rescore saves once", async ({ page }) => {
+  await matchedUser(page);
+  let saves = 0;
+  await page.route("**/api/profile/confirm", async (route) => {
+    saves++;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fulfill({ status: 202 });
+  });
+  await page.goto("/#profile");
+  await page.locator("#c-phone").fill("0400 000 000");
+  await expect(actions(page)).toBeVisible();
+  await page.evaluate(() => {
+    const press = setInterval(() => document.querySelector<HTMLElement>(".fbar .choose")?.click(), 5);
+    setTimeout(() => clearInterval(press), 2000);
+  });
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(2000);
+  expect(saves).toBe(1);
+});
+
+test("a tab clicked after the session ran out renews it first", async ({ page }) => {
+  await matchedUser(page);
+  await page.addInitScript(() => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + ((window as unknown as { ahead?: number }).ahead ?? 0);
+  });
+  let renewed = false;
+  page.on("request", (request) => (renewed ||= /\/auth\/v1\/token/.test(request.url())));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.route(/\/api\/jobs\/more/, (route) =>
+    renewed ? route.fallback() : route.fulfill({ status: 401, json: { error: "Sign in to continue." } }),
+  );
+  await page.evaluate(() => ((window as unknown as { ahead: number }).ahead = 2 * 60 * 60 * 1000));
+  await tabOf(page, "more").click();
+  await expect(card(page)).toBeVisible();
+  await expect(page.getByText("Sign in to continue.")).toHaveCount(0);
+  expect(renewed).toBe(true);
+});
+
+test("Sign out signs out this device even when the sign-in service is slow", async ({ page }) => {
+  await matchedUser(page);
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.route("**/auth/v1/logout**", () => {}); // never answered
+  await page.locator("#avatar").click();
+  await menuItem(page, "Sign out").click();
+  await expect(page.locator("#cta")).toBeVisible({ timeout: 8000 });
+  expect(await page.evaluate(() => Object.keys(localStorage).some((key) => /^sb-.+-auth-token$/.test(key)))).toBe(false);
+});
+
+test("logging in while an earlier resume is still being read waits for it", async ({ page }) => {
+  await newUser(page);
+  await page.addInitScript(() => sessionStorage.getItem("signInReturn") ?? sessionStorage.setItem("signInReturn", '{"kind":"login"}'));
+  await page.route(/\/api\/resume$/, (route) => route.fulfill({ json: { status: "parsing", profile: null } }));
+  await page.goto("/#profile");
+  await expect(page.locator(".modal h2", { hasText: "Reading your resume" })).toBeVisible();
 });

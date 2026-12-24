@@ -194,5 +194,5 @@ export async function waitForResume(accessToken: string, replaced: () => boolean
     if (status && status.status !== "parsing") return replaced() ? null : status;
   }
 
-  throw new Error("Reading your resume is taking longer than it should. Please try again.");
+  throw new Error("Your resume is still being read. Refresh the page in a minute to see it.");
 }

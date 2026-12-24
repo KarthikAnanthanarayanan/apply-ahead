@@ -39,7 +39,7 @@ export function jobFacts(
 // Outputs the seniority level ENUM or undefined
 function experienceSeniority(description: string): Seniority | undefined {
   let most: number | null = null;
-  for (const line of description.split("\n")) {
+  for (const line of description.replace(/[^\S\n]+/g, " ").split("\n")) {
     if (/\bno (?:prior |previous )?experience (?:is )?(?:necessary|required|needed)\b/i.test(line)) return "entry";
     const match = YEARS_EXPERIENCE.exec(line);
     const years = match ? NUMBER_WORDS.indexOf(match[1]!.toLowerCase()) + 1 || Number(match[1]) : null;

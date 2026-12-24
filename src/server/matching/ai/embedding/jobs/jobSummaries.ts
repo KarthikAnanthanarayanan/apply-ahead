@@ -15,7 +15,9 @@ export async function embedJobSummaries(cleanTitles: string[] | null = null): Pr
     const vectors = await embedByBatch(rows.map((row) => similarityText(jobSummaryText(row.clean_title, row.level ?? undefined))));
 
     await saveJobSummaryEmbeddings(
-      rows.map((row, i) => ({ clean_title: row.clean_title, level: row.level, embedding: JSON.stringify(vectors[i]!.slice(0, 128)) })), // halfvec(128): the first dimensions rank as the whole does
+      rows.flatMap((row, i) =>
+        vectors[i] ? { clean_title: row.clean_title, level: row.level, embedding: JSON.stringify(vectors[i].slice(0, 128)) } : [],
+      ), // halfvec(128): the first dimensions rank as the whole does
     );
   }
 }

@@ -27,6 +27,7 @@ export function loadSupabase(): Promise<SupabaseClient> {
     ({ createClient }) =>
       createClient(config.supabaseUrl, config.supabaseKey, {
         auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+        global: { fetch: (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout?.(15_000) }) },
       }),
     (err: unknown) => {
       supabaseClient = null;

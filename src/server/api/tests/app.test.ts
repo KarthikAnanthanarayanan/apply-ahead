@@ -470,6 +470,23 @@ describe("hardening", () => {
     }
   });
 
+  it("takes 100 seen jobs a minute, each its own request, from someone scrolling fast", async () => {
+    const api = app({ recordJobsSeen: async () => {} });
+    const headers = { ...auth("alice-token"), "content-type": "application/json" };
+    const body = JSON.stringify({ jobIds: [] });
+    for (let i = 0; i < 100; i++) assert.equal((await api.request("/api/jobs/seen", { method: "POST", headers, body })).status, 204);
+  });
+
+  it("takes three uploads from a user in a burst, so a few accounts can't use up the server's memory", async () => {
+    const api = app();
+    const statuses = await Promise.all(
+      ["alice", "alice", "alice", "alice", "bob"].map(
+        async (user) => (await api.request("/api/resume", { method: "POST", headers: auth(`${user}-token`), body: new FormData() })).status,
+      ),
+    );
+    assert.deepEqual(statuses, [400, 400, 400, 429, 400]);
+  });
+
   it("limits requests per address before checking tokens", async () => {
     const api = app();
     const junk = { authorization: "Bearer junk", "x-forwarded-for": "6.6.6.6, 10.0.0.1" };

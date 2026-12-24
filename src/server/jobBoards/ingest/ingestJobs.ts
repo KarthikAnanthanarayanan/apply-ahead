@@ -118,6 +118,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   try {
     // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)
     const listingShrank =
+      fetched.partial ||
       (liveIds.size === 0 && storedJobs.size > 0) ||
       (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
@@ -149,8 +150,7 @@ export async function fillDescriptions(company: Company, jobBoard: DescriptionBo
     await waitForBoardSlot(paceKey(jobBoard, company.company_board_id));
     const fetchedDescription = await DESCRIPTION_FETCHERS[jobBoard](company.company_board_id, row.board_job_id);
     if (fetchedDescription.ok && fetchedDescription.description) row.raw = { ...row.raw, description: fetchedDescription.description };
-    limitedInARow =
-      !fetchedDescription.ok && (fetchedDescription.status === 429 || fetchedDescription.status === 503) ? limitedInARow + 1 : 0;
+    limitedInARow = !fetchedDescription.ok && [undefined, 429, 503].includes(fetchedDescription.status) ? limitedInARow + 1 : 0;
     if (limitedInARow >= MAX_LIMITED_IN_A_ROW) break;
   }
 }

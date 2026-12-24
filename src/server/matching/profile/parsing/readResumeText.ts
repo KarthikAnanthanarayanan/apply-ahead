@@ -1,6 +1,7 @@
 import { fork } from "node:child_process";
 import { writeFile } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { Worker } from "node:worker_threads";
 import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 
@@ -10,8 +11,8 @@ const MAX_PDF_PAGES = 20; // so we don't slow stuff down
 const READER = "reader"; // the argument of a reader process, which runs this file
 const TIMEOUT_MS = 30_000;
 const HEAP_MB = 256;
-const MAX_READER_BYTES = 1024 ** 3;
-const MAX_READERS = 6;
+const MAX_READER_BYTES = 300 * 1024 ** 2;
+const MAX_READERS = 1;
 
 let readers = 0;
 const waiting: (() => void)[] = [];
@@ -93,7 +94,9 @@ export async function readResumeText(bytes: Uint8Array, format: ResumeFormat): P
 if (process.argv[2] === READER) {
   // flag telling to run this code to run in process so it doesn't run in main worker
   writeFile("/proc/self/oom_score_adj", "1000", () => {});
-  setInterval(() => process.memoryUsage.rss() > MAX_READER_BYTES && process.exit(), 50).unref(); // exit rpcoess if too big file
+  new Worker(`setInterval(() => process.memoryUsage.rss() > ${MAX_READER_BYTES} && process.kill(process.pid, "SIGKILL"), 50)`, {
+    eval: true,
+  }).unref(); // exit rpcoess if too big file
 
   process.on("message", ({ bytes, format }: { bytes: Uint8Array; format: ResumeFormat }) => {
     extractText(bytes, format).then(

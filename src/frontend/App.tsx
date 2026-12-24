@@ -369,7 +369,7 @@ function App() {
   const [feedTotal, setFeedTotal] = useState<number | null>(null);
   const [visitorApplied, setVisitorApplied] = useState(() => readClicks().length);
   const loadRun = useRef(0);
-  const listNow = { key: listsKey, token: readyToken, tab, filters, words: search.words, list };
+  const listNow = { key: listsKey, userId, token: readyToken, tab, filters, words: search.words, list };
   const listContext = useRef(listNow);
   listContext.current = listNow;
   const saveQueues = useRef(new Map<string, Promise<string | null>>()); // each job's Apply and Move back requests, in order (jobId: promise)
@@ -389,14 +389,16 @@ function App() {
 
   // waits until every Apply and Move back is saved and no card is flying
   const movesSettled = useCallback(async () => {
-    await Promise.all(saveQueues.current.values());
-    while (movingJobs.current.size) await wait(100);
+    while (saveQueues.current.size || movingJobs.current.size) {
+      await Promise.all(saveQueues.current.values());
+      if (movingJobs.current.size) await wait(100);
+    }
   }, []);
 
   // loads tabs for whichever tab you are on
   const loadList = useCallback(
     async (cursor: string | null): Promise<boolean> => {
-      const { key, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
+      const { key, userId: who, token: auth, tab: t, filters: listFilters, words, list: shown } = listContext.current;
       const refresh = !cursor && shown.loaded; // reload an already loaded page with fresh data (cursor -> start from top + loaded means already shown)
       const run = ++loadRun.current;
 
@@ -421,7 +423,7 @@ function App() {
           moves = movesMade.current;
 
           // get the next jobs from the server
-          const next = await readPage(t, auth, words, listFilters, page ? page.nextCursor : cursor);
+          const next = await readPage(t, auth && (await freshToken(who, auth)), words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
 
           // a job moved while we waited, so throw these away and try again
@@ -496,8 +498,13 @@ function App() {
     const showMatches = async () => {
       const shown = listContext.current.tab;
       setLists((all) => ({ [shown]: all[shown] })); // the other tabs' jobs are out of date
-      await loadList(null);
+      const loaded = await loadList(null);
+      if (listContext.current.tab !== shown) setLists((all) => ({ ...all, [shown]: undefined }));
       if (stopped) return;
+      if (!loaded) {
+        timer = setTimeout(() => void ask(), 3000);
+        return;
+      }
       setMatchesLoadingFor(null);
       const saved = await request<SavedProfile>("/profile", readyToken).catch(() => null);
       if (!saved) return;
@@ -510,10 +517,9 @@ function App() {
       if (stopped) return;
       const wasLoading = wereMatchesLoading.current;
       const loading = answer ? answer.loading : wasLoading; // no answer: assume nothing changed
-      if (loading) {
-        setMatchesLoadingFor(userId);
-        timer = setTimeout(() => void ask(), 3000);
-      } else if (wasLoading) await showMatches();
+      if (loading) setMatchesLoadingFor(userId);
+      if (loading || !answer) timer = setTimeout(() => void ask(), 3000);
+      else if (wasLoading) await showMatches();
     };
 
     void ask();
@@ -918,7 +924,7 @@ function App() {
       const file = event.target.files?.[0]; // only 1 file
       event.target.value = "";
 
-      if (!file) return;
+      if (!file || modal?.kind === "parsing") return;
 
       const problem = fileProblem(file);
       if (problem) {
@@ -936,7 +942,7 @@ function App() {
 
       void startUpload(file, current.access_token);
     },
-    [session, showToast, openModal, startUpload],
+    [modal?.kind, session, showToast, openModal, startUpload],
   );
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -976,6 +982,7 @@ function App() {
       const body = profileFromDraft(toSave);
       const confirmed = draftFromProfile(body); // just clean up what the FE wants to save so we can save clean version in backend as server requires a certain format
       const run = ++profileSaves.current;
+      let saved = false;
 
       try {
         const auth = await freshToken(userId, accessToken);
@@ -990,13 +997,14 @@ function App() {
           return;
         }
         await request("/profile/confirm", auth, "POST", body); // append new profile
+        saved = true;
       } catch (err) {
         if (run !== profileSaves.current) return; // a newer save is on its way
         go("profile"); // stay in profile page SO WE CAN BRING THEM BACK IF THEY CLICKED ELSEWHERE
         showToast(err instanceof Error && !(Number(err.cause) >= 500) ? err.message : "We couldn’t save your profile. Please try again.");
         return;
       } finally {
-        setSaving(false);
+        if (!saved || run !== profileSaves.current) setSaving(false);
       }
 
       if (run !== profileSaves.current) return;
@@ -1004,6 +1012,7 @@ function App() {
 
       // successful AND past early returns so go to jobs feed
       go("jobs", () => {
+        setSaving(false);
         setSavedProfile((s) => ({ profile: body, matches: s?.matches ?? 0 }));
         setDraftState((d) => (draftChanged(d, toSave) ? d : confirmed));
         setReviewing(false);
@@ -1011,6 +1020,7 @@ function App() {
         setMatchesLoadingAsk((n) => n + 1);
         setTab("yours");
         clearSearch();
+        setFilters({});
       });
       void loadList(null);
     },
@@ -1122,6 +1132,7 @@ function App() {
       // easy branches
       if (work?.kind === "file") void startUpload(work.file, session.access_token);
       else if (work?.kind === "basics") void submitProfile("create", session.access_token, work.draft);
+      else if (resume?.status === "parsing") void startUpload(null, session.access_token);
     })();
   }, [accountLoaded]);
 
@@ -1215,8 +1226,9 @@ function App() {
           icon: SignOutIcon,
           run: async () => {
             wasSignedIn.current = false;
-            const { error } = await (await loadSupabase()).auth.signOut();
-            if (error) await signOutHere();
+            const { auth } = await loadSupabase();
+            const { error } = await Promise.race([auth.signOut(), wait(3000).then(() => ({ error: true }))]);
+            if (error) void signOutHere();
             saveClicks(readClicks().filter((click) => click.by !== userId));
             resetSignedOut();
             setSession(null);

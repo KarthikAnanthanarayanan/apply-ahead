@@ -79,7 +79,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     postings = page.postings;
   }
 
-  return { ok: true, jobs };
+  return { ok: true, jobs, partial: jobs.length < limit };
 }
 
 // DFS destructuring

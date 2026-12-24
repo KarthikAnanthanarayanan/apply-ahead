@@ -9,6 +9,7 @@ const API = "https://api.rippling.com/platform/api/ats/v2/board";
 
 export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   const listedJobs: Record<string, unknown>[] = [];
+  let partial = false;
   for (let page = 0; ; page++) {
     if (page > 0) await waitForBoardSlot(paceKey("rippling", companyBoardId));
     const res = await request(`${API}/${encodeURIComponent(companyBoardId)}/jobs?pageSize=${PAGE_SIZE}&page=${page}`);
@@ -17,6 +18,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       return { ok: false, reason: "unexpected response shape: expected { items: [...] }" };
     listedJobs.push(...records(res.body.items));
     const totalPages = typeof res.body.totalPages === "number" ? res.body.totalPages : 0;
+    partial = page + 1 < totalPages;
     if (page + 1 >= totalPages || res.body.items.length === 0) break;
   }
 
@@ -45,7 +47,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
   });
   // The list has no company name and only a job's detail does.
   const australianJob = !storedJobIds && jobs.find((job) => job.country !== null);
-  if (!australianJob) return { ok: true, jobs }; // early exit for discovery
+  if (!australianJob) return { ok: true, jobs, partial }; // early exit for discovery
   await waitForBoardSlot(paceKey("rippling", companyBoardId));
   const res = await request(
     `${API}/${encodeURIComponent(companyBoardId)}/jobs/${encodeURIComponent(australianJob.boardJobId.split("/")[0])}`,

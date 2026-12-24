@@ -20,6 +20,8 @@ join auth.users u on u.id = m.user_id
 where m.feedback_at is not null
   and u.created_at < now() - interval '1 day' -- older than a day so new users aren't counted
 group by m.user_id
+order by max(m.feedback_at) desc
+limit 1000
 `;
 
 // Basically combines every job_match and recalculates features (weights) for each so we can nudge each -> features are fixed but weights will be shifted

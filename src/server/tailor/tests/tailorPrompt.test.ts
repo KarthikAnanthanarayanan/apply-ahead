@@ -97,6 +97,19 @@ describe("buildTailorPrompt", () => {
     );
   });
 
+  it("builds the largest profile the API accepts without holding up the server", () => {
+    const projects = Array(700).fill({ name: "", description: "", tools: [] });
+    const profile = { ...PROFILE, contact: { name: "字".repeat(12_000) }, projects };
+    const started = performance.now();
+    buildTailorPrompt({ job: JOB, user: { name: "" }, profile });
+    assert.ok(performance.now() - started < 200);
+  });
+
+  it("ends for a job whose title alone is over the links' limit", () => {
+    const title = "字".repeat(2_000);
+    assert.ok(buildTailorPrompt({ job: { ...JOB, title }, user: { name: "" }, profile: PROFILE }).includes(title));
+  });
+
   it("cuts the ad to 1,500 characters and leaves out what it doesn't know, never using the sign-in email", () => {
     const prompt = buildTailorPrompt({
       job: { title: "Analyst", company_name: null, ad: "x".repeat(3_000) },

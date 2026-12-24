@@ -77,6 +77,7 @@ function openPool(): pg.Pool {
     // An idle connection the pooler or a restart drops is an error event, which would end the process unheard. The pool
     // has already let that connection go; the next query opens another.
     pool.on("error", () => {});
+    pool.on("connect", (client) => client.on("error", () => {}));
   }
   return pool;
 }
