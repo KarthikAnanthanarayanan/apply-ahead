@@ -388,11 +388,16 @@ describe("GET /profile", () => {
     const calls: string[] = [];
     const api = app({
       areMatchesStale: async (userId) => userId === "alice",
-      scoreMatches: async (userId) => void calls.push(`score ${userId}`),
+      scoreMatches: async (userId) => {
+        calls.push(`score ${userId}`);
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      },
       countMatches: async (userId) => (calls.push(`count ${userId}`), 1),
     });
-    for (const user of ["alice", "bob"]) await api.request("/api/profile", { headers: auth(`${user}-token`) });
-    assert.deepEqual(calls, ["score alice", "count alice", "count bob"]);
+    const open = (user: string) => api.request("/api/profile", { headers: auth(`${user}-token`) });
+    await Promise.all([open("alice"), open("alice")]);
+    await open("bob");
+    assert.deepEqual(calls, ["score alice", "count alice", "count alice", "count bob"]);
   });
 
   it("doesn't score against roles the worker is still preparing", async () => {
