@@ -40,17 +40,23 @@ export async function loadFeedRows(
   userId: string | null,
 ): Promise<FeedRow[]> {
   const { rows } = await databasePool().query<FeedRow>(
-    `select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url, j.work_mode, j.employment_type,
+    `with page as materialized (
+       select j.id
+       from jobs j
+       where ${PASSES_FILTERS} and j.apply_url is distinct from ''
+         and ($5::uuid is null
+              or not exists (select 1 from job_matches m where m.user_id = $5 and m.job_id = j.id
+                               and (m.match_score is not null or m.applied_at is not null)))
+         and ($7::uuid is null or (j.posted_at, j.id) < ($6::timestamptz, $7))
+       order by j.posted_at desc, j.id desc
+       limit $8
+     )
+     select j.id as job_id, j.title, j.company_name as company, j.city, j.state, j.apply_url, j.work_mode, j.employment_type,
             to_json(j.posted_at) #>> '{}' as posted_at, j.pay,
             (select t.ai from tailored_jobs t where t.user_id = $5 and t.job_id = j.id) as tailored_in
-     from jobs j
-     where ${PASSES_FILTERS} and j.apply_url is distinct from ''
-       and ($5::uuid is null
-            or not exists (select 1 from job_matches m where m.user_id = $5 and m.job_id = j.id
-                             and (m.match_score is not null or m.applied_at is not null)))
-       and ($7::uuid is null or (j.posted_at, j.id) < ($6::timestamptz, $7))
-     order by j.posted_at desc, j.id desc
-     limit $8`,
+     from page
+     join jobs j on j.id = page.id
+     order by j.posted_at desc, j.id desc`,
     [
       filters.words ?? null,
       filters.states ?? null,
