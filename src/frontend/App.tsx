@@ -1475,6 +1475,9 @@ function App() {
   );
 }
 
+if (window.location.origin === import.meta.env.VITE_SITE_URL?.replace("https:", "http:"))
+  window.location.replace(window.location.href.replace("http:", "https:"));
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
