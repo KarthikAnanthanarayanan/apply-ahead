@@ -1691,12 +1691,17 @@ test("an open page whose account is swapped for another's keeps nothing of the f
   await page.goto("about:blank");
   await page.goto("/#profile");
   await expect(removeChip(page, "Leading Hand Electrician")).toBeVisible();
+  await page.evaluate((by) => {
+    const click = (jobId: string, by?: string) => ({ job: { jobId, title: jobId }, by });
+    localStorage.setItem("applyahead:clicked", JSON.stringify([click("theirs", by), click("visitor")]));
+  }, first.id);
   await storeSession(page, await sessionFor(second.email), true);
   await comeBack(page);
   await page.locator("button", { hasText: "No resume handy" }).click();
   await expect(page.locator("#b-role")).toBeVisible();
   await expect(page.locator(".tag button")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(sessionStorage))).not.toContain("Leading Hand");
+  expect(await page.evaluate(() => localStorage.getItem("applyahead:clicked"))).toBe('[{"job":{"jobId":"visitor","title":"visitor"}}]');
 });
 
 test("signing out clears which jobs were tailored and seen", async ({ page }) => {

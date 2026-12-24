@@ -752,6 +752,7 @@ function App() {
     // someone else is loaded, so stop and reset
     if (accountLoadedFor.current) resetSignedOut();
     accountLoadedFor.current = null;
+    saveClicks(readClicks().filter((click) => !click.by || click.by === userId));
     let cancelled = false;
     setAccountLoaded(false);
     setAccountError("");
