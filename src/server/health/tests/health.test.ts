@@ -21,9 +21,8 @@ const allGood: HealthEmail = {
     stat("Hours since full sync", "4"),
   ],
 };
-const allRed: HealthEmail = Object.fromEntries(
-  Object.entries(allGood).map(([title, stats]) => [title, stats.map((s) => ({ ...s, red: true }))]),
-);
+const turnRed = (stats: HealthEmail["Failed"]) => stats.map((s) => ({ ...s, red: true }));
+const allRed: HealthEmail = { Failed: turnRed(allGood.Failed), Used: turnRed(allGood.Used), Site: turnRed(allGood.Site) };
 const valueOf = (email: HealthEmail, label: string) =>
   Object.values(email)
     .flat()
@@ -49,7 +48,7 @@ describe("healthEmail", () => {
   });
 
   it("escapes every value", () => {
-    const { html } = healthEmail({ Failed: [stat("<b>", `"&<script>`)] });
+    const { html } = healthEmail({ Failed: [stat("<b>", `"&<script>`)], Used: [], Site: [] });
     assert.ok(!html.includes("<script>") && !html.includes("<b>") && html.includes("&lt;script&gt;"));
   });
 });
