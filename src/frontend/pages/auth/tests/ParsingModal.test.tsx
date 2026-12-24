@@ -2,8 +2,8 @@ import { act, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ParsingModal } from "../components/ParsingModal";
 
-const HYPE_MS = 3250;
-const STEP_MS = 1625;
+const HYPE_MS = 4100;
+const STEP_MS = 1025;
 
 afterEach(() => vi.useRealTimers());
 
