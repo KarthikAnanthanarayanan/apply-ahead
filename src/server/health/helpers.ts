@@ -125,7 +125,8 @@ async function hoursSinceSync() {
 async function read(label: string, getStat: () => Promise<{ value: string; red: boolean }>) {
   try {
     return { label, ...(await getStat()) };
-  } catch {
+  } catch (err) {
+    console.error(`Health email: ${label} failed`, err);
     return { label, value: "?", red: true }; // show red if stat cannot be fetched as that part could be broken
   }
 }
