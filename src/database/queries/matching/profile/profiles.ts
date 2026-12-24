@@ -42,7 +42,7 @@ export async function loadDigestUsers(): Promise<DigestUser[]> {
      join auth.users u on u.id = p.id
      where p.email_at < now() - interval '4 days'
      order by p.email_at
-     limit 45`,
+     limit 95`,
   );
   return rows;
 }
