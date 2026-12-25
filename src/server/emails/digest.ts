@@ -64,7 +64,7 @@ export function formatDigest(user: Pick<DigestUser, "name">, jobs: Match[], tota
   }
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" bgcolor="#ffd23f" style="border-radius:10px"><a href="${topUrl}" style="display:block;padding:17px 28px;font-size:18px;line-height:22px;font-weight:bold;color:#14213d;text-decoration:none">Open your match &rarr;</a></td></tr></table>
 </td></tr>${moreMatches}${seeOthers}
-<tr><td style="padding:16px 28px;border-top:1px solid #d9e1ee;font-size:13px;line-height:20px;color:#52607a">You're getting this because you have an ApplyAhead account. <a href="mailto:${CONTACT}?subject=Unsubscribe" style="color:#52607a">Unsubscribe</a></td></tr></table>
+<tr><td style="padding:16px 28px;border-top:1px solid #d9e1ee;font-size:13px;line-height:20px;color:#52607a">You're getting this because you have an ApplyAhead account.<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px"><tr><td style="border:1px solid #d9e1ee;border-radius:8px"><a href="mailto:${CONTACT}?subject=Unsubscribe" style="display:block;padding:9px 18px;font-size:14px;line-height:20px;font-weight:bold;color:#52607a;text-decoration:none">Unsubscribe</a></td></tr></table></td></tr></table>
 </td></tr></table>
 </td></tr></table>
 </body></html>`;
@@ -90,10 +90,15 @@ export async function sendDigests(): Promise<void> {
     try {
       if (await areMatchesStale(user.id)) await scoreMatches(user.id);
       const matches = await loadYoursRows({}, 10_000, null, user.id);
-      const newMatches = matches.filter((match) => Date.parse(match.posted_at) > user.email_at.getTime());
+      const newMatches = matches.filter((match) => sydneyDay(match.posted_at) >= sydneyDay(user.email_at.getTime()));
       const jobs = newMatches.slice(0, JOBS_PER_DIGEST).map(toMatch);
       if (jobs.length > 0) {
-        const email = { from: `Karthik from ApplyAhead <${CONTACT}>`, to: user.email, ...formatDigest(user, jobs, newMatches.length) };
+        const email = {
+          from: `Karthik from ApplyAhead <${CONTACT}>`,
+          to: user.email,
+          ...formatDigest(user, jobs, newMatches.length),
+          headers: { "List-Unsubscribe": `<mailto:${CONTACT}?subject=Unsubscribe>` },
+        };
         if (settings.resendApiKey === null) {
           console.log("Digest email, logged instead of sent:", email);
         } else {

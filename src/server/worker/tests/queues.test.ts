@@ -470,20 +470,21 @@ describe("sendDigests", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't
     assert.ok(!sent.some(({ to }) => to === notDue.email));
   });
 
-  it("includes every job posted since the user's last email, and drops the praise when the top score is below 80", async () => {
+  it("includes every job posted from the Sydney day of the user's last email, and drops the praise when the top score is below 80", async () => {
     const user = await newUser("now() - interval '7 days'", ["Since", "Before"]);
-    const update = (set: string, title: string) =>
+    const emailDay = "((now() - interval '7 days') at time zone 'Australia/Sydney')::date";
+    const update = (daysBefore: number, title: string) =>
       client.query(
-        `update jobs set posted_at = now() - interval '${set}' where title = $2 and id in (select job_id from job_matches where user_id = $1)`,
+        `update jobs set posted_at = (${emailDay} - ${daysBefore}) at time zone 'UTC' where title = $2 and id in (select job_id from job_matches where user_id = $1)`,
         [user.id, title],
       );
-    await update("6 days", "Since");
-    await update("7 days 1 hour", "Before");
+    await update(0, "Since");
+    await update(1, "Before");
     await client.query("update job_matches set match_score = 79 where user_id = $1", [user.id]);
     await sendDigests();
     assert.equal(sent.length, 1);
     const { html } = sent[0]!;
-    assert.ok(html.includes("Since") && html.includes("Posted 6 days ago") && html.includes("79% match. 1 new job"));
+    assert.ok(html.includes("Since") && html.includes("Posted 7 days ago") && html.includes("79% match. 1 new job"));
     assert.ok(!html.includes("Before") && !html.includes("Go get it."));
   });
 
