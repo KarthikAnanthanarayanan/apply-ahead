@@ -102,7 +102,7 @@ export function JobCardView(props: {
                 title={!props.ready ? "Add your resume to tailor it" : props.tailoredIn ? "Tailored" : "Tailor your resume"}
                 onClick={props.ready ? props.onTailor : props.onAddProfile}
               >
-                {props.tailoredIn ? <TickIcon /> : <SparkIcon />}
+                {!props.tailoredIn && <SparkIcon />}
                 <span>{props.tailoredIn ? "Tailored" : "Tailor"}</span>
               </button>
               {applyLink}

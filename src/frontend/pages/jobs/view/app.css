@@ -225,14 +225,13 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .pair{display:inline-flex;align-items:stretch;border-radius:10px;box-shadow:0 1px 2px color-mix(in srgb, var(--brand) 25%, transparent)}
 .act .pair :is(.apply,.tailor){flex:0 0 78px;min-width:0;height:44px;min-height:0;margin:-5px 0;padding:0;border:solid transparent;border-width:5px 0;background-clip:padding-box;font-size:13.5px;gap:4px}
 .act .pair svg{width:12px;height:12px}
-.act .pair .done svg{width:13px;height:13px}
 .pair .apply{border-radius:0 10px 10px 0/0 15px 15px 0;box-shadow:none}
 .pair .tailor{display:inline-flex;align-items:center;justify-content:center;gap:5px;border-radius:10px 0 0 10px/15px 0 0 15px;background:var(--tint-2);color:var(--brand-press);font:700 13px/1 var(--body);font-variant-numeric:tabular-nums;cursor:pointer;transition:background-color 160ms var(--ease)}
 .pair .tailor svg{flex:none}
 .pair .tailor span{font-weight:600}
-.pair .tailor.done{color:var(--good)}
+.pair .tailor.done{background-color:var(--c-new-bg);color:var(--c-new-fg)}
 .pair .tailor:active{transform:scale(.97)}
-@media (hover:hover){.pair .tailor:hover{background-color:color-mix(in srgb, var(--brand) 20%, var(--surface))}}
+@media (hover:hover){.pair .tailor:hover{background-color:color-mix(in srgb, var(--brand) 20%, var(--surface))}.pair .tailor.done:hover{background-color:color-mix(in srgb, var(--good) 18%, var(--surface))}}
 /* Tailor resume, the modal. Three things, top to bottom, in the order they're used: a resume being
    rewritten, the prompt, and where to get the PDF. Once the prompt has gone, the last gives way to Apply */
 .modal[data-kind="tailor"] .modal-box{position:relative;max-width:400px;padding:0 28px 28px}
@@ -447,6 +446,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .jt-top .mc{flex:none;margin-top:1px}
 .applied-m{display:none}
 .act .meta-undo{margin-top:auto}
+.act .pair+.meta-undo{margin-top:0}
 /* "Move back" sits right beside the Applied chip it undoes; its tap area is taller than it looks */
 .meta-undo{position:relative;min-height:24px;margin-left:2px;padding:0 2px;font-size:13px}
 .meta-undo::after{content:"";position:absolute;inset:-10px -6px}
