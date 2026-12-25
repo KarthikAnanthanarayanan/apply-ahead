@@ -19,9 +19,9 @@ export async function loadYoursRows(
   limit: number,
   after: [number, string] | null,
   userId: string,
-): Promise<MatchRow[]> {
-  const { rows } = await databasePool().query<MatchRow>(
-    `select ${CARD_COLUMNS}
+): Promise<(MatchRow & { changed_at: Date })[]> {
+  const { rows } = await databasePool().query<MatchRow & { changed_at: Date }>(
+    `select ${CARD_COLUMNS}, j.changed_at
      from job_matches m
      join jobs j on j.id = m.job_id
      where ${PASSES_FILTERS}
