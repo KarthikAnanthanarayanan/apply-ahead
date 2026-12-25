@@ -66,7 +66,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   const fetched = await fetchJobs(company.job_board, company.company_board_id, new Set(storedJobs.keys()));
   if (!fetched.ok) {
     const fetchError = `${label}: fetch failed: ${fetched.reason}`;
-    if (!lastAttempt) return [fetchError];
+    if (!lastAttempt || fetched.status === 429) return [fetchError]; // don't add strike in db if server is too busy
     // fetch_failures counts nights, not attempts: only a night's last attempt adds one (none when the company is gone since)
     const countError = await recordFetchFailure(company.id).then(
       () => null,

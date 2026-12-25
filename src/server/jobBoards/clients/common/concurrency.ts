@@ -3,7 +3,7 @@ import { settings } from "../../../../env/server.js";
 import type { JobBoard } from "./types.js";
 
 // Boards where companies have own websites and thus a single rate limit to each, so we can allow 5 (so we don't rate limit the server)
-const OWN_HOST_BOARDS = new Set<JobBoard>(["workday", "bamboohr", "teamtailor", "oracle"]);
+const OWN_HOST_BOARDS = new Set<JobBoard>(["bamboohr", "teamtailor", "oracle"]);
 
 // In memory ds for queues for each board host
 const boardQueues = new Map<JobBoard, { running: number; waiting: (() => void)[] }>();

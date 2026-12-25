@@ -7,10 +7,12 @@ describe("syncConcurrency", () => {
   it("syncs as many of a board's companies at once as SYNC_OWN_HOST_CONCURRENCY says for boards with a host per company, at most SYNC_CONCURRENCY_MAX", () => {
     const max = settings.syncConcurrencyMax;
     settings.syncConcurrencyMax = null;
-    assert.equal(syncConcurrency("workday"), 5);
+    assert.equal(syncConcurrency("bamboohr"), 5);
+    assert.equal(syncConcurrency("workday"), 1);
     assert.equal(syncConcurrency("greenhouse"), 1);
     settings.syncConcurrencyMax = 2;
-    assert.equal(syncConcurrency("workday"), 2);
+    assert.equal(syncConcurrency("bamboohr"), 2);
+    assert.equal(syncConcurrency("workday"), 1);
     assert.equal(syncConcurrency("greenhouse"), 1);
     settings.syncConcurrencyMax = max;
   });

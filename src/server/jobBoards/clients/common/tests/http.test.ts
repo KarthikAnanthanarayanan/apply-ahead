@@ -23,6 +23,17 @@ describe("request", () => {
     assert.ok(Date.now() - started >= 1_900);
   });
 
+  it("doesn't retry a 429 that is a bot check", async () => {
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("", { status: 429, headers: { "cf-mitigated": "challenge" } });
+    }) as typeof fetch;
+    const res = await request("https://board.example/jobs");
+    assert.equal(res.ok ? null : res.status, 429);
+    assert.equal(calls, 1);
+  });
+
   it("releases the body of a failed response", async () => {
     let cancelled = false;
     const body = new ReadableStream({ cancel: () => void (cancelled = true) });

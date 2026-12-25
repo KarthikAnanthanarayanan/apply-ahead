@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import "../../../../env/server.js";
+import { settings } from "../../../../env/server.js";
 import pg from "pg";
 import { databasePool } from "../../../../database/client.js";
 import { ingestCompany, type Company } from "../ingestJobs.js";
@@ -60,5 +60,21 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
     assert.match(errors.join("\n"), /canceling statement due to statement timeout/);
     const { rows } = await client.query("select id from jobs where company_id = $1", [company.id]);
     assert.equal(rows.length, 0);
+  });
+
+  it("counts a failed night when the board is broken, not when it answers 429", async () => {
+    const retries = settings.boardRequestRetries;
+    settings.boardRequestRetries = 0;
+    pool.query = realQuery;
+    const failuresAfter = async (status: number) => {
+      globalThis.fetch = (async () => new Response("", { status })) as typeof fetch;
+      assert.match((await ingestCompany(company, true)).join("\n"), new RegExp(`HTTP ${status}`));
+      const { rows } = await client.query<{ fetch_failures: number }>("select fetch_failures from companies where id = $1", [company.id]);
+      return rows[0]!.fetch_failures;
+    };
+    assert.equal(await failuresAfter(429), 0);
+    assert.equal(await failuresAfter(500), 1);
+    assert.equal(await failuresAfter(429), 1);
+    settings.boardRequestRetries = retries;
   });
 });

@@ -26,7 +26,8 @@ export async function request(
       if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `timed out after ${timeoutMs / 1000}s` };
       return { ok: false, reason: `network error: ${(err as Error).message}` };
     }
-    if ((res.status !== 429 && res.status !== 503) || attempt >= settings.boardRequestRetries) break;
+    const challenged = res.headers.get("cf-mitigated") === "challenge";
+    if ((res.status !== 429 && res.status !== 503) || challenged || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
     await sleep(2_000 * 2 ** attempt); // expo backoff
   }
