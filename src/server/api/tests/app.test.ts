@@ -400,6 +400,18 @@ describe("GET /profile", () => {
     assert.deepEqual(calls, ["score alice", "count alice", "count alice", "count bob"]);
   });
 
+  it("still returns the saved profile and its old matches when scoring them again fails", async (t) => {
+    t.mock.method(console, "error", () => {});
+    const api = app({
+      areMatchesStale: async () => true,
+      scoreMatches: async () => Promise.reject(new Error("cannot execute UPDATE in a read-only transaction")),
+      countMatches: async () => 4,
+    });
+    const res = await api.request("/api/profile", { headers: auth("alice-token") });
+    assert.equal(res.status, 200);
+    assert.equal(((await res.json()) as { matches: number }).matches, 4);
+  });
+
   it("doesn't score against roles the worker is still preparing", async () => {
     let scored = 0;
     const api = app({

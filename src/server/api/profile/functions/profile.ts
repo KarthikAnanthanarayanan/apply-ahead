@@ -11,7 +11,11 @@ const scoring = new Map<string, Promise<unknown>>();
 export async function getProfile(c: Context) {
   const userId = c.get("userId");
   if ((await areMatchesStale(userId)) && (await loadProfileForMatching(userId))?.role_summaries.every(Boolean)) {
-    const run = scoring.get(userId) ?? scoreMatches(userId).finally(() => scoring.delete(userId));
+    const run =
+      scoring.get(userId) ??
+      scoreMatches(userId)
+        .catch((err: Error) => console.error("Scoring matches again failed:", err.stack))
+        .finally(() => scoring.delete(userId));
     scoring.set(userId, run);
     await Promise.race([run, sleep(20_000, null, { ref: false })]);
   }
