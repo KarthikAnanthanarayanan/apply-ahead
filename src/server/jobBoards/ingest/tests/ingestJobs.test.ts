@@ -39,6 +39,15 @@ describe("australianJobRows", () => {
     );
   });
 
+  it("dates jobs by the day, so one company's jobs from one sync don't fill the first page", () => {
+    const metadata = { workMode: null, employmentType: null, postedAt: "2027-11-28T03:04:05.678Z" };
+    const rows = australianJobRows("company", [job({ metadata }), job({ boardJobId: "2" })], NOW + 61_000_000);
+    assert.deepEqual(
+      rows.map((row) => row.posted_at),
+      ["2027-11-28T00:00:00.000Z", "2027-11-29T00:00:00.000Z"],
+    );
+  });
+
   it("drops a job outside Australia or with no link to apply through", () => {
     const rows = australianJobRows(
       "company",

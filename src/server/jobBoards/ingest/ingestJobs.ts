@@ -174,7 +174,9 @@ export function australianJobRows(companyId: string, jobs: FetchedJob[], now: nu
       work_mode: job.metadata.workMode,
       employment_type: job.metadata.employmentType,
       // The board's posting date, else the one stored on an earlier night (Workday's "30+ Days Ago" is no longer exact),
-      posted_at: job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? new Date(now).toISOString(),
+      posted_at: new Date(
+        new Date(job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? now).setUTCHours(0, 0, 0, 0),
+      ).toISOString(),
       pay: job.pay,
     });
   }
