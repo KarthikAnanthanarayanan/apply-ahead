@@ -26,11 +26,21 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
   //   { parameter: "locations",       id: "syd", descriptor: "Sydney, Australia" }
   // ]
   const australianFacets = locationFacets.filter((value) => textPlace(value.descriptor)?.named); // only get AUS facet as seen above
-  const parameter = australianFacets[0]?.parameter; // keep only the first param
-  const australiaFilter: AppliedFacets | null = parameter
-    ? { [parameter]: australianFacets.filter((value) => value.parameter === parameter).map((value) => value.id) }
-    : null; // { locationCountry: ["au"] }
-  if (!australiaFilter && locationFacets.length > 0) return { ok: true, jobs: [] }; // no aus jobs
+  const countryFacet = australianFacets.find(
+    (value) => /country/i.test(value.parameter) || (value.parameter !== "locations" && /^\s*australia\s*$/i.test(value.descriptor)),
+  );
+  const placesOnly = !countryFacet && !locationFacets.some((value) => /country/i.test(value.parameter));
+  const readWhole =
+    placesOnly &&
+    storedJobIds !== undefined &&
+    first.total < MAX_POSTINGS &&
+    (storedJobIds.size > 0 || locationFacets.some((value) => textPlace(value.descriptor)));
+  const parameter = (countryFacet ?? australianFacets[0])?.parameter; // keep only the first param
+  const australiaFilter: AppliedFacets | null =
+    parameter && !readWhole
+      ? { [parameter]: australianFacets.filter((value) => value.parameter === parameter).map((value) => value.id) }
+      : null; // { locationCountry: ["au"] }
+  if (!australiaFilter && !readWhole && locationFacets.length > 0) return { ok: true, jobs: [], partial: placesOnly }; // no aus jobs
 
   // fetches page witht he given facet
   const startPage = australiaFilter ? await fetchPage(url, australiaFilter, 0) : first;
@@ -81,7 +91,8 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     postings = page.postings;
   }
 
-  return { ok: true, jobs, partial: readCount < limit };
+  const unplacedIds = australiaFilter ? [] : jobs.filter((job) => job.country === null).map((job) => job.boardJobId);
+  return { ok: true, jobs, unplacedIds, partial: readCount < limit || (placesOnly && first.total >= MAX_POSTINGS) };
 }
 
 // DFS destructuring

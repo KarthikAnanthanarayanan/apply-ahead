@@ -13,6 +13,8 @@ const run = randomUUID().slice(0, 8);
 const company: Company = { id: "", name: `Empty Listing Test ${run}`, job_board: "greenhouse", company_board_id: `test-empty-${run}` };
 let listed: Record<string, unknown>[] = [];
 let total = 0;
+const workdayHost = `test-towns-${run}`;
+let workdayTowns: string[] = [];
 const realFetch = globalThis.fetch;
 
 const posting = (id: number) => ({
@@ -72,6 +74,17 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
         return Response.json({ jobs: listed });
       if (url.startsWith(`https://api.smartrecruiters.com/v1/companies/${company.company_board_id}/postings`))
         return url.includes("?") ? Response.json({ content: listed, totalFound: total }) : new Response("", { status: 404 });
+      if (url === `https://${workdayHost}.wd3.myworkdayjobs.com/wday/cxs/${workdayHost}/careers/jobs`) {
+        const { offset } = JSON.parse(String(init!.body));
+        return Response.json({
+          total: workdayTowns.length,
+          facets: [{ facetParameter: "locations", values: [...new Set(workdayTowns)].map((town) => ({ id: town, descriptor: town })) }],
+          jobPostings: workdayTowns
+            .map((town, i) => ({ title: `Nurse ${run} ${i}`, externalPath: `/job/${town}/Nurse_JR${i}`, locationsText: town }))
+            .slice(offset, offset + 20),
+        });
+      }
+      if (url.startsWith(`https://${workdayHost}.wd3.myworkdayjobs.com/`)) return new Response("", { status: 404 });
       return realFetch(input, init);
     }) as typeof fetch;
   });
@@ -168,5 +181,30 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     await night();
     await hideUnsyncedJobs(3650);
     assert.equal(await openCount(), 20);
+  });
+
+  it("keeps a Workday job in a small town while the site still lists it, and deletes it once it's gone", async () => {
+    await client.query("delete from jobs where company_id = $1", [company.id]);
+    company.job_board = "workday";
+    company.company_board_id = `${workdayHost}.wd3/careers`;
+    settings.syncStartIntervalMs = 0;
+    await client.query("update companies set emptied_at = null, job_board = $2, company_board_id = $3 where id = $1", [
+      company.id,
+      company.job_board,
+      company.company_board_id,
+    ]);
+    await client.query(
+      `insert into jobs (company_id, company_name, board_job_id, title, city, state, apply_url)
+       select $1, $2, '/job/Geraldton/Nurse_JR' || i, 'Nurse', 'Geraldton', 'Western Australia', 'https://example.com/' || i from generate_series(0, 11) i`,
+      [company.id, company.name],
+    );
+    workdayTowns = Array.from({ length: 12 }, () => "Geraldton");
+    for (let nights = 0; nights < 3; nights++) await night();
+    assert.equal(await openCount(), 12);
+    const { rows } = await client.query("select distinct city, state from jobs where company_id = $1", [company.id]);
+    assert.deepEqual(rows, [{ city: "Geraldton", state: "Western Australia" }]);
+    workdayTowns = workdayTowns.slice(0, 11);
+    await night();
+    assert.equal(await jobCount(), 11);
   });
 });

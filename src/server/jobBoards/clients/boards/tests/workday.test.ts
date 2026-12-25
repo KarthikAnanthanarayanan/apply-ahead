@@ -213,3 +213,60 @@ describe("workday paging", () => {
     assert.equal(requests, 4); // the facets, then Australian pages at 0, 20 and 40
   });
 });
+
+describe("workday sites that list places but no country", () => {
+  // RSM: "Geraldton" and "Perth", never "Australia"
+  function serveTowns(places: string[], total = places.length, parameter = "locations") {
+    const applied: Record<string, string[]>[] = [];
+    globalThis.fetch = (async (_: string, init?: RequestInit) => {
+      const { offset, appliedFacets } = JSON.parse(String(init!.body));
+      applied.push(appliedFacets);
+      const ids = Object.values(appliedFacets).flat();
+      const listed = places.map((place, i) => ({ place, i })).filter(({ place }) => ids.length === 0 || ids.includes(place));
+      return json({
+        total: ids.length === 0 ? total : listed.length,
+        facets: [{ facetParameter: parameter, values: [...new Set(places)].map((place) => ({ id: place, descriptor: place })) }],
+        jobPostings: listed.slice(offset, offset + 20).map(({ place, i }) => ({
+          title: `Nurse ${i}`,
+          externalPath: `/job/${place.replace(/\W+/g, "-")}/Nurse_JR${i}`,
+          locationsText: place,
+        })),
+      });
+    }) as typeof fetch;
+    return applied;
+  }
+
+  it("reads the whole list, and says which jobs on it are in a place it can't tell", async () => {
+    const applied = serveTowns(["Geraldton", "Sydney Office", "Epping NSW", "Australia"]);
+    const res = await fetchJobs("rsm.wd105/Careers", new Set(["/job/Geraldton/Nurse_JR0"]));
+    assert.ok(res.ok);
+    assert.ok(applied.every((facets) => Object.keys(facets).length === 0));
+    assert.equal(res.partial, false);
+    assert.deepEqual(
+      res.jobs.filter((job) => job.country === "Australia").map((job) => job.city),
+      ["Sydney", "Epping", null],
+    );
+    assert.deepEqual(res.unplacedIds, ["/job/Geraldton/Nurse_JR0"]);
+  });
+
+  it("reads the whole list again when every job was lost but a big Australian city is listed", async () => {
+    serveTowns(["Geraldton", "Perth"]);
+    const res = await fetchJobs("rsm.wd105/Careers", new Set());
+    assert.ok(res.ok);
+    assert.equal(res.jobs.filter((job) => job.country === "Australia").length, 1);
+  });
+
+  it("is partial when the list is too long to read whole", async () => {
+    serveTowns(["Geraldton", "Epping NSW"], 2_000);
+    const res = await fetchJobs("rsm.wd105/Careers", new Set(["/job/Geraldton/Nurse_JR0"]));
+    assert.ok(res.ok);
+    assert.equal(res.partial, true);
+  });
+
+  it("still reads none, in full, when the site lists countries and Australia isn't one", async () => {
+    serveTowns(["Germany", "Sydney"], 2, "locationCountry");
+    const res = await fetchJobs("acme.wd3/careers", new Set(["/job/Sydney/Nurse_JR1"]));
+    assert.ok(res.ok);
+    assert.deepEqual([res.jobs.length, Boolean(res.partial)], [0, false]);
+  });
+});

@@ -113,7 +113,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   }
 
   // Cleanup jobs that have closed using tonight as the source of truth
-  const liveIds = new Set(rows.map((row) => row.board_job_id));
+  const liveIds = new Set([...rows.map((row) => row.board_job_id), ...(fetched.unplacedIds ?? [])]);
   let deleteError: string | null = null;
   try {
     // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)

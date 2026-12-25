@@ -34,7 +34,7 @@ export interface FetchedJob {
 
 export type FetchJobsResult =
   // companyName: the company's name as the board's API gives it ("Bellroy"), when it gives one.
-  { ok: true; jobs: FetchedJob[]; companyName?: string | null; partial?: boolean } | FetchFailed;
+  { ok: true; jobs: FetchedJob[]; companyName?: string | null; partial?: boolean; unplacedIds?: string[] } | FetchFailed;
 
 // A job's description HTML from its detail page, for boards whose listing has none. null when the page has none.
 export type FetchDescriptionResult = { ok: true; description: string | null } | FetchFailed;
