@@ -1,7 +1,7 @@
 import type { View } from "../../jobs/helpers/page";
 
 const PRIVACY_POLICY = `<article class="doc">
-  <header class="doc-head"><h1 class="title">Privacy Policy</h1><p class="doc-meta">Last updated 20 December 2026</p>
+  <header class="doc-head"><h1 class="title">Privacy Policy</h1><p class="doc-meta">Last updated 25 December 2026</p>
   <p class="doc-lede">Your resume says a lot about you. This policy explains, in plain English, what ApplyAhead collects, why, who helps us run the service, and the control you have over all of it.</p></header>
   <nav class="doc-toc"><button type="button" class="toc-link" data-scroll="p-collect">What we collect</button><button type="button" class="toc-link" data-scroll="p-use">How we use it</button><button type="button" class="toc-link" data-scroll="p-ai">How our AI makes decisions</button><button type="button" class="toc-link" data-scroll="p-share">Who we share it with</button><button type="button" class="toc-link" data-scroll="p-keep">Storage and security</button><button type="button" class="toc-link" data-scroll="p-rights">Your choices</button><button type="button" class="toc-link" data-scroll="p-contact">Contact and complaints</button></nav>
   <section class="pol-sec"><h2>Who we are</h2><p>ApplyAhead matches people in Australia to job openings published on employers’ own careers sites, and scores how well each role fits them. ApplyAhead is operated by <strong>Karthik Ananthanarayanan</strong> (ABN 13 651 400 339) (“we”, “us”). We handle personal information in line with the Australian Privacy Principles in the <em>Privacy Act 1988</em> (Cth).</p></section>
@@ -17,7 +17,7 @@ const PRIVACY_POLICY = `<article class="doc">
     <li>To score jobs against your profile.</li>
     <li>To keep track of the jobs you’ve applied to.</li>
     <li>To keep ApplyAhead secure, fix problems and improve how matching works, using combined information that doesn’t identify you wherever we can.</li>
-    <li>To email you about your matches, only if you’ve asked us to. Every email has an unsubscribe link.</li></ul>
+    <li>To email you your best new matches, when there are any, at most once every four days. These emails go to everyone with a profile. Every one has an unsubscribe link, which opens an email to us asking to stop.</li></ul>
     <p>We never sell your personal information, and we don’t show you ads.</p></section>
   <section class="pol-sec"><h2 id="p-ai">How our AI makes decisions</h2><p>ApplyAhead uses AI to make decisions about which jobs to show you. Because these decisions can affect your job search, here is exactly how it works.</p>
     <ul><li><strong>What it decides:</strong> a match score out of 100 for each job, which jobs appear under <em>Yours</em> and which under <em>More roles</em>, and the order they appear in.</li>
@@ -26,11 +26,14 @@ const PRIVACY_POLICY = `<article class="doc">
     <li><strong>Your control:</strong> you can see every job under <em>More roles</em>, edit your profile at any time to rescore, and ask us to explain or review how a job was scored.</li></ul></section>
   <section class="pol-sec"><h2 id="p-share">Who we share it with</h2><p>We share personal information only with service providers who help us run ApplyAhead, and only what they need:</p>
     <ul><li><strong>Supabase</strong> hosts our database, sign-in and file storage, in Sydney, Australia.</li>
+    <li><strong>DigitalOcean</strong> runs our server, in Sydney, Australia. Your resume, profile and matches pass through it while we work on them.</li>
+    <li><strong>Cloudflare</strong> delivers our website, so it sees technical details such as your IP address, and it passes on the emails you send us. It may process this information outside Australia.</li>
+    <li><strong>Resend</strong> sends our emails, so it receives your email address and what’s in the email: your first name, and jobs matched to you with their scores. It stores this in the United States.</li>
     <li><strong>Google</strong> handles sign-in, under its own privacy policy.</li>
     <li><strong>Google</strong> provides the AI (the Gemini API) that reads your resume to fill in your profile, and that turns the roles you want into embeddings for matching. We use Google’s paid service terms, under which Google doesn’t use your resume or profile to train or improve its products. Google may process this information outside Australia, including in the United States.</li></ul>
     <p>When you click Apply, you go to the employer’s own website or, for some roles, the job’s listing on another site. Anything you submit there is handled under that site’s privacy policy, not ours. We may also disclose information where the law requires it.</p></section>
   <section class="pol-sec"><h2 id="p-keep">Storage and security</h2><ul>
-    <li>Your data is stored in Australia and encrypted in transit and at rest.</li>
+    <li>Your data is stored in Australia and encrypted in transit and at rest. The emails we send you are also stored by Resend in the United States.</li>
     <li>Only the people who run ApplyAhead can access it, and only to operate and support the service.</li>
     <li>We keep your information while your account is open. When you ask us to delete your account, we delete your resume, profile and job history within 30 days, and from backups within 60 days.</li>
     <li>If a data breach is likely to cause you serious harm, we’ll tell you and the Office of the Australian Information Commissioner (OAIC).</li></ul></section>
