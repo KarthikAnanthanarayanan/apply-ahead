@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { settings } from "../../../../env/server.js";
 import pg from "pg";
+import { hideUnsyncedJobs } from "../../../../database/queries/jobBoards/ingest/jobs.js";
 import { ingestCompany, type Company } from "../ingestJobs.js";
 
 const { DATABASE_URL } = process.env;
@@ -30,6 +31,11 @@ const postings = (first: number, last: number) => Array.from({ length: last - fi
 const emptiedAt = async () =>
   (await client.query<{ emptied_at: string | null }>("select emptied_at::text from companies where id = $1", [company.id])).rows[0]!
     .emptied_at;
+const syncedAt = async () =>
+  (await client.query<{ synced_at: string | null }>("select synced_at::text from companies where id = $1", [company.id])).rows[0]!
+    .synced_at;
+const openCount = async () =>
+  (await client.query("select id from jobs where company_id = $1 and apply_url <> ''", [company.id])).rows.length;
 const jobCount = async () => (await client.query("select id from jobs where company_id = $1", [company.id])).rows.length;
 const storedIds = async () =>
   (await client.query<{ board_job_id: string }>("select board_job_id from jobs where company_id = $1", [company.id])).rows
@@ -124,6 +130,7 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     company.job_board = "smartrecruiters";
     settings.syncStartIntervalMs = 0;
     await storeOnly(postings(1, 5));
+    const synced = await syncedAt();
     listed = postings(1, 4);
     total = 5;
     await night();
@@ -131,5 +138,21 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.notEqual(await emptiedAt(), null);
     await night();
     assert.equal(await jobCount(), 4);
+    assert.equal(await syncedAt(), synced);
+  });
+
+  it("hides the jobs once the last full sync is too old, which a held-back night doesn't change, and shows them after the next one", async () => {
+    company.job_board = "greenhouse";
+    await storeOnly(postings(1, 20));
+    assert.notEqual(await syncedAt(), null);
+    await client.query("update companies set synced_at = now() - interval '3651 days' where id = $1", [company.id]);
+    listed = [];
+    await night();
+    await hideUnsyncedJobs(3650);
+    assert.deepEqual([await openCount(), await jobCount()], [0, 20]);
+    listed = postings(1, 20);
+    await night();
+    await hideUnsyncedJobs(3650);
+    assert.equal(await openCount(), 20);
   });
 });

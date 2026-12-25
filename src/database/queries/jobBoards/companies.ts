@@ -40,6 +40,10 @@ export async function setEmptiedAt(companyId: string, emptiedAt: string | null):
   await databasePool().query(`update companies set emptied_at = $2 where id = $1`, [companyId, emptiedAt]);
 }
 
+export async function setSyncedAt(companyId: string, syncedAt: string): Promise<void> {
+  await databasePool().query(`update companies set synced_at = $2 where id = $1`, [companyId, syncedAt]);
+}
+
 // Adds one to the company's fetch_failures (nothing when it's gone).
 export async function recordFetchFailure(companyId: string): Promise<void> {
   await databasePool().query(`update companies set fetch_failures = fetch_failures + 1 where id = $1`, [companyId]);

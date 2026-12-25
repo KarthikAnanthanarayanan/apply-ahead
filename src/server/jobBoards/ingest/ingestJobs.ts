@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { recordFetchFailure, resetFetchFailures, setEmptiedAt } from "../../../database/queries/jobBoards/companies.js";
+import { recordFetchFailure, resetFetchFailures, setEmptiedAt, setSyncedAt } from "../../../database/queries/jobBoards/companies.js";
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
@@ -129,6 +129,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
         company.id,
         [...storedJobs.keys()].filter((id) => !liveIds.has(id)),
       );
+      if (!fetched.partial) await setSyncedAt(company.id, ingestedAt);
     }
   } catch (err) {
     deleteError = (err as Error).message;

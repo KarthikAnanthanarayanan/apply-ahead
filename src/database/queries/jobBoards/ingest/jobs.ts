@@ -17,9 +17,9 @@ type JobTitleRow = { clean_title: string };
 export async function loadStoredJobs(companyId: string, withDescriptions = false): Promise<StoredJobs> {
   // posted_at as PostgREST wrote it ("2027-12-14T00:00:00+00:00"): it can be saved again, and the content hash reads it
   const { rows } = await databasePool().query<Pick<JobRow, "board_job_id" | "posted_at" | "description"> & { content_hash: string | null }>(
-    `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, content_hash${withDescriptions ? ", description" : ""}
+    `select board_job_id, to_json(posted_at) #>> '{}' as posted_at, case when apply_url is distinct from '' then content_hash end as content_hash${withDescriptions ? ", description" : ""}
      from jobs
-     where company_id = $1 and apply_url is distinct from ''`,
+     where company_id = $1`,
     [companyId],
   );
   return new Map(
@@ -79,6 +79,14 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
     companyId,
     boardJobIds,
   ]);
+}
+
+export async function hideUnsyncedJobs(days: number): Promise<void> {
+  await databasePool().query(
+    `update jobs set apply_url = ''
+     where apply_url is distinct from '' and company_id in (select id from companies where synced_at < now() - make_interval(days => $1))`,
+    [days],
+  );
 }
 
 // finds jobs with no content embedding yet and uses cache logic
