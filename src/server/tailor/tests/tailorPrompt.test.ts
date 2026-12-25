@@ -135,6 +135,29 @@ describe("buildTailorPrompt", () => {
     assert.ok(prompt.split("\n").includes("- Tutor (2024)"));
   });
 
+  it("shows a project's own link beside the project, once, and a portfolio site in the contact line", () => {
+    const linesFor = (website: string, name: string, description = "Built a job board") =>
+      buildTailorPrompt({
+        job: JOB,
+        user: { name: "" },
+        profile: { ...PROFILE, contact: { email: "jane@example.com", website }, projects: [{ name, description, tools: [] }] },
+      }).split("\n");
+    for (const [website, name] of [
+      ["applyahead.com.au", "ApplyAhead"],
+      ["https://www.ApplyAhead.com.au/", "Apply-Ahead"],
+      ["applyahead.com.au", "ApplyAhead (applyahead.com.au)"],
+    ] as const) {
+      const lines = linesFor(website, name);
+      assert.ok(lines.includes("Contact: jane@example.com"));
+      assert.equal(lines.filter((line) => /applyahead\.com\.au/i.test(line)).length, 1);
+      assert.match(lines.find((line) => line.endsWith(": Built a job board"))!, /^- Apply-?Ahead \(applyahead\.com\.au\): /i);
+    }
+    assert.ok(linesFor("applyahead.com.au", "ApplyAhead", "ApplyAhead ranks jobs").includes("- ApplyAhead (applyahead.com.au) ranks jobs"));
+    const portfolio = linesFor("janesmith.com", "ApplyAhead");
+    assert.ok(portfolio.includes("Contact: jane@example.com | janesmith.com"));
+    assert.ok(portfolio.includes("- ApplyAhead: Built a job board"));
+  });
+
   it("fits a full prompt in the links", () => {
     const prompt = buildTailorPrompt({
       job: { ...JOB, ad: "Build and test REST APIs. ".repeat(100) },

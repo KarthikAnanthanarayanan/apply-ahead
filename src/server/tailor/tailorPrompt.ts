@@ -23,7 +23,7 @@ STRUCTURE (top to bottom; omit any section with nothing true in it)
 1. Header, centred: name (24 pt bold); a short italic headline (a phrase, not a sentence) describing what I am, aimed at the role, never claiming a title MY PROFILE doesn't show; one contact line: email | phone | city and state | LinkedIn | GitHub or portfolio, only those MY PROFILE's Contact gives (none: no line), links shown short. No line under the header.
 2. SUMMARY (always): 2 to 3 lines for this job, with my 2 or 3 strongest matching results as MY PROFILE states them, and nothing it doesn't show.
 3. EDUCATION here if I'm studying or graduated in the last two years; otherwise after experience.
-4. EXPERIENCE (split into RELEVANT EXPERIENCE and OTHER EXPERIENCE if I'm changing fields).
+4. EXPERIENCE: always one single section, newest role first. Never split it or rename it.
 5. PROJECTS. 6. SKILLS. 7. CERTIFICATIONS. 8. ACHIEVEMENTS AND LEADERSHIP (never repeats another section).
 
 LAYOUT
@@ -58,7 +58,19 @@ export function buildTailorPrompt({
 }) {
   const { contact } = profile;
   const name = contact.name || user.name;
-  const contactLine = [contact.phone, contact.email, contact.location, contact.linkedin, contact.github, contact.website]
+  const link = (contact.website ?? "")
+    .trim()
+    .replace(/^(https?:\/\/)?(www\.)?/i, "")
+    .replace(/\/+$/, "");
+  const linkedProject = siteName(link) ? profile.projects.find((project) => siteName(project.name) === siteName(link)) : undefined;
+  const contactLine = [
+    contact.phone,
+    contact.email,
+    contact.location,
+    contact.linkedin,
+    contact.github,
+    linkedProject ? null : contact.website,
+  ]
     .filter(Boolean)
     .join(" | ");
   const profileLines = [
@@ -95,11 +107,14 @@ export function buildTailorPrompt({
       );
     }),
     "Projects:",
-    ...profile.projects.map(
-      (project) =>
-        `- ${project.description.startsWith(project.name) ? project.description : `${project.name}: ${project.description}`}` +
-        (project.tools.length ? ` (${project.tools.join(", ")})` : ""),
-    ),
+    ...profile.projects.map((project) => {
+      const shown = `${project.name} ${project.description}`.toLowerCase().includes(link.toLowerCase());
+      const name = project === linkedProject && !shown ? `${project.name} (${link})` : project.name;
+      return (
+        `- ${name}${project.description.startsWith(project.name) ? project.description.slice(project.name.length) : `: ${project.description}`}` +
+        (project.tools.length ? ` (${project.tools.join(", ")})` : "")
+      );
+    }),
     ...(profile.certifications.length ? ["Certifications:", ...profile.certifications.map((certification) => `- ${certification}`)] : []),
     ...(profile.achievements.length ? ["Achievements:", ...profile.achievements.map((achievement) => `- ${achievement}`)] : []),
   ];
@@ -121,6 +136,16 @@ export function buildTailorPrompt({
   let ad = lines.length < profileLines.length ? "" : (job.ad ?? "").slice(0, MAX_AD_CHARS).toWellFormed();
   while (ad && linkQuery(promptWith(ad, lines)).length > MAX_QUERY_CHARS) ad = ad.slice(0, -100).toWellFormed();
   return promptWith(ad, lines);
+}
+
+function siteName(text: string) {
+  return text
+    .toLowerCase()
+    .replace(/^(https?:\/\/)?(www\.)?/, "")
+    .replace(/[/?#(].*$/s, "")
+    .trim()
+    .replace(/(\.[a-z]{2,})+$/, "")
+    .replace(/[^\p{L}\p{N}]/gu, "");
 }
 
 function monthYear(date: string) {
