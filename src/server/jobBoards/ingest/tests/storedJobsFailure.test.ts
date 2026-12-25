@@ -62,12 +62,12 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
     assert.equal(rows.length, 0);
   });
 
-  it("counts a failed night when the board is broken, not when it answers 429", async () => {
+  it("counts a failed night when the board is broken, not when it answers 429 or with a bot check", async () => {
     const retries = settings.boardRequestRetries;
     settings.boardRequestRetries = 0;
     pool.query = realQuery;
-    const failuresAfter = async (status: number) => {
-      globalThis.fetch = (async () => new Response("", { status })) as typeof fetch;
+    const failuresAfter = async (status: number, headers = {}) => {
+      globalThis.fetch = (async () => new Response("", { status, headers })) as typeof fetch;
       assert.match((await ingestCompany(company, true)).join("\n"), new RegExp(`HTTP ${status}`));
       const { rows } = await client.query<{ fetch_failures: number }>("select fetch_failures from companies where id = $1", [company.id]);
       return rows[0]!.fetch_failures;
@@ -75,6 +75,8 @@ describe("a sync that can't read the company's stored jobs", { skip: !DATABASE_U
     assert.equal(await failuresAfter(429), 0);
     assert.equal(await failuresAfter(500), 1);
     assert.equal(await failuresAfter(429), 1);
+    assert.equal(await failuresAfter(403, { "cf-mitigated": "challenge" }), 1);
+    assert.equal(await failuresAfter(403), 2);
     settings.boardRequestRetries = retries;
   });
 });

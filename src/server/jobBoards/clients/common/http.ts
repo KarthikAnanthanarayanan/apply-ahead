@@ -10,6 +10,7 @@ export async function request(
 ): Promise<{ ok: true; body: unknown } | FetchFailed> {
   const timeoutMs = settings.boardRequestTimeoutMs;
   let res: Response;
+  let challenged = false;
   for (let attempt = 0; ; attempt++) {
     try {
       res = await fetch(url, {
@@ -26,7 +27,7 @@ export async function request(
       if (err instanceof Error && err.name === "TimeoutError") return { ok: false, reason: `timed out after ${timeoutMs / 1000}s` };
       return { ok: false, reason: `network error: ${(err as Error).message}` };
     }
-    const challenged = res.headers.get("cf-mitigated") === "challenge";
+    challenged = res.headers.get("cf-mitigated") === "challenge";
     if ((res.status !== 429 && res.status !== 503) || challenged || attempt >= settings.boardRequestRetries) break;
     await res.body?.cancel();
     await sleep(2_000 * 2 ** attempt); // expo backoff
@@ -35,7 +36,8 @@ export async function request(
   // An unread body holds its connection until this
   if (!res.ok) {
     await res.body?.cancel();
-    return { ok: false, reason: res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${res.statusText}`, status: res.status };
+    const reason = res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${res.statusText}`;
+    return { ok: false, reason, status: challenged ? 429 : res.status };
   }
 
   // Parsing
