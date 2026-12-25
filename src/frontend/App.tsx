@@ -1193,7 +1193,7 @@ function App() {
   const topIds = list.items.slice(0, 20).map((item) => item.jobId); // just top 20 from their list
 
   // hands back function for deleting seen jobs
-  const forgetSeenJobs = useSeenJobs(readyToken, onJobs && tab === "yours", topIds);
+  const forgetSeenJobs = useSeenJobs(readyToken, onJobs && tab === "yours" && !matchingHere, topIds);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 20 · profile save bar
@@ -1368,7 +1368,7 @@ function App() {
                 tab={tab}
                 onTab={changeTab}
                 counts={accountLoaded ? tabCounts : null}
-                items={list.items}
+                items={matchingHere ? [] : list.items}
                 clickedAt={list.clickedAt}
                 matching={matchingHere}
                 matchesLoading={matchesLoading}

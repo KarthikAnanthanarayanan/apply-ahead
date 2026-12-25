@@ -2287,6 +2287,42 @@ test("looking at another tab as the matches arrive doesn't leave Yours saying th
   await expect(card(page)).toBeVisible();
 });
 
+test("the old matches give way to placeholders in Yours until the rescore finishes", async ({ page }) => {
+  await matchedUser(page);
+  let loading = false;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading } }));
+  await page.goto("/");
+  await expect(card(page)).toBeVisible();
+  await page.locator("#avatar").click();
+  await menuItem(page, "Your profile").click();
+  await removeChip(page, "Leading Hand Electrician").click();
+  loading = true;
+  await actions(page).locator("button", { hasText: "Save and rescore" }).click();
+  await expect(page).toHaveURL(/#jobs$/);
+  await expect(page.locator(".list .skel").first()).toBeVisible();
+  await expect(page.locator("article.job")).toHaveCount(0);
+  await tabOf(page, "more").click();
+  await expect(card(page)).toBeVisible();
+  await tabOf(page, "yours").click();
+  await expect(page.locator("article.job")).toHaveCount(0);
+  loading = false;
+  await expect(card(page)).toBeVisible();
+  await expect(page.locator(".list .skel")).toHaveCount(0);
+});
+
+test("matches shown after a rescore still count as seen", async ({ page }) => {
+  await matchedUser(page);
+  let loading = true;
+  await page.route("**/api/jobs/loading", (route) => route.fulfill({ json: { loading } }));
+  await page.goto("/");
+  await expect(page.locator('.scan[data-state="busy"]')).toBeVisible();
+  await expect(page.locator("article.job")).toHaveCount(0);
+  const seen = page.waitForRequest("**/api/jobs/seen");
+  loading = false;
+  await expect(card(page)).toBeVisible();
+  await seen;
+});
+
 test("holding Enter on Save and rescore saves once", async ({ page }) => {
   await matchedUser(page);
   let saves = 0;
