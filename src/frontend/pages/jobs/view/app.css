@@ -465,27 +465,32 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .notice.lead h3 em{font-style:normal;color:var(--brand);white-space:nowrap}
 .notice.lead p{font-size:clamp(16px, .95rem + .3vw, 18px)}
 .notice.lead strong{color:var(--ink);font-weight:600}
-@media (max-width:600px){
-  .job{margin:0 -8px;padding:22px 8px}
+@media (max-width:639.98px){
+  .job{margin:0 -8px;padding:26px 8px 24px}
   .job::before{left:8px;right:8px}
-  /* phones: the score sits beside the title and employer; the facts and the action each get the card's full width,
-     so the facts fit on one line and nothing is squeezed */
-  .head{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;row-gap:7px;align-items:start}
-  .head>.tile,.head>.tease{grid-column:1;grid-row:1 / span 2;align-self:start}
-  .head>.jt{display:contents}
-  .jt-top,.co{grid-column:2}
-  .head:not(:has(>.tile,>.tease)) :is(.jt-top,.co){grid-column:1 / -1}
-  .meta{grid-column:1 / -1;margin-top:5px}
-  .head>.act{grid-column:1 / -1;margin-top:5px;flex-direction:row;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:8px 12px}
+  .head{display:grid;grid-template:auto 1fr / auto minmax(0,1fr);gap:0}
+  .head>:is(.tile,.tease){grid-row:1 / span 2;align-self:start;margin:0 18px 0 0}
+  .head>.tease{width:70px;margin-right:14px;gap:9px}
+  .tease-t{padding:0 7px}
+  .tile,.tile :is(.ring,svg){width:48px;height:48px}
+  .head>:is(.jt,.act){grid-column:2}
+  .jt{gap:0}
+  .jt h3{-webkit-line-clamp:none;line-clamp:none}
+  .co{margin-top:5px}
+  .job .meta{max-height:none;margin-top:10px}
+  .job .pay-t{flex:0 0 100%;min-height:0;margin:-1px 0 4px;padding:0;border:0;font-size:15px;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+  .job .mc{padding:0 8px;background:#F1F4F7;color:#475569;font-size:12px}
+  .head>.act{margin-top:13px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px}
   .act .apply{min-height:44px;padding:0 20px}
+  .act .pair{border-radius:8px}
+  .act .pair :is(.apply,.tailor){flex-basis:72px;margin:-7px 0;border-width:7px 0;font-size:13px}
+  .act .pair .tailor{border-radius:8px 0 0 8px/15px 0 0 15px}
+  .act .pair .apply{border-radius:0 8px 8px 0/0 15px 15px 0}
   .act .meta-undo{margin:0 0 0 auto}
   .applied-d{display:none}
   .applied-m{display:inline-flex}
-  .meta{gap:5px}
-  .mc{font-size:12px;padding:0 8px}
-  .pay-t{margin-right:3px;padding-right:0;border-right:0;font-size:13.5px}
-  .search input{font-size:16px}
 }
+@media (max-width:600px){.search input{font-size:16px}}
 
 /* ---------- how it works ---------- */
 .how{display:flex;flex-direction:column;align-items:center;gap:22px;padding-bottom:28px}
