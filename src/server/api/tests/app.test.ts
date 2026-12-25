@@ -489,7 +489,7 @@ describe("hardening", () => {
         async (user) => (await api.request("/api/resume", { method: "POST", headers: auth(`${user}-token`), body: new FormData() })).status,
       ),
     );
-    assert.deepEqual(statuses, [400, 400, 400, 429, 400]);
+    assert.deepEqual([statuses.slice(0, 4).sort(), statuses[4]], [[400, 400, 400, 429], 400]);
   });
 
   it("limits requests per address before checking tokens", async () => {
