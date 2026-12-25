@@ -99,10 +99,11 @@ const OVERSEAS = new RegExp(
     "new\\W+york",
     "(newcastle|seattle|bellevue|redmond|kirkland|renton|everett|tacoma|spokane|olympia|vancouver)\\W+wa\\b(?!\\W+(6\\d{3}\\b|aus))",
     "(london|tx)\\W+victoria",
-    "victoria\\W+(london|seychelles)",
+    "victoria\\W+(london|seychelles|island)",
+    "(uk|united kingdom)[^\\w;|]+newcastle",
     "newcastle\\W+(upon|under|tyne|de|delaware|northern ireland|kwazulu)",
     "perth\\W+(amboy|perthshire|and kinross)",
-    "(sydney|melbourne|brisbane|perth|adelaide|hobart|newcastle|gold coast|victoria)[^\\w;|]+(ca|california|fl|florida|tx|texas|indiana|bc|british columbia|ns|nova scotia|ontario|canada|usa?|united states|uk|united kingdom|england|scotland|derbyshire|south africa|ghana)",
+    "(sydney|melbourne|brisbane|perth|adelaide|hobart|newcastle|gold coast|victoria)[^\\w;|]+(ca|california|fl|florida|tx|texas|indiana|bc|british columbia|ns|nova scotia|ontario|canada|usa?|united states|uk|united kingdom|gb|england|scotland|ireland|derbyshire|staffordshire|south africa|ghana)",
   ]
     .map((place) => `\\b${place}\\b`)
     .join("|"),

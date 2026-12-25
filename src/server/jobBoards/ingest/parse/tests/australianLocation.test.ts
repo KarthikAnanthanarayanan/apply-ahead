@@ -77,6 +77,12 @@ const OVERSEAS = [
   "Perth, Ontario, Canada",
   "Melbourne, United States",
   "Victoria, Seychelles",
+  "Victoria Island, Lagos",
+  "Newcastle, GB",
+  "Newcastle, Ireland",
+  "Newcastle, Staffordshire",
+  "UK - Newcastle",
+  "United Kingdom, Newcastle",
 ];
 
 describe("placeJob takes WA, SA and NT only with an Australian city in that state", () => {
