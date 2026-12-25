@@ -165,6 +165,26 @@ describe("workday dates", () => {
 });
 
 describe("workday paging", () => {
+  it("counts a posting with no title as read, and says its list is partial only when Workday gives fewer than its total", async () => {
+    let total = 2;
+    globalThis.fetch = (async (_: string, init?: RequestInit) =>
+      json({
+        total,
+        facets: [],
+        jobPostings:
+          JSON.parse(String(init!.body)).offset === 0
+            ? [{ title: "Nurse", externalPath: "/job/Sydney/Nurse_JR1" }, { externalPath: "/job/Sydney/Untitled_JR2" }]
+            : [],
+      })) as typeof fetch;
+    const whole = await fetchJobs("acme.wd3/careers", new Set());
+    assert.ok(whole.ok);
+    assert.deepEqual([whole.jobs.length, whole.partial], [1, false]);
+    total = 40;
+    const short = await fetchJobs("acme.wd3/careers", new Set());
+    assert.ok(short.ok);
+    assert.equal(short.partial, true);
+  });
+
   it("stops at Workday's 2,000 postings when a tenant claims far more and repeats its pages", async () => {
     let requests = 0;
     globalThis.fetch = (async () => {

@@ -38,7 +38,9 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
   const limit = Math.min(startPage.total, MAX_POSTINGS);
   const jobs: FetchedJob[] = [];
   let postings = startPage.postings;
+  let readCount = 0;
   for (let offset = PAGE_SIZE; postings.length > 0; offset += PAGE_SIZE) {
+    readCount += postings.length;
     jobs.push(
       ...postings.flatMap((posting): FetchedJob[] => {
         const valid = validIdAndTitle(posting.externalPath, posting.title);
@@ -79,7 +81,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     postings = page.postings;
   }
 
-  return { ok: true, jobs, partial: jobs.length < limit };
+  return { ok: true, jobs, partial: readCount < limit };
 }
 
 // DFS destructuring
