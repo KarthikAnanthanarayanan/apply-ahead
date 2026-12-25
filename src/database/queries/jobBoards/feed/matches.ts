@@ -46,7 +46,8 @@ export async function loadYoursRows(
 // How many jobs are in the user's Yours: scored and not applied to.
 export async function countMatches(userId: string): Promise<number> {
   const { rows } = await databasePool().query<{ n: number }>(
-    `select count(*)::int as n from job_matches where user_id = $1 and match_score is not null and applied_at is null`,
+    `select count(*)::int as n from job_matches m join jobs j on j.id = m.job_id
+     where m.user_id = $1 and m.match_score is not null and m.applied_at is null and j.apply_url is distinct from ''`,
     [userId],
   );
   return rows[0]!.n;

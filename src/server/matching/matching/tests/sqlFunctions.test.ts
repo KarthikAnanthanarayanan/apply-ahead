@@ -6,7 +6,7 @@ import pg from "pg";
 import { useDatabaseForTests } from "../../../../database/client.js";
 import { loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
-import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { countMatches, countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
 import { areMatchesStale } from "../../../../database/queries/matching/profile/profiles.js";
 import { MIN_YOURS } from "../matchingSql.js";
 
@@ -161,6 +161,17 @@ describe("matching SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn't 
       assert.deepEqual(await countMatchViews(alice, {}), { yours: 2, more: others, applied: 1 });
     } finally {
       await client.query("rollback to savepoint bands");
+    }
+  });
+
+  it("leaves a hidden job out of Yours and out of the number of matches", async () => {
+    await client.query("savepoint hidden");
+    try {
+      await client.query("update jobs set apply_url = '' where id = $1", [jobs.unknown]);
+      assert.equal((await viewIds("yours")).length, 2);
+      assert.equal(await countMatches(alice), 2);
+    } finally {
+      await client.query("rollback to savepoint hidden");
     }
   });
 
