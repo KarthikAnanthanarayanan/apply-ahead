@@ -145,7 +145,7 @@ function Teaser(props: { onClick: () => void }) {
     <button type="button" className="tease" title="Add your profile to see your score" onClick={props.onClick}>
       <span className="ring">
         <svg viewBox="0 0 72 72">
-          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
+          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--tint-2)" }} strokeWidth="8" />
         </svg>
         <span className="t-num" data-n="?" />
       </span>

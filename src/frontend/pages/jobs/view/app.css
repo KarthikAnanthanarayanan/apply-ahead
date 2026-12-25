@@ -288,7 +288,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .skel{display:flex;align-items:flex-start;gap:18px;padding:22px 0;border-top:1px solid var(--line);animation:skPulse 1.1s var(--ease-io) infinite alternate}
 .skel:nth-child(odd){animation-delay:180ms}
 .skel i{display:block;border-radius:var(--r-sm);background:var(--wash)}
-.skel .sk-ring{flex:none;width:52px;height:52px;border:6px solid var(--wash);border-radius:50%;background:none}
+.skel .sk-ring{flex:none;width:52px;height:52px;border:6px solid var(--tint-2);border-radius:50%;background:none}
 .sk-lines{flex:1;min-width:0;display:grid;gap:11px;padding-top:4px}
 .sk-a{width:min(320px,72%);height:16px}
 .sk-b{width:min(200px,46%);height:12px}
@@ -537,7 +537,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
 .m-ball,.m-rest circle{fill:var(--brand)}
 .m-rest{transition:opacity 200ms linear}
 .how.go .step.active .m-rest{opacity:0}
-.m-track{stroke:var(--line);stroke-width:4}
+.m-track{stroke:var(--tint-2);stroke-width:4}
 .m-ring{stroke:var(--brand);stroke-width:4;stroke-linecap:round;stroke-dasharray:75.4;stroke-dashoffset:4.5}
 .m-num{font:700 9.5px var(--body);fill:var(--ink)}
 .m-glass{transform-box:view-box;transform:translate(-16px,0)}

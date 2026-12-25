@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 const CIRCUMFERENCE = 188.5;
 const sweptRings = new Set<string>();
 
-// A scored job's ring: 52px, brand (blue) from 70 (the GOOD band), slate below, faded under 50.
+// A scored job's ring: 52px, brand (blue).
 export function ScoreRing(props: { jobId: string; score: number }) {
   const ring = useRef<HTMLSpanElement>(null);
   const [phase, setPhase] = useState<"waiting" | "sweep" | "still">(() => (sweptRings.has(props.jobId) ? "still" : "waiting"));
@@ -43,19 +43,18 @@ export function ScoreRing(props: { jobId: string; score: number }) {
   }, [phase]);
 
   const offset = (CIRCUMFERENCE * (1 - props.score / 100)).toFixed(1);
-  const colour = props.score >= 70 ? "var(--brand)" : "var(--slate)";
   return (
     <div className="tile">
       <span ref={ring} className={`ring ${phase}`}>
         <svg viewBox="0 0 72 72">
-          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--line)" }} strokeWidth="8" />
+          <circle cx="36" cy="36" r="30" fill="none" style={{ stroke: "var(--tint-2)" }} strokeWidth="8" />
           <circle
             className="arc"
             cx="36"
             cy="36"
             r="30"
             fill="none"
-            style={{ stroke: colour, strokeOpacity: props.score < 50 ? 0.4 : 1 }}
+            style={{ stroke: "var(--brand)" }}
             strokeWidth="8"
             strokeLinecap="round"
             strokeDasharray={`${CIRCUMFERENCE} ${CIRCUMFERENCE}`}
