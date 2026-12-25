@@ -52,7 +52,7 @@ async function companiesSynced() {
 // amoutn of failed resumes in last 24 hours
 async function resumes() {
   const result = await databasePool().query(
-    `select count(*) filter (where parse_status = 'parsed')::int as passed, count(*) filter (where parse_status <> 'parsing')::int as ran
+    `select count(*) filter (where parse_status = 'ready')::int as passed, count(*) filter (where parse_status <> 'parsing')::int as ran
      from resumes where uploaded_at > now() - interval '24 hours'`,
   );
   return passedStat(result.rows[0]);

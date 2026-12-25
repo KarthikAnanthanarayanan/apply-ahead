@@ -175,6 +175,14 @@ describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't s
     assert.deepEqual(await read("Scoring"), bar("Scoring", 50, "50.0%", true));
   });
 
+  it("counts the resumes read, leaving out one still being read", async () => {
+    await client.query(`create temp table resumes on commit drop as
+       select status as parse_status, now() as uploaded_at from unnest(array['ready', 'parsing']) status`);
+    assert.deepEqual(await read("Resumes"), bar("Resumes", 100));
+    await client.query("insert into resumes values ('failed', now())");
+    assert.deepEqual(await read("Resumes"), bar("Resumes", 50, "50.0%", true));
+  });
+
   it("counts the users the last digest left without theirs, leaving out new users", async () => {
     await client.query("create temp table profiles (id uuid, email_at timestamptz) on commit drop");
     const user = async (emailedHoursAgo: number, joinedDaysAgo: number) => {
