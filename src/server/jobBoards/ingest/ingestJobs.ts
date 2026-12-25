@@ -117,10 +117,11 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   let deleteError: string | null = null;
   try {
     // A listing of nothing, or under half of 10+ stored jobs, is probably the board glitching: keep its jobs a night (emptied_at)
+    const listed = new Set([...liveIds, ...fetched.jobs.map((job) => job.boardJobId).filter((id) => storedJobs.has(id))]).size;
     const listingShrank =
       fetched.partial ||
-      (liveIds.size === 0 && storedJobs.size > 0) ||
-      (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && liveIds.size < storedJobs.size * MIN_LISTED_SHARE);
+      (listed === 0 && storedJobs.size > 0) ||
+      (storedJobs.size >= MIN_JOBS_FOR_DROP_CHECK && listed < storedJobs.size * MIN_LISTED_SHARE);
     if (listingShrank && !company.emptied_at) {
       await setEmptiedAt(company.id, ingestedAt);
     } else {

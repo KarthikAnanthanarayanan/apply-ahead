@@ -115,6 +115,14 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await emptiedAt(), null);
   });
 
+  it("deletes jobs straight away when the board still lists them but overseas", async () => {
+    await storeOnly(postings(1, 20));
+    listed = postings(1, 20).map((job) => (job.id > 2 ? { ...job, location: { name: "New York City, NY; Seattle, WA" } } : job));
+    await night();
+    assert.deepEqual(await storedIds(), [1, 2]);
+    assert.equal(await emptiedAt(), null);
+  });
+
   it("keeps the jobs for a night when the listing is empty, however few are stored, deleting them when the next one is empty too", async () => {
     await storeOnly(postings(1, 5));
     listed = [];

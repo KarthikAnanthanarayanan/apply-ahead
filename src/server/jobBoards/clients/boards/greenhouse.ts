@@ -13,12 +13,14 @@ export async function fetchJobs(companyBoardId: string): Promise<FetchJobsResult
     const valid = validIdAndTitle(job.id, job.title);
     if (!valid) return [];
     const location = isRecord(job.location) ? stringOrNull(job.location.name) : null;
+    const namesNoPlace = /^(hybrid|in-office|distributed|[\s;])+$/i.test(location ?? "");
+    const offices = records(job.offices).map((office) => ({ text: stringOrNull(office.location) ?? stringOrNull(office.name) }));
     return [
       {
         boardJobId: valid.id,
         title: valid.title,
         // An office's address and its name as a fallback: { name: "Remote Australia" } has no address.
-        ...placeJob([{ text: location }]),
+        ...placeJob(namesNoPlace ? offices : [{ text: location }]),
         // How workmode is worked out for greenhouse: Greenhouse has no remote field AND is in the only the location's text: "Remote - Australia".
         ...withMetadata("greenhouse", job),
         applyUrl: stringOrNull(job.absolute_url),

@@ -70,6 +70,13 @@ const OVERSEAS = [
   "Melbourne, FL",
   "Perth, Perthshire",
   "Newcastle upon Tyne, Tyne and Wear",
+  "York, PA; Tukwila, WA",
+  "Albany, NY | Bothell, WA",
+  "Newcastle, WA",
+  "Newcastle, DE",
+  "Perth, Ontario, Canada",
+  "Melbourne, United States",
+  "Victoria, Seychelles",
 ];
 
 describe("placeJob takes WA, SA and NT only with an Australian city in that state", () => {
@@ -84,6 +91,9 @@ describe("placeJob takes WA, SA and NT only with an Australian city in that stat
     ["WA - Broome - 5 Hunter Street", "Broome", "Western Australia"],
     ["New York, NY; Seattle, WA; Perth, WA", "Perth", "Western Australia"],
     ["New York, United States; Sydney, Australia", "Sydney", "New South Wales"],
+    ["Tukwila, WA; Albany, WA 6330", "Albany", "Western Australia"],
+    ["Sydney; United States", "Sydney", "New South Wales"],
+    ["Sydney, Singapore", "Sydney", "New South Wales"],
   ] as const) {
     it(text, () => assert.deepEqual(place(text), { city, state, country: "Australia" }));
   }

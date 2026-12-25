@@ -56,10 +56,13 @@ function countryCode(country: string): string | undefined {
 }
 
 // Australian when it names Australia, a state or a big city; WA, SA and NT count only with one of their cities.
-export function textPlace(text: string | null) {
+export function textPlace(text: string | null): { city: string | null; state: string | null; named: boolean } | null {
   // "Sydney, New South Wales 2000"
   if (!text) return null;
-  const words = text
+  const listed = text.split(/[;|]/);
+  const ours = listed.length > 1 ? listed.filter((place) => !/\b(wa|sa|nt)\b/i.test(place) || textPlace(place)) : listed;
+  const words = ours
+    .join(";")
     .toLowerCase()
     .replace(OVERSEAS, " ")
     .split(/[^\p{L}']+/u); // ["sydney", "new", "south", "wales", ""]
@@ -94,14 +97,12 @@ const SHARED_CODES = new Set(["wa", "sa", "nt"]); // also Washington, Saudi Arab
 const OVERSEAS = new RegExp(
   [
     "new\\W+york",
-    "(seattle|bellevue|redmond|kirkland|renton|everett|tacoma|spokane|olympia|vancouver)\\W+wa\\b(?!\\W+(6\\d{3}\\b|aus))",
+    "(newcastle|seattle|bellevue|redmond|kirkland|renton|everett|tacoma|spokane|olympia|vancouver)\\W+wa\\b(?!\\W+(6\\d{3}\\b|aus))",
     "(london|tx)\\W+victoria",
-    "victoria\\W+(tx|texas|bc|british columbia)",
-    "brisbane\\W+(ca|california)",
-    "melbourne\\W+(fl|florida)",
-    "newcastle\\W+(upon|under|uk|united kingdom|england)",
-    "perth\\W+(amboy|perthshire|scotland|uk|united kingdom)",
-    "sydney\\W+(ns|nova scotia)",
+    "victoria\\W+(london|seychelles)",
+    "newcastle\\W+(upon|under|tyne|de|delaware|northern ireland|kwazulu)",
+    "perth\\W+(amboy|perthshire|and kinross)",
+    "(sydney|melbourne|brisbane|perth|adelaide|hobart|newcastle|gold coast|victoria)[^\\w;|]+(ca|california|fl|florida|tx|texas|indiana|bc|british columbia|ns|nova scotia|ontario|canada|usa?|united states|uk|united kingdom|england|scotland|derbyshire|south africa|ghana)",
   ]
     .map((place) => `\\b${place}\\b`)
     .join("|"),

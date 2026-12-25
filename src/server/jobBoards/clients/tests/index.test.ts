@@ -25,6 +25,17 @@ describe("fetchJobs", () => {
   });
 });
 
+describe("a Greenhouse job's place", () => {
+  it("is its office only when its location names no place", async () => {
+    const offices = [{ name: "Sydney, Australia", location: "Sydney, New South Wales, Australia" }];
+    const names = ["Hybrid", "Distributed; Hybrid", "London", "Remote"];
+    globalThis.fetch = (async () =>
+      Response.json({ jobs: names.map((name, id) => ({ id: id + 1, title: "Engineer", location: { name }, offices })) })) as typeof fetch;
+    const res = await fetchJobs("greenhouse", "acme");
+    assert.deepEqual(res.ok && res.jobs.map((job) => job.city), ["Sydney", "Sydney", null, null]);
+  });
+});
+
 const BOARDS: [JobBoard, string][] = [
   ["greenhouse", "acme"],
   ["lever", "acme"],
