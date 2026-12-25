@@ -134,19 +134,25 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await emptiedAt(), null);
   });
 
-  it("keeps the missing jobs for a night when the board lists fewer than the total it gives", async () => {
+  it("never deletes on a night that lists fewer than the total the board gives, and leaves the grace for a full one", async () => {
     company.job_board = "smartrecruiters";
     settings.syncStartIntervalMs = 0;
     await storeOnly(postings(1, 5));
     const synced = await syncedAt();
     listed = postings(1, 4);
     total = 5;
+    for (let partialNights = 0; partialNights < 3; partialNights++) await night();
+    assert.equal(await jobCount(), 5);
+    assert.equal(await emptiedAt(), null);
+    assert.equal(await syncedAt(), synced);
+    await client.query("update companies set emptied_at = now() where id = $1", [company.id]);
     await night();
     assert.equal(await jobCount(), 5);
     assert.notEqual(await emptiedAt(), null);
+    total = 4;
     await night();
     assert.equal(await jobCount(), 4);
-    assert.equal(await syncedAt(), synced);
+    assert.notEqual(await syncedAt(), synced);
   });
 
   it("hides the jobs once the last full sync is too old, which a held-back night doesn't change, and shows them after the next one", async () => {
