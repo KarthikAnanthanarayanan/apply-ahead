@@ -5,7 +5,7 @@ import type { TailorAi } from "../../tailor/tailor.js";
 
 // The search bar and filter chips, each null when off.
 export interface JobFilters {
-  words?: string[]; // word-start regular expressions a job's title or company must all match: ["(^|\\W)react"]
+  words?: string[]; // word-start regular expressions a job's title, company or location must all match: ["(^|\\W)react"]
   states?: (typeof STATE_NAMES)[keyof typeof STATE_NAMES][]; // full names: ["New South Wales", "Victoria"]
   modes?: WorkMode[]; // work modes: ["remote", "hybrid"]
   types?: EmploymentType[]; // employment types: ["internship", "graduate"]
@@ -27,7 +27,7 @@ export interface FeedRow {
 
 // $1-$4 are the filters, in JobFilters' order. A remote job passes every state
 // NULL handled at the start + title, location, work_mode, employment_type
-export const PASSES_FILTERS = `($1::text[] is null or (j.title || ' ' || coalesce(j.company_name, '')) ~* all ($1))
+export const PASSES_FILTERS = `($1::text[] is null or concat_ws(' ', j.title, j.company_name, j.city, j.state) ~* all ($1))
        and ($2::text[] is null or j.work_mode = 'remote' or j.state = any ($2))
        and ($3::text[] is null or j.work_mode = any ($3))
        and ($4::text[] is null or j.employment_type = any ($4))`;

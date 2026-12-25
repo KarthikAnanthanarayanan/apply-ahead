@@ -55,7 +55,15 @@ export function readJobFilters(query: Query): JobFilters {
   return {
     // Each word at the start of a word: "art" finds "Art Director", not "Partner".
     ...(words.length
-      ? { words: words.map((word) => `(^|\\W)${word === "intern" ? "intern(s|\\W|$)" : word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }
+      ? {
+          words: words.map(
+            (word) =>
+              `(^|\\W)${word === "intern" ? "intern(s|\\W|$)" : word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` +
+              known([word.toUpperCase()], STATES)
+                .map((code) => `|(^|\\W)${STATE_NAMES[code]}`)
+                .join(""),
+          ),
+        }
       : {}),
     ...(states.length ? { states: states.map((code) => STATE_NAMES[code]) } : {}),
     ...(modes.length ? { modes } : {}),

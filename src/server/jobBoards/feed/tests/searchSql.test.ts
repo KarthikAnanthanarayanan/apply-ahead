@@ -139,13 +139,19 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     assert.deepEqual(paged, rows);
   });
 
-  it("needs every word in the title or company name", async () => {
+  it("needs every word in the title, company name or location", async () => {
     assert.deepEqual(await feed({ words: ["(^|\\W)react", `(^|\\W)${tag}`] }), [jobs.remote, jobs.part]);
     assert.deepEqual(await feed({ words: ["(^|\\W)acme", "(^|\\W)welder", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
     // A word matches from the start of a word only: "elder" isn't in "Welder".
     assert.deepEqual(await feed({ words: ["(^|\\W)weld", `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad, jobs.loose]);
     assert.deepEqual(await feed({ words: ["(^|\\W)elder", `(^|\\W)${tag}`] }), []);
     assert.equal(await count({ words: ["(^|\\W)tutor", `(^|\\W)${tag}`] }), 1);
+    await client.query("update jobs set city = 'Sydney', state = 'New South Wales' where id = $1", [jobs.freshGrad]);
+    for (const q of [`analyst sydney ${tag}`, `analyst nsw ${tag}`]) {
+      assert.deepEqual(await feed(readJobFilters({ q: [q] })), [jobs.freshGrad]);
+      assert.equal(await count(readJobFilters({ q: [q] })), 1);
+    }
+    assert.deepEqual(await feed(readJobFilters({ q: [`welder sydney ${tag}`] })), []);
   });
 
   it("filters a user's matches the same way, best score first", async () => {
