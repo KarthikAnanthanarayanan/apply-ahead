@@ -1065,6 +1065,8 @@ function App() {
     });
   }, [session, modal, accountLoaded]);
 
+  const [loggingIn, setLoggingIn] = useState(false);
+
   // changes the sign-in modal's button or error, if it's open
   const updateSignIn = useCallback(
     (patch: { busy?: boolean; error?: string }) => setModal((d) => (d?.kind === "signin" ? { ...d, ...patch } : d)),
@@ -1125,6 +1127,7 @@ function App() {
 
       // sign-in first
       if (!session) {
+        if (signInReturn.kind === "login" && !problem) return;
         pendingWork.current = work;
         openModal({ kind: "signin", error: problem ?? "", fromLogin: signInReturn.kind === "login" });
         return;
@@ -1144,6 +1147,7 @@ function App() {
         if (!event.persisted) return;
         void takeSignInReturn();
         updateSignIn({ busy: false });
+        setLoggingIn(false);
       }),
     [updateSignIn],
   );
@@ -1156,7 +1160,10 @@ function App() {
       await goToGoogle();
     } catch {
       void takeSignInReturn(); // delete shit if sign-in messed up
-      updateSignIn({ busy: false, error: "We couldn’t sign you in. Refresh the page and try again." });
+      const error = "We couldn’t sign you in. Refresh the page and try again.";
+      if (modal) updateSignIn({ busy: false, error });
+      else showToast(error);
+      setLoggingIn(false);
     }
   };
 
@@ -1245,7 +1252,8 @@ function App() {
           icon: LogInIcon,
           run: () => {
             pendingWork.current = null;
-            openModal({ kind: "signin", fromLogin: true });
+            setLoggingIn(true);
+            void continueWithGoogle();
           },
         },
         { label: "Create profile", icon: CreateProfileIcon, run: () => go("profile") },
@@ -1315,6 +1323,7 @@ function App() {
                       key={item.label}
                       type="button"
                       className="pmenu-item"
+                      disabled={loggingIn && item.label === "Log in"}
                       onClick={() => {
                         setMenuOpen(false);
                         item.run();

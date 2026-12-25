@@ -119,7 +119,11 @@ export async function confirmProfile(token: string, profile: object = PROFILE): 
 // Signs in through the app's own Google button, with Google skipped: the browser goes straight
 // back to the page with a code, and the code exchange returns a session created for the user here. From there it's
 // the app's real handling of a return.
-export async function signInAs(page: Page, email: string): Promise<void> {
+export async function signInAs(
+  page: Page,
+  email: string,
+  button = page.locator(".modal button", { hasText: "Continue with Google" }),
+): Promise<void> {
   const session = await sessionFor(email);
   await page.route("**/auth/v1/authorize**", (route) => {
     const url = new URL(route.request().url());
@@ -131,7 +135,7 @@ export async function signInAs(page: Page, email: string): Promise<void> {
     route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(session) }),
   );
   const exchanged = page.waitForResponse("**/auth/v1/token?grant_type=pkce**");
-  await page.locator(".modal button", { hasText: "Continue with Google" }).click();
+  await button.click();
   await exchanged;
   await page.unroute("**/auth/v1/authorize**");
   await page.unroute("**/auth/v1/token?grant_type=pkce**");

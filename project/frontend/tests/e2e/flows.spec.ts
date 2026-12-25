@@ -725,7 +725,6 @@ async function logInTo(page: Page, answer: string) {
   });
   await page.locator("#cta").click();
   await menuItem(page, "Log in").click();
-  await googleButton(page).click();
 }
 
 test("cancelling at Google, or a sign-in that fails, opens Log in again with the reason and a clean address", async ({ page }) => {
@@ -754,13 +753,11 @@ test("Back from Google's page leaves the Log in button working", async ({ page }
   await page.goto("/");
   await page.locator("#cta").click();
   await menuItem(page, "Log in").click();
-  const google = googleButton(page);
-  await google.click();
   await expect(page).toHaveTitle("Google");
   await page.goBack();
-  await expect(google).toBeVisible();
-  await expect(google).not.toHaveAttribute("data-busy");
-  await google.click();
+  await expect(page.locator(".modal")).toHaveCount(0);
+  await page.locator("#cta").click();
+  await menuItem(page, "Log in").click();
   await expect(page).toHaveTitle("Google");
 });
 
@@ -1216,11 +1213,9 @@ test("the menu, Log in, adding the basics and the profile all work from the keyb
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");
   await expect(menuItem(page, "Log in")).toBeFocused();
+  await page.route("**/auth/v1/authorize**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Google</title>" }));
   await page.keyboard.press("Enter");
-  const modal = page.locator(".modal");
-  await expect(heading(modal, "Log in")).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(modal).toHaveCount(0);
+  await expect(page).toHaveTitle("Google");
 
   await page.goto("/#profile");
   await page.locator("button", { hasText: "No resume handy" }).focus();
@@ -1294,8 +1289,7 @@ test("logging in with a resume read but never confirmed opens it for review, and
   const back = await later.newPage();
   await back.goto("/");
   await back.locator("#cta").click();
-  await menuItem(back, "Log in").click();
-  await signInAs(back, user.email);
+  await signInAs(back, user.email, menuItem(back, "Log in"));
   for (let i = 0; i < 2; i++) {
     await expect(actions(back)).toContainText("Looks right?");
     await expect(back.locator(".tag button")).toHaveCount(read);
@@ -1458,17 +1452,29 @@ test("signing in on another tab saves the basics waiting in this one only when t
   }
 });
 
-test("when Google's sign-in can't be started the modal says so, and the button works again", async ({ page }) => {
-  await page.route(/supabase-js|supabase_supabase/, (route) => route.abort());
+test("Log in goes straight to Google once, and when it can't be started a message says so and Log in works again", async ({ page }) => {
+  let fail = () => {};
+  const held = new Promise<void>((resolve) => (fail = resolve));
+  let tries = 0;
+  await page.route(/supabase-js|supabase_supabase/, async (route) => {
+    tries++;
+    await held;
+    await route.abort();
+  });
   await page.route("**/auth/v1/authorize**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Google</title>" }));
   await page.goto("/");
   await page.locator("#cta").click();
   await menuItem(page, "Log in").click();
-  const google = googleButton(page);
-  await google.click();
-  await expect(page.locator(".modal .err")).toHaveText("We couldn’t sign you in. Refresh the page and try again.");
+  await page.locator("#cta").click();
+  await expect(menuItem(page, "Log in")).toBeDisabled();
+  await expect(menuItem(page, "Create profile")).toBeEnabled();
+  await menuItem(page, "Log in").click({ force: true });
+  await expect(page.locator(".modal")).toHaveCount(0);
+  expect(tries).toBe(1);
+  fail();
+  await expect(toastSaying(page, "We couldn’t sign you in. Refresh the page and try again.")).toBeVisible();
   await page.unroute(/supabase-js|supabase_supabase/);
-  await google.click();
+  await menuItem(page, "Log in").click();
   await expect(page).toHaveTitle("Google");
 });
 

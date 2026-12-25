@@ -175,9 +175,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   await expect(page.locator("h1", { hasText: "Your next role starts here" })).toBeVisible();
 
   await page.locator("#cta").click();
-  await menuItem(page, "Log in").click();
-  await expect(modal.locator("h2", { hasText: "Log in" })).toBeVisible();
-  await signInAs(page, email);
+  await signInAs(page, email, menuItem(page, "Log in"));
   await expect(toast(page, `Signed in as ${email}.`)).toBeVisible();
   // The headline settles on the shortlist once the profile is loaded.
   await expect(page.locator("h1", { hasText: "Your shortlist is ready" })).toBeVisible({ timeout: 8 * 60 * 1000 });
@@ -603,8 +601,7 @@ async function loggedInWithNoProfile(page: Page) {
   await page.locator("#b-role").fill("Electrician");
   await page.locator("#b-role").press("Enter");
   await page.locator("#cta").click();
-  await menuItem(page, "Log in").click();
-  await signInAs(page, user.email);
+  await signInAs(page, user.email, menuItem(page, "Log in"));
   await expect(finishBanner(page)).toBeVisible();
 }
 
@@ -690,8 +687,7 @@ test("logging in with a profile signs in and goes back to the page they were on"
   await confirmProfile((await sessionFor(user.email)).access_token);
   await page.goto("/");
   await page.locator("#cta").click();
-  await menuItem(page, "Log in").click();
-  await signInAs(page, user.email);
+  await signInAs(page, user.email, menuItem(page, "Log in"));
 
   await expect(toast(page, `Signed in as ${user.email}.`)).toBeVisible();
   await expect(page.locator("h1", { hasText: "Your shortlist is ready" })).toBeVisible();
