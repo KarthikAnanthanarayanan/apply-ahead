@@ -58,17 +58,37 @@ describe("placeJob reads a location's text", () => {
   }
 });
 
+const OVERSEAS = [
+  "San Francisco, CA | New York City, NY | Seattle, WA",
+  "Dayton, OH; Seattle, WA",
+  "Bellevue, WA, USA",
+  "Bellevue WA 98004",
+  "London - Victoria",
+  "US TX VICTORIA 4206 NORTH MAIN STREET",
+  "Victoria BC V8W 3M9",
+  "Brisbane, CA, United States",
+  "Melbourne, FL",
+  "Perth, Perthshire",
+  "Newcastle upon Tyne, Tyne and Wear",
+];
+
 describe("placeJob takes WA, SA and NT only with an Australian city in that state", () => {
   for (const [text, city, state] of [
     ["Perth, WA", "Perth", "Western Australia"],
     ["Atwell, WA 6164", "Atwell", "Western Australia"],
     ["Adelaide SA 5000", "Adelaide", "South Australia"],
     ["Darwin, NT", "Darwin", "Northern Territory"],
+    ["York, WA", "York", "Western Australia"],
+    ["York WA 6302", "York", "Western Australia"],
+    ["Bellevue WA 6056", "Bellevue", "Western Australia"],
+    ["WA - Broome - 5 Hunter Street", "Broome", "Western Australia"],
+    ["New York, NY; Seattle, WA; Perth, WA", "Perth", "Western Australia"],
+    ["New York, United States; Sydney, Australia", "Sydney", "New South Wales"],
   ] as const) {
     it(text, () => assert.deepEqual(place(text), { city, state, country: "Australia" }));
   }
 
-  for (const text of ["WA", "Remote, WA", "Seattle, WA", "Riyadh, SA", "Yellowknife, NT", "Auburn, WA 98002"]) {
+  for (const text of ["WA", "Remote, WA", "Seattle, WA", "Riyadh, SA", "Yellowknife, NT", "Auburn, WA 98002", ...OVERSEAS]) {
     it(`${text} isn't Australian`, () => assert.equal(isAustralian(text), false));
   }
 });

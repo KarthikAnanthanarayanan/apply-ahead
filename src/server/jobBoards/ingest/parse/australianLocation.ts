@@ -59,7 +59,10 @@ function countryCode(country: string): string | undefined {
 export function textPlace(text: string | null) {
   // "Sydney, New South Wales 2000"
   if (!text) return null;
-  const words = text.toLowerCase().split(/[^\p{L}']+/u); // ["sydney", "new", "south", "wales", ""]
+  const words = text
+    .toLowerCase()
+    .replace(OVERSEAS, " ")
+    .split(/[^\p{L}']+/u); // ["sydney", "new", "south", "wales", ""]
   let state: State | undefined; // { name: "New South Wales", adminCode: "02" }
   const sharedCodes: State[] = []; // [{ name: "Western Australia", adminCode: "08" }]
   const cities: City[] = []; // [{ name: "Sydney", adminCode: "02", population: 4627345 }]
@@ -88,6 +91,22 @@ export function textPlace(text: string | null) {
 const MAX_PLACE_WORDS = 4;
 const BIG_CITY_POPULATION = 200_000; // Sydney ... Hobart: Australian on their own
 const SHARED_CODES = new Set(["wa", "sa", "nt"]); // also Washington, Saudi Arabia, the Northwest Territories
+const OVERSEAS = new RegExp(
+  [
+    "new\\W+york",
+    "(seattle|bellevue|redmond|kirkland|renton|everett|tacoma|spokane|olympia|vancouver)\\W+wa\\b(?!\\W+(6\\d{3}\\b|aus))",
+    "(london|tx)\\W+victoria",
+    "victoria\\W+(tx|texas|bc|british columbia)",
+    "brisbane\\W+(ca|california)",
+    "melbourne\\W+(fl|florida)",
+    "newcastle\\W+(upon|under|uk|united kingdom|england)",
+    "perth\\W+(amboy|perthshire|scotland|uk|united kingdom)",
+    "sydney\\W+(ns|nova scotia)",
+  ]
+    .map((place) => `\\b${place}\\b`)
+    .join("|"),
+  "g",
+);
 
 // DATA THAT IS REQUIRED TO COMPARE AND GET THE ABOVE
 
