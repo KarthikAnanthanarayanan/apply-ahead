@@ -57,6 +57,14 @@ describe("matchesSearch", () => {
     expect(titles.filter((title) => matchesSearch(job({ title }), "intern"))).toEqual(["Intern", "Summer Interns", "Internship 2027"]);
     expect(matchesSearch(job({ title: "Internal Auditor" }), "internal")).toBe(true);
   });
+
+  it("finds a job by its city or state, as the server's search does", () => {
+    const sydney = job({ title: "Software Engineer", location: "Sydney NSW" });
+    for (const words of ["software engineer sydney", "engineer nsw", "engineer new south wales"])
+      expect(matchesSearch(sydney, words)).toBe(true);
+    expect(matchesSearch(sydney, "engineer vic")).toBe(false);
+    expect(matchesSearch(job({ location: "New South Wales" }), "nsw")).toBe(true);
+  });
 });
 
 describe("the filters themselves", () => {

@@ -117,7 +117,9 @@ export async function readPage(t: Tab, auth: string | null, words: string, listF
 
 // The search rule the server uses too: every word typed is in the title or the company.
 export function matchesSearch(job: Job, query: string): boolean {
-  const text = `${job.title} ${job.company ?? ""}`;
+  const place = job.location === "Remote (Australia)" ? "" : (job.location ?? "");
+  const state = (code: string) => STATE_NAMES[code.toUpperCase() as StateCode] as string | undefined;
+  const text = `${job.title} ${job.company ?? ""} ${place.replace(/\b[A-Z]{2,3}$/, (code) => state(code) ?? code)}`;
   const words = query
     .slice(0, 300)
     .toLowerCase()
@@ -128,7 +130,8 @@ export function matchesSearch(job: Job, query: string): boolean {
     .slice(0, 8)
     .every((word) =>
       new RegExp(
-        `(^|[^\\p{L}\\p{N}_])${word === "intern" ? "intern(s|[^\\p{L}\\p{N}_]|$)" : word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+        `(^|[^\\p{L}\\p{N}_])${word === "intern" ? "intern(s|[^\\p{L}\\p{N}_]|$)" : word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}` +
+          (state(word) ? `|(^|[^\\p{L}\\p{N}_])${state(word)}` : ""),
         "iu",
       ).test(text),
     );
