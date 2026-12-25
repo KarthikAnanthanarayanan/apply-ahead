@@ -35,6 +35,16 @@ describe("readJobFilters", () => {
     assert.deepEqual(filters.words, ["(^|\\W)react", "(^|\\W)100", "(^|\\W)off", "(^|\\W)c\\+\\+"]);
   });
 
+  it("reads intern as intern, interns and internship only, not internal", () => {
+    const [pattern] = readJobFilters({ q: ["Intern"] }).words!;
+    const found = ["Intern", "Summer Interns", "Internship 2027", "Internal Auditor", "International Tax", "Internist"];
+    assert.deepEqual(
+      found.filter((title) => new RegExp(pattern!, "i").test(title)),
+      ["Intern", "Summer Interns", "Internship 2027"],
+    );
+    assert.deepEqual(readJobFilters({ q: ["internal"] }).words, ["(^|\\W)internal"]);
+  });
+
   it("cuts the keywords to 300 characters", () => {
     const filters = readJobFilters({ q: ["x".repeat(301)] });
     assert.deepEqual(filters.words, [`(^|\\W)${"x".repeat(300)}`]);

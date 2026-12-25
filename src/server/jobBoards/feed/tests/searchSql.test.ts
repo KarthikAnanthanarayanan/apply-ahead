@@ -7,6 +7,7 @@ import { useDatabaseForTests } from "../../../../database/client.js";
 import { type JobFilters, countFeed, loadFeedRows } from "../../../../database/queries/jobBoards/feed/feed.js";
 import { loadAppliedRows } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { countMatchViews, loadYoursRows } from "../../../../database/queries/jobBoards/feed/matches.js";
+import { readJobFilters } from "../shared.js";
 
 const { DATABASE_URL } = process.env;
 
@@ -170,5 +171,13 @@ describe("job search SQL functions", { skip: !DATABASE_URL && "DATABASE_URL isn'
     assert.deepEqual(await countMatchViews(user, { words: words }), { yours: 3, more: 5, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)react"], states: ["Victoria"] }), { yours: 2, applied: 0 });
     assert.deepEqual(await viewCounts({ words: ["(^|\\W)welder"] }), { yours: 1, applied: 0 });
+  });
+
+  it("finds interns and internships for intern, not internal", async () => {
+    await client.query("update jobs set title = 'Internal Welder' where id = $1", [jobs.loose]);
+    await client.query("update jobs set title = 'Welder Intern' where id = $1", [jobs.grad]);
+    await client.query("update jobs set title = 'Welding Internship' where id = $1", [jobs.welder]);
+    const intern = readJobFilters({ q: ["intern"] }).words!;
+    assert.deepEqual(await feed({ words: [...intern, `(^|\\W)${tag}`] }), [jobs.welder, jobs.grad]);
   });
 });

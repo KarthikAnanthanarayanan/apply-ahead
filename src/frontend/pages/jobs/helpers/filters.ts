@@ -126,7 +126,12 @@ export function matchesSearch(job: Job, query: string): boolean {
     .filter(Boolean);
   return [...new Set(words)]
     .slice(0, 8)
-    .every((word) => new RegExp(`(^|[^\\p{L}\\p{N}_])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "iu").test(text));
+    .every((word) =>
+      new RegExp(
+        `(^|[^\\p{L}\\p{N}_])${word === "intern" ? "intern(s|[^\\p{L}\\p{N}_]|$)" : word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
+        "iu",
+      ).test(text),
+    );
 }
 
 // One page after another, without a job that's in both.

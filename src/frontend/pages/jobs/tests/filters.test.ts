@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Job } from "../../../api/jobs";
-import { filterCount, passesFilters, type Filters } from "../helpers/filters";
+import { filterCount, matchesSearch, passesFilters, type Filters } from "../helpers/filters";
 import { readClicks, saveClicks } from "../../auth/helpers/storage";
 
 const job = (patch: Partial<Job>) =>
@@ -48,6 +48,14 @@ describe("passesFilters", () => {
     expect(passesFilters(job({ location: "Melbourne VIC", workMode: "on_site", employmentType: "internship" }), filters)).toBe(false);
     expect(passesFilters(job({ location: "Melbourne VIC", workMode: "hybrid", employmentType: "full_time" }), filters)).toBe(false);
     expect(passesFilters(job({ location: "Melbourne VIC", workMode: "hybrid", employmentType: null }), filters)).toBe(false);
+  });
+});
+
+describe("matchesSearch", () => {
+  it("reads intern as intern, interns and internship only, not internal", () => {
+    const titles = ["Intern", "Summer Interns", "Internship 2027", "Internal Auditor", "International Tax"];
+    expect(titles.filter((title) => matchesSearch(job({ title }), "intern"))).toEqual(["Intern", "Summer Interns", "Internship 2027"]);
+    expect(matchesSearch(job({ title: "Internal Auditor" }), "internal")).toBe(true);
   });
 });
 
