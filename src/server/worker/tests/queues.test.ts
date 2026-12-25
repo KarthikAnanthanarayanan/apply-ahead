@@ -477,7 +477,7 @@ describe("sendDigests", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't
         `update jobs set posted_at = now() - interval '${set}' where title = $2 and id in (select job_id from job_matches where user_id = $1)`,
         [user.id, title],
       );
-    await update("6 days 12 hours", "Since");
+    await update("6 days", "Since");
     await update("7 days 1 hour", "Before");
     await client.query("update job_matches set match_score = 79 where user_id = $1", [user.id]);
     await sendDigests();

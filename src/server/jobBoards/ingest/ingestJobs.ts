@@ -3,7 +3,7 @@ import { recordFetchFailure, resetFetchFailures, setEmptiedAt } from "../../../d
 import { deleteCompanyJobsById, loadStoredJobs, type StoredJobs, upsertJobRows } from "../../../database/queries/jobBoards/ingest/jobs.js";
 import { DESCRIPTION_FETCHERS, type DescriptionBoard, fetchJobs, hasSeparateDescriptions } from "../clients/index.js";
 import type { FetchedJob, JobBoard } from "../clients/common/types.js";
-import type { EmploymentType, WorkMode } from "./parse/workModeJobTypeAndDate.js";
+import { type EmploymentType, sydneyDay, type WorkMode } from "./parse/workModeJobTypeAndDate.js";
 import type { Level } from "../../matching/profile/helpers/profileSchemas.js";
 import { webUrlOrNull } from "../clients/common/http.js";
 import { paceKey, waitForBoardSlot } from "../clients/common/concurrency.js";
@@ -174,9 +174,7 @@ export function australianJobRows(companyId: string, jobs: FetchedJob[], now: nu
       work_mode: job.metadata.workMode,
       employment_type: job.metadata.employmentType,
       // The board's posting date, else the one stored on an earlier night (Workday's "30+ Days Ago" is no longer exact),
-      posted_at: new Date(
-        new Date(job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? now).setUTCHours(0, 0, 0, 0),
-      ).toISOString(),
+      posted_at: new Date(sydneyDay(job.metadata.postedAt ?? storedJob?.postedAt ?? job.updatedAt ?? now)).toISOString(),
       pay: job.pay,
     });
   }

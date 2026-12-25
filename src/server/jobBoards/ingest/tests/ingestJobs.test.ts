@@ -44,8 +44,19 @@ describe("australianJobRows", () => {
     const rows = australianJobRows("company", [job({ metadata }), job({ boardJobId: "2" })], NOW + 61_000_000);
     assert.deepEqual(
       rows.map((row) => row.posted_at),
-      ["2027-11-28T00:00:00.000Z", "2027-11-29T00:00:00.000Z"],
+      ["2027-11-28T00:00:00.000Z", "2027-11-30T00:00:00.000Z"],
     );
+  });
+
+  it("uses the Sydney day, in and out of daylight saving, and keeps a day already saved", () => {
+    const dayOf = (postedAt: string) =>
+      australianJobRows("company", [job({ metadata: { workMode: null, employmentType: null, postedAt } })], NOW)[0]!.posted_at.slice(0, 10);
+    assert.equal(dayOf("2027-01-14T12:59:00Z"), "2027-01-14");
+    assert.equal(dayOf("2027-01-14T13:00:00Z"), "2027-01-15");
+    assert.equal(dayOf("2027-07-14T13:59:00Z"), "2027-07-14");
+    assert.equal(dayOf("2027-07-14T14:00:00Z"), "2027-07-15");
+    assert.equal(dayOf("2027-01-15T00:00:00Z"), "2027-01-15");
+    assert.equal(dayOf("2027-07-15T00:00:00Z"), "2027-07-15");
   });
 
   it("drops a job outside Australia or with no link to apply through", () => {

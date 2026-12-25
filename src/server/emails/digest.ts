@@ -5,6 +5,7 @@ import { type DigestUser, areMatchesStale, loadDigestUsers } from "../../databas
 import { settings } from "../../env/server.js";
 import { request } from "../jobBoards/clients/common/http.js";
 import { type Match, toMatch } from "../jobBoards/feed/shared.js";
+import { sydneyDay } from "../jobBoards/ingest/parse/workModeJobTypeAndDate.js";
 import { scoreMatches } from "../matching/matching/scoreMatches.js";
 
 const APP_URL = "https://applyahead.com.au";
@@ -79,7 +80,7 @@ function joinDetails(details: (string | null)[]): string {
 
 function postedAgo(postedAt: string | null): string | null {
   if (postedAt === null) return null;
-  const days = Math.max(0, Math.floor((Date.now() - Date.parse(postedAt)) / (24 * 60 * 60 * 1000)));
+  const days = Math.max(0, (sydneyDay(Date.now()) - sydneyDay(postedAt)) / (24 * 60 * 60 * 1000));
   return days === 0 ? "Posted today" : days === 1 ? "Posted 1 day ago" : `Posted ${days} days ago`;
 }
 

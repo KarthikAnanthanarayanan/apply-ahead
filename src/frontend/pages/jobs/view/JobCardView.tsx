@@ -4,6 +4,9 @@ import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
 import { ScoreRing } from "../components/ScoreRing";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS, webLink } from "../helpers/filters";
 
+const SYDNEY_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "Australia/Sydney" });
+const sydneyDay = (at: string | number) => Date.parse(SYDNEY_DATE.format(new Date(at)));
+
 export function JobCardView(props: {
   job: Job;
   appliedOn: string | null;
@@ -26,7 +29,7 @@ export function JobCardView(props: {
   const applied = props.appliedOn !== null;
   const type = job.employmentType && EMPLOYMENT_TYPE_LABELS[job.employmentType];
   const mode = job.workMode && WORK_MODE_LABELS[job.workMode];
-  const days = Math.floor((Date.now() - Date.parse(job.postedAt)) / (24 * 60 * 60 * 1000));
+  const days = (sydneyDay(Date.now()) - sydneyDay(job.postedAt)) / (24 * 60 * 60 * 1000);
 
   // apply components because its used 2wice instead of once (in tailor apply and apply)
   const applyLink = applyUrl && (

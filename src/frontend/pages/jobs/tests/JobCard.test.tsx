@@ -47,6 +47,10 @@ function renderCard(
 }
 
 describe("JobCard's facts", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("shows the pay, type and mode, and the places", () => {
     const { container } = renderCard(false);
     expect(container.querySelector(".pay-t")!.textContent).toBe("$78k–$85k");
@@ -59,6 +63,7 @@ describe("JobCard's facts", () => {
   });
 
   it("says when it was posted: whole days up to 20, then weeks, then 2+ months", () => {
+    vi.setSystemTime("2026-12-25T01:00:00Z");
     expect(posted(ago(0))).toBe("Today");
     expect(posted(ago(1))).toBe("1 day ago");
     expect(posted(ago(20))).toBe("20 days ago");
@@ -68,7 +73,23 @@ describe("JobCard's facts", () => {
     expect(posted(new Date(Date.now() + 5 * 60_000).toISOString())).toBe("Today"); // a moment ahead of the clock
   });
 
+  it("counts days by the Sydney calendar, also when daylight saving starts or ends", () => {
+    for (const [now, postedAt, label] of [
+      ["2026-12-24T16:30:00Z", "2026-12-25T00:00:00Z", "Today"],
+      ["2026-12-25T12:59:00Z", "2026-12-25T00:00:00Z", "Today"],
+      ["2026-12-25T13:00:00Z", "2026-12-25T00:00:00Z", "1 day ago"],
+      ["2026-10-04T13:00:00Z", "2026-10-03T00:00:00Z", "2 days ago"],
+      ["2027-04-04T13:59:00Z", "2027-04-04T00:00:00Z", "Today"],
+      ["2027-04-04T14:00:00Z", "2027-04-04T00:00:00Z", "1 day ago"],
+    ] as const) {
+      vi.setSystemTime(now);
+      expect(posted(postedAt)).toBe(label);
+      cleanup();
+    }
+  });
+
   it("colours the posted chip green for three days, then sand", () => {
+    vi.setSystemTime("2026-12-25T01:00:00Z");
     expect(postedColour(ago(3))).toBe("green");
     expect(postedColour(ago(4))).toBe("slate");
   });

@@ -126,6 +126,12 @@ export function postedDaysAgo(postedOn: string | null | undefined): string | nul
   return day === null ? null : new Date(day).toISOString();
 }
 
+const SYDNEY_DATE = new Intl.DateTimeFormat("sv-SE", { timeZone: "Australia/Sydney" });
+
+export function sydneyDay(at: string | number): number {
+  return Date.parse(SYDNEY_DATE.format(new Date(at)));
+}
+
 // English dates as written, day first ("03/04/2027" is 3 April), without "yesterday" or "3 days ago".
 const DAY_FIRST_DATES = new chrono.Chrono(chrono.en.configuration.createConfiguration(true, true));
 
