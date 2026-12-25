@@ -112,7 +112,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     }
   }
 
-  // Cleanup jobs that have closed using tonight as the source of truth
+  // Cleanup jobs that have closed using tonight as the source of truth (liveIds is an allowlist for deleting, NOT saving)
   const liveIds = new Set([...rows.map((row) => row.board_job_id), ...(fetched.unplacedIds ?? [])]);
   let deleteError: string | null = null;
   try {

@@ -91,6 +91,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     postings = page.postings;
   }
 
+  // jobs that are put into a seperate list if we couldn't work out their countries AND australianFilter was off meaning if could be aus
   const unplacedIds = australiaFilter ? [] : jobs.filter((job) => job.country === null).map((job) => job.boardJobId);
   return { ok: true, jobs, unplacedIds, partial: readCount < limit || (placesOnly && first.total >= MAX_POSTINGS) };
 }
