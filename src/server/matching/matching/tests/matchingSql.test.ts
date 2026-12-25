@@ -22,7 +22,7 @@ const USER_PROFILE = 10;
 const OTHER_PROFILE = 11;
 
 // A unit vector with these components, the rest of its length on the last axis, which no role or profile has.
-function vec(parts: Record<number, number>, dimensions = 768): string {
+function vec(parts: Record<number, number>, dimensions = 128): string {
   const values = new Array<number>(dimensions).fill(0);
   let sum = 0;
   for (const [axis, value] of Object.entries(parts)) {
@@ -177,11 +177,11 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   before(async () => {
     await client.connect();
     await q("begin");
-    await q(`create temporary table jobs (id uuid primary key, apply_url text, summary_embedding halfvec(128), content_embedding vector(768),
+    await q(`create temporary table jobs (id uuid primary key, apply_url text, summary_embedding halfvec(128), content_embedding halfvec(128),
              level text, clean_title text, employment_type text) on commit drop`);
     await q("create temporary table title_embeddings (title text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");
-    await q("create temporary table profiles (id uuid primary key, profile_embedding vector(768)) on commit drop");
+    await q("create temporary table profiles (id uuid primary key, profile_embedding halfvec(128)) on commit drop");
     await q(`create temporary table job_matches (user_id uuid, job_id uuid, match_score smallint,
              applied_at timestamptz, best_pos smallint, seen_count smallint not null default 0, feedback_at timestamptz, primary key (user_id, job_id)) on commit drop`);
   });
@@ -212,7 +212,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     for (const [name, [match, z]] of Object.entries(expect)) {
       const j = jobs.get(name)!;
       close(j.roleMatch, match!, `${name} roleMatch`, 1e-3);
-      close(j.resumeFitVsYourAverage, z!, `${name} resumeFitVsYourAverage`);
+      close(j.resumeFitVsYourAverage, z!, `${name} resumeFitVsYourAverage`, 1e-2);
     }
   });
 
@@ -425,6 +425,6 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     await job("unsummarised", null, { [USER_PROFILE]: 0.99 });
     const jobs = await features(["nurse"]);
     assert.ok(!jobs.has("unsummarised"));
-    close(jobs.get("b")!.resumeFitVsYourAverage, 0.2 / Math.sqrt(0.08 / 3), "b's z-score over a, b and c's ads alone");
+    close(jobs.get("b")!.resumeFitVsYourAverage, 0.2 / Math.sqrt(0.08 / 3), "b's z-score over a, b and c's ads alone", 1e-2);
   });
 });

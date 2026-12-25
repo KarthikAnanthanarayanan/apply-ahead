@@ -14,7 +14,7 @@ export async function embedJobContents(): Promise<void> {
     const vectors = await embedByBatch(rows.map((row) => `title: ${row.title} | text: ${row.ad}`));
 
     await saveJobContentEmbeddings(
-      rows.flatMap((row, i) => (vectors[i] ? { content_key: row.content_key, embedding: JSON.stringify(vectors[i]) } : [])),
+      rows.flatMap((row, i) => (vectors[i] ? { content_key: row.content_key, embedding: JSON.stringify(vectors[i].slice(0, 128)) } : [])),
     );
   }
 }

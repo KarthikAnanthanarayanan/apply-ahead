@@ -17,7 +17,7 @@ const PROJECT_CHARS = 150; // MAX for each project description
 // { level: "entry", education: [...], skills: ["TypeScript", "Go", ...], experience: [...], projects: [...] } -> [-0.0145, 0.0732, 0.0218, ...],
 export async function embedProfile(userId: string, profile: ConfirmedProfile): Promise<void> {
   const [vector] = await embedContent([`task: search result | query: ${profileText(profile)}`]); // take first vector which is the only one
-  await saveProfileEmbedding(userId, JSON.stringify(vector));
+  await saveProfileEmbedding(userId, JSON.stringify(vector!.slice(0, 128)));
 }
 
 // Converts the profile to a nice data structure for gemini

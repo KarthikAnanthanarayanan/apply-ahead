@@ -5,7 +5,7 @@ import { withBatchEmbedLimit } from "../jobs/batchEmbedLimiter.js";
 import { withEmbedContentLimit } from "../profiles/embedContentLimiter.js";
 import { settings } from "../../../../../env/server.js";
 
-const EMBEDDING_DIMENSIONS = 768; // the vector(768) columns; gemini-embedding-2 returns these unit length
+const EMBEDDING_DIMENSIONS = 768; // gemini-embedding-2 returns these unit length
 
 const BATCH_POLL_MS = 30_000;
 const BATCH_DONE = new Set<string>([

@@ -23,7 +23,7 @@ describe("scoreMatches", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     // A profile embedding, so a full run counts the ads it's compared with.
     await client.query(
       "insert into profiles (id, level, wanted_roles, role_summaries, profile_embedding, profile_hash) values ($1, 'entry', '{}', '{}', $2, 'h')",
-      [user, `[1${",0".repeat(767)}]`],
+      [user, `[1${",0".repeat(127)}]`],
     );
   });
 

@@ -112,7 +112,7 @@ export async function loadUnembeddedJobContents(
 export async function saveJobContentEmbeddings(rows: { content_key: string; embedding: string }[]): Promise<void> {
   await databasePool().query(
     `update jobs j
-     set content_embedding = e.embedding::extensions.vector
+     set content_embedding = e.embedding::extensions.halfvec
      from unnest($1::text[], $2::text[]) as e (content_key, embedding)
      where j.content_key = e.content_key
        and j.content_embedding is null`,
