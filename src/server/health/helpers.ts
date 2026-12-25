@@ -1,7 +1,7 @@
 import { statfs } from "node:fs/promises";
 import { freemem, totalmem } from "node:os";
 import { databasePool } from "../../database/client.js";
-import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../worker/queues.js";
+import { HEALTH_EMAIL, SEND_DIGESTS, SYNC_JOBS_QUEUES } from "../worker/queues.js";
 
 type Stat = { label: string; value: string; red: boolean };
 export type HealthEmail = {
@@ -44,6 +44,16 @@ async function scoring() {
   );
   const count = result.rows[0];
   return { value: `${count.unscored} of ${count.users}`, red: count.unscored > 0 };
+}
+
+async function digestRuns() {
+  const result = await databasePool().query(
+    `select count(*) filter (where state = 'failed')::int as digests_failed, count(*)::int as digests
+     from pgboss.job where name = $1 and state in ('completed', 'failed') and created_on > now() - interval '25 hours'`,
+    [SEND_DIGESTS],
+  );
+  const count = result.rows[0];
+  return { value: `${count.digests_failed} of ${count.digests}`, red: count.digests_failed > 0 };
 }
 
 // storage / total storage for db capacity
@@ -153,7 +163,12 @@ async function read(label: string, getStat: () => Promise<{ value: string; red: 
 // }
 export async function readStats(): Promise<HealthEmail> {
   return {
-    Failed: [await read("Job boards", jobBoards), await read("Resumes", resumes), await read("Scoring", scoring)],
+    Failed: [
+      await read("Job boards", jobBoards),
+      await read("Resumes", resumes),
+      await read("Scoring", scoring),
+      await read("Digest runs", digestRuns),
+    ],
     Used: [await read("Database", database), await read("Memory", memory), await read("Disk", disk)],
     Site: [
       await read("New users", newUsers),

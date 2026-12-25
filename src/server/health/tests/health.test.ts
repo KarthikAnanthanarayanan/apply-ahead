@@ -4,13 +4,13 @@ import pg from "pg";
 import { PgBoss } from "pg-boss";
 import { type Database, useDatabaseForTests } from "../../../database/client.js";
 import { settings } from "../../../env/server.js";
-import { HEALTH_EMAIL, SYNC_JOBS_QUEUES } from "../../worker/queues.js";
+import { HEALTH_EMAIL, SEND_DIGESTS, SYNC_JOBS_QUEUES } from "../../worker/queues.js";
 import { healthEmail, sendHealthEmail } from "../health.js";
 import { type HealthEmail, readStats } from "../helpers.js";
 
 const stat = (label: string, value: string, red = false) => ({ label, value, red });
 const allGood: HealthEmail = {
-  Failed: [stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190")],
+  Failed: [stat("Job boards", "0 of 13"), stat("Resumes", "0 of 48"), stat("Scoring", "0 of 190"), stat("Digest runs", "0 of 1")],
   Used: [stat("Database", "59%"), stat("Memory", "58%"), stat("Disk", "31%")],
   Site: [
     stat("New users", "46"),
@@ -39,10 +39,10 @@ describe("healthEmail", () => {
   it("everything red: ❌, every cell red, the preview names each stat", () => {
     const { subject, html } = healthEmail(allRed);
     assert.equal(subject, "❌");
-    assert.equal(html.match(/#c02418/g)!.length, 24);
+    assert.equal(html.match(/#c02418/g)!.length, 26);
     assert.ok(
       html.includes(
-        ">Job boards, resumes, scoring, database, memory, disk, new users, applies, tailored, live jobs, jobs since yesterday, hours since full sync</div>",
+        ">Job boards, resumes, scoring, digest runs, database, memory, disk, new users, applies, tailored, live jobs, jobs since yesterday, hours since full sync</div>",
       ),
     );
   });
@@ -68,6 +68,8 @@ describe("each limit, just under and just over", () => {
       finished: 10,
       unscored: 0,
       users: 9,
+      digests_failed: 0,
+      digests: 1,
       mb: 800,
       live: 13_500,
       before: 15_000,
@@ -80,12 +82,23 @@ describe("each limit, just under and just over", () => {
       finished: 10,
       unscored: 1,
       users: 9,
+      digests_failed: 1,
+      digests: 1,
       mb: 801,
       live: 13_499,
       before: 15_000,
       hours: 27,
     };
-    const labels = ["Job boards", "Resumes", "Scoring", "Database", "Live jobs", "Jobs since yesterday", "Hours since full sync"];
+    const labels = [
+      "Job boards",
+      "Resumes",
+      "Scoring",
+      "Digest runs",
+      "Database",
+      "Live jobs",
+      "Jobs since yesterday",
+      "Hours since full sync",
+    ];
     for (const [row, red] of [
       [under, false],
       [over, true],
@@ -158,7 +171,7 @@ describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't s
   before(() => client.connect());
   beforeEach(async () => {
     await client.query("begin");
-    await client.query("delete from pgboss.job where name = any($1)", [[HEALTH_EMAIL, ...Object.values(SYNC_JOBS_QUEUES)]]);
+    await client.query("delete from pgboss.job where name = any($1)", [[HEALTH_EMAIL, SEND_DIGESTS, ...Object.values(SYNC_JOBS_QUEUES)]]);
     await client.query("create temp table jobs on commit drop as select n as id from generate_series(1, 900) n");
     useDatabaseForTests(client);
   });
@@ -187,6 +200,18 @@ describe("readStats", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't s
     assert.deepEqual(await read(label), stat(label, "27", true));
     await completed(SYNC_JOBS_QUEUES.ashby, 4.5);
     assert.deepEqual(await read(label), stat(label, "4"));
+  });
+
+  it("counts the digest runs that failed since yesterday's, leaving out one still running", async () => {
+    const label = "Digest runs";
+    await completed(SEND_DIGESTS, 26, null);
+    assert.deepEqual(await read(label), stat(label, "0 of 0"));
+    await completed(SEND_DIGESTS, 24, null);
+    assert.deepEqual(await read(label), stat(label, "0 of 1"));
+    await client.query("update pgboss.job set state = 'failed' where name = $1", [SEND_DIGESTS]);
+    assert.deepEqual(await read(label), stat(label, "1 of 1", true));
+    await client.query("update pgboss.job set state = 'active' where name = $1", [SEND_DIGESTS]);
+    assert.deepEqual(await read(label), stat(label, "0 of 0"));
   });
 
   it("counts the jobs tailored in the last 24 hours", async () => {
