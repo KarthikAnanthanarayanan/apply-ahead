@@ -1185,6 +1185,14 @@ test("the tabs fit on common phones with a count on each", async ({ page }) => {
 test("the footer opens the privacy policy, its contents links go to their section, and Back to jobs returns", async ({ page }) => {
   await page.goto("/");
   await expect(card(page)).toBeVisible();
+  await expect(page.locator(".footer p")).toHaveText(`© ${new Date().getFullYear()} ApplyAhead`);
+  const size = page.viewportSize()!;
+  for (const width of [465, 500]) {
+    await page.setViewportSize({ width, height: 800 });
+    const profile = (await page.locator("#cta").boundingBox())!;
+    expect(profile.x + profile.width, `at ${width}px`).toBeLessThanOrEqual(width - 8);
+  }
+  await page.setViewportSize(size);
   await page.locator(".flink", { hasText: "Privacy Policy" }).click();
   await expect(heading(page, "Privacy Policy")).toBeVisible();
   const contents = page.locator(".doc-toc .toc-link");

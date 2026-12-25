@@ -1431,7 +1431,7 @@ function App() {
             Privacy Policy
           </a>
         </nav>
-        <p>© 2027 ApplyAhead</p>
+        <p>© {new Date().getFullYear()} ApplyAhead</p>
       </footer>
       {/* ── profile save bar ──────────────────────────────────────────────────────────────────────────────────── */}
       {(reviewBar || saveBar) && (
