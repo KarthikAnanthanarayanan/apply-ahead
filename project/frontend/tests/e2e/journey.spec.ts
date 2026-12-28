@@ -232,6 +232,7 @@ test("the search runs on Enter, not as the visitor types, and emptying the box s
   await search.fill("zzqqxxnothing");
   await search.press("Enter");
   await expect(heading(page, "Nothing matches that search")).toBeVisible();
+  await expect(page.locator(".notice")).toContainText("The other tabs may have results.");
   await page.locator(".notice button", { hasText: "Clear search" }).click();
   await expect(search).toHaveValue("");
   await expect.poll(() => tabCount(page, "more")).toBe(all);

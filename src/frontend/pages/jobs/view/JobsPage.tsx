@@ -239,6 +239,7 @@ export function JobsPage(props: JobsPageProps) {
             ) : search.words ? (
               <div className="notice">
                 <h3>Nothing matches that search</h3>
+                <p>The other tabs may have results.</p>
                 <button type="button" className="ghost" onClick={search.clear}>
                   Clear search
                 </button>
