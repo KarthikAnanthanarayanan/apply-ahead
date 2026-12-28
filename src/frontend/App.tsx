@@ -1105,7 +1105,8 @@ function App() {
 
       // put back what u typed in that form
       const putBack = () => {
-        if (basics) setDraftState(basics);
+        if (!basics) return;
+        setDraftState(basics);
         setRestores((n) => n + 1);
       };
 
