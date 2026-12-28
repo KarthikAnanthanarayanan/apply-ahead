@@ -30,7 +30,7 @@ describe("request", () => {
       return new Response("", { status: 429, headers: { "cf-mitigated": "challenge" } });
     }) as typeof fetch;
     const res = await request("https://board.example/jobs");
-    assert.equal(res.ok ? null : res.status, 429);
+    assert.deepEqual(res, { ok: false, reason: "HTTP 429 (Cloudflare challenge)", status: 429 });
     assert.equal(calls, 1);
   });
 
