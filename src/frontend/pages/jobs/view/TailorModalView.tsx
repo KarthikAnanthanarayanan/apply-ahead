@@ -27,7 +27,11 @@ export function TailorModalView(props: {
     </>
   );
   return (
-    <div className="modal" data-kind="tailor" onClick={(event) => event.target === event.currentTarget && props.onClose()}>
+    <div
+      className="modal"
+      data-kind="tailor"
+      onClick={(event) => event.target === event.currentTarget && event.detail < 2 && props.onClose()}
+    >
       <div ref={props.box} className="modal-box" tabIndex={-1}>
         <div id="modal-body">
           <button type="button" className="ibtn tl-x" onClick={props.onClose}>

@@ -230,6 +230,15 @@ describe("JobCard's Tailor", () => {
     expect(document.querySelector(".modal-box")).toBeNull();
   });
 
+  it("isn't closed by the second click of a double click on Tailor, only by a later one outside", () => {
+    renderCard(false);
+    fireEvent.click(tailorButton()!);
+    fireEvent.click(document.querySelector(".modal")!, { detail: 2 });
+    expect(document.querySelector(".modal")).toBeTruthy();
+    fireEvent.click(document.querySelector(".modal")!, { detail: 1 });
+    expect(document.querySelector(".modal")).toBeNull();
+  });
+
   it("closes on Escape, giving focus back to Tailor", async () => {
     renderCard(false, MATCH, null, session);
     const tailor = tailorButton()!;
