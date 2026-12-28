@@ -1493,6 +1493,7 @@ test("signing out on another tab stops a resume being read, and leaves nothing f
   await chooseFile(page).setInputFiles(file);
   await expect(page.locator(".modal h2", { hasText: "Reading your resume" })).toBeVisible();
   const other = await page.context().newPage();
+  await other.route(/\/api\/resume$/, (route) => route.fulfill(failing(404, "No resume")));
   await other.goto("/");
   await other.locator("#avatar").click();
   await menuItem(other, "Sign out").click();
