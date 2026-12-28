@@ -274,7 +274,7 @@ function App() {
   }, [menuOpen]);
 
   // if signedIn changes menaing the session meaning the user who signed in changes, then close the dropdown
-  useEffect(() => setMenuOpen(false), [signedIn]);
+  useEffect(() => setMenuOpen(false), [signedIn, view]);
 
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
   // 4 · hero art (art section on top of every page)

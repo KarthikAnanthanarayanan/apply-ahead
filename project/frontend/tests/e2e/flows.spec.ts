@@ -214,7 +214,10 @@ test("going to another page and Back shows the jobs where they were left", async
   await page.evaluate(() => document.querySelector<HTMLElement>("#nav-how")!.click());
   await expect(heading(page, "Shortlisted for you")).toBeVisible();
   expect(await scrollY(page)).toBe(0);
+  await page.locator("#cta").click();
+  await expect(page.locator("#pmenu")).toBeVisible();
   await page.goBack();
+  await expect(page.locator("#pmenu")).toHaveCount(0);
   await expect(cards(page)).toHaveCount(loaded);
   await expect.poll(() => scrollY(page)).toBe(was);
 });
