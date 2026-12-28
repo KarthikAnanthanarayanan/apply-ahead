@@ -36,11 +36,8 @@ export async function request(
   // An unread body holds its connection until this
   if (!res.ok) {
     await res.body?.cancel();
-    const reason = challenged
-      ? "HTTP 429 (Cloudflare challenge)"
-      : res.status === 404
-        ? "board not found (404)"
-        : `HTTP ${res.status} ${res.statusText}`;
+    const reason =
+      res.status === 404 ? "board not found (404)" : `HTTP ${res.status} ${challenged ? "(Cloudflare challenge)" : res.statusText}`;
     return { ok: false, reason, status: challenged ? 429 : res.status };
   }
 
