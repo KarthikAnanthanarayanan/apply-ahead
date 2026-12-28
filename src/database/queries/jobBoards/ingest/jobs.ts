@@ -84,7 +84,7 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
 export async function hideUnsyncedJobs(days: number): Promise<void> {
   await databasePool().query(
     `update jobs set apply_url = ''
-     where apply_url is distinct from '' and company_id in (select id from companies where synced_at < now() - make_interval(days => $1))`,
+     where apply_url is distinct from '' and company_id in (select id from companies where job_board <> 'prosple' and synced_at < now() - make_interval(days => $1))`,
     [days],
   );
 }

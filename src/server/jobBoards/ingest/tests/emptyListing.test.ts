@@ -183,6 +183,12 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await openCount(), 20);
   });
 
+  it("never hides Prosple's jobs, whose list stops short of the total it gives every night", async () => {
+    await client.query("update companies set job_board = 'prosple', synced_at = now() - interval '3651 days' where id = $1", [company.id]);
+    await hideUnsyncedJobs(3650);
+    assert.equal(await openCount(), 20);
+  });
+
   it("keeps a Workday job in a small town while the site still lists it, and deletes it once it's gone", async () => {
     await client.query("delete from jobs where company_id = $1", [company.id]);
     company.job_board = "workday";
