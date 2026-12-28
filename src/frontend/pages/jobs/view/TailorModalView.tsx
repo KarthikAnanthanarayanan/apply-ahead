@@ -34,7 +34,7 @@ export function TailorModalView(props: {
     >
       <div ref={props.box} className="modal-box" tabIndex={-1}>
         <div id="modal-body">
-          <button type="button" className="ibtn tl-x" onClick={props.onClose}>
+          <button type="button" className="ibtn tl-x" aria-label="Close" onClick={props.onClose}>
             <CrossIcon />
           </button>
           <div className="tl-hero">

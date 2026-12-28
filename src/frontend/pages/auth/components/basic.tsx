@@ -48,6 +48,7 @@ export function ChipsField(props: {
             {chip}
             <button
               type="button"
+              aria-label={`Remove ${chip}`}
               onClick={() => {
                 flushSync(() => props.setDraft({ [props.field]: chips.filter((c) => c !== chip) }));
                 const buttons = root.current?.querySelectorAll<HTMLElement>(".tag button");

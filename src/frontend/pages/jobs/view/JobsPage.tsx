@@ -373,6 +373,7 @@ function SearchBox({
           ref={box.button}
           type="button"
           className="ibtn fbtn"
+          aria-label="Filters"
           data-on={n > 0}
           data-expanded={open}
           onClick={() => setPanelOpen(!open, timer, setFilterPanel)}
@@ -383,6 +384,7 @@ function SearchBox({
         <button
           type="button"
           className="ask"
+          aria-label="Search"
           onClick={() => {
             search.runNow();
             input.current?.focus();

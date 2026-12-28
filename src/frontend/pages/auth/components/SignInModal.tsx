@@ -15,7 +15,7 @@ export function SignInModal(props: SignInProps) {
     <>
       <div className="signin-head">
         <h2>{props.fromLogin ? "Log in" : "Sign in to save your profile"}</h2>
-        <button type="button" className="ibtn" onClick={props.onClose}>
+        <button type="button" className="ibtn" aria-label="Close" onClick={props.onClose}>
           <CrossIcon />
         </button>
       </div>

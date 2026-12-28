@@ -1287,7 +1287,7 @@ function App() {
       {/* ── header ────────────────────────────────────────────────────────────────────────────────────────────── */}
       <header className="hdr">
         <div className="top">
-          <a {...linkTo("jobs")} className="brand" id="home">
+          <a {...linkTo("jobs")} className="brand" id="home" aria-label="ApplyAhead">
             <LogoIcon />
             <span className="brand-name">ApplyAhead</span>
           </a>
