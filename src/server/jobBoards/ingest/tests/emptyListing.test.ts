@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { settings } from "../../../../env/server.js";
 import pg from "pg";
-import { hideUnsyncedJobs } from "../../../../database/queries/jobBoards/ingest/jobs.js";
+import { deleteUnsyncedJobs } from "../../../../database/queries/jobBoards/ingest/jobs.js";
 import { ingestCompany, type Company } from "../ingestJobs.js";
 
 const { DATABASE_URL } = process.env;
@@ -162,24 +162,32 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     total = 0;
   });
 
-  it("hides the jobs once the last full sync is too old, which a held-back night doesn't change, and shows them after the next one", async () => {
+  it("deletes the jobs nobody applied to once the last full sync is too old, which a held-back night doesn't change, and brings them back after the next one", async () => {
     company.job_board = "greenhouse";
     await storeOnly(postings(1, 20));
     assert.notEqual(await syncedAt(), null);
     await client.query("update companies set synced_at = now() - interval '3651 days' where id = $1", [company.id]);
+    const user = randomUUID();
+    await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
+    await client.query("insert into profiles (id) values ($1)", [user]);
+    await client.query(
+      "insert into job_matches (user_id, job_id, applied_at) select $1, id, now() from jobs where company_id = $2 and board_job_id = '1'",
+      [user, company.id],
+    );
     listed = [];
     await night();
-    await hideUnsyncedJobs(3650);
-    assert.deepEqual([await openCount(), await jobCount()], [0, 20]);
+    await deleteUnsyncedJobs(3650);
+    assert.deepEqual([await openCount(), await storedIds()], [0, [1]]);
     listed = postings(1, 20);
     await night();
-    await hideUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650);
     assert.equal(await openCount(), 20);
+    await client.query("delete from auth.users where id = $1", [user]);
   });
 
-  it("never hides Prosple's jobs, whose list stops short of the total it gives every night", async () => {
+  it("never deletes Prosple's jobs for that, whose list stops short of the total it gives every night", async () => {
     await client.query("update companies set job_board = 'prosple', synced_at = now() - interval '3651 days' where id = $1", [company.id]);
-    await hideUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650);
     assert.equal(await openCount(), 20);
   });
 

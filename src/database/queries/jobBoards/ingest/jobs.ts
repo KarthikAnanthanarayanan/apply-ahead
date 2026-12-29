@@ -67,7 +67,7 @@ export async function upsertJobRows(rows: Omit<JobRow, "raw">[]): Promise<void> 
   );
 }
 
-// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists.
+// Deletes the company's closed jobs: those saved before that tonight's fetch no longer lists by ids
 export async function deleteCompanyJobsById(companyId: string, boardJobIds: string[]): Promise<void> {
   await databasePool().query(
     `delete from jobs j
@@ -81,12 +81,14 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
   ]);
 }
 
-export async function hideUnsyncedJobs(days: number): Promise<void> {
-  await databasePool().query(
-    `update jobs set apply_url = ''
-     where apply_url is distinct from '' and company_id in (select id from companies where job_board <> 'prosple' and synced_at < now() - make_interval(days => $1))`,
+export async function deleteUnsyncedJobs(days: number): Promise<void> {
+  const { rows } = await databasePool().query<{ company_id: string; jobs: string[] }>(
+    `select company_id, array_agg(board_job_id) as jobs from jobs
+     where company_id in (select id from companies where job_board <> 'prosple' and synced_at < now() - make_interval(days => $1))
+     group by company_id`,
     [days],
   );
+  for (const company of rows) await deleteCompanyJobsById(company.company_id, company.jobs);
 }
 
 // finds jobs with no content embedding yet and uses cache logic

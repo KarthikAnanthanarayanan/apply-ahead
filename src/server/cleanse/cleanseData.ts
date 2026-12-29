@@ -1,5 +1,5 @@
 import { deleteCompaniesWithFetchFailures } from "../../database/queries/jobBoards/companies.js";
-import { hideUnsyncedJobs } from "../../database/queries/jobBoards/ingest/jobs.js";
+import { deleteUnsyncedJobs } from "../../database/queries/jobBoards/ingest/jobs.js";
 import { deleteFeedbackBefore } from "../../database/queries/matching/training/feedback.js";
 
 // A company whose fetch failed this many nights in a row is deleted with its jobs
@@ -14,5 +14,5 @@ export async function cleanseData(): Promise<void> {
     deleteCompaniesWithFetchFailures(MAX_FETCH_FAILURES),
     deleteFeedbackBefore(new Date(Date.now() - FEEDBACK_DAYS * 24 * 60 * 60 * 1000).toISOString()),
   ]);
-  await hideUnsyncedJobs(UNSYNCED_DAYS);
+  await deleteUnsyncedJobs(UNSYNCED_DAYS);
 }
