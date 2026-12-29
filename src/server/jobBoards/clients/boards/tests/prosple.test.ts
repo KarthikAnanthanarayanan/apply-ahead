@@ -62,7 +62,7 @@ describe("prosple fetchJobs", () => {
     assert.equal(asked[0]!.headers.get("x-prosple-client-secret"), "secret-1");
   });
 
-  it("says its list is partial when Prosple stops before the total it gave", async () => {
+  it("counts its list as whole when Prosple stops before the total it gave", async () => {
     const asked = serve(() => {
       const page = fixture("page1");
       page.data.opportunitiesSearch.resultCount = 40;
@@ -71,7 +71,8 @@ describe("prosple fetchJobs", () => {
     });
     const res = await fetchJobs("6");
     assert.ok(res.ok);
-    assert.equal(res.partial, true);
+    assert.equal(asked.length, 2);
+    assert.ok(!res.partial);
   });
 
   it("fails, closing nothing, when a page doesn't load, Prosple refuses us, or errors or changes shape", async () => {

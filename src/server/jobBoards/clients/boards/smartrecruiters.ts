@@ -9,7 +9,6 @@ const API = "https://api.smartrecruiters.com/v1/companies";
 
 export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<string>): Promise<FetchJobsResult> {
   const postings: Record<string, unknown>[] = [];
-  let total = 0;
   for (let page = 0; ; page++) {
     if (page > 0) await waitForBoardSlot(paceKey("smartrecruiters", companyBoardId));
     const res = await request(
@@ -19,9 +18,9 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
     if (!isRecord(res.body) || !Array.isArray(res.body.content))
       return { ok: false, reason: "unexpected response shape: expected { content: [...] }" };
     postings.push(...records(res.body.content));
-    total = typeof res.body.totalFound === "number" ? res.body.totalFound : 0;
+    const total = typeof res.body.totalFound === "number" ? res.body.totalFound : 0;
     // Early break for discovery
-    if (!storedJobIds || res.body.content.length < PAGE_SIZE || postings.length >= total) break;
+    if (!storedJobIds || res.body.content.length === 0 || postings.length >= total) break;
   }
 
   let boardName: string | null = null;
@@ -50,7 +49,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
       },
     ];
   });
-  return { ok: true, jobs, companyName: boardName, ...(postings.length < total && { partial: true }) };
+  return { ok: true, jobs, companyName: boardName };
 }
 
 // The list has no descriptions; a posting's detail has the ad in sections. The company's own blurb is left out.

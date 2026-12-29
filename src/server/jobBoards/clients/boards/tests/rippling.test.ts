@@ -76,6 +76,14 @@ describe("rippling fetchJobs", () => {
     ]);
   });
 
+  it("counts the list as whole when it ends before the number of pages it gave", async () => {
+    let requests = 0;
+    globalThis.fetch = (async () => json({ items: requests++ ? [] : [item("j1", remoteUs)], totalPages: 5 })) as typeof fetch;
+    const res = await fetchJobs("acme", new Set());
+    assert.ok(res.ok);
+    assert.deepEqual([res.jobs.length, requests, Boolean(res.partial)], [1, 2, false]);
+  });
+
   it("fails when Rippling asks for authentication or answers with a page", async () => {
     globalThis.fetch = (async () => new Response("", { status: 403, statusText: "Forbidden" })) as typeof fetch;
     let res = await fetchJobs("acme");

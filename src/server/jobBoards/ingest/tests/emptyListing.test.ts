@@ -73,11 +73,13 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
       if (url.startsWith(`https://boards-api.greenhouse.io/v1/boards/${company.company_board_id}/jobs`))
         return Response.json({ jobs: listed });
       if (url.startsWith(`https://api.smartrecruiters.com/v1/companies/${company.company_board_id}/postings`))
-        return url.includes("?") ? Response.json({ content: listed, totalFound: total }) : new Response("", { status: 404 });
+        return url.includes("?")
+          ? Response.json({ content: listed.slice(Number(new URL(url).searchParams.get("offset"))), totalFound: total })
+          : new Response("", { status: 404 });
       if (url === `https://${workdayHost}.wd3.myworkdayjobs.com/wday/cxs/${workdayHost}/careers/jobs`) {
         const { offset } = JSON.parse(String(init!.body));
         return Response.json({
-          total: workdayTowns.length,
+          total: total || workdayTowns.length,
           facets: [{ facetParameter: "locations", values: [...new Set(workdayTowns)].map((town) => ({ id: town, descriptor: town })) }],
           jobPostings: workdayTowns
             .map((town, i) => ({ title: `Nurse ${run} ${i}`, externalPath: `/job/${town}/Nurse_JR${i}`, locationsText: town }))
@@ -147,25 +149,17 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await emptiedAt(), null);
   });
 
-  it("never deletes on a night that lists fewer than the total the board gives, and leaves the grace for a full one", async () => {
+  it("deletes the missing jobs when a board's list ends before the total it gives, and counts it as a full sync", async () => {
     company.job_board = "smartrecruiters";
     settings.syncStartIntervalMs = 0;
     await storeOnly(postings(1, 5));
     const synced = await syncedAt();
     listed = postings(1, 4);
     total = 5;
-    for (let partialNights = 0; partialNights < 3; partialNights++) await night();
-    assert.equal(await jobCount(), 5);
-    assert.equal(await emptiedAt(), null);
-    assert.equal(await syncedAt(), synced);
-    await client.query("update companies set emptied_at = now() where id = $1", [company.id]);
     await night();
-    assert.equal(await jobCount(), 5);
-    assert.notEqual(await emptiedAt(), null);
-    total = 4;
-    await night();
-    assert.equal(await jobCount(), 4);
+    assert.deepEqual(await storedIds(), [1, 2, 3, 4]);
     assert.notEqual(await syncedAt(), synced);
+    total = 0;
   });
 
   it("hides the jobs once the last full sync is too old, which a held-back night doesn't change, and shows them after the next one", async () => {
@@ -212,5 +206,16 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     workdayTowns = workdayTowns.slice(0, 11);
     await night();
     assert.equal(await jobCount(), 11);
+  });
+
+  it("never deletes on a night Workday's list is too long to read whole, and leaves the grace for a full one", async () => {
+    const synced = await syncedAt();
+    total = 2_000;
+    for (let partialNights = 0; partialNights < 3; partialNights++) await night();
+    assert.deepEqual([await jobCount(), await emptiedAt(), await syncedAt()], [11, null, synced]);
+    await client.query("update companies set emptied_at = now() where id = $1", [company.id]);
+    await night();
+    assert.equal(await jobCount(), 11);
+    assert.notEqual(await emptiedAt(), null);
   });
 });

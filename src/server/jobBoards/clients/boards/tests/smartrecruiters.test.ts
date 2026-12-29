@@ -46,6 +46,14 @@ describe("smartrecruiters fetchJobs", () => {
     assert.equal(requested.length, 1);
   });
 
+  it("reads on past a short page, and counts the list as whole when it ends before the total it gave", async () => {
+    let requests = 0;
+    globalThis.fetch = (async () => json({ totalFound: 500, content: requests++ < 2 ? [posting(requests)] : [] })) as typeof fetch;
+    const res = await fetchJobs("auroradairies", new Set());
+    assert.ok(res.ok);
+    assert.deepEqual([res.jobs.length, requests, Boolean(res.partial)], [2, 3, false]);
+  });
+
   it("reads a posting's place, date, link and the company's name", async () => {
     globalThis.fetch = (async () => json({ totalFound: 1, content: [posting(6000000001580775)] })) as typeof fetch;
     const res = await fetchJobs("auroradairies");

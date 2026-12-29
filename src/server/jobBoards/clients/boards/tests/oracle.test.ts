@@ -54,6 +54,17 @@ describe("oracle fetchJobs", () => {
     assert.equal(asked.length, 3);
   });
 
+  it("reads on past a short page, and counts the list as whole when Oracle stops before the total it gave", async () => {
+    const asked = serve((url) =>
+      url.includes("offset=0,")
+        ? answer(500, [requisition(1, "Nurse")])
+        : answer(500, url.includes("offset=100,") ? [requisition(2, "Analyst")] : []),
+    );
+    const res = await fetchJobs("ebuu.fa.ap1/CX", new Set());
+    assert.ok(res.ok);
+    assert.deepEqual([res.jobs.length, asked.length, Boolean(res.partial)], [2, 3, false]);
+  });
+
   it("maps a requisition: place, posting date, work mode and the job's page on the career site", () => {
     const job = requisitionToJob(
       requisition(72523, "Software Automation Engineer", "Surfers Paradise, QLD, Australia"),
