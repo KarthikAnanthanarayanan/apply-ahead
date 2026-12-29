@@ -216,7 +216,7 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await jobCount(), 11);
   });
 
-  it("never deletes on a night Workday's list is too long to read whole, and leaves the grace for a full one", async () => {
+  it("never deletes on a night Workday's list is too long to read whole, leaves the grace for a full one, and once its jobs are deleted as unsynced, keeps them the next night", async () => {
     const synced = await syncedAt();
     total = 2_000;
     for (let partialNights = 0; partialNights < 3; partialNights++) await night();
@@ -225,5 +225,25 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     await night();
     assert.equal(await jobCount(), 11);
     assert.notEqual(await emptiedAt(), null);
+
+    workdayTowns = workdayTowns.map(() => "Epping NSW");
+    await night();
+    const user = randomUUID();
+    const applied = "/job/Epping NSW/Nurse_JR0";
+    await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
+    await client.query("insert into profiles (id) values ($1)", [user]);
+    await client.query(
+      "insert into job_matches (user_id, job_id, applied_at) select $1, id, now() from jobs where company_id = $2 and board_job_id = $3",
+      [user, company.id, applied],
+    );
+    await client.query("update companies set synced_at = now() - interval '3651 days' where id = $1", [company.id]);
+    await deleteUnsyncedJobs(3650);
+    const { rows } = await client.query("select board_job_id, apply_url from jobs where company_id = $1", [company.id]);
+    assert.deepEqual(rows, [{ board_job_id: applied, apply_url: "" }]);
+    await night();
+    await deleteUnsyncedJobs(3650);
+    assert.equal(await openCount(), 11);
+    assert.equal((await client.query("select 1 from job_matches where user_id = $1 and applied_at is not null", [user])).rows.length, 1);
+    await client.query("delete from auth.users where id = $1", [user]);
   });
 });

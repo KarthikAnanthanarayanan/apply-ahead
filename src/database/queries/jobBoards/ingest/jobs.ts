@@ -88,7 +88,10 @@ export async function deleteUnsyncedJobs(days: number): Promise<void> {
      group by company_id`,
     [days],
   );
-  for (const company of rows) await deleteCompanyJobsById(company.company_id, company.jobs);
+  for (const company of rows) {
+    await deleteCompanyJobsById(company.company_id, company.jobs);
+    await databasePool().query(`update companies set synced_at = now() where id = $1`, [company.company_id]); // reset synced_at so theres no 7 day run-on
+  }
 }
 
 // finds jobs with no content embedding yet and uses cache logic
