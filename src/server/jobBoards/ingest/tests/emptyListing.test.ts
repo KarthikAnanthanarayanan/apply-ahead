@@ -202,13 +202,15 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
       );
       await client.query(
         `insert into jobs (company_id, company_name, board_job_id, title, apply_url)
-         select id, $2, job, 'Nurse', 'https://example.com/' || job from unnest($1::uuid[]) id, unnest(array['1', '2']) job`,
-        [ids, company.name],
+         select id, $2, job, 'Nurse', 'https://' || replace(lower(board), '/', '.oraclecloud.com/sites/') || '/job/' || job
+         from unnest($1::uuid[], $3::text[]) as t (id, board), unnest(array['1', '2']) job`,
+        [ids, company.name, boards],
       );
-      await client.query(
-        "insert into jobs (company_id, company_name, board_job_id, title, apply_url) values ($1, $2, '3', 'Nurse', 'https://example.com/3')",
-        [ids[2], company.name],
-      );
+      await client.query("insert into jobs (company_id, company_name, board_job_id, title, apply_url) values ($1, $2, '3', 'Nurse', $3)", [
+        ids[2],
+        company.name,
+        `https://test-${run}.fa.oraclecloud.com/sites/CX_1001/job/3`,
+      ]);
       await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
       await client.query("insert into profiles (id) values ($1)", [user]);
       await client.query(
