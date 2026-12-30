@@ -94,6 +94,18 @@ export async function deleteUnsyncedJobs(days: number): Promise<void> {
   }
 }
 
+// delete a job if another career site on the same server already has it, unless someone applied to it
+export async function deleteDuplicateOracleJobs(): Promise<void> {
+  await databasePool().query(
+    `delete from jobs j using jobs kept
+     where j.apply_url like '%.oraclecloud.com/%'
+       and kept.board_job_id = j.board_job_id                                             -- same job id
+       and split_part(kept.apply_url, '/sites/', 1) = split_part(j.apply_url, '/sites/', 1) -- same server
+       and kept.company_id < j.company_id                                                 -- keep the lowest company id
+       and not exists (select 1 from job_matches m where m.job_id = j.id and m.applied_at is not null)`,
+  );
+}
+
 // finds jobs with no content embedding yet and uses cache logic
 export async function loadUnembeddedJobContents(
   after: string | null,

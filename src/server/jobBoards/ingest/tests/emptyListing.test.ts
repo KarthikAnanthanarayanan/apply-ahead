@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { after, before, describe, it } from "node:test";
 import { settings } from "../../../../env/server.js";
 import pg from "pg";
-import { deleteUnsyncedJobs } from "../../../../database/queries/jobBoards/ingest/jobs.js";
+import { deleteDuplicateOracleJobs, deleteUnsyncedJobs } from "../../../../database/queries/jobBoards/ingest/jobs.js";
 import { ingestCompany, type Company } from "../ingestJobs.js";
 
 const { DATABASE_URL } = process.env;
@@ -189,6 +189,45 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     await client.query("update companies set job_board = 'prosple', synced_at = now() - interval '3651 days' where id = $1", [company.id]);
     await deleteUnsyncedJobs(3650);
     assert.equal(await openCount(), 20);
+  });
+
+  it("deletes an Oracle job already saved under a lower company id on the same pod, unless someone applied to it", async () => {
+    const ids: string[] = Array.from({ length: 4 }, () => randomUUID()).sort();
+    const boards = [`test-${run}.fa/CX`, `TEST-${run}.fa/CX_1`, `test-${run}.fa/CX_1001`, `other-${run}.fa/CX`];
+    const user = randomUUID();
+    try {
+      await client.query(
+        "insert into companies (id, name, job_board, company_board_id) select id, $3, 'oracle', board from unnest($1::uuid[], $2::text[]) as t (id, board)",
+        [ids, boards, company.name],
+      );
+      await client.query(
+        `insert into jobs (company_id, company_name, board_job_id, title, apply_url)
+         select id, $2, job, 'Nurse', 'https://example.com/' || job from unnest($1::uuid[]) id, unnest(array['1', '2']) job`,
+        [ids, company.name],
+      );
+      await client.query(
+        "insert into jobs (company_id, company_name, board_job_id, title, apply_url) values ($1, $2, '3', 'Nurse', 'https://example.com/3')",
+        [ids[2], company.name],
+      );
+      await client.query("insert into auth.users (id, email) values ($1, $2)", [user, `${user}@example.test`]);
+      await client.query("insert into profiles (id) values ($1)", [user]);
+      await client.query(
+        "insert into job_matches (user_id, job_id, applied_at) select $1, id, now() from jobs where company_id = $2 and board_job_id = '2'",
+        [user, ids[1]],
+      );
+      await deleteDuplicateOracleJobs();
+      const { rows } = await client.query<{ company_id: string; board_job_id: string }>(
+        "select company_id, board_job_id from jobs where company_id = any ($1::uuid[]) order by company_id, board_job_id",
+        [ids],
+      );
+      assert.deepEqual(
+        rows.map((row) => `${ids.indexOf(row.company_id)}:${row.board_job_id}`),
+        ["0:1", "0:2", "1:2", "2:3", "3:1", "3:2"],
+      );
+    } finally {
+      await client.query("delete from auth.users where id = $1", [user]);
+      await client.query("delete from companies where id = any ($1::uuid[])", [ids]);
+    }
   });
 
   it("keeps a Workday job in a small town while the site still lists it, and deletes it once it's gone", async () => {
