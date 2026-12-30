@@ -83,6 +83,12 @@ const OVERSEAS = [
   "Newcastle, Staffordshire",
   "UK - Newcastle",
   "United Kingdom, Newcastle",
+  "Newcastle, OK",
+  "Perth, ON",
+  "Hobart, IN",
+  "Victoria, Canada",
+  "Newcastle, South Africa",
+  "Newcastle, Washington, United States",
 ];
 
 describe("placeJob takes WA, SA and NT only with an Australian city in that state", () => {
@@ -100,6 +106,15 @@ describe("placeJob takes WA, SA and NT only with an Australian city in that stat
     ["Tukwila, WA; Albany, WA 6330", "Albany", "Western Australia"],
     ["Sydney; United States", "Sydney", "New South Wales"],
     ["Sydney, Singapore", "Sydney", "New South Wales"],
+    ["Fremantle, WA", "Fremantle", "Western Australia"],
+    ["Sydney, New York", "Sydney", "New South Wales"],
+    ["Sydney, ON-SITE", "Sydney", "New South Wales"],
+    ["Austin, TX; Sydney, NSW", "Sydney", "New South Wales"],
+    ["Sydney; London, United Kingdom", "Sydney", "New South Wales"],
+    ["Australia, United States", null, null],
+    ["Sydney - USA Team", "Sydney", "New South Wales"],
+    ["Sydney / UK", "Sydney", "New South Wales"],
+    ["London, UK / Newcastle", "Newcastle", "New South Wales"],
   ] as const) {
     it(text, () => assert.deepEqual(place(text), { city, state, country: "Australia" }));
   }
@@ -144,6 +159,11 @@ describe("placeJob with a board's own fields", () => {
 
   it("reads the text for city and state when the fields give only the country", () => {
     assert.deepEqual(placeJob([{ text: "Brisbane" }, { country: "AUS" }]), { city: "Brisbane", state: "Queensland", country: "Australia" });
+  });
+
+  it("finds a small town, without its state, when the job is known to be in Australia", () => {
+    assert.deepEqual(placeJob([{ text: "Mackay", country: "AU" }]), { city: "Mackay", state: null, country: "Australia" });
+    assert.deepEqual(placeJob([{ text: "3 Locations", country: "AU" }]), { city: null, state: null, country: "Australia" });
   });
 
   it("reads the fields as text when they name no country", () => {
