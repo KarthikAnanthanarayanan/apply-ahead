@@ -138,7 +138,14 @@ export async function fetchDescription(companyBoardId: string, externalPath: str
   if (!res.ok) return res.status === 404 ? { ok: false, reason: "job not found (404)", status: 404 } : res;
   if (!isRecord(res.body) || !isRecord(res.body.jobPostingInfo))
     return { ok: false, reason: "unexpected response shape: expected { jobPostingInfo: {...} }" };
-  return { ok: true, description: stringOrNull(res.body.jobPostingInfo.jobDescription) };
+  const { jobDescription, country, additionalLocations } = res.body.jobPostingInfo;
+  const alsoAustralian =
+    Array.isArray(additionalLocations) && additionalLocations.some((place) => /australia/i.test(place) || textPlace(place)?.city);
+  return {
+    ok: true,
+    description: stringOrNull(jobDescription),
+    overseas: isRecord(country) && country.descriptor !== "Australia" && !alsoAustralian,
+  };
 }
 
 // returns URL details

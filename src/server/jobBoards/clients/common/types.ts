@@ -37,4 +37,4 @@ export type FetchJobsResult =
   { ok: true; jobs: FetchedJob[]; companyName?: string | null; partial?: boolean; unplacedIds?: string[] } | FetchFailed;
 
 // A job's description HTML from its detail page, for boards whose listing has none. null when the page has none.
-export type FetchDescriptionResult = { ok: true; description: string | null } | FetchFailed;
+export type FetchDescriptionResult = { ok: true; description: string | null; overseas?: boolean } | FetchFailed;

@@ -209,4 +209,20 @@ describe("fillDescriptions", () => {
       [null, null, null, null, "<p>Ad</p>", null, null, null],
     );
   });
+
+  it("drops a job whose page says it's overseas, unless it's also in an Australian city", async () => {
+    const rows = rowsOf(4);
+    const pages = [
+      { country: { descriptor: "United States of America" }, additionalLocations: ["DE VICTORIA MEDICAL PARK 151"] },
+      { country: { descriptor: "Australia" } },
+      { country: { descriptor: "New Zealand" }, additionalLocations: ["Sydney NSW"] },
+      {},
+    ];
+    globalThis.fetch = (async (url: string) => Response.json({ jobPostingInfo: pages[Number(String(url).at(-1))] })) as typeof fetch;
+    await fillDescriptions(company, "workday", rows);
+    assert.deepEqual(
+      rows.map((row) => row.board_job_id),
+      ["/job/j1", "/job/j2", "/job/j3"],
+    );
+  });
 });
