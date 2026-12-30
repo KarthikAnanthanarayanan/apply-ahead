@@ -51,7 +51,17 @@ describe("oracle fetchJobs", () => {
     assert.match(asked[0]!, /^https:\/\/ebuu\.fa\.ap1\.oraclecloud\.com\/hcmRestApi\/resources\/latest\/recruitingCEJobRequisitions\?/);
     assert.match(asked[1]!, /finder=findReqs;siteNumber=CX,location=Australia,limit=100,offset=100,/);
     await fetchJobs("ebuu.fa.ap1/CX"); // discovery stops at the first page with an Australian job
-    assert.equal(asked.length, 3);
+    assert.equal(asked.length, 4);
+  });
+
+  it("names a discovered company from its careers page", async () => {
+    const page = '<meta property="og:site_name" content="Smith &amp; Co External Careers Site"/>';
+    serve((url) =>
+      url.endsWith("/sites/CX_1") ? new Response(page, { headers: { "Content-Type": "text/html" } }) : answer(1, [requisition(1, "Nurse")]),
+    );
+    const res = await fetchJobs("ejbe.fa.ap1/CX_1");
+    assert.ok(res.ok);
+    assert.equal(res.companyName, "Smith & Co");
   });
 
   it("reads on past a short page, and counts the list as whole when Oracle stops before the total it gave", async () => {

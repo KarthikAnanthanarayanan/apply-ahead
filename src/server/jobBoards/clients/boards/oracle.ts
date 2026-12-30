@@ -1,3 +1,4 @@
+import { load } from "cheerio/slim";
 import type { FetchedJob, FetchDescriptionResult, FetchJobsResult } from "../common/types.js";
 import { isRecord, joinSections, records, request, stringOrNull, validIdAndTitle } from "../common/http.js";
 import { paceKey, waitForBoardSlot } from "../common/concurrency.js";
@@ -32,9 +33,19 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
         jobs.push(job);
       }
     }
-    if (requisitions.length === 0 || (page + 1) * PAGE_SIZE >= search.TotalJobsCount) return { ok: true, jobs };
-    if (!storedJobIds && jobs.some((job) => job.country !== null)) return { ok: true, jobs }; // discovery needs only one Australian job
+
+    const companyName = !storedJobIds && jobs.length > 0 ? await fetchCompanyName(pod, site) : null;
+    if (requisitions.length === 0 || (page + 1) * PAGE_SIZE >= search.TotalJobsCount) return { ok: true, jobs, companyName };
+    if (!storedJobIds && jobs.some((job) => job.country !== null)) return { ok: true, jobs, companyName }; // discovery needs only one Australian job
   }
+}
+
+// different request destination to return html and read companyName from og tag
+async function fetchCompanyName(pod: string, site: string): Promise<string | null> {
+  const res = await request(`https://${pod.toLowerCase()}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${site}`);
+  if (!res.ok || typeof res.body !== "string") return null;
+  const siteName = load(res.body)('meta[property="og:site_name"]').attr("content") ?? "";
+  return siteName.replace(/(^|\s+)(external |internal )?(careers?|jobs?)\b.*$/i, "").trim() || null;
 }
 
 export function requisitionToJob(requisition: Record<string, unknown>, pod: string, site: string): FetchedJob | null {
