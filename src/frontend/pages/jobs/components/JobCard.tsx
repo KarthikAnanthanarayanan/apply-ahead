@@ -7,7 +7,7 @@ import { TailorModal, tailoredAi, tailoredJobs, type TailorSession } from "./Tai
 
 export const JobCard = memo(function JobCard(props: {
   job: Job;
-  appliedOn: string | null; // "4 Dec": on the Applied tab, the day it was applied to
+  applied: boolean; // on the Applied tab
   onApply: (job: Job) => void;
   onMoveBack: (job: Job) => void;
   leaving: boolean; // sliding out
@@ -41,7 +41,7 @@ export const JobCard = memo(function JobCard(props: {
   return (
     <JobCardView
       job={job} // the job to show
-      appliedOn={props.appliedOn} // "4 Dec" on the Applied tab, otherwise null
+      applied={props.applied} // true on the Applied tab
       ready={!!tailor} // true if they can tailor: signed in with a confirmed profile
       tailoredIn={tailoredIn} // "ChatGPT" or "Claude" if already tailored, otherwise null
       tailorButton={tailorButton} // ref to the Tailor button, to put focus back on it

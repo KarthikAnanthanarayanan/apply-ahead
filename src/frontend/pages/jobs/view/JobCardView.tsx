@@ -1,6 +1,6 @@
 import type { ReactNode, RefObject } from "react";
 import { isMatch, type Job, type TailorAi } from "../../../api/jobs";
-import { OutIcon, SparkIcon, TickIcon } from "../components/Icons";
+import { OutIcon, SparkIcon } from "../components/Icons";
 import { ScoreRing } from "../components/ScoreRing";
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS, webLink } from "../helpers/filters";
 
@@ -9,7 +9,7 @@ const sydneyDay = (at: string | number) => Date.parse(SYDNEY_DATE.format(new Dat
 
 export function JobCardView(props: {
   job: Job;
-  appliedOn: string | null;
+  applied: boolean;
   ready: boolean;
   tailoredIn: TailorAi | null;
   tailorButton: RefObject<HTMLButtonElement | null>;
@@ -26,7 +26,7 @@ export function JobCardView(props: {
   const score = isMatch(job) ? job.matchScore : null;
   const company = job.company?.trim() ?? "";
   const applyUrl = webLink(job.applyUrl);
-  const applied = props.appliedOn !== null;
+  const applied = props.applied;
   const type = job.employmentType && EMPLOYMENT_TYPE_LABELS[job.employmentType];
   const mode = job.workMode && WORK_MODE_LABELS[job.workMode];
   const days = (sydneyDay(Date.now()) - sydneyDay(job.postedAt)) / (24 * 60 * 60 * 1000);
@@ -57,10 +57,7 @@ export function JobCardView(props: {
           applied && <div className="tile" />
         )}
         <div className="jt">
-          <div className="jt-top">
-            <h3 title={job.title}>{job.title}</h3>
-            {appliedChip("applied-d", props.appliedOn)}
-          </div>
+          <h3 title={job.title}>{job.title}</h3>
           {(company || job.location) && (
             <p className="co">
               <span className="co-t">
@@ -115,7 +112,6 @@ export function JobCardView(props: {
               Undo tailor
             </button>
           )}
-          {appliedChip("applied-m", props.appliedOn)}
           {applied && (
             <button type="button" className="textbtn meta-undo" onClick={(event) => event.detail < 2 && props.onMoveBack()}>
               Move back
@@ -151,16 +147,5 @@ function Teaser(props: { onClick: () => void }) {
       </span>
       <span className="tease-t">See score</span>
     </button>
-  );
-}
-
-function appliedChip(place: "applied-d" | "applied-m", appliedOn: string | null) {
-  return (
-    appliedOn !== null && (
-      <span className={`mc ${place}`} data-c="done">
-        <TickIcon />
-        Applied {appliedOn}
-      </span>
-    )
   );
 }

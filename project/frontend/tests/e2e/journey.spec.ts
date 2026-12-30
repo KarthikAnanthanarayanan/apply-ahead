@@ -153,7 +153,7 @@ test("a visitor browses, signs in, adds a resume, gets scored matches, clicks Ap
   const clicked = page.locator("article.job").first();
   await expect(clicked).toHaveAttribute("data-id", firstId);
   await expect(clicked.locator("h3")).toHaveText(firstTitle);
-  await expect(clicked).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
+  await expect(clicked).toContainText("Open again");
   await clicked.locator("button", { hasText: "Move back" }).click();
   await expect(heading(page, "Your first yes starts here")).toBeVisible({ timeout: 1_000 });
   await expect.poll(async () => (await feedbackOf(firstId)).row?.outcome).toBe(0);
@@ -329,7 +329,7 @@ test("Apply opens the job and keeps it in Applied on this device, and Move back 
   await expect.poll(() => tabCount(page, "applied")).toBe(1);
   await tab(page, "applied").click();
   const applied = page.locator(`article.job[data-id="${jobId}"]`);
-  await expect(applied).toContainText(/Applied \d{1,2} [A-Z][a-z]{2}/);
+  await expect(applied).toContainText("Open again");
   await applied.locator("button", { hasText: "Move back" }).click();
   await expect(heading(page, "Nothing matches that search")).toBeVisible();
   expect(await tabCount(page, "applied")).toBe(0);

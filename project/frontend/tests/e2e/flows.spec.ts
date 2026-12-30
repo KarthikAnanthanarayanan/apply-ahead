@@ -297,7 +297,7 @@ test("clicking quickly between tabs shows only the last one's jobs, with counts 
   await expect(cards(page)).toHaveCount(2);
   await page.waitForTimeout(3000);
   await expect(cards(page)).toHaveCount(2);
-  await expect(cards(page).first()).toContainText(/Applied \d/);
+  await expect(cards(page).first()).toContainText("Open again");
   expect(await tabCount(page, "applied")).toBe(2);
 });
 

@@ -433,8 +433,8 @@ function App() {
 
         const read = page;
         setList(t, (was) => {
-          const { items, clickedAt, nextCursor } = joinPages(cursor ? was : null, read);
-          return { items, clickedAt, nextCursor, loading: false, error: "", loaded: true };
+          const { items, nextCursor } = joinPages(cursor ? was : null, read);
+          return { items, nextCursor, loading: false, error: "", loaded: true };
         });
 
         // set states
@@ -554,13 +554,13 @@ function App() {
 
   // moves a job from one tab to another on screen, with the counts
   const moveJob = useCallback(
-    (job: Job, from: Tab, to: Tab, appliedAt?: string) => {
+    (job: Job, from: Tab, to: Tab) => {
       const { token: auth, words, filters: on } = listContext.current;
       const passes = matchesSearch(job, words) && passesFilters(job, on);
       movesMade.current++;
 
       setList(from, (l) => ({ ...l, items: l.items.filter((item) => item.jobId !== job.jobId) })); // remove that one job
-      if (passes) setList(to, (l) => withJob(l, to, job, appliedAt)); // add job to other list
+      if (passes) setList(to, (l) => withJob(l, to, job)); // add job to other list
 
       // not signed in users, update counts
       if (!auth) {
@@ -613,7 +613,7 @@ function App() {
 
   // when saving fails, the job goes back to the tab it came from and a toast says why (due to optimistic UI)
   const rollBack = useCallback(
-    async (job: Job, version: number, error: string, went: Tab, back: Tab, appliedAt?: string) => {
+    async (job: Job, version: number, error: string, went: Tab, back: Tab) => {
       if (moveVersions.current.get(job.jobId) !== version) return;
       showToast(error);
       const shown = cardOf(job.jobId);
@@ -622,7 +622,7 @@ function App() {
         await flyCard(shown, "to", back);
         movingJobs.current.delete(job.jobId);
       }
-      closeUp(() => moveJob(job, went, back, appliedAt)); // moveJob -> withJob -> at (closeup is animtion)
+      closeUp(() => moveJob(job, went, back)); // moveJob -> withJob -> at (closeup is animtion)
 
       const returned = shown ? null : cardOf(job.jobId);
       if (returned) await flyCard(returned, "from", went); // it runs when the user is in the feed that hte card is going back to which makes returend be that returned card and thus flies to that feed, what if user was on anopther feed,
@@ -635,7 +635,6 @@ function App() {
     async (job: Job) => {
       const from: Tab = isMatch(job) ? "yours" : "more";
       const version = nextVersion(moveVersions.current, job.jobId); // increase v
-      const appliedAt = new Date().toISOString();
 
       // start saving, but don't wait for it yet
       movingJobs.current.add(job.jobId);
@@ -649,7 +648,7 @@ function App() {
       movingJobs.current.delete(job.jobId);
 
       // move the job on screen (fly JOB FIRST then take it off the screen with move job) -> OPTIMSITC
-      closeUp(() => moveJob(job, from, "applied", appliedAt));
+      closeUp(() => moveJob(job, from, "applied"));
       bumpCount("applied");
       showToast(`${openedText(job)}. Saved to Applied.`);
 
@@ -677,7 +676,7 @@ function App() {
   const [leaving, setLeaving] = useState<ReadonlySet<string>>(() => new Set());
 
   const moveBack = useCallback(
-    async (job: Job, appliedAt: string | null) => {
+    async (job: Job) => {
       if (movingJobs.current.has(job.jobId)) return;
 
       const to: Tab = isMatch(job) ? "yours" : "more"; // has a score: Yours, if not: More roles
@@ -699,7 +698,7 @@ function App() {
 
       // backend failed so rollback
       const error = await saving;
-      if (error) await rollBack(job, version, error, to, "applied", appliedAt ?? new Date().toISOString());
+      if (error) await rollBack(job, version, error, to, "applied");
     },
     [saveApplied, moveJob, showToast, rollBack],
   );
@@ -1370,7 +1369,6 @@ function App() {
                 onTab={changeTab}
                 counts={accountLoaded ? tabCounts : null}
                 items={matchingHere ? [] : list.items}
-                clickedAt={list.clickedAt}
                 matching={matchingHere}
                 matchesLoading={matchesLoading}
                 leaving={leaving}
@@ -1380,7 +1378,7 @@ function App() {
                 sentinel={sentinel}
                 onApply={applyToJob}
                 tailor={tailor}
-                onMoveBack={(job) => void moveBack(job, list.clickedAt[job.jobId] ?? null)}
+                onMoveBack={(job) => void moveBack(job)}
                 goProfile={() => go("profile")}
                 seeScore={() => {
                   go("profile");

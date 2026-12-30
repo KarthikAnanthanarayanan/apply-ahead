@@ -67,7 +67,6 @@ export function passesFilters(job: Job, filters: Filters): boolean {
 
 export interface JobList {
   items: Job[];
-  clickedAt: Record<string, string>; // jobId to when it was applied to, on the Applied tab
   nextCursor: string | null;
   loading: boolean;
   error: string;
@@ -75,10 +74,10 @@ export interface JobList {
 }
 
 // job list before anything arrived (empty + loading)
-export const unloadedList: JobList = { items: [], clickedAt: {}, nextCursor: null, loading: true, error: "", loaded: false };
+export const unloadedList: JobList = { items: [], nextCursor: null, loading: true, error: "", loaded: false };
 
 // one page of jobs + counts from API
-export type ListPage = Pick<JobList, "items" | "clickedAt" | "nextCursor"> & { counts?: MatchCounts; total?: number };
+export type ListPage = Pick<JobList, "items" | "nextCursor"> & { counts?: MatchCounts; total?: number };
 
 export async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
   // build params
@@ -92,13 +91,12 @@ export async function readPage(t: Tab, auth: string | null, words: string, listF
   // more API req
   if (auth && t === "more") {
     const others = await request<{ jobs: Job[]; nextCursor: string | null; counts: MatchCounts }>(`/jobs/more?${params}`, auth);
-    return { items: others.jobs, clickedAt: {}, nextCursor: others.nextCursor, counts: others.counts };
+    return { items: others.jobs, nextCursor: others.nextCursor, counts: others.counts };
   } else if (auth) {
     // Applied | Yours API req
     const tabPath = t === "applied" ? "/jobs/applied" : "/jobs/yours";
     const mine = await request<{ matches: Job[]; nextCursor: string | null; counts: MatchCounts }>(`${tabPath}?${params}`, auth);
-    const clickedAt = Object.fromEntries(mine.matches.flatMap((m) => (m.appliedAt ? [[m.jobId, m.appliedAt]] : [])));
-    return { items: mine.matches, clickedAt, nextCursor: mine.nextCursor, counts: mine.counts };
+    return { items: mine.matches, nextCursor: mine.nextCursor, counts: mine.counts };
   } else {
     // Visitor more API req (API request for more | mock API for apply due to visitor)
     const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
@@ -108,7 +106,6 @@ export async function readPage(t: Tab, auth: string | null, words: string, listF
     const kept = t === "applied" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
     return {
       items: t === "more" ? feed!.jobs.filter((job) => !applied.has(job.jobId)) : kept.map((c) => c.job),
-      clickedAt: Object.fromEntries(kept.map((c) => [c.job.jobId, c.at])),
       nextCursor: t === "more" ? feed!.nextCursor : null,
       total: feed?.total,
     };
@@ -144,12 +141,11 @@ export function joinPages(earlier: ListPage | null, next: ListPage): ListPage {
   return {
     ...next,
     items: [...earlier.items, ...next.items.filter((item) => !known.has(item.jobId))],
-    clickedAt: { ...earlier.clickedAt, ...next.clickedAt },
   };
 }
 
 // Add job to that list
-export function withJob(list: JobList, tab: Tab, job: Job, appliedAt?: string): JobList {
+export function withJob(list: JobList, tab: Tab, job: Job): JobList {
   if (!list.loaded) return list;
   const rest = list.items.filter((item) => item.jobId !== job.jobId);
 
@@ -162,7 +158,7 @@ export function withJob(list: JobList, tab: Tab, job: Job, appliedAt?: string): 
   const at = tab === "applied" ? 0 : rest.findIndex(goesBefore); // get index and applied is 0 as order by applied first
   if (at === -1 && list.nextCursor) return { ...list, items: rest }; // belongs further down, in jobs not loaded yet
   rest.splice(at === -1 ? rest.length : at, 0, job); // put it in its spot, or last
-  return { ...list, items: rest, clickedAt: appliedAt ? { ...list.clickedAt, [job.jobId]: appliedAt } : list.clickedAt };
+  return { ...list, items: rest };
 }
 
 // "Opened Acme’s job page": where Apply went, without naming any job site.

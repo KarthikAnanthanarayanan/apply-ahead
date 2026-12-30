@@ -48,7 +48,6 @@ interface JobsPageProps {
   onTab: (tab: Tab) => void;
   counts: MatchCounts | null;
   items: Job[];
-  clickedAt: Record<string, string>;
   matching: boolean; // the profile's save is matching: the list waits for its rows
   matchesLoading: boolean; // the user's matches are being prepared: the headline and the banner under it say so
   loading: boolean;
@@ -65,7 +64,7 @@ interface JobsPageProps {
 }
 
 export function JobsPage(props: JobsPageProps) {
-  const { ready, name, search, tab, onTab, counts, items, clickedAt, matching, loading, error, sentinel, matchesLoading } = props;
+  const { ready, name, search, tab, onTab, counts, items, matching, loading, error, sentinel, matchesLoading } = props;
   const { waiting, filters, totalJobs, onFilters: setFilters } = props;
   const tabPanel = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(() => window.innerWidth < PHONE_MAX_PX);
@@ -261,14 +260,7 @@ export function JobsPage(props: JobsPageProps) {
             <JobCard
               key={job.jobId}
               job={job}
-              appliedOn={
-                // "4 Dec": the day it was marked applied, in Sydney time
-                tab === "applied" && clickedAt[job.jobId]
-                  ? new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "Australia/Sydney" }).format(
-                      new Date(clickedAt[job.jobId]!),
-                    )
-                  : null
-              }
+              applied={tab === "applied"}
               onApply={props.onApply}
               onMoveBack={props.onMoveBack}
               leaving={props.leaving.has(job.jobId)}

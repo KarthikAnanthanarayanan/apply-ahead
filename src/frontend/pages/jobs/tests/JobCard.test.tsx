@@ -29,20 +29,12 @@ const aiLink = (ai: string) => screen.getByText(ai) as HTMLAnchorElement;
 function renderCard(
   visitor: boolean,
   job: Job = JOB,
-  appliedOn: string | null = null,
+  applied = false,
   tailor: TailorSession | null = visitor ? null : { token: "t", toast: vi.fn() },
   onApply = vi.fn(),
 ) {
   return render(
-    <JobCard
-      job={job}
-      appliedOn={appliedOn}
-      onApply={onApply}
-      onMoveBack={vi.fn()}
-      leaving={false}
-      onAddProfile={vi.fn()}
-      tailor={tailor}
-    />,
+    <JobCard job={job} applied={applied} onApply={onApply} onMoveBack={vi.fn()} leaving={false} onAddProfile={vi.fn()} tailor={tailor} />,
   );
 }
 
@@ -120,10 +112,10 @@ describe("JobCard's score", () => {
 });
 
 describe("JobCard's Apply", () => {
-  it("on Applied, says when, opens the job again and offers Move back", () => {
-    renderCard(false, MATCH, "4 Dec");
+  it("on Applied, opens the job again and offers Move back", () => {
+    renderCard(false, MATCH, true);
     expect(screen.getByText("Open again")).toBeTruthy();
-    expect(screen.getAllByText("Applied 4 Dec")).toHaveLength(2); // beside the title, and beside Apply on phones
+    expect(screen.queryByText(/^Applied/)).toBeNull();
     expect(screen.getByText("Move back")).toBeTruthy();
   });
 });
@@ -149,7 +141,7 @@ describe("JobCard's Tailor", () => {
   });
 
   it("joins Tailor to Apply for a signed-in user's job not applied to", () => {
-    const { container } = renderCard(false, MATCH, null, session);
+    const { container } = renderCard(false, MATCH, false, session);
     expect(container.querySelector(".pair")!.contains(tailorButton())).toBe(true);
     expect(container.querySelector(".pair")!.contains(container.querySelector(".apply"))).toBe(true);
   });
@@ -159,7 +151,7 @@ describe("JobCard's Tailor", () => {
     render(
       <JobCard
         job={JOB}
-        appliedOn={null}
+        applied={false}
         onApply={vi.fn()}
         onMoveBack={vi.fn()}
         leaving={false}
@@ -172,23 +164,23 @@ describe("JobCard's Tailor", () => {
   });
 
   it("leaves Tailor out on an applied job", () => {
-    renderCard(false, MATCH, "4 Dec", session);
+    renderCard(false, MATCH, true, session);
     expect(tailorButton()).toBeNull();
     expect(screen.getByText("Open again")).toBeTruthy();
   });
 
   it("says Tailored for a job tailored this session or saved as tailored", () => {
     tailoredJobs.set(MATCH.jobId, "claude");
-    renderCard(false, MATCH, null, session);
+    renderCard(false, MATCH, false, session);
     expect(tailorButton()!.className).toBe("tailor done");
     cleanup();
     tailoredJobs.clear();
-    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, false, session);
     expect(tailorButton()!.className).toBe("tailor done");
   });
 
   it("undoes a tailored job, and puts it back if that can't be saved", async () => {
-    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, false, session);
     fireEvent.click(screen.getByText("Undo tailor"));
     expect(tailorButton()!.className).toBe("tailor");
     expect(screen.queryByText("Undo tailor")).toBeNull();
@@ -197,14 +189,14 @@ describe("JobCard's Tailor", () => {
     cleanup();
     tailoredJobs.clear();
     vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
-    renderCard(false, { ...MATCH, tailoredIn: "claude" }, null, session);
+    renderCard(false, { ...MATCH, tailoredIn: "claude" }, false, session);
     fireEvent.click(screen.getByText("Undo tailor"));
     await vi.waitFor(() => expect(tailorButton()!.className).toBe("tailor done"));
   });
 
   it("opens the modal with the prompt and real links, and after a pick offers Apply", async () => {
     const onApply = vi.fn();
-    renderCard(false, MATCH, null, session, onApply);
+    renderCard(false, MATCH, false, session, onApply);
     fireEvent.click(tailorButton()!);
     expect(screen.getByText("Tailor your resume")).toBeTruthy();
     expect(document.querySelectorAll(".tl-ai .is-busy")).toHaveLength(2);
@@ -240,7 +232,7 @@ describe("JobCard's Tailor", () => {
   });
 
   it("closes on Escape, giving focus back to Tailor", async () => {
-    renderCard(false, MATCH, null, session);
+    renderCard(false, MATCH, false, session);
     const tailor = tailorButton()!;
     fireEvent.click(tailor);
     await vi.waitFor(() => expect(aiLink("ChatGPT").getAttribute("href")).toBe(LINKS.chatgpt));
