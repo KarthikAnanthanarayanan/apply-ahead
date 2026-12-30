@@ -44,8 +44,7 @@ export async function fetchJobs(companyBoardId: string, storedJobIds?: Set<strin
 async function fetchCompanyName(pod: string, site: string): Promise<string | null> {
   const res = await request(`https://${pod.toLowerCase()}.oraclecloud.com/hcmUI/CandidateExperience/en/sites/${site}`);
   if (!res.ok || typeof res.body !== "string") return null;
-  const siteName = load(res.body)('meta[property="og:site_name"]').attr("content") ?? "";
-  return siteName.replace(/(^|\s+)(external |internal )?(careers?|jobs?)\b.*$/i, "").trim() || null;
+  return load(res.body)('meta[property="og:site_name"]').attr("content")?.trim() || null;
 }
 
 export function requisitionToJob(requisition: Record<string, unknown>, pod: string, site: string): FetchedJob | null {

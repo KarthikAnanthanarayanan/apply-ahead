@@ -61,7 +61,7 @@ describe("oracle fetchJobs", () => {
     );
     const res = await fetchJobs("ejbe.fa.ap1/CX_1");
     assert.ok(res.ok);
-    assert.equal(res.companyName, "Smith & Co");
+    assert.equal(res.companyName, "Smith & Co External Careers Site");
   });
 
   it("reads on past a short page, and counts the list as whole when Oracle stops before the total it gave", async () => {
