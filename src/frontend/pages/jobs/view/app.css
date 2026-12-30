@@ -471,7 +471,7 @@ main::after{background:radial-gradient(30% 46% at 22% 24%, color-mix(in srgb, va
   .jt{gap:0}
   .jt h3{-webkit-line-clamp:none;line-clamp:none}
   .co{margin-top:5px}
-  .job .meta{max-height:none;margin-top:10px}
+  .job .meta{margin-top:10px}
   .job .pay-t{flex:0 0 100%;min-height:0;margin:-1px 0 4px;padding:0;border:0;font-size:15px;font-weight:700;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
   .job .mc{padding:0 8px;background:#F1F4F7;color:#475569;font-size:12px}
   .head>.act{margin-top:13px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 12px}
@@ -776,9 +776,7 @@ label.ghost:focus-within,label.choose:focus-within{outline:2px solid var(--brand
 .cta::after{content:"";position:absolute;inset:-3px 0}
 .ask::after,.ibtn::after{content:"";position:absolute;inset:-2px}
 .toc-link::after{content:"";position:absolute;inset:-4px 0}
-/* a row's facts stay on one line whatever the ad brings: chips that don't fit are left off the end (screen readers still
-   hear them), and a long pay ends in an ellipsis. Rows stay under 170px (230px on phones). */
-.meta{max-height:24px;overflow:clip;overflow-clip-margin:5px}
+/* a long pay ends in an ellipsis */
 .pay-t{display:inline-block;max-width:100%;line-height:24px;overflow:hidden;text-overflow:ellipsis}
 /* sign-in: the providers' own marks on the buttons */
 .prov svg{flex:none}
