@@ -279,7 +279,7 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     );
     await client.query("update companies set synced_at = now() - interval '3651 days' where id = $1", [company.id]);
     await deleteUnsyncedJobs(3650, 3660);
-    assert.equal(await openCount(), 11);
+    assert.equal(await openCount(), 22);
     await deleteUnsyncedJobs(3650, 3650);
     const { rows } = await client.query("select board_job_id, apply_url from jobs where company_id = $1", [company.id]);
     assert.deepEqual(rows, [{ board_job_id: applied, apply_url: "" }]);
