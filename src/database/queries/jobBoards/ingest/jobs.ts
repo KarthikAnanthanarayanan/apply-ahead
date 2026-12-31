@@ -81,12 +81,14 @@ export async function deleteCompanyJobsById(companyId: string, boardJobIds: stri
   ]);
 }
 
-export async function deleteUnsyncedJobs(days: number): Promise<void> {
+export async function deleteUnsyncedJobs(days: number, workdayDays: number): Promise<void> {
   const { rows } = await databasePool().query<{ company_id: string; jobs: string[] }>(
     `select company_id, array_agg(board_job_id) as jobs from jobs
-     where company_id in (select id from companies where job_board <> 'prosple' and synced_at < now() - make_interval(days => $1))
+     where company_id in (
+       select id from companies
+       where job_board <> 'prosple' and synced_at < now() - make_interval(days => case when job_board = 'workday' then $2::int else $1::int end))
      group by company_id`,
-    [days],
+    [days, workdayDays],
   );
   for (const company of rows) {
     await deleteCompanyJobsById(company.company_id, company.jobs);

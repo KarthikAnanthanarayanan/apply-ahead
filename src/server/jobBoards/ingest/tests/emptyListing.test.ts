@@ -176,18 +176,18 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     );
     listed = [];
     await night();
-    await deleteUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650, 3660);
     assert.deepEqual([await openCount(), await storedIds()], [0, [1]]);
     listed = postings(1, 20);
     await night();
-    await deleteUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650, 3650);
     assert.equal(await openCount(), 20);
     await client.query("delete from auth.users where id = $1", [user]);
   });
 
   it("never deletes Prosple's jobs for that, whose list stops short of the total it gives every night", async () => {
     await client.query("update companies set job_board = 'prosple', synced_at = now() - interval '3651 days' where id = $1", [company.id]);
-    await deleteUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650, 3650);
     assert.equal(await openCount(), 20);
   });
 
@@ -257,7 +257,7 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await jobCount(), 11);
   });
 
-  it("never deletes on a night Workday's list is too long to read whole, leaves the grace for a full one, and once its jobs are deleted as unsynced, keeps them the next night", async () => {
+  it("never deletes on a night Workday's list is too long to read whole, leaves the grace for a full one, keeps unsynced jobs until Workday's own limit, and once they're deleted, keeps them the next night", async () => {
     const synced = await syncedAt();
     total = 2_000;
     for (let partialNights = 0; partialNights < 3; partialNights++) await night();
@@ -278,11 +278,13 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
       [user, company.id, applied],
     );
     await client.query("update companies set synced_at = now() - interval '3651 days' where id = $1", [company.id]);
-    await deleteUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650, 3660);
+    assert.equal(await openCount(), 11);
+    await deleteUnsyncedJobs(3650, 3650);
     const { rows } = await client.query("select board_job_id, apply_url from jobs where company_id = $1", [company.id]);
     assert.deepEqual(rows, [{ board_job_id: applied, apply_url: "" }]);
     await night();
-    await deleteUnsyncedJobs(3650);
+    await deleteUnsyncedJobs(3650, 3650);
     assert.equal(await openCount(), 11);
     assert.equal((await client.query("select 1 from job_matches where user_id = $1 and applied_at is not null", [user])).rows.length, 1);
     await client.query("delete from auth.users where id = $1", [user]);
