@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { after, before, beforeEach, describe, it } from "node:test";
 import "../../../../env/server.js";
 import pg from "pg";
-import type { queryInParallel } from "../../../../database/client.js";
+import { type queryInParallel, useDatabaseForTests } from "../../../../database/client.js";
+import { clearApplied } from "../../../../database/queries/jobBoards/feed/apply.js";
 import { scoreJobs } from "../matchingSql.js";
 import type { PersonStage } from "../../profile/helpers/personStageAndGrade.js";
 import { loadTrainingJobs } from "../../training/trainingSql.js";
@@ -176,6 +177,7 @@ async function matchRows() {
 describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
   before(async () => {
     await client.connect();
+    useDatabaseForTests(client);
     await q("begin");
     await q(`create temporary table jobs (id uuid primary key, apply_url text, summary_embedding halfvec(128), content_embedding halfvec(128),
              level text, clean_title text, employment_type text) on commit drop`);
@@ -187,6 +189,7 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
   });
 
   after(async () => {
+    useDatabaseForTests(null);
     await q("rollback");
     await client.end();
   });
@@ -393,12 +396,37 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     assert.equal(await yoursSize(), 250);
   });
 
-  it("gives a job the user applied to no place in Yours, however good, and still saves its score", async () => {
-    await steppedJobs(8);
-    await q("insert into job_matches (user_id, job_id, applied_at) values ($1, $2, now())", [user, ids.get("t000")]);
-    await score(["nurse"], { model: BY_TITLE({ startingPoint: -80 }) });
-    assert.equal(await yoursSize(), 7);
-    assert.ok((await matches()).get("t000")!.match_score >= 30);
+  it("gives a job the user applied to no place in Yours, however good, and saves its score only if it would make Yours, where Move back then sends it", async () => {
+    await job("good", title({ nurse: 0.95 }), null);
+    await job("fair", title({ nurse: 0.9 }), null);
+    await job("poor", title({}), null);
+    await job("closed", title({}), null);
+    await q("update jobs set apply_url = '' where id = $1", [ids.get("closed")]);
+    for (const [name, saved] of [
+      ["good", null],
+      ["poor", 10],
+      ["closed", 10],
+    ] as const)
+      await q("insert into job_matches (user_id, job_id, match_score, applied_at, feedback_at) values ($1, $2, $3, now(), now())", [
+        user,
+        ids.get(name),
+        saved,
+      ]);
+    await score(["nurse"], { model: { startingPoint: -9.477, weights: { ...zero, roleMatch: 10 } } });
+    const saved = await matches();
+    assert.equal(await yoursSize(), 1);
+    assert.deepEqual(
+      ["good", "poor", "closed"].map((name) => [saved.get(name)!.match_score, saved.get(name)!.applied_at !== null]),
+      [
+        [80, true],
+        [null, true],
+        [10, true],
+      ],
+    );
+    for (const name of ["good", "poor"]) await clearApplied(user, ids.get(name)!);
+    const movedBack = await matches();
+    assert.deepEqual(movedBack.get("good"), { job_id: ids.get("good"), match_score: 80, applied_at: null });
+    assert.deepEqual(movedBack.get("poor"), { job_id: ids.get("poor"), match_score: null, applied_at: null });
   });
 
   it("gives every ad a resumeFitVsYourAverage of 0 when the user's similarities don't vary", async () => {

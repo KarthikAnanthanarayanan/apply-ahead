@@ -116,7 +116,8 @@ ranked as (
 kept as (
   select id, score from ranked where score >= ${YOURS_CUTOFF} or rank <= ${MIN_YOURS}
   union
-  select sc.id, sc.score from scored sc join applied a on a.id = sc.id
+  select sc.id, case when sc.score >= least(${YOURS_CUTOFF}, (select min(score) from ranked where rank <= ${MIN_YOURS})) then sc.score end
+  from scored sc join applied a on a.id = sc.id
 ),
 
 -- 6. Sync job_matches
