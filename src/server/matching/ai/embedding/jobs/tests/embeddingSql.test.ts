@@ -3,8 +3,12 @@ import { randomUUID } from "node:crypto";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import "../../../../../../env/server.js";
 import pg from "pg";
-import { useDatabaseForTests } from "../../../../../../database/client.js";
-import { loadUnembeddedJobSummaries, saveJobSummaryEmbeddings } from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
+import { closeDatabasePool, useDatabaseForTests } from "../../../../../../database/client.js";
+import {
+  loadUnembeddedJobSummaries,
+  saveJobContentEmbeddings,
+  saveJobSummaryEmbeddings,
+} from "../../../../../../database/queries/jobBoards/ingest/jobs.js";
 import { normaliseTitle } from "../../../../../../database/queries/matching/ai/embedding/shared/titles.js";
 
 const { DATABASE_URL } = process.env;
@@ -111,5 +115,51 @@ describe("embedding matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't 
     assert.equal(await summaryOf(second), null);
     await q("update jobs set clean_title = $2, ad = 'Changed', employment_type = 'graduate' where id = $1", [first, cleanTitle]);
     assert.equal(await summaryOf(first), embedding, "a save that keeps both keeps the embedding");
+  });
+});
+
+describe("saving content and summary embeddings at the same time", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  const db = new pg.Client({ connectionString: DATABASE_URL });
+  let companyId: string;
+
+  before(async () => {
+    await db.connect();
+    const { rows } = await db.query("insert into companies (name, job_board, company_board_id) values ('Acme', 'lever', $1) returning id", [
+      `test-saves-${tag}`,
+    ]);
+    companyId = rows[0].id;
+  });
+
+  after(async () => {
+    await db.query("delete from companies where id = $1", [companyId]);
+    await db.end();
+    await closeDatabasePool();
+  });
+
+  it("saves every embedding without a deadlock", async () => {
+    const keys = Array.from({ length: 1000 }, (_, i) => `${tag} ${String(i).padStart(4, "0")}`);
+    await db.query(
+      `insert into jobs (company_id, company_name, board_job_id, title, content_key, clean_title)
+       select $1, 'Acme', content_key, 'Nurse', content_key, clean_title from unnest($2::text[], $3::text[]) as k (content_key, clean_title)`,
+      [companyId, keys, keys.toReversed()],
+    );
+    const embedding = `[1${",0".repeat(127)}]`;
+    for (let round = 0; round < 20; round++) {
+      await db.query("update jobs set content_embedding = null, summary_embedding = null where company_id = $1", [companyId]);
+      const saves = await Promise.allSettled([
+        saveJobContentEmbeddings(keys.map((content_key) => ({ content_key, embedding }))),
+        saveJobSummaryEmbeddings(keys.map((clean_title) => ({ clean_title, level: null, embedding }))),
+      ]);
+      assert.deepEqual(
+        saves.filter((save) => save.status === "rejected"),
+        [],
+      );
+      const { rows } = await db.query(
+        `select count(*)::int as saved from jobs
+         where company_id = $1 and content_embedding::text = $2 and summary_embedding::text = $2`,
+        [companyId, embedding],
+      );
+      assert.equal(rows[0].saved, keys.length);
+    }
   });
 });

@@ -130,11 +130,17 @@ export async function loadUnembeddedJobContents(
 // Gives every job without a content embedding whose content key is one of these its embedding.
 export async function saveJobContentEmbeddings(rows: { content_key: string; embedding: string }[]): Promise<void> {
   await databasePool().query(
-    `update jobs j
-     set content_embedding = e.embedding::extensions.halfvec
-     from unnest($1::text[], $2::text[]) as e (content_key, embedding)
-     where j.content_key = e.content_key
-       and j.content_embedding is null`,
+    `with locked as materialized (
+       select j.id, e.embedding
+       from jobs j, unnest($1::text[], $2::text[]) as e (content_key, embedding)
+       where j.content_key = e.content_key
+         and j.content_embedding is null
+       order by j.id for update of j
+     )
+     update jobs j
+     set content_embedding = locked.embedding::extensions.halfvec
+     from locked
+     where j.id = locked.id`,
     [rows.map((row) => row.content_key), rows.map((row) => row.embedding)],
   );
 }
@@ -164,12 +170,18 @@ export async function loadUnembeddedJobSummaries(
 // Puts embeddign for every job without a summary embedding alike in clean title and level to one of these its embedding
 export async function saveJobSummaryEmbeddings(rows: (JobSummaryRow & { embedding: string })[]): Promise<void> {
   await databasePool().query(
-    `update jobs j
-     set summary_embedding = e.embedding::extensions.halfvec
-     from unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
-     where j.clean_title = e.clean_title
-       and j.level is not distinct from e.level
-       and j.summary_embedding is null`,
+    `with locked as materialized (
+       select j.id, e.embedding
+       from jobs j, unnest($1::text[], $2::text[], $3::text[]) as e (clean_title, level, embedding)
+       where j.clean_title = e.clean_title
+         and j.level is not distinct from e.level
+         and j.summary_embedding is null
+       order by j.id for update of j
+     )
+     update jobs j
+     set summary_embedding = locked.embedding::extensions.halfvec
+     from locked
+     where j.id = locked.id`,
     [rows.map((row) => row.clean_title), rows.map((row) => row.level), rows.map((row) => row.embedding)],
   );
 }
