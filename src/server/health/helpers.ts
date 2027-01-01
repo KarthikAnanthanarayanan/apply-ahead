@@ -89,7 +89,7 @@ async function retraining() {
 // storage / total storage for db capacity
 async function database() {
   const result = await databasePool().query("select pg_database_size(current_database())::float8 / 1024 ^ 2 as mb");
-  const used = (100 * result.rows[0].mb) / (Number(process.env.HEALTH_DB_LIMIT_MB) || 500);
+  const used = (100 * result.rows[0].mb) / (Number(process.env.HEALTH_DB_LIMIT_MB) || 8192);
   return usedStat(used);
 }
 
