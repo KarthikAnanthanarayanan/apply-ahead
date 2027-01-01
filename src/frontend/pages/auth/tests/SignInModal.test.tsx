@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { ModalBox, SignInModal } from "../components/SignInModal";
@@ -60,5 +60,67 @@ describe("SignInModal", () => {
     renderSignIn(false, "Sign-in was cancelled. Continue with Google to try again.");
     expect(screen.getByText(/^Sign-in was cancelled\./)).toBeInTheDocument();
     expect(screen.getByText("Continue with Google")).not.toHaveAttribute("data-busy");
+  });
+});
+
+describe("signing out without a profile", () => {
+  it("hides their applied job until the same user signs back in", async () => {
+    const signedIn = { access_token: "token", user: { id: "user-1", user_metadata: {} } };
+    let session: typeof signedIn | null = signedIn;
+    let changed = (_event: string, _session: typeof signedIn | null) => {};
+    const auth = {
+      onAuthStateChange: (run: typeof changed) => {
+        changed = run;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      getSession: async () => ({ data: { session }, error: null }),
+      signOut: async () => {
+        session = null;
+        changed("SIGNED_OUT", null);
+        return { error: null };
+      },
+    };
+    vi.doMock("@supabase/supabase-js", () => ({ createClient: () => ({ auth }) }));
+    vi.stubGlobal("fetch", async (url: string) => {
+      if (url.endsWith("/profile")) return Response.json({ profile: null, matches: 0 });
+      if (url.endsWith("/resume")) return Response.json({ error: "No resume" }, { status: 404 });
+      if (url.endsWith("/stats")) return Response.json({ jobs: 1, employers: 1 });
+      return Response.json({ jobs: [], nextCursor: null, total: 1 });
+    });
+    const observer = class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+    vi.stubGlobal("ResizeObserver", observer);
+    vi.stubGlobal("IntersectionObserver", observer);
+    vi.stubGlobal("scrollTo", () => {});
+    Element.prototype.animate = vi.fn();
+    localStorage.setItem("sb-local-auth-token", "{}");
+    const job = { jobId: "1", title: "Electrician", company: "Acme", postedAt: "2027-12-01" };
+    localStorage.setItem("applyahead:clicked", JSON.stringify([{ job, at: "2027-12-01", by: "user-1" }]));
+    document.body.innerHTML = '<div id="root"></div>';
+    const applied = () => document.querySelector<HTMLElement>('[data-tab="applied"]')!;
+
+    await act(() => import("../../../App"));
+    await waitFor(() => expect(applied()).toHaveTextContent(/^Applied1$/));
+    fireEvent.click(applied());
+    expect(await screen.findByText("Electrician")).toBeInTheDocument();
+
+    fireEvent.click(document.querySelector("#avatar")!);
+    fireEvent.click(screen.getByText("Sign out"));
+    expect(await screen.findByText("Signed out.")).toBeInTheDocument();
+    expect(await screen.findByText("first yes")).toBeInTheDocument();
+    expect(screen.queryByText("Electrician")).toBeNull();
+    expect(applied()).toHaveTextContent(/^Applied$/);
+
+    session = signedIn;
+    act(() => changed("SIGNED_IN", session));
+    expect(await screen.findByText("Electrician")).toBeInTheDocument();
+    expect(applied()).toHaveTextContent(/^Applied1$/);
+
+    localStorage.clear();
+    vi.doUnmock("@supabase/supabase-js");
+    vi.unstubAllGlobals();
   });
 });

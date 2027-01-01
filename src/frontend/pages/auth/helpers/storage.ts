@@ -55,6 +55,10 @@ export function readClicks(): Click[] {
   return Array.isArray(clicks) ? clicks.filter((click) => click?.job?.jobId) : [];
 }
 
+export function shownClicks(userId: string | null): Click[] {
+  return readClicks().filter((click) => !click.by || click.by === userId);
+}
+
 export function saveClicks(clicks: Click[]): void {
   writeStored("local", KEY, JSON.stringify(clicks));
 }

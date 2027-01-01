@@ -85,7 +85,7 @@ import {
   signOutHere,
   takeSignInReturn,
 } from "./pages/auth/helpers/auth";
-import { readClicks, saveClick, saveClicks } from "./pages/auth/helpers/storage";
+import { readClicks, saveClick, saveClicks, shownClicks } from "./pages/auth/helpers/storage";
 import { JobsPage, SkeletonRows, TryAgain } from "./pages/jobs/view/JobsPage";
 import "./pages/jobs/view/app.css";
 
@@ -353,7 +353,7 @@ function App() {
   // ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 
   // each tab's jobs are kept, so switching tabs shows them at once while they load again
-  const listsKey = JSON.stringify([ready ? userId : null, filters, search.words]); // label for who's looking and filters
+  const listsKey = JSON.stringify([userId, ready, filters, search.words]); // label for who's looking and filters
   const [lists, setLists] = useState<Partial<Record<Tab, JobList>>>({}); // saved jobs for every 1 of the 3 tabs
   const list = lists[tab] ?? unloadedList; // current tab job list
   // changes one tab's jobs, leaves the others alone
@@ -423,7 +423,7 @@ function App() {
           moves = movesMade.current;
 
           // get the next jobs from the server
-          const next = await readPage(t, auth && (await freshToken(who, auth)), words, listFilters, page ? page.nextCursor : cursor);
+          const next = await readPage(t, who, auth && (await freshToken(who, auth)), words, listFilters, page ? page.nextCursor : cursor);
           if (replaced()) return true;
 
           // a job moved while we waited, so throw these away and try again
@@ -441,7 +441,7 @@ function App() {
         if (!auth) setVisitorApplied(readClicks().length);
         if (read.counts) setMatchCounts(read.counts);
         if (read.total !== undefined) {
-          const applied = readClicks().filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)).length;
+          const applied = shownClicks(who).filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)).length;
           setFeedTotal(Math.max(0, read.total - applied));
         }
         return true;
@@ -538,13 +538,13 @@ function App() {
     if (ready) return matchCounts; // has a profile, stop here and send matcehs
 
     const passes = (job: Job) => passesFilters(job, filters) && matchesSearch(job, search.words);
-    const applied = visitorApplied && readClicks().filter(({ job }) => passes(job)).length;
+    const applied = visitorApplied && shownClicks(userId).filter(({ job }) => passes(job)).length;
     let more = 0;
 
     if (lists.more?.loaded && !lists.more.nextCursor) more = lists.more.items.length;
     else if (feedTotal !== null) more = feedTotal;
     return { yours: 0, more, applied };
-  }, [ready, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
+  }, [ready, userId, filters, search.words, matchCounts, feedTotal, visitorApplied, lists.more]);
 
   // Try again on a list that didn't load (retry button when server messes up etc.)
   const retry = useCallback(() => {
@@ -1237,7 +1237,6 @@ function App() {
             const { auth } = await loadSupabase();
             const { error } = await Promise.race([auth.signOut(), wait(3000).then(() => ({ error: true }))]);
             if (error) void signOutHere();
-            saveClicks(readClicks().filter((click) => click.by !== userId));
             resetSignedOut();
             setSession(null);
             void loadList(null);

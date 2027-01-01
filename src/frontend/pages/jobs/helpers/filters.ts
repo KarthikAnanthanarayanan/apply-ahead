@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { request } from "../../../api/client";
 import { isMatch, type EmploymentType, type Job, type MatchCounts, type Tab, type WorkMode } from "../../../api/jobs";
-import { readClicks } from "../../auth/helpers/storage";
+import { shownClicks } from "../../auth/helpers/storage";
 
 export const countFormatter = (n: number) => n.toLocaleString("en-AU");
 
@@ -79,7 +79,14 @@ export const unloadedList: JobList = { items: [], nextCursor: null, loading: tru
 // one page of jobs + counts from API
 export type ListPage = Pick<JobList, "items" | "nextCursor"> & { counts?: MatchCounts; total?: number };
 
-export async function readPage(t: Tab, auth: string | null, words: string, listFilters: Filters, cursor: string | null): Promise<ListPage> {
+export async function readPage(
+  t: Tab,
+  userId: string | null,
+  auth: string | null,
+  words: string,
+  listFilters: Filters,
+  cursor: string | null,
+): Promise<ListPage> {
   // build params
   const params = new URLSearchParams();
   if (words) params.set("q", words);
@@ -101,7 +108,7 @@ export async function readPage(t: Tab, auth: string | null, words: string, listF
     // Visitor more API req (API request for more | mock API for apply due to visitor)
     const load = request<{ jobs: Job[]; nextCursor: string | null; total: number }>(`/jobs/more?${params}`);
     const feed = t === "more" ? await load : await load.catch(() => null);
-    const clicks = readClicks();
+    const clicks = shownClicks(userId);
     const applied = new Set(clicks.map(({ job }) => job.jobId));
     const kept = t === "applied" ? clicks.filter(({ job }) => matchesSearch(job, words) && passesFilters(job, listFilters)) : [];
     return {
