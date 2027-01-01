@@ -185,7 +185,8 @@ describe("matching SQL", { skip: !DATABASE_URL && "DATABASE_URL isn't set" }, ()
     await q("create temporary table role_summaries (summary text primary key, embedding halfvec(128)) on commit drop");
     await q("create temporary table profiles (id uuid primary key, profile_embedding halfvec(128)) on commit drop");
     await q(`create temporary table job_matches (user_id uuid, job_id uuid, match_score smallint,
-             applied_at timestamptz, best_pos smallint, seen_count smallint not null default 0, feedback_at timestamptz, primary key (user_id, job_id)) on commit drop`);
+             applied_at timestamptz, best_pos smallint, seen_count smallint not null default 0, feedback_at timestamptz, primary key (user_id, job_id),
+             check (match_score is not null or applied_at is not null or feedback_at is not null)) on commit drop`);
   });
 
   after(async () => {
