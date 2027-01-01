@@ -13,6 +13,7 @@ const run = randomUUID().slice(0, 8);
 const company: Company = { id: "", name: `Empty Listing Test ${run}`, job_board: "greenhouse", company_board_id: `test-empty-${run}` };
 let listed: Record<string, unknown>[] = [];
 let total = 0;
+let asked: string[] = [];
 const workdayHost = `test-towns-${run}`;
 let workdayTowns: string[] = [];
 const realFetch = globalThis.fetch;
@@ -72,10 +73,12 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
       const url = String(input instanceof Request ? input.url : input);
       if (url.startsWith(`https://boards-api.greenhouse.io/v1/boards/${company.company_board_id}/jobs`))
         return Response.json({ jobs: listed });
-      if (url.startsWith(`https://api.smartrecruiters.com/v1/companies/${company.company_board_id}/postings`))
+      if (url.startsWith(`https://api.smartrecruiters.com/v1/companies/${company.company_board_id}/postings`)) {
+        asked.push(url.split("/").at(-1)!);
         return url.includes("?")
           ? Response.json({ content: listed.slice(Number(new URL(url).searchParams.get("offset"))), totalFound: total })
           : new Response("", { status: 404 });
+      }
       if (url === `https://${workdayHost}.wd3.myworkdayjobs.com/wday/cxs/${workdayHost}/careers/jobs`) {
         const { offset } = JSON.parse(String(init!.body));
         return Response.json({
@@ -149,16 +152,24 @@ describe("a board whose listing drops below half its stored jobs", { skip: !DATA
     assert.equal(await emptiedAt(), null);
   });
 
-  it("deletes the missing jobs when a board's list ends before the total it gives, and counts it as a full sync", async () => {
+  it("deletes the missing jobs when a board's list ends before the total it gives, counts it as a full sync, and asks only for the descriptions not stored yet", async () => {
     company.job_board = "smartrecruiters";
     settings.syncStartIntervalMs = 0;
     await storeOnly(postings(1, 5));
+    await client.query("update jobs set description = '<p>Care</p>' where company_id = $1 and board_job_id = '1'", [company.id]);
+    asked = [];
     const synced = await syncedAt();
     listed = postings(1, 4);
     total = 5;
     await night();
     assert.deepEqual(await storedIds(), [1, 2, 3, 4]);
     assert.notEqual(await syncedAt(), synced);
+    assert.deepEqual(
+      asked.map((request) => (request.startsWith("postings?") ? "list" : request)),
+      ["list", "list", "2", "3", "4"],
+    );
+    const { rows } = await client.query("select description from jobs where company_id = $1 and board_job_id = '1'", [company.id]);
+    assert.deepEqual(rows, [{ description: "<p>Care</p>" }]);
     total = 0;
   });
 

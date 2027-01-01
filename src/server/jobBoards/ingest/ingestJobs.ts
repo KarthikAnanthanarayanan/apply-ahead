@@ -54,7 +54,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
   // jobs already stored in the db, with their descriptions for boards whose listing has none
   let storedJobs: StoredJobs;
   try {
-    storedJobs = await loadStoredJobs(company.id, hasSeparateDescriptions(company.job_board));
+    storedJobs = await loadStoredJobs(company.id);
   } catch (err) {
     // a database failure says nothing about the board, so it doesn't count towards fetch_failures
     return [`${label}: ${(err as Error).message}`];
@@ -74,6 +74,7 @@ export async function ingestCompany(company: Company, lastAttempt: boolean): Pro
     );
     return countError ? [fetchError, `${label}: counting the failure failed: ${countError}`] : [fetchError];
   }
+  if (hasSeparateDescriptions(company.job_board)) storedJobs = await loadStoredJobs(company.id, true);
 
   const rows = australianJobRows(company.id, fetched.jobs, Date.parse(ingestedAt), storedJobs); // Australia/null filter, no valid apply link and dups
   // A Prosple role keeps the employer it names, else Prosple as backup and every other job is company's own
