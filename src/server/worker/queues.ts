@@ -82,3 +82,4 @@ export const QUEUE_SETTINGS: Record<string, Omit<Queue, "name">> = {
 export const WORKER_BOSS_OPTIONS = { useListenNotify: true, max: 3 } as const;
 export const API_BOSS_OPTIONS = { max: 2, supervise: false, schedule: false } as const;
 export const NOTIFY_POLLING_SECONDS = 30;
+export const SCHEDULED_POLLING_SECONDS = 60;

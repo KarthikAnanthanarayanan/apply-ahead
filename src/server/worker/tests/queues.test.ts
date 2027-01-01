@@ -16,9 +16,11 @@ import {
   SYNC_JOBS_QUEUES,
   EMBED_JOBS,
   NOTIFY_POLLING_SECONDS,
+  SCHEDULED_POLLING_SECONDS,
   WORKER_BOSS_OPTIONS,
 } from "../queues.js";
 import { hasUnfinishedJobs, queueEmbeddingIfSyncsDone, runStep, workThrough } from "../boss.js";
+import { startScheduledWork } from "../schedule.js";
 import { queueForUser } from "../userJobs.js";
 
 describe("Gemini steps' expiry", () => {
@@ -233,6 +235,55 @@ describe("workThrough", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't
       });
       while (ran.length < 6 && Date.now() - started < 10_000) await new Promise((resolve) => setTimeout(resolve, 50));
       assert.deepEqual(ran.toSorted(), ["a", "a", "b", "c", "d", "e"]);
+    } finally {
+      await boss.deleteQueue(queue).catch(() => {});
+      await boss.stop({ graceful: false });
+    }
+  });
+});
+
+describe("scheduled queues", () => {
+  it("all look for work once a minute, not every 2 seconds", async () => {
+    const polls = new Map<string, number | undefined>();
+    const fake = {
+      schedule: async () => {},
+      notifyWorker: () => {},
+      work: async (queue: string, options: { pollingIntervalSeconds?: number }) => {
+        polls.set(queue, options.pollingIntervalSeconds);
+        return queue;
+      },
+    };
+    await startScheduledWork(fake as unknown as PgBoss);
+    const scheduled = Object.keys(QUEUE_SETTINGS).filter((queue) => queue !== PARSE_RESUME && queue !== PREPARE_MATCHES);
+    assert.deepEqual([...polls.keys()].toSorted(), scheduled.toSorted());
+    for (const [queue, seconds] of polls) assert.equal(seconds, 60, queue);
+  });
+});
+
+describe("a sync queue's waiting companies", { skip: !process.env.DATABASE_URL && "DATABASE_URL isn't set" }, () => {
+  it("run one after another without waiting for the next poll, even after one fails", async () => {
+    const boss = await newBoss(WORKER_BOSS_OPTIONS);
+    const queue = `test-sync-${randomUUID().slice(0, 8)}`;
+    try {
+      await boss.createQueue(queue, QUEUE_SETTINGS[SYNC_JOBS_QUEUES.workday]!);
+      await boss.insert(
+        queue,
+        [1, 2, 3, 4, 5].map((n) => ({ data: { n }, singletonKey: `company:${n}` })),
+      );
+      const ran: number[] = [];
+      const started = Date.now();
+      await workThrough<{ n: number }>(
+        boss,
+        queue,
+        2,
+        async ({ data }) => {
+          ran.push(data.n);
+          if (data.n === 2) throw new Error("board down");
+        },
+        { pollingIntervalSeconds: SCHEDULED_POLLING_SECONDS },
+      );
+      while (ran.length < 5 && Date.now() - started < 10_000) await new Promise((resolve) => setTimeout(resolve, 50));
+      assert.deepEqual(ran.toSorted(), [1, 2, 3, 4, 5]);
     } finally {
       await boss.deleteQueue(queue).catch(() => {});
       await boss.stop({ graceful: false });

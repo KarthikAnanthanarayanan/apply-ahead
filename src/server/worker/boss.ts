@@ -33,9 +33,12 @@ export async function workThrough<T extends object>(
   queue: string,
   concurrency: number,
   run: (job: JobWithMetadata<T>) => Promise<void>,
+  polling: { pollingIntervalSeconds?: number; notifyPollingIntervalSeconds?: number } = {
+    notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS,
+  },
 ): Promise<void> {
   for (let i = 0; i < concurrency; i++) {
-    const options = { includeMetadata: true, notifyPollingIntervalSeconds: NOTIFY_POLLING_SECONDS } as const;
+    const options = { includeMetadata: true, ...polling } as const;
     const workerId: string = await boss.work<T, void, typeof options>(queue, options, ([job]) => {
       boss.notifyWorker(workerId);
       return run(job!);

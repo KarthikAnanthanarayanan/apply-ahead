@@ -16,22 +16,25 @@ import {
   EMBED_JOBS,
   HEALTH_EMAIL,
   RECALIBRATE_MATCHING,
+  SCHEDULED_POLLING_SECONDS,
   SCHEDULES,
   SCHEDULE_TIME_ZONE,
   SEND_DIGESTS,
   SYNC_JOBS_QUEUES,
 } from "./queues.js";
-import { isLastAttempt, queueEmbeddingIfSyncsDone, queueNext, runStep } from "./boss.js";
+import { isLastAttempt, queueEmbeddingIfSyncsDone, queueNext, runStep, workThrough } from "./boss.js";
 import { settings } from "../../env/server.js";
 
 // The work that runs on a schedule: the nightly chain, recalibration and discovery.
 export async function startScheduledWork(boss: PgBoss): Promise<void> {
+  const polling = { pollingIntervalSeconds: SCHEDULED_POLLING_SECONDS };
+
   // this puts the initial message in each of the queues
   for (const [queue, cron] of Object.entries(SCHEDULES))
     await boss.schedule(queue, cron, {}, { tz: SCHEDULE_TIME_ZONE, singletonKey: queue });
 
   // Triggered by the message in this DISPATCH_JOBN_SYNCS queue for triggering the dispatching of each company in board-specific queue
-  await boss.work(DISPATCH_JOB_SYNCS, async () => {
+  await boss.work(DISPATCH_JOB_SYNCS, polling, async () => {
     const companies = await loadCompanies();
     let queued = 0;
     for (const [board, boardCompanies] of Map.groupBy(companies, (company) => company.job_board)) {
@@ -52,26 +55,25 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
 
   // Starts each of the board-specific queues to work (in the middle pipeline steps, we just put message into next qyeye after done)
   for (const [board, queue] of Object.entries(SYNC_JOBS_QUEUES) as [JobBoard, string][]) {
-    const options = { includeMetadata: true, localConcurrency: syncConcurrency(board) } as const; // used to limit requests per board and take concurrent boards into account (synconcurrency
-    await boss.work<Company, void, { includeMetadata: true }>(
+    await workThrough<Company>(
+      boss,
       queue,
-      options,
-      (
-        [job], // includeMetadata is the worker option
-      ) =>
+      syncConcurrency(board), // used to limit requests per board and take concurrent boards into account (synconcurrency
+      (job) =>
         runStep(
-          job!,
+          job,
           async () => {
-            const errors = await withBoardTurn(board, () => ingestCompany(job!.data, isLastAttempt(job!)));
+            const errors = await withBoardTurn(board, () => ingestCompany(job.data, isLastAttempt(job)));
             if (errors.length > 0) throw new Error(errors.join("\n"));
           },
-          (error) => queueEmbeddingIfSyncsDone(boss, job!, error), // only publish embedding message when every single company is processed
+          (error) => queueEmbeddingIfSyncsDone(boss, job, error), // only publish embedding message when every single company is processed
         ),
+      polling,
     );
   }
 
   // Starts the embedding queue for embedding after one message is sent
-  await boss.work(EMBED_JOBS, { includeMetadata: true }, ([job]) =>
+  await boss.work(EMBED_JOBS, { includeMetadata: true, ...polling }, ([job]) =>
     runStep(
       job!,
       embedJobs,
@@ -80,17 +82,17 @@ export async function startScheduledWork(boss: PgBoss): Promise<void> {
   );
 
   // Start processing once cleanse data message is gotten!
-  await boss.work(CLEANSE_DATA, () => cleanseData());
+  await boss.work(CLEANSE_DATA, polling, () => cleanseData());
 
   // OUTSIDE OF THE PIPELINE
 
   // When scheduler puts in the weekly message to discover companies
-  await boss.work(DISCOVER_COMPANIES, () => discoverCompanies());
+  await boss.work(DISCOVER_COMPANIES, polling, () => discoverCompanies());
 
   // When scheduler puts in nightly message to retrain weights
-  await boss.work(RECALIBRATE_MATCHING, () => retrainFromUsers());
+  await boss.work(RECALIBRATE_MATCHING, polling, () => retrainFromUsers());
 
-  await boss.work(HEALTH_EMAIL, () => sendHealthEmail());
+  await boss.work(HEALTH_EMAIL, polling, () => sendHealthEmail());
 
-  await boss.work(SEND_DIGESTS, () => sendDigests());
+  await boss.work(SEND_DIGESTS, polling, () => sendDigests());
 }
