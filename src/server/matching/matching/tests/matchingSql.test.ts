@@ -97,8 +97,9 @@ const args = (roles: string[], { grade = 0, stage = "graduated" }: Over = {}) =>
   roles.map((role) => `Role: ${role}.`),
   roles.map(baseTitle),
 ];
+const everyJob: typeof queryInParallel = (text, values) => q(text.replace(/^join lessons/m, "left join lessons"), values);
 const features = async (roles: string[], over: Over = {}) =>
-  new Map((await loadTrainingJobs(args(roles, over), query)).map((j) => [names.get(j.job_id)!, j]));
+  new Map((await loadTrainingJobs(args(roles, over), everyJob)).map((j) => [names.get(j.job_id)!, j]));
 // Matching's parameters: featureArgs', then the model's, as scoreMatches adds them.
 const score = (roles: string[], { model = WEIGHTED, ...over }: Over = {}) =>
   scoreJobs(

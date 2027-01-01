@@ -129,5 +129,5 @@ select v.id as job_id,
        l.weight,
        l.at
 from validated v
-left join lessons l on l.job_id = v.id
+join lessons l on l.job_id = v.id
 `;
